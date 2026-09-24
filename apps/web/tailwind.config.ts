@@ -10,46 +10,44 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        klyro: {
-          bg: '#0B0E14',
-          sidebar: '#080A0F',
-          card: '#12151F',
-          'card-hover': '#181C2A',
-          border: '#1E2435',
-          'border-light': '#2A324B',
-          primary: {
-            DEFAULT: '#6366F1',
-            hover: '#4F46E5',
-            light: '#818CF8',
-          },
-          accent: {
-            purple: '#8B5CF6',
-            blue: '#3B82F6',
-            cyan: '#06B6D4',
-            green: '#10B981',
-            yellow: '#F59E0B',
-            red: '#EF4444',
-            pink: '#EC4899',
-          },
-          text: {
-            primary: '#F8FAFC',
-            secondary: '#94A3B8',
-            muted: '#64748B',
-          }
+        background: 'var(--background)',
+        'background-soft': 'var(--background-soft)',
+        'background-blue': 'var(--background-blue)',
+        ink: {
+          primary: '#0B1730',
+          secondary: '#42526B',
+          muted: '#718096',
+          nav: '#26354D',
+        },
+        line: {
+          DEFAULT: '#E5EAF2',
+          soft: '#EDF1F7',
+          strong: '#DFE5EE',
+          dashboard: '#E3E9F2',
+        },
+        primary: {
+          DEFAULT: '#2563EB',
+          hover: '#1D4ED8',
+          soft: '#EFF6FF',
+          border: '#DBEAFE',
         },
       },
-      fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+      maxWidth: {
+        enterprise: '1560px',
       },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'klyro-gradient': 'linear-gradient(135deg, #2563EB 0%, #7C3AED 100%)',
-        'card-gradient': 'linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 100%)',
+      fontFamily: {
+        sans: ['Inter', 'Geist', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       boxShadow: {
-        'glow-primary': '0 0 25px -5px rgba(99, 102, 241, 0.4)',
-        'glow-blue': '0 0 25px -5px rgba(37, 99, 235, 0.35)',
-      }
+        'klyro-sm': '0 4px 12px rgba(15, 23, 42, 0.04)',
+        'klyro-preview': '0 20px 60px rgba(15, 23, 42, 0.08)',
+        'klyro-cta': '0 8px 20px rgba(37, 99, 235, 0.16)',
+      },
+      borderRadius: {
+        btn: '12px',
+        card: '16px',
+        preview: '18px',
+      },
     },
   },
   plugins: [],

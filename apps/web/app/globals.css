@@ -1,29 +1,73 @@
+@import './design-tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #0f172a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b0e14;
-    --foreground: #f8fafc;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  color: var(--foreground);
+  color: var(--text-primary);
   background: var(--background);
+  font-family: Inter, Geist, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Custom sleek dark scrollbar */
+/* Hero accent — the ONLY allowed headline gradient */
+.hero-accent {
+  background: linear-gradient(90deg, #2196f3 0%, #2563eb 55%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Subtle enterprise motion only */
+@keyframes klyro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes klyro-rise-lg {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-hero {
+  animation: klyro-rise 220ms ease both;
+}
+
+.animate-preview {
+  animation: klyro-rise-lg 250ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero,
+  .animate-preview {
+    animation: none;
+  }
+}
+
+/* Light subtle scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -31,10 +75,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1f2433;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2f364d;
+  background: #94a3b8;
 }

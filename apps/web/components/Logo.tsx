@@ -18,10 +18,10 @@ export function Logo({
 }: LogoProps) {
   // Dimensions mapping for the official logo
   const heights = {
-    sm: 28,
-    md: 36,
-    lg: 44,
-    xl: 60,
+    sm: 26,
+    md: 34,
+    lg: 40,
+    xl: 52,
   };
 
   const h = heights[size];
@@ -43,29 +43,12 @@ export function Logo({
     );
   }
 
-  // Full logo with tagline
-  if (showTagline) {
-    const fullWidth = Math.round(h * 2.9);
-    return (
-      <div className={`relative inline-flex items-center ${className}`}>
-        <Image
-          src="/brand/klyro-logo-full.png"
-          alt="Klyro — Code • Collaborate • Build"
-          width={fullWidth}
-          height={h}
-          className="object-contain"
-          priority
-        />
-      </div>
-    );
-  }
-
-  // Header / Brand logo without tagline
+  // Header / Brand logo without tagline: ratio is 1012/289 ~= 3.5
   const logoSrc = theme === 'dark' ? '/brand/klyro-logo-dark.png' : '/brand/klyro-logo-header.png';
-  const width = Math.round(h * 3.0);
+  const width = Math.round(h * 3.5);
 
   return (
-    <div className={`relative inline-flex items-center ${className}`}>
+    <div className={`relative inline-flex items-center overflow-visible ${className}`}>
       <Image
         src={logoSrc}
         alt="Klyro"

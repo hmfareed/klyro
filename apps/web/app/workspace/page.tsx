@@ -49,48 +49,48 @@ const INITIAL_PROJECTS = [
   {
     id: 'klyro-website',
     name: 'Klyro Website',
-    desc: 'Main marketing website and landing pages',
-    iconBg: 'bg-purple-600',
+    desc: 'Marketing website and landing pages',
+    iconBg: 'bg-[#7C3AED]',
     iconText: 'K',
     progress: 68,
     status: 'In Progress',
-    statusColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+    statusColor: 'bg-emerald-50 text-emerald-600 border-emerald-100',
     members: ['FA', 'SW', 'AJ'],
-    extraMembers: 3,
+    extraMembers: 0,
   },
   {
     id: 'mobile-app',
     name: 'Mobile App',
     desc: 'iOS & Android application',
-    iconBg: 'bg-blue-600',
-    iconText: '📱',
+    iconBg: 'bg-[#2563EB]',
+    iconText: 'M',
     progress: 42,
     status: 'Planning',
-    statusColor: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+    statusColor: 'bg-blue-50 text-blue-600 border-blue-100',
     members: ['FA', 'MA'],
-    extraMembers: 2,
+    extraMembers: 0,
   },
   {
     id: 'design-system',
     name: 'Design System',
     desc: 'UI components and design tokens',
-    iconBg: 'bg-pink-600',
-    iconText: '✏️',
+    iconBg: 'bg-[#E11D48]',
+    iconText: 'D',
     progress: 76,
     status: 'In Progress',
-    statusColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+    statusColor: 'bg-emerald-50 text-emerald-600 border-emerald-100',
     members: ['SW', 'AJ'],
-    extraMembers: 1,
+    extraMembers: 0,
   },
   {
     id: 'backend-api',
     name: 'Backend API',
     desc: 'Core API services and database',
-    iconBg: 'bg-emerald-600',
-    iconText: '💻',
+    iconBg: 'bg-[#059669]',
+    iconText: 'B',
     progress: 55,
     status: 'In Progress',
-    statusColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+    statusColor: 'bg-emerald-50 text-emerald-600 border-emerald-100',
     members: ['FA', 'AB'],
     extraMembers: 0,
   },
@@ -98,25 +98,25 @@ const INITIAL_PROJECTS = [
     id: 'ai-assistant',
     name: 'AI Assistant',
     desc: 'AI features and integrations',
-    iconBg: 'bg-indigo-600',
-    iconText: '✨',
+    iconBg: 'bg-[#8B5CF6]',
+    iconText: 'A',
     progress: 28,
     status: 'Planning',
-    statusColor: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+    statusColor: 'bg-blue-50 text-blue-600 border-blue-100',
     members: ['FA', 'SW'],
-    extraMembers: 2,
+    extraMembers: 0,
   },
   {
     id: 'marketing-site',
     name: 'Marketing Site',
     desc: 'Product marketing and docs',
-    iconBg: 'bg-amber-600',
-    iconText: '📄',
+    iconBg: 'bg-[#D97706]',
+    iconText: 'M',
     progress: 90,
     status: 'Review',
-    statusColor: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
+    statusColor: 'bg-amber-50 text-amber-600 border-amber-100',
     members: ['AJ', 'SW'],
-    extraMembers: 1,
+    extraMembers: 0,
   },
 ];
 
@@ -125,7 +125,7 @@ const INITIAL_TASKS = [
     id: 'task-1',
     title: 'Fix payment webhook handling',
     priority: 'High',
-    priorityColor: 'bg-red-500/15 text-red-400 border-red-500/30',
+    priorityColor: 'bg-red-50 text-red-600 border-red-100',
     due: 'Today',
     assignee: 'FA',
     completed: false,
@@ -134,7 +134,7 @@ const INITIAL_TASKS = [
     id: 'task-2',
     title: 'Update landing page copy',
     priority: 'Medium',
-    priorityColor: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    priorityColor: 'bg-amber-50 text-amber-600 border-amber-100',
     due: 'Today',
     assignee: 'SW',
     completed: false,
@@ -143,7 +143,7 @@ const INITIAL_TASKS = [
     id: 'task-3',
     title: 'Implement user analytics',
     priority: 'Medium',
-    priorityColor: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    priorityColor: 'bg-amber-50 text-amber-600 border-amber-100',
     due: 'Today',
     assignee: 'AJ',
     completed: false,
@@ -152,7 +152,7 @@ const INITIAL_TASKS = [
     id: 'task-4',
     title: 'Design mobile onboarding',
     priority: 'Low',
-    priorityColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+    priorityColor: 'bg-blue-50 text-blue-600 border-blue-100',
     due: 'Tomorrow',
     assignee: 'SW',
     completed: false,
@@ -161,7 +161,7 @@ const INITIAL_TASKS = [
     id: 'task-5',
     title: 'Write API documentation',
     priority: 'Medium',
-    priorityColor: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    priorityColor: 'bg-amber-50 text-amber-600 border-amber-100',
     due: 'Tomorrow',
     assignee: 'FA',
     completed: false,
@@ -200,7 +200,7 @@ const RECENT_ACTIVITIES = [
     target: 'Design system components',
     time: '2h ago',
     icon: CheckCircle2,
-    iconColor: 'bg-blue-600/20 text-blue-400',
+    iconColor: 'bg-blue-50 text-blue-600',
   },
   {
     id: 'act-2',
@@ -209,7 +209,7 @@ const RECENT_ACTIVITIES = [
     target: 'Backend API integration',
     time: '3h ago',
     icon: ArrowRight,
-    iconColor: 'bg-purple-600/20 text-purple-400',
+    iconColor: 'bg-purple-50 text-purple-600',
   },
   {
     id: 'act-3',
@@ -218,7 +218,7 @@ const RECENT_ACTIVITIES = [
     target: 'Mobile App',
     time: '5h ago',
     icon: Plus,
-    iconColor: 'bg-emerald-600/20 text-emerald-400',
+    iconColor: 'bg-emerald-50 text-emerald-600',
   },
   {
     id: 'act-4',
@@ -227,7 +227,7 @@ const RECENT_ACTIVITIES = [
     target: 'Product Planning',
     time: 'Yesterday',
     icon: Video,
-    iconColor: 'bg-indigo-600/20 text-indigo-400',
+    iconColor: 'bg-indigo-50 text-indigo-600',
   },
   {
     id: 'act-5',
@@ -236,7 +236,7 @@ const RECENT_ACTIVITIES = [
     target: 'Project requirements.pdf',
     time: 'Yesterday',
     icon: FileText,
-    iconColor: 'bg-violet-600/20 text-violet-400',
+    iconColor: 'bg-violet-50 text-violet-600',
   },
 ];
 
@@ -256,19 +256,36 @@ export default function WorkspaceDashboard() {
   };
 
   return (
-    <div className="flex h-screen bg-[#0B0E14] text-slate-100 font-sans antialiased overflow-hidden">
+    <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
       {/* ---------------- LEFT SIDEBAR ---------------- */}
-      <aside className="w-64 flex-shrink-0 bg-[#080A0F] border-r border-[#1B202F] flex flex-col justify-between select-none">
+      <aside className="w-64 flex-shrink-0 bg-white border-r border-[#EDF1F7] flex flex-col justify-between select-none">
         <div className="flex flex-col h-full overflow-y-auto">
           {/* Brand Logo Header */}
-          <div className="px-5 py-5 border-b border-[#181D2B]">
-            <Link href="/" className="flex items-center gap-3">
-              <Logo size="sm" theme="dark" showTagline={false} />
+          <div className="px-5 py-4 border-b border-[#EDF1F7] flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2">
+              <Logo size="sm" theme="light" showTagline={false} />
             </Link>
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          </div>
+
+          {/* Workspace switcher */}
+          <div className="px-4 pt-4">
+            <button
+              type="button"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-200 transition"
+            >
+              <span className="flex items-center gap-2">
+                <span className="w-5 h-5 rounded-md bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center">
+                  <Users className="w-3 h-3 text-[#2563EB]" />
+                </span>
+                Product Team
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
           </div>
 
           {/* Navigation Items */}
-          <nav className="p-3 space-y-6 text-xs">
+          <nav className="p-3 space-y-5 text-[13px]">
             {/* Top Home Link */}
             <div>
               <button
@@ -276,8 +293,8 @@ export default function WorkspaceDashboard() {
                 onClick={() => setActiveNav('Home')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition ${
                   activeNav === 'Home'
-                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-[#141724]'
+                    ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 <Home className="w-4 h-4" />
@@ -287,7 +304,7 @@ export default function WorkspaceDashboard() {
 
             {/* Group: WORK */}
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Work
               </div>
               {[
@@ -302,8 +319,8 @@ export default function WorkspaceDashboard() {
                   onClick={() => setActiveNav(item.name)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#181C2B] text-white font-semibold'
-                      : 'text-slate-400 hover:text-white hover:bg-[#121520]'
+                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
                   <item.icon className="w-4 h-4 text-slate-400" />
@@ -314,11 +331,12 @@ export default function WorkspaceDashboard() {
 
             {/* Group: DEVELOPMENT */}
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Development
               </div>
               {[
                 { name: 'Repositories', icon: GitFork },
+                { name: 'Pull Requests', icon: GitBranch },
                 { name: 'Issues', icon: AlertCircle },
                 { name: 'Deployments', icon: CloudUpload },
               ].map((item) => (
@@ -328,8 +346,8 @@ export default function WorkspaceDashboard() {
                   onClick={() => setActiveNav(item.name)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#181C2B] text-white'
-                      : 'text-slate-400 hover:text-white hover:bg-[#121520]'
+                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
                   <item.icon className="w-4 h-4 text-slate-400" />
@@ -340,7 +358,7 @@ export default function WorkspaceDashboard() {
 
             {/* Group: COLLABORATE */}
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Collaborate
               </div>
               {[
@@ -355,8 +373,8 @@ export default function WorkspaceDashboard() {
                   onClick={() => setActiveNav(item.name)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#181C2B] text-white'
-                      : 'text-slate-400 hover:text-white hover:bg-[#121520]'
+                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
                   <item.icon className="w-4 h-4 text-slate-400" />
@@ -365,239 +383,192 @@ export default function WorkspaceDashboard() {
               ))}
             </div>
 
-            {/* Group: AI */}
+            {/* AI Assistant */}
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                AI
-              </div>
               <button
                 type="button"
                 onClick={() => setActiveNav('AI Assistant')}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg font-medium transition ${
                   activeNav === 'AI Assistant'
-                    ? 'bg-[#181C2B] text-white'
-                    : 'text-slate-400 hover:text-white hover:bg-[#121520]'
+                    ? 'bg-[#EFF6FF] text-[#2563EB]'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Sparkles className="w-4 h-4 text-indigo-400" />
+                <span className="flex items-center gap-3">
+                  <Sparkles className="w-4 h-4 text-slate-400" />
                   <span>AI Assistant</span>
-                </div>
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30">
-                  Beta
                 </span>
               </button>
-            </div>
-
-            {/* Group: RECENT */}
-            <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Recent
-              </div>
-              {[
-                { name: 'Klyro Website', color: 'bg-purple-500' },
-                { name: 'Mobile App', color: 'bg-blue-500' },
-                { name: 'Design System', color: 'bg-pink-500' },
-                { name: 'Backend API', color: 'bg-emerald-500' },
-              ].map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  className="w-full flex items-center gap-2.5 px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#121520] transition truncate"
-                >
-                  <span className={`w-2 h-2 rounded-full ${item.color}`} />
-                  <span className="truncate">{item.name}</span>
-                </button>
-              ))}
             </div>
           </nav>
         </div>
 
-        {/* Bottom Pinned Help & Workspace Settings */}
-        <div className="p-3 border-t border-[#181D2B] space-y-1 text-xs">
-          <button
-            type="button"
-            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#121520] transition"
-          >
-            <HelpCircle className="w-4 h-4 text-slate-400" />
-            <span>Help &amp; Support</span>
-          </button>
-          <button
-            type="button"
-            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#121520] transition"
-          >
-            <Settings className="w-4 h-4 text-slate-400" />
-            <span>Workspace Settings</span>
-          </button>
+        {/* Bottom user card */}
+        <div className="p-4 border-t border-[#EDF1F7]">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
+              SJ
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-xs font-semibold text-slate-900 truncate">Sarah Johnson</div>
+              <div className="text-[11px] text-slate-500 truncate">Product Manager</div>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          </div>
         </div>
       </aside>
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#0B0E14]">
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC]">
         {/* Top Navbar */}
-        <header className="h-16 border-b border-[#181D2B] px-8 flex items-center justify-between flex-shrink-0 bg-[#0B0E14]">
+        <header className="h-16 border-b border-[#EDF1F7] px-6 flex items-center justify-between flex-shrink-0 bg-white">
           {/* Quick Search */}
           <div className="relative w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search anything... ⌘K"
+              placeholder="Search anything..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#121520] border border-[#202638] rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
+              className="w-full bg-[#F1F5F9] border border-transparent rounded-xl pl-10 pr-16 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] transition"
             />
+            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 bg-white border border-slate-200 rounded-md px-1.5 py-0.5">
+              ⌘K
+            </kbd>
           </div>
 
           {/* User & Notification Controls */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              aria-label="Help"
+            >
+              <HelpCircle className="w-5 h-5" />
+            </button>
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-xl bg-[#121520] border border-[#202638] text-slate-400 hover:text-white transition"
+                className="relative p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                aria-label="Notifications"
               >
-                <Bell className="w-4 h-4" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
-                  4
-                </span>
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
               </button>
 
               {/* Notification Popover */}
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 bg-[#121520] border border-[#202638] rounded-2xl shadow-2xl p-4 z-50">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#202638]">
-                    <span className="text-xs font-bold text-slate-200">Notifications</span>
+                <div className="absolute right-0 mt-2 w-80 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-4 z-50">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-900">Notifications</span>
                     <button
                       type="button"
                       onClick={() => setShowNotifications(false)}
-                      className="text-slate-500 hover:text-white"
+                      className="text-slate-400 hover:text-slate-600"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   <div className="space-y-3 pt-3 text-xs">
-                    <div className="p-2 rounded-lg bg-[#181D2B] text-slate-300">
-                      <span className="text-indigo-400 font-semibold">Sarah Williams</span> merged PR #42 into staging.
+                    <div className="p-2 rounded-lg bg-slate-50 text-slate-600">
+                      <span className="text-[#2563EB] font-semibold">Sarah Williams</span> merged PR #42 into staging.
                     </div>
-                    <div className="p-2 rounded-lg bg-[#181D2B] text-slate-300">
-                      Meeting <span className="text-emerald-400 font-semibold">Engineering Sync</span> starts in 2 hours.
+                    <div className="p-2 rounded-lg bg-slate-50 text-slate-600">
+                      Meeting <span className="text-emerald-600 font-semibold">Engineering Sync</span> starts in 2 hours.
                     </div>
                   </div>
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              aria-label="Settings"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
 
-            {/* Profile Dropdown */}
-            <div className="flex items-center gap-3 pl-2 border-l border-[#1F2536]">
-              <div className="relative">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-xs text-white shadow-sm">
+            {/* Avatars + profile */}
+            <div className="flex items-center gap-3 pl-3 border-l border-slate-100">
+              <div className="flex items-center -space-x-2">
+                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
                   FA
                 </div>
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#0B0E14]" />
+                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-500 border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
+                  SW
+                </div>
+                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
+                  SJ
+                </div>
               </div>
-              <div className="flex flex-col text-left">
-                <span className="text-xs font-semibold text-slate-200 leading-tight">Fareed Ahmed</span>
-                <span className="text-[10px] text-slate-400 leading-tight">Admin</span>
+              <div className="w-8 h-8 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-[11px] font-bold text-slate-600">
+                S
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </div>
           </div>
         </header>
 
         {/* Dashboard Scrollable Body */}
-        <main className="flex-1 overflow-y-auto px-8 py-7 space-y-6">
-          {/* 1. Header Banner & Welcome */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left: Greeting */}
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-1">
-              <span className="text-xs font-semibold text-indigo-400 tracking-wide">Good morning,</span>
-              <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2">
-                Fareed <span className="inline-block animate-bounce">👋</span>
-              </h1>
-              <p className="text-xs text-slate-400">
-                Here&apos;s what&apos;s happening across your workspace today.
-              </p>
-            </div>
-
-            {/* Right: Cosmic CTA Card */}
-            <div className="lg:col-span-5 relative rounded-2xl overflow-hidden p-6 border border-indigo-500/30 bg-gradient-to-br from-indigo-950/60 via-[#14122E] to-purple-950/40 shadow-xl flex items-center justify-between">
-              <div className="absolute -top-12 -right-12 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
-              <div className="space-y-1 z-10">
-                <h3 className="text-base font-bold text-white tracking-tight">Build better, together.</h3>
-                <p className="text-xs text-slate-300 max-w-[220px]">
-                  Turn ideas into real products with your team.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModal('create-project')}
-                className="z-10 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs text-white bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/40 transition"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create New Project</span>
-              </button>
-            </div>
+        <main className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          {/* 1. Welcome */}
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              Good morning, Sarah <span>👋</span>
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Here&apos;s what&apos;s happening across your workspace today.
+            </p>
           </div>
 
-          {/* 2. Key Metrics 4-Card Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Metric 1 */}
-            <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400">Active Projects</span>
-                <div className="text-2xl font-bold text-white tracking-tight">6</div>
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>2 this week</span>
-                </div>
+          {/* 2. Key Metrics 4-Card Row — compact so Project Overview fits like reference */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Active Projects */}
+            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <div className="flex items-center gap-1.5">
+                <FolderKanban className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span className="text-[11px] font-medium text-slate-500">Active Projects</span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center">
-                <FolderKanban className="w-5 h-5" />
+              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">6</div>
+              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 mt-0.5">
+                <span>↑</span>
+                <span>2 this week</span>
               </div>
             </div>
 
-            {/* Metric 2 */}
-            <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400">Open Tasks</span>
-                <div className="text-2xl font-bold text-white tracking-tight">23</div>
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                  <ArrowDownRight className="w-3.5 h-3.5" />
-                  <span>5 completed</span>
-                </div>
+            {/* Open Tasks */}
+            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <div className="flex items-center gap-1.5">
+                <CheckSquare className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span className="text-[11px] font-medium text-slate-500">Open Tasks</span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
-                <CheckSquare className="w-5 h-5" />
+              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">23</div>
+              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 mt-0.5">
+                <span>↓</span>
+                <span>5 completed</span>
               </div>
             </div>
 
-            {/* Metric 3 */}
-            <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400">Upcoming Meetings</span>
-                <div className="text-2xl font-bold text-white tracking-tight">3</div>
-                <div className="flex items-center gap-1 text-[11px] font-medium text-indigo-400">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Next: 2h 30m</span>
-                </div>
+            {/* Upcoming Meetings */}
+            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span className="text-[11px] font-medium text-slate-500">Upcoming Meetings</span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
-                <Calendar className="w-5 h-5" />
-              </div>
+              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">3</div>
+              <div className="text-[11px] font-medium text-slate-500 mt-0.5">Next: 2h 30m</div>
             </div>
 
-            {/* Metric 4 */}
-            <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[11px] font-medium text-slate-400">Active Team Members</span>
-                <div className="text-2xl font-bold text-white tracking-tight">8</div>
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>1 joined</span>
-                </div>
+            {/* Team Members */}
+            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <div className="flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#2563EB]" />
+                <span className="text-[11px] font-medium text-slate-500">Team Members</span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center">
-                <Users className="w-5 h-5" />
+              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">8</div>
+              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 mt-0.5">
+                <span>↑</span>
+                <span>1 joined</span>
               </div>
             </div>
           </div>
@@ -606,86 +577,79 @@ export default function WorkspaceDashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left & Center Section (8 Cols) */}
             <div className="lg:col-span-8 space-y-6">
-              {/* Project Overview Card */}
-              <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-6 space-y-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-sm font-bold text-white">Project Overview</h2>
-                    <p className="text-[11px] text-slate-400">Your projects at a glance</p>
-                  </div>
+              {/* Project Overview Card — exact match to reference, compact sizing */}
+              <div className="bg-white border border-[#EDF1F7] rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <div className="flex items-center justify-between pb-3">
+                  <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">Project Overview</h2>
                   <button
                     type="button"
-                    className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition"
+                    className="text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
                   >
                     <span>View all</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                {/* Projects Table / Row list */}
-                <div className="space-y-3">
+                {/* Projects list — 6 rows like reference */}
+                <div>
                   {INITIAL_PROJECTS.map((project) => (
                     <div
                       key={project.id}
-                      className="p-3.5 rounded-xl bg-[#161B29] border border-[#1F2639] hover:border-indigo-500/40 transition-all flex items-center justify-between gap-4"
+                      className="flex items-center gap-3 py-[9px]"
                     >
-                      {/* Project identity */}
-                      <div className="flex items-center gap-3 min-w-[200px]">
+                      {/* Icon + titles */}
+                      <div className="flex items-center gap-3 w-[228px] flex-shrink-0 min-w-0">
                         <div
-                          className={`w-9 h-9 rounded-xl ${project.iconBg} flex items-center justify-center font-bold text-sm text-white shadow-sm flex-shrink-0`}
+                          className={`w-10 h-10 rounded-xl ${project.iconBg} flex items-center justify-center font-bold text-[15px] text-white shadow-sm flex-shrink-0`}
                         >
                           {project.iconText}
                         </div>
-                        <div className="truncate">
-                          <h4 className="text-xs font-bold text-slate-200 truncate">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold text-slate-900 truncate leading-tight">
                             {project.name}
                           </h4>
-                          <p className="text-[10px] text-slate-400 truncate">{project.desc}</p>
+                          <p className="text-xs text-slate-500 truncate leading-tight mt-0.5">{project.desc}</p>
                         </div>
                       </div>
 
-                      {/* Progress Bar */}
-                      <div className="hidden sm:flex items-center gap-3 flex-1 max-w-[180px]">
-                        <div className="w-full bg-[#0B0E14] rounded-full h-1.5 overflow-hidden">
+                      {/* Blue bar + percentage */}
+                      <div className="flex items-center gap-2.5 flex-1 min-w-[120px]">
+                        <div className="w-full max-w-[190px] bg-[#E9EEF5] rounded-full h-[7px] overflow-hidden">
                           <div
-                            className="bg-emerald-400 h-1.5 rounded-full transition-all"
+                            className="bg-[#2563EB] h-[7px] rounded-full transition-all"
                             style={{ width: `${project.progress}%` }}
                           />
                         </div>
-                        <span className="text-[11px] font-mono font-medium text-slate-400 w-8">
+                        <span className="text-[13px] font-medium text-slate-500 w-10 text-right flex-shrink-0 tabular-nums">
                           {project.progress}%
                         </span>
                       </div>
 
-                      {/* Status badge */}
-                      <div>
+                      {/* Status pill */}
+                      <div className="w-[92px] flex-shrink-0 flex justify-center">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border ${project.statusColor}`}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${project.statusColor}`}
                         >
                           {project.status}
                         </span>
                       </div>
 
-                      {/* Team Avatars */}
-                      <div className="flex items-center -space-x-1.5">
+                      {/* Team Avatars — solid gray like reference */}
+                      <div className="flex items-center -space-x-2 flex-shrink-0">
                         {project.members.map((m, idx) => (
                           <div
                             key={idx}
-                            className="w-6 h-6 rounded-full bg-slate-700 border-2 border-[#161B29] flex items-center justify-center text-[9px] font-bold text-slate-200"
+                            className="w-7 h-7 rounded-full bg-[#9CA3AF] border-2 border-white flex items-center justify-center text-[9px] font-semibold text-white"
                           >
                             {m}
                           </div>
                         ))}
                         {project.extraMembers > 0 && (
-                          <div className="w-6 h-6 rounded-full bg-[#20273B] border-2 border-[#161B29] flex items-center justify-center text-[9px] font-bold text-slate-400">
+                          <div className="w-7 h-7 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[9px] font-semibold text-slate-500">
                             +{project.extraMembers}
                           </div>
                         )}
                       </div>
-
-                      <button type="button" className="text-slate-500 hover:text-slate-300 transition">
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -694,28 +658,28 @@ export default function WorkspaceDashboard() {
               {/* Sub-grid: Project Health & Quick Actions */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Project Health */}
-                <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-5 space-y-4">
+                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                   <div>
-                    <h3 className="text-xs font-bold text-white">Project Health</h3>
-                    <p className="text-[10px] text-slate-400">Overall workspace health</p>
+                    <h3 className="text-[13px] font-bold text-slate-900">Project Health</h3>
+                    <p className="text-[11px] text-slate-500">Overall workspace health</p>
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
                     <div className="space-y-2 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                        <span className="text-slate-300 font-medium">On Track</span>
-                        <span className="text-slate-500 ml-auto">4 projects</span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                        <span className="text-slate-700 font-medium">On Track</span>
+                        <span className="text-slate-400 ml-2">4 projects</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                        <span className="text-slate-300 font-medium">At Risk</span>
-                        <span className="text-slate-500 ml-auto">1 project</span>
+                        <span className="text-slate-700 font-medium">At Risk</span>
+                        <span className="text-slate-400 ml-2">1 project</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                        <span className="text-slate-300 font-medium">Blocked</span>
-                        <span className="text-slate-500 ml-auto">1 project</span>
+                        <span className="text-slate-700 font-medium">Blocked</span>
+                        <span className="text-slate-400 ml-2">1 project</span>
                       </div>
                     </div>
 
@@ -723,14 +687,14 @@ export default function WorkspaceDashboard() {
                     <div className="relative w-24 h-24 flex items-center justify-center">
                       <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                         <path
-                          className="text-[#1A2030]"
+                          className="text-slate-100"
                           strokeWidth="3.5"
                           stroke="currentColor"
                           fill="none"
                           d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                         />
                         <path
-                          className="text-emerald-400"
+                          className="text-emerald-500"
                           strokeDasharray="82, 100"
                           strokeWidth="3.5"
                           strokeLinecap="round"
@@ -740,7 +704,7 @@ export default function WorkspaceDashboard() {
                         />
                       </svg>
                       <div className="absolute flex flex-col items-center justify-center text-center">
-                        <span className="text-base font-extrabold text-white">82%</span>
+                        <span className="text-base font-extrabold text-slate-900">82%</span>
                         <span className="text-[8px] text-slate-400 uppercase">Progress</span>
                       </div>
                     </div>
@@ -748,66 +712,66 @@ export default function WorkspaceDashboard() {
                 </div>
 
                 {/* Quick Actions */}
-                <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-5 space-y-3">
+                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                   <div>
-                    <h3 className="text-xs font-bold text-white">Quick Actions</h3>
-                    <p className="text-[10px] text-slate-400">Common shortcuts</p>
+                    <h3 className="text-[13px] font-bold text-slate-900">Quick Actions</h3>
+                    <p className="text-[11px] text-slate-500">Common shortcuts</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setActiveModal('create-project')}
-                      className="p-3 rounded-xl bg-[#161B29] border border-[#20273B] hover:border-indigo-500/50 hover:bg-[#1A2033] transition text-left space-y-1"
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] transition text-left space-y-1"
                     >
-                      <FolderKanban className="w-4 h-4 text-indigo-400" />
-                      <div className="font-semibold text-slate-200">Create Project</div>
-                      <div className="text-[10px] text-slate-400">Start a new project &gt;</div>
+                      <FolderKanban className="w-4 h-4 text-[#2563EB]" />
+                      <div className="font-semibold text-slate-900">Create Project</div>
+                      <div className="text-[10px] text-slate-500">Start a new project &gt;</div>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveModal('add-task')}
-                      className="p-3 rounded-xl bg-[#161B29] border border-[#20273B] hover:border-emerald-500/50 hover:bg-[#1A2033] transition text-left space-y-1"
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 hover:bg-emerald-50 transition text-left space-y-1"
                     >
-                      <CheckSquare className="w-4 h-4 text-emerald-400" />
-                      <div className="font-semibold text-slate-200">Add Task</div>
-                      <div className="text-[10px] text-slate-400">Create a new task &gt;</div>
+                      <CheckSquare className="w-4 h-4 text-emerald-600" />
+                      <div className="font-semibold text-slate-900">Add Task</div>
+                      <div className="text-[10px] text-slate-500">Create a new task &gt;</div>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveModal('schedule-meeting')}
-                      className="p-3 rounded-xl bg-[#161B29] border border-[#20273B] hover:border-purple-500/50 hover:bg-[#1A2033] transition text-left space-y-1"
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-purple-500/40 hover:bg-purple-50 transition text-left space-y-1"
                     >
-                      <Calendar className="w-4 h-4 text-purple-400" />
-                      <div className="font-semibold text-slate-200">Schedule Meeting</div>
-                      <div className="text-[10px] text-slate-400">Book a meeting &gt;</div>
+                      <Calendar className="w-4 h-4 text-purple-600" />
+                      <div className="font-semibold text-slate-900">Schedule Meeting</div>
+                      <div className="text-[10px] text-slate-500">Book a meeting &gt;</div>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveModal('invite-members')}
-                      className="p-3 rounded-xl bg-[#161B29] border border-[#20273B] hover:border-blue-500/50 hover:bg-[#1A2033] transition text-left space-y-1"
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-500/40 hover:bg-blue-50 transition text-left space-y-1"
                     >
-                      <UserPlus className="w-4 h-4 text-blue-400" />
-                      <div className="font-semibold text-slate-200">Invite Members</div>
-                      <div className="text-[10px] text-slate-400">Add your team &gt;</div>
+                      <UserPlus className="w-4 h-4 text-blue-600" />
+                      <div className="font-semibold text-slate-900">Invite Members</div>
+                      <div className="text-[10px] text-slate-500">Add your team &gt;</div>
                     </button>
                   </div>
                 </div>
               </div>
 
               {/* Project Roadmap Visualizer Card */}
-              <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-6 space-y-5">
+              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-bold text-white">Project Roadmap</h3>
-                    <p className="text-[11px] text-slate-400">Delivery timeline across quarters</p>
+                    <h3 className="text-[15px] font-bold text-slate-900">Project Roadmap</h3>
+                    <p className="text-[11px] text-slate-500">Delivery timeline across quarters</p>
                   </div>
                   <button
                     type="button"
-                    className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition"
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
                   >
                     <span>View roadmap</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -815,9 +779,9 @@ export default function WorkspaceDashboard() {
                 </div>
 
                 {/* Timeline Grid */}
-                <div className="bg-[#0B0E14] rounded-xl p-4 border border-[#1A2030] space-y-4">
+                <div className="bg-[#F8FAFC] rounded-xl p-4 border border-slate-100 space-y-4">
                   {/* Months bar */}
-                  <div className="grid grid-cols-4 text-center text-xs font-bold text-slate-400 pb-2 border-b border-[#1A2030]">
+                  <div className="grid grid-cols-4 text-center text-xs font-bold text-slate-500 pb-2 border-b border-slate-200">
                     <div>Sep</div>
                     <div>Oct</div>
                     <div>Nov</div>
@@ -870,45 +834,40 @@ export default function WorkspaceDashboard() {
               </div>
 
               {/* Upcoming Meetings List */}
-              <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">Upcoming Meetings</h3>
-                    <p className="text-[11px] text-slate-400">Scheduled video calls and standups</p>
-                  </div>
+                  <h3 className="text-[15px] font-bold text-slate-900">Upcoming Meetings</h3>
                   <button
                     type="button"
-                    className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition"
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
                   >
                     <span>View all</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-3">
                   {UPCOMING_MEETINGS.map((m) => (
                     <div
                       key={m.id}
-                      className="p-3.5 rounded-xl bg-[#161B29] border border-[#1F2639] space-y-2 flex flex-col justify-between"
+                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2 flex items-center gap-3"
                     >
-                      <div className="flex items-start justify-between">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                          <Video className="w-4 h-4" />
-                        </div>
-                        <div className="flex items-center -space-x-1">
-                          {m.avatars.map((av, idx) => (
-                            <div
-                              key={idx}
-                              className="w-5 h-5 rounded-full bg-slate-700 border border-[#161B29] flex items-center justify-center text-[8px] font-bold text-slate-300"
-                            >
-                              {av}
-                            </div>
-                          ))}
-                        </div>
+                      <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center flex-shrink-0">
+                        <Video className="w-4 h-4" />
                       </div>
-                      <div>
-                        <h5 className="text-xs font-bold text-slate-200 leading-snug">{m.title}</h5>
-                        <p className="text-[10px] text-slate-400 mt-1">{m.time}</p>
+                      <div className="flex-1 min-w-0">
+                        <h5 className="text-[13px] font-semibold text-slate-900 leading-snug truncate">{m.title}</h5>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{m.time}</p>
+                      </div>
+                      <div className="flex items-center -space-x-1.5 flex-shrink-0">
+                        {m.avatars.map((av, idx) => (
+                          <div
+                            key={idx}
+                            className="w-6 h-6 rounded-full bg-gradient-to-tr from-slate-400 to-slate-500 border-2 border-white flex items-center justify-center text-[8px] font-bold text-white"
+                          >
+                            {av}
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}
@@ -919,15 +878,12 @@ export default function WorkspaceDashboard() {
             {/* Right Column (4 Cols): Today's Tasks & Recent Activity */}
             <div className="lg:col-span-4 space-y-6">
               {/* Today's Tasks */}
-              <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">Today&apos;s Tasks</h3>
-                    <p className="text-[11px] text-slate-400">Your prioritized backlog</p>
-                  </div>
+                  <h3 className="text-[15px] font-bold text-slate-900">Today&apos;s Tasks</h3>
                   <button
                     type="button"
-                    className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition"
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
                   >
                     <span>View all</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -941,44 +897,36 @@ export default function WorkspaceDashboard() {
                       onClick={() => toggleTask(t.id)}
                       className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
                         t.completed
-                          ? 'bg-[#0E111A] border-[#181D2B] opacity-60'
-                          : 'bg-[#161B29] border-[#1F2639] hover:border-indigo-500/40'
+                          ? 'bg-slate-50 border-slate-100 opacity-60'
+                          : 'bg-white border-slate-100 hover:border-[#2563EB]/40 hover:shadow-sm'
                       }`}
                     >
-                      <button
-                        type="button"
-                        className={`w-4 h-4 mt-0.5 rounded flex items-center justify-center transition flex-shrink-0 ${
+                      <span
+                        className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center transition flex-shrink-0 ${
                           t.completed
-                            ? 'bg-emerald-500 text-white'
-                            : 'border border-slate-600 hover:border-indigo-400'
+                            ? 'bg-emerald-500 border-emerald-500 text-white'
+                            : 'border-slate-300 hover:border-[#2563EB]'
                         }`}
                       >
                         {t.completed && <Check className="w-3 h-3 stroke-[3]" />}
-                      </button>
+                      </span>
 
                       <div className="flex-1 min-w-0">
                         <p
-                          className={`text-xs font-medium leading-snug truncate ${
-                            t.completed ? 'line-through text-slate-500' : 'text-slate-200'
+                          className={`text-[13px] font-medium leading-snug ${
+                            t.completed ? 'line-through text-slate-400' : 'text-slate-900'
                           }`}
                         >
                           {t.title}
                         </p>
                         <div className="flex items-center gap-2 mt-1.5">
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${t.priorityColor}`}
+                            className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${t.priorityColor}`}
                           >
                             {t.priority}
                           </span>
-                          <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            {t.due}
-                          </span>
+                          <span className="text-[11px] text-slate-400">{t.due}</span>
                         </div>
-                      </div>
-
-                      <div className="w-5 h-5 rounded-full bg-slate-700 text-[8px] font-bold text-slate-300 flex items-center justify-center flex-shrink-0">
-                        {t.assignee}
                       </div>
                     </div>
                   ))}
@@ -986,15 +934,12 @@ export default function WorkspaceDashboard() {
               </div>
 
               {/* Recent Activity */}
-              <div className="bg-[#121520] border border-[#1E2435] rounded-2xl p-6 space-y-4">
+              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">Recent Activity</h3>
-                    <p className="text-[11px] text-slate-400">Real-time team events</p>
-                  </div>
+                  <h3 className="text-[15px] font-bold text-slate-900">Recent Activity</h3>
                   <button
                     type="button"
-                    className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition"
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
                   >
                     <span>View all</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1005,17 +950,17 @@ export default function WorkspaceDashboard() {
                   {RECENT_ACTIVITIES.map((act) => (
                     <div key={act.id} className="flex items-start gap-3">
                       <div
-                        className={`w-7 h-7 rounded-lg ${act.iconColor} flex items-center justify-center flex-shrink-0 mt-0.5`}
+                        className={`w-8 h-8 rounded-full ${act.iconColor} flex items-center justify-center flex-shrink-0`}
                       >
                         <act.icon className="w-3.5 h-3.5" />
                       </div>
-                      <div className="flex-1 text-xs leading-relaxed">
-                        <div>
-                          <span className="font-semibold text-slate-200">{act.actor}</span>{' '}
-                          <span className="text-slate-400">{act.action}</span>{' '}
-                          <span className="font-semibold text-indigo-400">{act.target}</span>
+                      <div className="flex-1 text-xs leading-relaxed min-w-0">
+                        <div className="text-[12px]">
+                          <span className="font-semibold text-slate-900">{act.actor}</span>{' '}
+                          <span className="text-slate-500">{act.action}</span>{' '}
+                          <span className="font-medium text-slate-700">{act.target}</span>
                         </div>
-                        <span className="text-[10px] text-slate-500">{act.time}</span>
+                        <span className="text-[11px] text-slate-400">{act.time}</span>
                       </div>
                     </div>
                   ))}
@@ -1028,16 +973,16 @@ export default function WorkspaceDashboard() {
 
       {/* ---------------- MODAL / DIALOG ---------------- */}
       {activeModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121520] border border-[#20273B] rounded-2xl w-full max-w-md p-6 space-y-5 text-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#20273B] pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-5 text-slate-900 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold capitalize">
                 {activeModal.replace('-', ' ')}
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1045,20 +990,20 @@ export default function WorkspaceDashboard() {
 
             <div className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">Name / Title</label>
+                <label className="block text-slate-700 font-medium mb-1">Name / Title</label>
                 <input
                   type="text"
                   placeholder="e.g. Realtime Notifications Engine"
-                  className="w-full bg-[#181D2B] border border-[#262E45] rounded-xl px-3 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 font-medium mb-1">Description / Details</label>
+                <label className="block text-slate-700 font-medium mb-1">Description / Details</label>
                 <textarea
                   rows={3}
                   placeholder="Provide scope, requirements, or agenda..."
-                  className="w-full bg-[#181D2B] border border-[#262E45] rounded-xl px-3 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -1067,14 +1012,14 @@ export default function WorkspaceDashboard() {
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-[#181D2B]"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 bg-slate-100"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] shadow-md"
               >
                 Confirm
               </button>

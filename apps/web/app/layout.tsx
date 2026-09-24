@@ -1,21 +1,26 @@
 import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
 import './globals.css';
 
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+});
+
 export const metadata: Metadata = {
-  title: 'Klyro — Code • Collaborate • Build',
-  description: 'The all-in-one platform for developers collaboration, meetings and workspace.',
+  title: 'Klyro — Where the Work Comes Together',
+  description:
+    'Klyro connects projects, people, code, and tools into one powerful workspace for modern software teams.',
 };
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
     <html lang="en">
-      <body className="antialiased selection:bg-indigo-500 selection:text-white">
-        {children}
-      </body>
+      <body className={inter.className}>{children}</body>
     </html>
   );
 }
