@@ -99,9 +99,9 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
           <button
             type="button"
             onClick={onCreateProject}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+            className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>New Project</span>
           </button>
 
@@ -109,9 +109,9 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
             <button
               type="button"
               onClick={onJoinProject}
-              className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-[#2563EB]/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+              className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-white border border-slate-200 hover:border-[#2563EB]/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
             >
-              <KeyRound className="w-4 h-4" />
+              <KeyRound className="w-4 h-4 shrink-0" />
               <span>Join Project</span>
             </button>
           )}
@@ -123,9 +123,9 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                 setSelectMode(true);
                 setDeleteError('');
               }}
-              className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+              className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4 shrink-0" />
               <span>Delete</span>
             </button>
           )}
@@ -136,16 +136,16 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                 type="button"
                 disabled={selected.length === 0}
                 onClick={() => setPendingDelete(projects.filter((p) => selected.includes(projectIdOf(p))))}
-                className="flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white rounded-xl text-xs font-semibold shadow-sm transition"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Delete selected ({selected.length})</span>
               </button>
               <button
                 type="button"
                 disabled={filtered.length === 0}
                 onClick={() => setPendingDelete([...filtered])}
-                className="flex items-center gap-1.5 px-4 py-2 bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 rounded-xl text-xs font-semibold shadow-sm transition"
+                className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 rounded-xl text-xs font-semibold shadow-sm transition"
               >
                 <span>Delete all ({filtered.length})</span>
               </button>
@@ -155,9 +155,9 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                   setSelectMode(false);
                   setSelected([]);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 text-slate-500 rounded-xl text-xs font-semibold transition"
+                className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-white border border-slate-200 text-slate-500 rounded-xl text-xs font-semibold transition"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 shrink-0" />
                 <span>Cancel</span>
               </button>
             </>
