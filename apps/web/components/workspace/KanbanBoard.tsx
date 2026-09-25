@@ -20,11 +20,14 @@ interface KanbanBoardProps {
   onMoveTask: (taskId: string, newStatus: string) => Promise<void>;
 }
 
-const COLUMNS: { id: TaskStatus; label: string; color: string; dotColor: string }[] = [
+const COLUMNS: { id: string; label: string; color: string; dotColor: string }[] = [
   { id: 'backlog', label: 'Backlog', color: 'bg-slate-50 border-slate-200', dotColor: 'bg-slate-400' },
+  { id: 'planned', label: 'Planned', color: 'bg-slate-50 border-slate-200', dotColor: 'bg-slate-500' },
+  { id: 'ready', label: 'Ready', color: 'bg-sky-50/50 border-sky-100', dotColor: 'bg-sky-500' },
   { id: 'todo', label: 'To Do', color: 'bg-blue-50/50 border-blue-100', dotColor: 'bg-blue-500' },
   { id: 'in_progress', label: 'In Progress', color: 'bg-amber-50/50 border-amber-100', dotColor: 'bg-amber-500' },
   { id: 'in_review', label: 'In Review', color: 'bg-purple-50/50 border-purple-100', dotColor: 'bg-purple-500' },
+  { id: 'blocked', label: 'Blocked', color: 'bg-rose-50/50 border-rose-100', dotColor: 'bg-rose-500' },
   { id: 'done', label: 'Done', color: 'bg-emerald-50/50 border-emerald-100', dotColor: 'bg-emerald-500' },
 ];
 
@@ -114,6 +117,15 @@ export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: Kanb
                         {t.title}
                       </p>
 
+                      {/* Blocked banner (§33) */}
+                      {(t.status === 'blocked' || (t.blockedBy?.length ?? 0) > 0) && t.status !== 'done' && (
+                        <p className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-2 py-1">
+                          {t.status === 'blocked'
+                            ? '⚠ Blocked'
+                            : `⚠ Blocked by ${t.blockedBy.length} task${t.blockedBy.length > 1 ? 's' : ''}`}
+                        </p>
+                      )}
+
                       {/* Footer: Due date + quick shift actions */}
                       <div className="flex items-center justify-between pt-1 border-t border-slate-50 text-[11px] text-slate-400">
                         <span className="flex items-center gap-1">
@@ -126,6 +138,11 @@ export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: Kanb
                                 })
                               : 'No date'}
                           </span>
+                          {!t.projectId && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                              Personal
+                            </span>
+                          )}
                         </span>
 
                         {/* Quick Move Buttons */}

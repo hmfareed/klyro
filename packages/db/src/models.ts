@@ -84,6 +84,7 @@ export interface IWorkspaceDocument extends Document {
   slug: string;
   ownerId: mongoose.Types.ObjectId;
   plan: 'free' | 'pro' | 'team';
+  taskSeq: number;
   settings: {
     defaultProjectVisibility: 'private' | 'workspace' | 'public';
     aiEnabled: boolean;
@@ -104,6 +105,7 @@ const WorkspaceSchema = new Schema<IWorkspaceDocument>(
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     plan: { type: String, enum: ['free', 'pro', 'team'], default: 'free' },
+    taskSeq: { type: Number, default: 0 },
     settings: {
       defaultProjectVisibility: {
         type: String,
@@ -214,19 +216,33 @@ const ProjectSchema = new Schema<IProjectDocument>(
 ProjectSchema.index({ workspaceId: 1, slug: 1 }, { unique: true });
 
 // -------------------------------------------------------------
-// Task Model
+// Task Model — first-class work object (§1-2, §6, §56, §64)
+// Personal (projectId null) | Project | Shared (via TaskAccess).
+// Key stable across moves (§6). Soft lifecycle: active →
+// archived → trash → permanent deletion (§64).
 // -------------------------------------------------------------
 export interface ITaskDocument extends Document {
-  projectId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
   workspaceId: mongoose.Types.ObjectId;
   number: number;
   key: string;
   title: string;
   description: string;
   type: 'task' | 'bug' | 'feature' | 'chore';
-  status: 'backlog' | 'todo' | 'in_progress' | 'in_review' | 'done' | 'canceled';
+  status:
+    | 'backlog'
+    | 'planned'
+    | 'ready'
+    | 'todo'
+    | 'in_progress'
+    | 'in_review'
+    | 'blocked'
+    | 'done'
+    | 'canceled'
+    | 'cancelled';
   boardOrder: string;
-  priority: 'urgent' | 'high' | 'medium' | 'low' | 'none';
+  priority: 'urgent' | 'high' | 'medium' | 'low' | 'none' | 'no_priority';
+  ownerId: mongoose.Types.ObjectId;
   assigneeIds: mongoose.Types.ObjectId[];
   reporterId: mongoose.Types.ObjectId;
   labelIds: mongoose.Types.ObjectId[];
@@ -240,14 +256,17 @@ export interface ITaskDocument extends Document {
   estimateHours?: number;
   spentSeconds: number;
   checklist: Array<{ id: string; text: string; done: boolean }>;
+  version: number;
   completedAt?: Date;
+  archivedAt?: Date | null;
+  trashedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const TaskSchema = new Schema<ITaskDocument>(
   {
-    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
     number: { type: Number, required: true },
     key: { type: String, required: true },
@@ -260,16 +279,28 @@ const TaskSchema = new Schema<ITaskDocument>(
     },
     status: {
       type: String,
-      enum: ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'],
+      enum: [
+        'backlog',
+        'planned',
+        'ready',
+        'todo',
+        'in_progress',
+        'in_review',
+        'blocked',
+        'done',
+        'canceled',
+        'cancelled',
+      ],
       default: 'todo',
       index: true,
     },
     boardOrder: { type: String, default: '0|hzzzzz:' },
     priority: {
       type: String,
-      enum: ['urgent', 'high', 'medium', 'low', 'none'],
+      enum: ['urgent', 'high', 'medium', 'low', 'none', 'no_priority'],
       default: 'medium',
     },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     assigneeIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     reporterId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     labelIds: [{ type: Schema.Types.ObjectId }],
@@ -289,13 +320,86 @@ const TaskSchema = new Schema<ITaskDocument>(
         done: { type: Boolean, default: false },
       },
     ],
+    version: { type: Number, default: 1 },
     completedAt: { type: Date },
+    archivedAt: { type: Date, default: null },
+    trashedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
-TaskSchema.index({ projectId: 1, number: 1 }, { unique: true });
+TaskSchema.index({ projectId: 1, number: 1 }, { unique: true, sparse: true });
+TaskSchema.index({ workspaceId: 1, number: 1 });
 TaskSchema.index({ projectId: 1, status: 1, boardOrder: 1 });
+TaskSchema.index({ workspaceId: 1, archivedAt: 1, trashedAt: 1 });
+TaskSchema.index({ ownerId: 1 });
+
+// -------------------------------------------------------------
+// TaskAccess Model (§54) — canonical task, many accessors (§74).
+// Joining NEVER duplicates the task; workspaces are views.
+// -------------------------------------------------------------
+export interface ITaskAccessDocument extends Document {
+  taskId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: 'viewer' | 'commenter' | 'editor' | 'owner';
+  source: 'OWNER' | 'DIRECT_INVITE' | 'SHARE_KEY' | 'ORGANIZATION' | 'PROJECT';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TaskAccessSchema = new Schema<ITaskAccessDocument>(
+  {
+    taskId: { type: Schema.Types.ObjectId, ref: 'Task', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: {
+      type: String,
+      enum: ['viewer', 'commenter', 'editor', 'owner'],
+      required: true,
+    },
+    source: {
+      type: String,
+      enum: ['OWNER', 'DIRECT_INVITE', 'SHARE_KEY', 'ORGANIZATION', 'PROJECT'],
+      required: true,
+    },
+  },
+  { timestamps: true }
+);
+
+TaskAccessSchema.index({ taskId: 1, userId: 1 }, { unique: true });
+
+// -------------------------------------------------------------
+// TaskShareLink Model (§55) — store ONLY tokenHash, never raw.
+// token format: KLY-TASK-XXXXXX (cryptographically random).
+// Existing collaborators keep access after regenerate (§50).
+// -------------------------------------------------------------
+export interface ITaskShareLinkDocument extends Document {
+  taskId: mongoose.Types.ObjectId;
+  createdBy: mongoose.Types.ObjectId;
+  tokenHash: string;
+  permission: 'view' | 'comment' | 'edit';
+  expiresAt?: Date | null;
+  maxUses: number; // 0 = unlimited
+  useCount: number;
+  revokedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TaskShareLinkSchema = new Schema<ITaskShareLinkDocument>(
+  {
+    taskId: { type: Schema.Types.ObjectId, ref: 'Task', required: true, index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    tokenHash: { type: String, required: true, unique: true },
+    permission: { type: String, enum: ['view', 'comment', 'edit'], default: 'view' },
+    expiresAt: { type: Date, default: null },
+    maxUses: { type: Number, default: 0 },
+    useCount: { type: Number, default: 0 },
+    revokedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+TaskShareLinkSchema.index({ taskId: 1, revokedAt: 1 });
 
 // -------------------------------------------------------------
 // Meeting Model
@@ -1064,6 +1168,13 @@ export const ProjectMember: Model<IProjectMemberDocument> =
 
 export const Task: Model<ITaskDocument> =
   mongoose.models.Task || mongoose.model<ITaskDocument>('Task', TaskSchema);
+
+export const TaskAccess: Model<ITaskAccessDocument> =
+  mongoose.models.TaskAccess || mongoose.model<ITaskAccessDocument>('TaskAccess', TaskAccessSchema);
+
+export const TaskShareLink: Model<ITaskShareLinkDocument> =
+  mongoose.models.TaskShareLink ||
+  mongoose.model<ITaskShareLinkDocument>('TaskShareLink', TaskShareLinkSchema);
 
 export const Meeting: Model<IMeetingDocument> =
   mongoose.models.Meeting || mongoose.model<IMeetingDocument>('Meeting', MeetingSchema);

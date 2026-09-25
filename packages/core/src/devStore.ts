@@ -10,6 +10,9 @@ export interface DevStore {
   projects: Map<string, any>;
   projectMembers: Map<string, any>;
   tasks: Map<string, any>;
+  taskAccesses: Map<string, any>;
+  taskShareLinks: Map<string, any>;
+  invitations: Map<string, any>;
   milestones: Map<string, any>;
   labels: Map<string, any>;
   roadmaps: Map<string, any>;
@@ -107,6 +110,15 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray(parsed.tasks)) {
       for (const [k, v] of parsed.tasks) store.tasks.set(k, v);
     }
+    if (Array.isArray((parsed as any).taskAccesses)) {
+      for (const [k, v] of (parsed as any).taskAccesses) store.taskAccesses.set(k, v);
+    }
+    if (Array.isArray((parsed as any).taskShareLinks)) {
+      for (const [k, v] of (parsed as any).taskShareLinks) store.taskShareLinks.set(k, v);
+    }
+    if (Array.isArray((parsed as any).invitations)) {
+      for (const [k, v] of (parsed as any).invitations) store.invitations.set(k, v);
+    }
     if (Array.isArray(parsed.milestones)) {
       for (const [k, v] of parsed.milestones) store.milestones.set(k, v);
     }
@@ -150,6 +162,9 @@ export function saveDevStore() {
       projects: Array.from(store.projects.entries()),
       projectMembers: Array.from(store.projectMembers.entries()),
       tasks: Array.from(store.tasks.entries()),
+      taskAccesses: Array.from(store.taskAccesses.entries()),
+      taskShareLinks: Array.from(store.taskShareLinks.entries()),
+      invitations: Array.from(store.invitations.entries()),
       milestones: Array.from(store.milestones.entries()),
       labels: Array.from(store.labels.entries()),
       roadmaps: Array.from(store.roadmaps.entries()),
@@ -211,6 +226,9 @@ if (!g.__klyro_dev_store) {
     projects: autoPersistMap(new Map()),
     projectMembers: autoPersistMap(new Map()),
     tasks: autoPersistMap(new Map()),
+    taskAccesses: autoPersistMap(new Map()),
+    taskShareLinks: autoPersistMap(new Map()),
+    invitations: autoPersistMap(new Map()),
     milestones: autoPersistMap(new Map()),
     labels: autoPersistMap(new Map()),
     roadmaps: autoPersistMap(new Map()),
@@ -231,6 +249,15 @@ if (!g.__klyro_dev_store) {
   g.__klyro_dev_store.projects = autoPersistMap(g.__klyro_dev_store.projects);
   g.__klyro_dev_store.projectMembers = autoPersistMap(g.__klyro_dev_store.projectMembers);
   g.__klyro_dev_store.tasks = autoPersistMap(g.__klyro_dev_store.tasks);
+  g.__klyro_dev_store.taskAccesses = autoPersistMap(
+    (g.__klyro_dev_store as any).taskAccesses ?? new Map()
+  );
+  g.__klyro_dev_store.taskShareLinks = autoPersistMap(
+    (g.__klyro_dev_store as any).taskShareLinks ?? new Map()
+  );
+  g.__klyro_dev_store.invitations = autoPersistMap(
+    (g.__klyro_dev_store as any).invitations ?? new Map()
+  );
   g.__klyro_dev_store.milestones = autoPersistMap(g.__klyro_dev_store.milestones);
   g.__klyro_dev_store.labels = autoPersistMap(g.__klyro_dev_store.labels);
   g.__klyro_dev_store.roadmaps = autoPersistMap(g.__klyro_dev_store.roadmaps);

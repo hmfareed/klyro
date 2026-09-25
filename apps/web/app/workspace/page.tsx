@@ -33,6 +33,10 @@ import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
 import { KanbanBoard } from '@/components/workspace/KanbanBoard';
 import { TaskDetailModal } from '@/components/workspace/TaskDetailModal';
+import { CreateTaskModal } from '@/components/workspace/CreateTaskModal';
+import { JoinModal } from '@/components/workspace/JoinModal';
+import { ShareTaskModal } from '@/components/workspace/ShareTaskModal';
+import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
@@ -56,6 +60,14 @@ export default function WorkspaceDashboard() {
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
+  // Spec §46-47: My Tasks sections + Join Task + Share
+  const [myTasksFilter, setMyTasksFilter] = useState('all');
+  const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [showCreateTask, setShowCreateTask] = useState(false);
+  const [showJoin, setShowJoin] = useState(false);
+  const [shareTask, setShareTask] = useState<any | null>(null);
+  const [shareProject, setShareProject] = useState<any | null>(null);
+  const [createDefaultStatus, setCreateDefaultStatus] = useState('backlog');
 
   // Data States
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -121,14 +133,28 @@ export default function WorkspaceDashboard() {
 
     async function loadWorkspaceData() {
       try {
-        // Projects
-        const pRes = await fetch(`/api/v1/workspaces/${wsId}/projects`);
+        // Projects (workspace) + joined projects (other workspaces, via key)
+        const [pRes, jRes] = await Promise.all([
+          fetch(`/api/v1/workspaces/${wsId}/projects`),
+          fetch('/api/v1/projects/joined'),
+        ]);
         if (pRes.ok) {
           const pJson = await pRes.json();
           const pList = pJson.data || [];
-          setProjects(pList);
-          if (pList.length > 0) {
-            setCurrentProject(pList[0]);
+          let merged = [...pList];
+          if (jRes.ok) {
+            const jJson = await jRes.json();
+            const seen = new Set(pList.map((p: any) => p.id || p._id));
+            for (const jp of jJson.data || []) {
+              if (!seen.has(jp.id || jp._id)) {
+                seen.add(jp.id || jp._id);
+                merged.push(jp);
+              }
+            }
+          }
+          setProjects(merged);
+          if (merged.length > 0) {
+            setCurrentProject(merged[0]);
           } else {
             setCurrentProject(null);
           }
@@ -154,17 +180,29 @@ export default function WorkspaceDashboard() {
     loadWorkspaceData();
   }, [currentWorkspace]);
 
-  // 3. Fetch tasks when current project changes
+  // 3. Fetch tasks — workspace-level My Tasks (§46) with project scoping.
+  // projectFilter 'all' → workspace tasks endpoint (personal + project +
+  // shared, filtered by myTasksFilter). Specific project → project endpoint.
   useEffect(() => {
-    if (!currentProject?.id && !currentProject?._id) {
+    const wsId = currentWorkspace?.id || currentWorkspace?._id;
+    if (!wsId) {
       setTasks([]);
       return;
     }
-    const pId = currentProject.id || currentProject._id;
 
     async function loadTasks() {
       try {
-        const res = await fetch(`/api/v1/projects/${pId}/tasks`);
+        if (projectFilter !== 'all') {
+          const res = await fetch(`/api/v1/projects/${projectFilter}/tasks`);
+          if (res.ok) {
+            const json = await res.json();
+            setTasks(json.data || []);
+          }
+          return;
+        }
+        const res = await fetch(
+          `/api/v1/workspaces/${wsId}/tasks?filter=${encodeURIComponent(myTasksFilter)}&limit=100`
+        );
         if (res.ok) {
           const json = await res.json();
           setTasks(json.data || []);
@@ -174,7 +212,32 @@ export default function WorkspaceDashboard() {
       }
     }
     loadTasks();
-  }, [currentProject]);
+  }, [currentWorkspace, projectFilter, myTasksFilter]);
+
+  // Refresh helper for My Tasks sections.
+  const refreshTasks = async () => {
+    const wsId = currentWorkspace?.id || currentWorkspace?._id;
+    if (!wsId) return;
+    try {
+      if (projectFilter !== 'all') {
+        const res = await fetch(`/api/v1/projects/${projectFilter}/tasks`);
+        if (res.ok) {
+          const json = await res.json();
+          setTasks(json.data || []);
+        }
+        return;
+      }
+      const res = await fetch(
+        `/api/v1/workspaces/${wsId}/tasks?filter=${encodeURIComponent(myTasksFilter)}&limit=100`
+      );
+      if (res.ok) {
+        const json = await res.json();
+        setTasks(json.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to refresh tasks:', err);
+    }
+  };
 
   // Toggle task completion
   const toggleTask = async (taskId: string) => {
@@ -247,6 +310,50 @@ export default function WorkspaceDashboard() {
     }
   };
 
+  // Spec §62: duplicate — refresh list after copy lands with a new key.
+  const handleDuplicateTask = async (taskId: string) => {
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/duplicate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setTasks((prev) => [json.data, ...prev]);
+      }
+    } catch (err) {
+      console.error('Failed to duplicate task:', err);
+    }
+  };
+
+  // Spec §64: archive / unarchive.
+  const handleArchiveTask = async (taskId: string, archived: boolean) => {
+    setTasks((prev) =>
+      prev.map((t) => ((t.id || t._id) === taskId ? { ...t, archivedAt: archived ? new Date().toISOString() : null } : t))
+    );
+    try {
+      await fetch(`/api/v1/tasks/${taskId}/archive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived }),
+      });
+      refreshTasks();
+    } catch (err) {
+      console.error('Failed to archive task:', err);
+    }
+  };
+
+  // Spec §48: leave shared task.
+  const handleLeaveTask = async (taskId: string) => {
+    setTasks((prev) => prev.filter((t) => (t.id || t._id) !== taskId));
+    try {
+      await fetch(`/api/v1/tasks/${taskId}/leave`, { method: 'POST' });
+    } catch (err) {
+      console.error('Failed to leave task:', err);
+    }
+  };
+
   // Handle Quick Modal Submissions
   const handleModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,27 +412,6 @@ export default function WorkspaceDashboard() {
           const json = await res.json();
           setProjects((prev) => [json.data, ...prev]);
           setCurrentProject(json.data);
-          setActiveModal(null);
-        }
-      } else if (activeModal === 'add-task') {
-        if (!projId) {
-          alert('Please create or select a project first.');
-          return;
-        }
-        const res = await fetch(`/api/v1/projects/${projId}/tasks`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: modalForm.title.trim(),
-            description: modalForm.description.trim(),
-            priority: modalForm.priority,
-            status: modalForm.status,
-            dueDate: modalForm.dueDate ? new Date(modalForm.dueDate).toISOString() : undefined,
-          }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setTasks((prev) => [json.data, ...prev]);
           setActiveModal(null);
         }
       } else if (activeModal === 'invite-members' && wsId) {
@@ -758,42 +844,84 @@ export default function WorkspaceDashboard() {
 
         {/* Dashboard Scrollable Body */}
         <main className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
-          {/* TAB 1: KANBAN BOARD */}
+          {/* TAB 1: MY TASKS (§46) — personal + project + shared */}
           {activeNav === 'Tasks' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-                    {currentProject?.name ? `${currentProject.name} • Tasks` : 'Tasks'}
-                  </h2>
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">Tasks</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    {currentProject
-                      ? 'Drag or advance cards to transition workflow statuses.'
-                      : 'Create or select a project to view and manage tasks.'}
+                    Personal tasks, project tasks, and tasks shared with you — one canonical list.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!currentProject) {
-                      setActiveModal('create-project');
-                    } else {
-                      setActiveModal('add-task');
-                    }
-                  }}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{currentProject ? 'Add Task' : 'Create Project'}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={projectFilter}
+                    onChange={(e) => setProjectFilter(e.target.value)}
+                    className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#2563EB]"
+                    title="Filter by project"
+                  >
+                    <option value="all">All projects + personal</option>
+                    {projects.map((p) => (
+                      <option key={p.id || p._id} value={p.id || p._id}>
+                        {(p.key || 'KLY') + ' · ' + p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateDefaultStatus('backlog');
+                      setShowCreateTask(true);
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Create Task</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowJoin(true)}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-[#2563EB]/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>Join Project</span>
+                  </button>
+                </div>
               </div>
 
-              {currentProject ? (
+              {/* My Tasks filter tabs (§46) */}
+              <div className="flex items-center gap-1.5 flex-wrap text-xs font-semibold">
+                {[
+                  { id: 'all', label: 'My Tasks' },
+                  { id: 'shared_with_me', label: 'Shared With Me' },
+                  { id: 'assigned_to_me', label: 'Assigned to Me' },
+                  { id: 'created_by_me', label: 'Created by Me' },
+                  { id: 'joined', label: 'Joined' },
+                  { id: 'completed', label: 'Completed' },
+                  { id: 'archived', label: 'Archived' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setMyTasksFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl border transition ${
+                      myTasksFilter === f.id
+                        ? 'bg-[#EFF6FF] border-[#2563EB]/40 text-[#2563EB]'
+                        : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {tasks.length > 0 ? (
                 <KanbanBoard
                   tasks={tasks}
                   onAddTask={(status) => {
-                    setModalForm((prev) => ({ ...prev, status: status || 'todo' }));
-                    setActiveModal('add-task');
+                    setCreateDefaultStatus(status || 'backlog');
+                    setShowCreateTask(true);
                   }}
                   onSelectTask={(task) => setSelectedTask(task)}
                   onMoveTask={handleMoveTask}
@@ -801,18 +929,38 @@ export default function WorkspaceDashboard() {
               ) : (
                 <div className="py-20 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
                   <CheckSquare className="w-10 h-10 text-slate-300 mx-auto" />
-                  <h4 className="text-sm font-bold text-slate-700">No project selected</h4>
+                  <h4 className="text-sm font-bold text-slate-700">
+                    {myTasksFilter === 'shared_with_me'
+                      ? 'No shared tasks yet'
+                      : myTasksFilter === 'archived'
+                        ? 'No archived tasks'
+                        : 'No tasks here yet'}
+                  </h4>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                    Create a project first, then add tasks to organize your team&apos;s workflow.
+                    {myTasksFilter === 'shared_with_me' || myTasksFilter === 'joined'
+                      ? 'Ask a teammate for a project key, then use Join Project.'
+                      : 'Create a task to get started — personal or attached to a project.'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal('create-project')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Create First Project</span>
-                  </button>
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateTask(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create Task</span>
+                    </button>
+                    {(myTasksFilter === 'shared_with_me' || myTasksFilter === 'joined') && (
+                      <button
+                        type="button"
+                        onClick={() => setShowJoin(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold shadow-sm"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        <span>Join Project</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -824,9 +972,13 @@ export default function WorkspaceDashboard() {
               projects={projects}
               onSelectProject={(p) => {
                 setCurrentProject(p);
+                setProjectFilter(p.id || p._id);
                 setActiveNav('Tasks');
               }}
               onCreateProject={() => setActiveModal('create-project')}
+              onShareProject={(p) => setShareProject(p)}
+              onJoinProject={() => setShowJoin(true)}
+              currentWorkspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
             />
           )}
 
@@ -848,7 +1000,10 @@ export default function WorkspaceDashboard() {
               onSelectTask={(t) => setSelectedTask(t)}
               onSelectMeeting={() => setActiveNav('Meetings')}
               onScheduleMeeting={() => setActiveModal('schedule-meeting')}
-              onAddTask={() => setActiveModal('add-task')}
+              onAddTask={() => {
+                setCreateDefaultStatus('backlog');
+                setShowCreateTask(true);
+              }}
             />
           )}
 
@@ -1119,11 +1274,8 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (projects.length === 0) {
-                              setActiveModal('create-project');
-                            } else {
-                              setActiveModal('add-task');
-                            }
+                            setCreateDefaultStatus('backlog');
+                            setShowCreateTask(true);
                           }}
                           className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 hover:bg-emerald-50 transition text-left space-y-1"
                         >
@@ -1258,11 +1410,8 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (projects.length === 0) {
-                              setActiveModal('create-project');
-                            } else {
-                              setActiveModal('add-task');
-                            }
+                            setCreateDefaultStatus('backlog');
+                            setShowCreateTask(true);
                           }}
                           className="text-xs font-semibold text-[#2563EB] hover:underline"
                         >
@@ -1425,59 +1574,6 @@ export default function WorkspaceDashboard() {
                 </>
               )}
 
-              {/* ADD TASK MODAL */}
-              {activeModal === 'add-task' && (
-                <>
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Task Title</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Set up database migrations"
-                      value={modalForm.title}
-                      onChange={(e) => setModalForm((prev) => ({ ...prev, title: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-slate-700 font-semibold mb-1">Priority</label>
-                      <select
-                        value={modalForm.priority}
-                        onChange={(e) => setModalForm((prev) => ({ ...prev, priority: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                      >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="urgent">Urgent</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-slate-700 font-semibold mb-1">Due Date</label>
-                      <input
-                        type="date"
-                        value={modalForm.dueDate}
-                        onChange={(e) => setModalForm((prev) => ({ ...prev, dueDate: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Description</label>
-                    <textarea
-                      rows={3}
-                      placeholder="Requirements, scope, or checklist..."
-                      value={modalForm.description}
-                      onChange={(e) => setModalForm((prev) => ({ ...prev, description: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                </>
-              )}
-
               {/* INVITE MEMBERS MODAL */}
               {activeModal === 'invite-members' && (
                 <>
@@ -1586,6 +1682,60 @@ export default function WorkspaceDashboard() {
           onClose={() => setSelectedTask(null)}
           onUpdate={handleUpdateTask}
           onDelete={handleDeleteTask}
+          onShare={(t) => setShareTask(t)}
+          onDuplicate={handleDuplicateTask}
+          onArchive={handleArchiveTask}
+          onLeave={handleLeaveTask}
+        />
+      )}
+
+      {/* ---------------- CREATE TASK (§4) ---------------- */}
+      <CreateTaskModal
+        open={showCreateTask}
+        projects={projects}
+        defaultProjectId={projectFilter !== 'all' ? projectFilter : (currentProject?.id || currentProject?._id || null)}
+        defaultStatus={createDefaultStatus}
+        workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+        onClose={() => setShowCreateTask(false)}
+        onCreated={(task) => {
+          setTasks((prev) => [task, ...prev]);
+        }}
+      />
+
+      {/* ---------------- JOIN WITH KEY (project primary) ---------------- */}
+      <JoinModal
+        open={showJoin}
+        onClose={() => setShowJoin(false)}
+        onJoinedProject={(project) => {
+          setProjects((prev) => {
+            const exists = prev.some((p) => (p.id || p._id) === (project.id || project._id));
+            return exists ? prev : [...prev, project];
+          });
+          setCurrentProject(project);
+          setProjectFilter(project.id || project._id);
+          setActiveNav('Tasks');
+          refreshTasks();
+        }}
+        onJoinedTask={() => {
+          refreshTasks();
+        }}
+      />
+
+      {/* ---------------- SHARE TASK (§14-16) ---------------- */}
+      {shareTask && <ShareTaskModal task={shareTask} onClose={() => setShareTask(null)} />}
+
+      {/* ---------------- SHARE PROJECT ---------------- */}
+      {shareProject && (
+        <ShareProjectModal
+          project={shareProject}
+          onClose={() => setShareProject(null)}
+          onLeft={(projectId) => {
+            setProjects((prev) => prev.filter((p) => (p.id || p._id) !== projectId));
+            if ((currentProject?.id || currentProject?._id) === projectId) {
+              setCurrentProject(null);
+              setProjectFilter('all');
+            }
+          }}
         />
       )}
     </div>

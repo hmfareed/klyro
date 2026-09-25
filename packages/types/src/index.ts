@@ -231,19 +231,57 @@ export type Project = z.infer<typeof ProjectSchema>;
 
 // ==========================================
 // 5. Tasks Schemas
+// Spec §1-9, §11-13, §30-36, §42, §46, §52-56:
+// first-class object, personal/project/shared,
+// full status set, owner, collaborators, archive/trash.
 // ==========================================
-export const TaskStatusSchema = z.enum(['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled']);
+export const TaskStatusSchema = z.enum([
+  'backlog',
+  'planned',
+  'ready',
+  'todo',
+  'in_progress',
+  'in_review',
+  'blocked',
+  'done',
+  'canceled',
+  'cancelled',
+]);
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 
-export const TaskPrioritySchema = z.enum(['urgent', 'high', 'medium', 'low', 'none']);
+// Canonical 8 statuses from spec §9 (todo is legacy alias of planned/ready flow)
+export const TASK_STATUSES_CANONICAL = [
+  'backlog',
+  'planned',
+  'ready',
+  'in_progress',
+  'in_review',
+  'blocked',
+  'done',
+  'cancelled',
+] as const;
+
+export const TaskPrioritySchema = z.enum(['urgent', 'high', 'medium', 'low', 'none', 'no_priority']);
 export type TaskPriority = z.infer<typeof TaskPrioritySchema>;
 
 export const TaskTypeSchema = z.enum(['task', 'bug', 'feature', 'chore']);
 export type TaskType = z.infer<typeof TaskTypeSchema>;
 
+// Spec §12-13: Viewer < Commenter < Editor < Owner
+export const TaskAccessRoleSchema = z.enum(['viewer', 'commenter', 'editor', 'owner']);
+export type TaskAccessRole = z.infer<typeof TaskAccessRoleSchema>;
+
+// Spec §54: where access came from
+export const TaskAccessSourceSchema = z.enum(['OWNER', 'DIRECT_INVITE', 'SHARE_KEY', 'ORGANIZATION', 'PROJECT']);
+export type TaskAccessSource = z.infer<typeof TaskAccessSourceSchema>;
+
+export const TaskSharePermissionSchema = z.enum(['view', 'comment', 'edit']);
+export type TaskSharePermission = z.infer<typeof TaskSharePermissionSchema>;
+
 export const TaskSchema = z.object({
   id: z.string(),
-  projectId: z.string(),
+  // §2, §42: personal tasks have no projectId; project tasks do.
+  projectId: z.string().optional().nullable(),
   workspaceId: z.string(),
   number: z.number(),
   key: z.string(), // e.g. KLY-12
@@ -253,6 +291,8 @@ export const TaskSchema = z.object({
   status: TaskStatusSchema.default('todo'),
   boardOrder: z.string().default('0|hzzzzz:'),
   priority: TaskPrioritySchema.default('medium'),
+  // §11: single owner, transferable. reporterId kept for backwards compat.
+  ownerId: z.string().optional(),
   assigneeIds: z.array(z.string()).default([]),
   reporterId: z.string(),
   labelIds: z.array(z.string()).default([]),
@@ -270,11 +310,42 @@ export const TaskSchema = z.object({
     text: z.string(),
     done: z.boolean(),
   })).default([]),
+  // Optimistic concurrency for §26 conflict handling
+  version: z.number().default(1),
   completedAt: z.date().optional(),
+  // §64: Active → Archived → Trash → Permanent deletion
+  archivedAt: z.date().optional().nullable(),
+  trashedAt: z.date().optional().nullable(),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
+
+// Spec §54: TaskAccess — one canonical task, many viewers (§74)
+export const TaskAccessSchema = z.object({
+  id: z.string(),
+  taskId: z.string(),
+  userId: z.string(),
+  role: TaskAccessRoleSchema,
+  source: TaskAccessSourceSchema,
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type TaskAccess = z.infer<typeof TaskAccessSchema>;
+
+// Spec §55: TaskShareLink — never store raw token, only hash
+export const TaskShareLinkSchema = z.object({
+  id: z.string(),
+  taskId: z.string(),
+  createdBy: z.string(),
+  permission: TaskSharePermissionSchema,
+  expiresAt: z.date().nullable().optional(),
+  maxUses: z.number().default(0), // 0 = unlimited
+  useCount: z.number().default(0),
+  revokedAt: z.date().nullable().optional(),
+  createdAt: z.date().optional(),
+});
+export type TaskShareLink = z.infer<typeof TaskShareLinkSchema>;
 
 // ==========================================
 // 6. Roadmap & Milestone Schemas — Visual Workspace Engine
@@ -614,7 +685,10 @@ export const CreateTaskInputSchema = z.object({
   type: TaskTypeSchema.default('task'),
   status: TaskStatusSchema.default('todo'),
   priority: TaskPrioritySchema.default('medium'),
+  // §4 Create Task Modal: project optional (personal task), assignee optional
+  projectId: z.string().optional(),
   assigneeIds: z.array(z.string()).default([]),
+  ownerId: z.string().optional(),
   labelIds: z.array(z.string()).default([]),
   milestoneId: z.string().optional(),
   parentId: z.string().optional(),
@@ -630,6 +704,8 @@ export const UpdateTaskInputSchema = z.object({
   type: TaskTypeSchema.optional(),
   status: TaskStatusSchema.optional(),
   priority: TaskPrioritySchema.optional(),
+  projectId: z.string().nullable().optional(),
+  ownerId: z.string().optional(),
   assigneeIds: z.array(z.string()).optional(),
   labelIds: z.array(z.string()).optional(),
   milestoneId: z.string().nullable().optional(),
@@ -641,14 +717,82 @@ export const UpdateTaskInputSchema = z.object({
     text: z.string(),
     done: z.boolean(),
   })).optional(),
+  // §26: client sends expected version; server rejects stale writes
+  expectedVersion: z.number().optional(),
 });
 export type UpdateTaskInput = z.infer<typeof UpdateTaskInputSchema>;
 
 export const MoveTaskInputSchema = z.object({
   status: TaskStatusSchema,
   boardOrder: z.string().optional(),
+  expectedVersion: z.number().optional(),
 });
 export type MoveTaskInput = z.infer<typeof MoveTaskInputSchema>;
+
+// Spec §15-16: create share key/link
+export const CreateTaskShareLinkInputSchema = z.object({
+  permission: TaskSharePermissionSchema.default('view'),
+  expiresInHours: z.number().min(0).max(24 * 90).default(0), // 0 = never
+  maxUses: z.number().min(0).max(1000).default(0), // 0 = unlimited
+});
+export type CreateTaskShareLinkInput = z.infer<typeof CreateTaskShareLinkInputSchema>;
+
+// Spec §17-18: join via KLY-TASK-XXXXXX
+export const JoinTaskInputSchema = z.object({
+  key: z.string().min(6).max(64).trim().toUpperCase(),
+});
+export type JoinTaskInput = z.infer<typeof JoinTaskInputSchema>;
+
+export const TransferTaskOwnershipInputSchema = z.object({
+  newOwnerId: z.string().min(1),
+});
+export type TransferTaskOwnershipInput = z.infer<typeof TransferTaskOwnershipInputSchema>;
+
+export const DuplicateTaskInputSchema = z.object({
+  includeDescription: z.boolean().default(true),
+  includeSubtasks: z.boolean().default(true),
+  includeLabels: z.boolean().default(true),
+  includeDependencies: z.boolean().default(true),
+  includeAssignees: z.boolean().default(false),
+});
+export type DuplicateTaskInput = z.infer<typeof DuplicateTaskInputSchema>;
+
+// Spec §44-46: filters & My Tasks sections
+export const MyTasksFilterSchema = z.enum([
+  'mine',
+  'shared_with_me',
+  'assigned_to_me',
+  'created_by_me',
+  'joined',
+  'completed',
+  'archived',
+  'all',
+]);
+export type MyTasksFilter = z.infer<typeof MyTasksFilterSchema>;
+
+// Join Project via key: the project is the unit users join — members then
+// see all its tasks and roadmaps. Keys look like KLY-PROJ-XXXXXX.
+export const ProjectJoinRoleSchema = z.enum(['viewer', 'contributor', 'maintainer']);
+export type ProjectJoinRole = z.infer<typeof ProjectJoinRoleSchema>;
+
+export const CreateProjectShareLinkInputSchema = z.object({
+  role: ProjectJoinRoleSchema.default('contributor'),
+  expiresInHours: z.number().min(0).max(24 * 90).default(0), // 0 = never
+  maxUses: z.number().min(0).max(1000).default(0), // 0 = unlimited
+});
+export type CreateProjectShareLinkInput = z.infer<typeof CreateProjectShareLinkInputSchema>;
+
+export const JoinProjectInputSchema = z.object({
+  key: z.string().min(6).max(64).trim().toUpperCase(),
+});
+export type JoinProjectInput = z.infer<typeof JoinProjectInputSchema>;
+
+// Unified Join box accepts either a project key (KLY-PROJ-…) or a task key
+// (KLY-TASK-…) and dispatches by prefix.
+export const JoinKeyInputSchema = z.object({
+  key: z.string().min(6).max(64).trim().toUpperCase(),
+});
+export type JoinKeyInput = z.infer<typeof JoinKeyInputSchema>;
 
 export const CreateMilestoneInputSchema = z.object({
   title: z.string().min(1, 'Milestone title is required').max(200).trim(),

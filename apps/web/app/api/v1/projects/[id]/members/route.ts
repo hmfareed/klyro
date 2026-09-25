@@ -15,6 +15,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
     }
+
+    // Members are visible to project members and workspace members.
+    const project = await getProjectById(id);
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    const pm = await getProjectMembership(id, session.sub);
+    const wm = await getWorkspaceMembership(project.workspaceId, session.sub);
+    if (!pm && !wm && project.visibility !== 'public') {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     
     const members = await getProjectMembers(id);
     return NextResponse.json({ data: members });

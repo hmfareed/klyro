@@ -4,6 +4,14 @@ import { checkRateLimit, assertCan } from '@klyro/core';
 import { getSession } from '@/lib/session';
 import { getProjectById, getProjectMembership, getWorkspaceMembership, createTask, getProjectTasks } from '@klyro/core';
 
+async function canReadProject(project: any, userId: string): Promise<boolean> {
+  const pm = await getProjectMembership(project.id || project._id?.toString?.(), userId);
+  if (pm) return true;
+  const wm = await getWorkspaceMembership(project.workspaceId?.toString?.() || project.workspaceId, userId);
+  if (wm) return true;
+  return project.visibility === 'public';
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
@@ -15,6 +23,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const rl = await checkRateLimit(`rl:api.read:${session.sub}`, 'api.read');
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+    }
+
+    // Joined project members (even outside the workspace) can list tasks.
+    const project = await getProjectById(id);
+    if (!project) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    if (!(await canReadProject(project, session.sub))) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
     const url = new URL(req.url);

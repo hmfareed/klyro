@@ -20,9 +20,13 @@ interface TaskDetailModalProps {
   onClose: () => void;
   onUpdate: (taskId: string, updates: Record<string, any>) => Promise<void>;
   onDelete: (taskId: string) => Promise<void>;
+  onShare?: (task: any) => void;
+  onDuplicate?: (taskId: string) => Promise<void>;
+  onArchive?: (taskId: string, archived: boolean) => Promise<void>;
+  onLeave?: (taskId: string) => Promise<void>;
 }
 
-export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetailModalProps) {
+export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, onDuplicate, onArchive, onLeave }: TaskDetailModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<string>('todo');
@@ -32,6 +36,8 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetai
   const [newComment, setNewComment] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [collaborators, setCollaborators] = useState<any[]>([]);
+  const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
     if (task) {
@@ -41,8 +47,21 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetai
       setPriority(task.priority || 'medium');
       setEstimateHours(task.estimateHours ?? '');
       fetchComments(task.id || task._id);
+      fetchCollaborators(task.id || task._id);
     }
   }, [task]);
+
+  const fetchCollaborators = async (taskId: string) => {
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/collaborators`);
+      if (res.ok) {
+        const json = await res.json();
+        setCollaborators(json.data || []);
+      }
+    } catch {
+      // Ignore
+    }
+  };
 
   const fetchComments = async (taskId: string) => {
     try {
@@ -109,14 +128,35 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetai
             </span>
             <span className="text-xs text-slate-400">•</span>
             <span className="text-xs text-slate-500 font-medium">Task Details</span>
+            {!task.projectId && (
+              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
+                Personal
+              </span>
+            )}
+            {task.archivedAt && (
+              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                Archived
+              </span>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {onShare && (
+              <button
+                type="button"
+                onClick={() => onShare(task)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#2563EB] hover:bg-blue-50 transition"
+              >
+                Share
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Content Body */}
@@ -146,9 +186,12 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetai
                 className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="backlog">Backlog</option>
+                <option value="planned">Planned</option>
+                <option value="ready">Ready</option>
                 <option value="todo">To Do</option>
                 <option value="in_progress">In Progress</option>
                 <option value="in_review">In Review</option>
+                <option value="blocked">Blocked</option>
                 <option value="done">Done</option>
                 <option value="canceled">Canceled</option>
               </select>
@@ -196,6 +239,26 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetai
               </div>
             </div>
           </div>
+
+          {/* Collaborators (§12, §21: source indicator) */}
+          {collaborators.length > 0 && (
+            <div className="bg-slate-50 border border-slate-100 rounded-xl p-3">
+              <span className="text-slate-400 font-medium block mb-1.5 text-[11px] uppercase tracking-wide">
+                Collaborators ({collaborators.length})
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {collaborators.map((c: any) => (
+                  <span
+                    key={c.id || `${c.taskId}-${c.userId}`}
+                    className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 capitalize"
+                    title={`Source: ${c.source}`}
+                  >
+                    {(c.userId?.toString?.() || '').slice(-6) || 'member'} · {c.role}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Description */}
           <div>
@@ -259,20 +322,78 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete }: TaskDetai
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={async () => {
-              if (confirm('Are you sure you want to delete this task?')) {
-                await onDelete(task.id || task._id);
-                onClose();
-              }
-            }}
-            className="flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete Task</span>
-          </button>
+        <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
+            <button
+              type="button"
+              onClick={async () => {
+                if (confirm('Are you sure you want to delete this task?')) {
+                  await onDelete(task.id || task._id);
+                  onClose();
+                }
+              }}
+              className="flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete</span>
+            </button>
+            {onDuplicate && (
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={async () => {
+                  setActionBusy(true);
+                  try {
+                    await onDuplicate(task.id || task._id);
+                    onClose();
+                  } finally {
+                    setActionBusy(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition"
+              >
+                Duplicate
+              </button>
+            )}
+            {onArchive && (
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={async () => {
+                  setActionBusy(true);
+                  try {
+                    await onArchive(task.id || task._id, !task.archivedAt);
+                    onClose();
+                  } finally {
+                    setActionBusy(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition"
+              >
+                {task.archivedAt ? 'Unarchive' : 'Archive'}
+              </button>
+            )}
+            {onLeave && (
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={async () => {
+                  if (confirm('Leave this shared task? You will lose access unless invited again.')) {
+                    setActionBusy(true);
+                    try {
+                      await onLeave(task.id || task._id);
+                      onClose();
+                    } finally {
+                      setActionBusy(false);
+                    }
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition"
+              >
+                Leave
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <button

@@ -2368,3 +2368,69 @@ And it gives Klyro the foundation for the larger system:
 ```
 
 **That should be the canonical Klyro Task architecture.**
+
+---
+
+# 75. Join Project — Projects Are the Unit Users Join
+
+Decision: **the project is what users join with a key**, not the individual task.
+
+Rationale: joining one task at a time fragments collaboration. When a user joins
+a project, they immediately see **all of its tasks and roadmaps** and can
+collaborate on everything inside it. Per-task share keys remain as a secondary,
+granular mechanism for single-task collaboration.
+
+```text
+User A                          User B
+  │                                │
+  │  Share Project                 │
+  │  KLY-PROJ-7X4P9Q               │
+  │ ─────────────────────────────▶ │
+  │                                │ Join with key
+  │                                │       ↓
+  │                                │ Become project member
+  │                                │       ↓
+  │         PROJECT                │
+  │    ┌──────┴──────┐             │
+  │  Tasks        Roadmaps         │
+  │    │             │             │
+  │    └──────┬──────┘             │
+  │           │                    │
+  │     visible to both ◀──────────┘
+```
+
+## Project key
+
+```text
+KLY-PROJ-7X4P9Q
+```
+
+- Cryptographically random, stored as a hash only (never raw).
+- Grants one role: `viewer` | `contributor` | `maintainer` (never `owner`).
+- Optional expiration (never / 1h / 24h / 7d) and max uses.
+- Regenerating invalidates old keys; **existing members keep access**.
+- Revoking a single key does not remove members.
+
+## Join flow
+
+```text
+Join with key
+  ↓
+Enter KLY-PROJ-7X4P9Q
+  ↓
+Preview: project name, key, role you'll get
+  ↓
+Join Project
+  ↓
+Project appears in your Projects (even outside its workspace)
+Tasks + Roadmaps become visible
+```
+
+The same join box also accepts `KLY-TASK-XXXXXX` task keys for single tasks.
+
+## Membership rules
+
+- Project contributors+ collaborate on all project tasks and roadmaps.
+- Viewers read everything but cannot create/edit.
+- Members can leave; the last owner must transfer ownership first.
+- Owner/maintainer manage members, roles, and keys.

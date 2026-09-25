@@ -12,15 +12,20 @@ import {
   ArrowRight,
   TrendingUp,
   AlertTriangle,
+  Share2,
+  KeyRound,
 } from 'lucide-react';
 
 interface ProjectsViewProps {
   projects: any[];
   onSelectProject: (project: any) => void;
   onCreateProject: () => void;
+  onShareProject?: (project: any) => void;
+  onJoinProject?: () => void;
+  currentWorkspaceId?: string | null;
 }
 
-export function ProjectsView({ projects, onSelectProject, onCreateProject }: ProjectsViewProps) {
+export function ProjectsView({ projects, onSelectProject, onCreateProject, onShareProject, onJoinProject, currentWorkspaceId }: ProjectsViewProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
@@ -63,6 +68,17 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject }: Pro
             <Plus className="w-4 h-4" />
             <span>New Project</span>
           </button>
+
+          {onJoinProject && (
+            <button
+              type="button"
+              onClick={onJoinProject}
+              className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-[#2563EB]/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Join Project</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -93,6 +109,27 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject }: Pro
                     <span className="text-[11px] font-bold text-slate-500 bg-slate-100 rounded-md px-2 py-0.5">
                       {p.key || 'KLY'}
                     </span>
+                    {(p.workspaceId?.toString?.() || p.workspaceId) !== currentWorkspaceId && currentWorkspaceId && (
+                      <span
+                        className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        title="You joined this project via key"
+                      >
+                        Joined
+                      </span>
+                    )}
+                    {onShareProject && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onShareProject(p);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 transition"
+                        title="Share project"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <span className="text-slate-400 text-xs">
                       {p.visibility === 'public' ? (
                         <span title="Public">

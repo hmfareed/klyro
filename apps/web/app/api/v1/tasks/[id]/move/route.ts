@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { MoveTaskInputSchema } from '@klyro/types';
 import { checkRateLimit, assertCan } from '@klyro/core';
 import { getSession } from '@/lib/session';
-import { getTaskById, moveTask, getProjectMembership, getWorkspaceMembership } from '@klyro/core';
+import { getTaskById, moveTask, getProjectMembership, getWorkspaceMembership, resolveTaskAccess, taskRoleCan } from '@klyro/core';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -16,25 +16,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!task) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
-    
-    const projectMembership = await getProjectMembership(task.projectId, session.sub);
-    const wsMembership = await getWorkspaceMembership(task.workspaceId, session.sub);
-    
-    assertCan(
-      {
-        userId: session.sub,
-        workspaceId: task.workspaceId,
-        workspaceRole: (wsMembership?.role as any) || 'guest',
-        projectRole: (projectMembership?.role as any) || undefined,
-        status: session.status,
-      },
-      'task.update',
-      {
-        projectId: task.projectId,
-        workspaceId: task.workspaceId,
-        assigneeIds: task.assigneeIds,
-      }
-    );
+
+    // Editors+ move; viewers/commenters cannot change status (§13).
+    const access = await resolveTaskAccess(task, session.sub);
+    let allowed = taskRoleCan(access?.role, 'edit');
+    if (!allowed && task.projectId) {
+      const pm = await getProjectMembership(
+        task.projectId?.toString?.() || task.projectId,
+        session.sub
+      ).catch(() => null);
+      allowed = !!pm && ['owner', 'maintainer', 'contributor'].includes((pm as any)?.role);
+    }
+    if (!allowed) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     
     const body = await req.json();
     const parsed = MoveTaskInputSchema.safeParse(body);
