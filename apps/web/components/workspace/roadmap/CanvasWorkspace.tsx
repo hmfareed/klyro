@@ -68,6 +68,7 @@ export function CanvasWorkspace({
   const [roadmapName, setRoadmapName] = useState(initialRoadmapName);
   const [isEditingName, setIsEditingName] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showTools, setShowTools] = useState(true);
   const [selectedConnectionIds, setSelectedConnectionIds] = useState<string[]>([]);
 
   const canvasContainerRef = useRef<HTMLDivElement>(null);
@@ -80,6 +81,7 @@ export function CanvasWorkspace({
 
   const drawingShape = useRef(false);
   const drawStart = useRef({ x: 0, y: 0 });
+  const penPoints = useRef<{ x: number; y: number }[]>([]);
   const spaceHeld = useRef(false);
   const prevTool = useRef<ToolType>('select');
 
@@ -179,10 +181,13 @@ export function CanvasWorkspace({
         switch (e.key.toLowerCase()) {
           case 'v': engine.setActiveTool('select'); break;
           case 'h': engine.setActiveTool('pan'); break;
+          case 'z': engine.setActiveTool('zoom'); break;
+          case 'p': engine.setActiveTool('pen'); break;
           case 'r': engine.setActiveTool('rectangle'); break;
           case 'c': engine.setActiveTool('circle'); break;
           case 't': engine.setActiveTool('text'); break;
           case 'l': engine.setActiveTool('connector'); break;
+          case 'a': engine.setActiveTool('arrow'); break;
           case 'n': engine.setActiveTool('sticky-note'); break;
           case 'f': engine.setActiveTool('frame'); break;
         }
@@ -216,17 +221,30 @@ export function CanvasWorkspace({
   const getDefaultSizeAndStyle = (tool: ToolType) => {
     const base = { fill: '#ffffff', stroke: '#94a3b8', strokeWidth: 1.5, borderRadius: 8, textColor: '#1e293b', fontSize: 14, textAlign: 'center' as const };
     switch (tool) {
-      case 'rectangle': return { width: 200, height: 100, style: base };
+      case 'rectangle':
+      case 'process': return { width: 200, height: 100, style: base };
       case 'rounded-rectangle': return { width: 200, height: 80, style: base };
       case 'circle': return { width: 100, height: 100, style: base };
       case 'ellipse': return { width: 160, height: 90, style: base };
       case 'triangle': return { width: 120, height: 120, style: base };
-      case 'diamond': return { width: 120, height: 120, style: base };
+      case 'diamond':
+      case 'decision': return { width: 140, height: 120, style: base };
+      case 'data': return { width: 160, height: 100, style: base };
+      case 'document': return { width: 160, height: 110, style: base };
+      case 'database': return { width: 160, height: 110, style: base };
+      case 'terminator': return { width: 180, height: 70, style: base };
       case 'hexagon': return { width: 120, height: 120, style: base };
       case 'star': return { width: 100, height: 100, style: base };
+      case 'line': return { width: 160, height: 20, style: { ...base, fill: 'transparent' } };
+      case 'arrow': return { width: 160, height: 20, style: { ...base, fill: 'transparent' } };
+      case 'pen': return { width: 200, height: 120, style: { ...base, fill: 'transparent', stroke: '#1e293b', strokeWidth: 2 } };
       case 'text': return { width: 200, height: 40, style: { ...base, fill: 'transparent', stroke: 'transparent' } };
       case 'sticky-note': return { width: 180, height: 140, style: { fill: '#fef9c3', stroke: '#fde68a', strokeWidth: 1 } };
       case 'frame': return { width: 400, height: 300, style: { fill: 'transparent', stroke: '#cbd5e1', strokeWidth: 2 } };
+      case 'section': return { width: 480, height: 320, style: { fill: 'transparent', stroke: '#a5b4fc', strokeWidth: 2 } };
+      case 'image': return { width: 220, height: 150, style: { fill: '#f8fafc', stroke: '#e2e8f0', strokeWidth: 1 } };
+      case 'link': return { width: 220, height: 56, style: { fill: '#eff6ff', stroke: '#bfdbfe', strokeWidth: 1 } };
+      case 'file': return { width: 220, height: 60, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1 } };
       case 'task': return { width: 260, height: 110, style: { fill: '#6366f1', stroke: '#e2e8f0', strokeWidth: 1 } };
       case 'milestone': return { width: 180, height: 60, style: { fill: '#1e293b', stroke: '#475569', strokeWidth: 1 } };
       case 'goal': return { width: 220, height: 80, style: { fill: '#eef2ff', stroke: '#a5b4fc', strokeWidth: 1.5 } };
@@ -246,7 +264,20 @@ export function CanvasWorkspace({
       case 'triangle':
       case 'diamond':
       case 'hexagon':
-      case 'star': return 'shape';
+      case 'star':
+      case 'process':
+      case 'decision':
+      case 'data':
+      case 'document':
+      case 'database':
+      case 'terminator': return 'shape';
+      case 'pen': return 'pen';
+      case 'line': return 'line';
+      case 'arrow': return 'arrow';
+      case 'image': return 'image';
+      case 'link': return 'link';
+      case 'file': return 'file';
+      case 'section': return 'section';
       case 'text': return 'text';
       case 'sticky-note': return 'sticky-note';
       case 'frame': return 'frame';
@@ -296,17 +327,42 @@ export function CanvasWorkspace({
 
     const { x, y } = screenToCanvas(e);
 
+    if (activeTool === 'zoom') {
+      const factor = e.altKey ? 0.8 : 1.25;
+      const rect = canvasContainerRef.current?.getBoundingClientRect();
+      if (rect) {
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        const newZoom = Math.min(Math.max(viewport.zoom * factor, 0.1), 5);
+        const dx = (mouseX - viewport.x) * (1 - newZoom / viewport.zoom);
+        const dy = (mouseY - viewport.y) * (1 - newZoom / viewport.zoom);
+        engine.setViewport({ x: viewport.x + dx, y: viewport.y + dy, zoom: newZoom });
+      }
+      return;
+    }
+
+    if (activeTool === 'group') {
+      engine.groupSelected();
+      engine.setActiveTool('select');
+      return;
+    }
+
     if (activeTool === 'select') {
       setSelectionBox({ x1: x, y1: y, x2: x, y2: y });
     } else if (activeTool === 'connector') {
       // start empty drag — actual connection starts from anchor points
       setSelectionBox(null);
+    } else if (activeTool === 'pen') {
+      drawingShape.current = true;
+      drawStart.current = { x, y };
+      penPoints.current = [{ x, y }];
+      setDrawEnd({ x, y });
     } else {
       drawingShape.current = true;
       drawStart.current = { x, y };
       setDrawEnd({ x, y });
 
-      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'date', 'person'].includes(activeTool)) {
+      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'date', 'person', 'image', 'link', 'file'].includes(activeTool)) {
         const { width, height, style } = getDefaultSizeAndStyle(activeTool);
         const objType = getObjectTypeFromTool(activeTool);
         const snapped = snapToGrid ? { x: Math.round(x / grid.size) * grid.size, y: Math.round(y / grid.size) * grid.size } : { x, y };
@@ -377,6 +433,12 @@ export function CanvasWorkspace({
 
     if (drawingShape.current) {
       setDrawEnd({ x, y });
+      if (activeTool === 'pen') {
+        const last = penPoints.current[penPoints.current.length - 1];
+        if (!last || Math.hypot(x - last.x, y - last.y) > 2) {
+          penPoints.current = [...penPoints.current, { x, y }];
+        }
+      }
     }
 
     if (isDragging.current) {
@@ -437,11 +499,53 @@ export function CanvasWorkspace({
 
     if (drawingShape.current && drawEnd) {
       drawingShape.current = false;
+      // Pen: freehand stroke from accumulated points
+      if (activeTool === 'pen') {
+        const pts = penPoints.current;
+        penPoints.current = [];
+        if (pts.length > 1) {
+          const xs = pts.map((p) => p.x);
+          const ys = pts.map((p) => p.y);
+          const minX = Math.min(...xs);
+          const minY = Math.min(...ys);
+          const maxX = Math.max(...xs);
+          const maxY = Math.max(...ys);
+          const { style } = getDefaultSizeAndStyle('pen');
+          const newId = engine.addObject({
+            type: 'pen',
+            x: minX,
+            y: minY,
+            width: Math.max(10, maxX - minX),
+            height: Math.max(10, maxY - minY),
+            rotation: 0,
+            zIndex: objects.length,
+            locked: false,
+            hidden: false,
+            style,
+            text: '',
+            points: pts,
+          });
+          engine.setActiveTool('select');
+          engine.selectObject(newId);
+        }
+        setDrawEnd(null);
+        return;
+      }
       const x = Math.min(drawStart.current.x, drawEnd.x);
       const y = Math.min(drawStart.current.y, drawEnd.y);
       const width = Math.max(10, Math.abs(drawEnd.x - drawStart.current.x));
       const height = Math.max(10, Math.abs(drawEnd.y - drawStart.current.y));
+      // Skip tiny drags for drag-to-create tools (click already created fixed-size objects)
+      if (width < 5 && height < 5) {
+        setDrawEnd(null);
+        return;
+      }
       const objType = getObjectTypeFromTool(activeTool);
+      // click-created types already handled on mouse-down; only create drag types here
+      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'date', 'person', 'image', 'link', 'file'].includes(activeTool)) {
+        setDrawEnd(null);
+        return;
+      }
       const { style } = getDefaultSizeAndStyle(activeTool);
       const newId = engine.addObject({
         type: objType,
@@ -543,6 +647,31 @@ export function CanvasWorkspace({
   };
 
   const handleObjectDoubleClick = (_e: React.MouseEvent, obj: CanvasObject) => {
+    if (obj.type === 'image') {
+      const current = ((obj.liveData as Record<string, unknown> | undefined)?.src as string) ?? '';
+      const next = window.prompt('Image URL (https://…)', current);
+      if (next !== null) {
+        engine.updateObject(obj.id, { liveData: { ...(obj.liveData ?? {}), src: next }, text: obj.text || 'Image' });
+      }
+      return;
+    }
+    if (obj.type === 'link') {
+      const current = ((obj.liveData as Record<string, unknown> | undefined)?.url as string) ?? '';
+      const next = window.prompt('Link URL (https://…)', current || 'https://');
+      if (next !== null) {
+        engine.updateObject(obj.id, { liveData: { ...(obj.liveData ?? {}), url: next } });
+      }
+      setEditingObjectId(obj.id);
+      setEditingText(obj.text || '');
+      return;
+    }
+    if (obj.type === 'file') {
+      const next = window.prompt('File name', obj.text || 'File');
+      if (next !== null) {
+        engine.updateObject(obj.id, { text: next });
+      }
+      return;
+    }
     setEditingObjectId(obj.id);
     setEditingText(obj.text || '');
   };
@@ -583,7 +712,9 @@ export function CanvasWorkspace({
 
   const getCursor = () => {
     if (spaceHeld.current || activeTool === 'pan') return isPanning.current ? 'grabbing' : 'grab';
-    if (['rectangle', 'rounded-rectangle', 'circle', 'ellipse', 'triangle', 'diamond', 'hexagon', 'star'].includes(activeTool)) return 'crosshair';
+    if (activeTool === 'zoom') return 'zoom-in';
+    if (activeTool === 'pen') return 'crosshair';
+    if (['rectangle', 'rounded-rectangle', 'circle', 'ellipse', 'triangle', 'diamond', 'hexagon', 'star', 'process', 'decision', 'data', 'document', 'database', 'terminator', 'line', 'arrow', 'frame', 'section'].includes(activeTool)) return 'crosshair';
     if (activeTool === 'connector') return 'crosshair';
     if (activeTool === 'text') return 'text';
     return 'default';
@@ -674,7 +805,22 @@ export function CanvasWorkspace({
       </div>
 
       <div className="flex-1 flex overflow-hidden relative">
-        <CanvasToolPanel activeTool={activeTool} onToolSelect={engine.setActiveTool} />
+        {showTools ? (
+          <CanvasToolPanel
+            activeTool={activeTool}
+            onToolSelect={engine.setActiveTool}
+            onGroupAction={() => engine.groupSelected()}
+            onClose={() => setShowTools(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowTools(true)}
+            className="absolute left-3 top-3 z-30 flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl shadow-sm text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 transition"
+          >
+            <Layers className="w-4 h-4" /> Tools
+          </button>
+        )}
 
         <div
           ref={canvasContainerRef}
@@ -694,7 +840,7 @@ export function CanvasWorkspace({
             className="absolute origin-top-left will-change-transform"
             style={{ width: 4000, height: 4000, transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, ...gridBg }}
           >
-            {objects.filter((o) => o.type === 'frame').map((obj) => (
+            {objects.filter((o) => o.type === 'frame' || o.type === 'section').map((obj) => (
               <CanvasObjectRenderer
                 key={obj.id}
                 obj={obj}
@@ -717,7 +863,7 @@ export function CanvasWorkspace({
               onConnectionClick={handleConnectionClick}
             />
 
-            {[...objects].filter((o) => o.type !== 'frame').sort((a, b) => a.zIndex - b.zIndex).map((obj) => (
+            {[...objects].filter((o) => o.type !== 'frame' && o.type !== 'section').sort((a, b) => a.zIndex - b.zIndex).map((obj) => (
               <CanvasObjectRenderer
                 key={obj.id}
                 obj={obj}

@@ -229,12 +229,19 @@ const TYPE_BADGE_COLORS: Record<string, string> = {
   text: 'bg-sky-100 text-sky-700',
   'sticky-note': 'bg-yellow-100 text-yellow-700',
   frame: 'bg-slate-100 text-slate-700',
+  section: 'bg-indigo-100 text-indigo-700',
   task: 'bg-blue-100 text-blue-700',
   milestone: 'bg-orange-100 text-orange-700',
   goal: 'bg-green-100 text-green-700',
   project: 'bg-indigo-100 text-indigo-700',
   date: 'bg-pink-100 text-pink-700',
   person: 'bg-teal-100 text-teal-700',
+  image: 'bg-emerald-100 text-emerald-700',
+  link: 'bg-cyan-100 text-cyan-700',
+  file: 'bg-slate-100 text-slate-700',
+  pen: 'bg-rose-100 text-rose-700',
+  line: 'bg-slate-100 text-slate-600',
+  arrow: 'bg-slate-100 text-slate-600',
 };
 
 function TypeBadge({ type }: { type: string }) {
@@ -362,7 +369,7 @@ function ObjectHeaderSection({
   onDeleteObject,
   onDuplicateObject,
 }: ObjectHeaderSectionProps) {
-  const hasText = ['shape', 'text', 'sticky-note', 'frame', 'task', 'milestone', 'goal', 'project', 'date', 'person'].includes(obj.type);
+  const hasText = ['shape', 'text', 'sticky-note', 'frame', 'section', 'task', 'milestone', 'goal', 'project', 'date', 'person', 'image', 'link', 'file', 'pen', 'line', 'arrow'].includes(obj.type);
 
   return (
     <div className="px-4 py-3 border-b border-slate-100 space-y-2">
@@ -573,7 +580,7 @@ function TextSection({ obj, onUpdateObject }: TextSectionProps) {
     onUpdateObject(obj.id, { style: { ...style, ...styleUpdates } });
   };
 
-  const hasTextStyle = ['shape', 'text', 'sticky-note', 'frame', 'task', 'milestone', 'goal', 'project', 'date', 'person'].includes(
+  const hasTextStyle = ['shape', 'text', 'sticky-note', 'frame', 'section', 'task', 'milestone', 'goal', 'project', 'date', 'person', 'image', 'link', 'file'].includes(
     obj.type
   );
 

@@ -285,6 +285,88 @@ function ShapeRenderer({ obj }: ShapeRendererProps) {
     );
   }
 
+  // ── flowchart: process (rectangle) ────────────────────────────────────────
+  if (kind === 'process') {
+    return (
+      <div style={{ width: '100%', height: '100%', background: s.fill, border: `${s.strokeWidth}px solid ${s.stroke}`, borderRadius: 4, opacity: s.opacity, position: 'relative', boxSizing: 'border-box' }}>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── flowchart: decision (diamond) ─────────────────────────────────────────
+  if (kind === 'decision') {
+    const sw = s.strokeWidth;
+    const w = obj.width;
+    const h = obj.height;
+    const pts = `${w / 2},${sw} ${w - sw},${h / 2} ${w / 2},${h - sw} ${sw},${h / 2}`;
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          <polygon points={pts} fill={s.fill} stroke={s.stroke} strokeWidth={sw} strokeLinejoin="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── flowchart: data (parallelogram) ───────────────────────────────────────
+  if (kind === 'data') {
+    const w = obj.width;
+    const h = obj.height;
+    const skew = Math.min(w * 0.2, 24);
+    const pts = `${skew},0 ${w},0 ${w - skew},${h} 0,${h}`;
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          <polygon points={pts} fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth} strokeLinejoin="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── flowchart: document (rect + wavy bottom) ──────────────────────────────
+  if (kind === 'document') {
+    const w = obj.width;
+    const h = obj.height;
+    const wave = Math.min(12, h * 0.15);
+    const d = `M 0 0 H ${w} V ${h - wave} Q ${w * 0.75} ${h} ${w * 0.5} ${h - wave} Q ${w * 0.25} ${h - wave * 2} 0 ${h - wave} Z`;
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          <path d={d} fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth} strokeLinejoin="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── flowchart: database (cylinder) ────────────────────────────────────────
+  if (kind === 'database') {
+    const w = obj.width;
+    const h = obj.height;
+    const ry = Math.min(14, h * 0.12);
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          <path d={`M 0 ${ry} A ${w / 2} ${ry} 0 0 0 ${w} ${ry} L ${w} ${h - ry} A ${w / 2} ${ry} 0 0 1 0 ${h - ry} Z`} fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth} />
+          <ellipse cx={w / 2} cy={ry} rx={w / 2 - s.strokeWidth / 2} ry={ry} fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth} />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── flowchart: terminator / start-end (pill) ──────────────────────────────
+  if (kind === 'terminator') {
+    return (
+      <div style={{ width: '100%', height: '100%', background: s.fill, border: `${s.strokeWidth}px solid ${s.stroke}`, borderRadius: 999, opacity: s.opacity, position: 'relative', boxSizing: 'border-box' }}>
+        {textOverlay}
+      </div>
+    );
+  }
+
   // ── fallback ──────────────────────────────────────────────────────────────
   return (
     <div
@@ -919,6 +1001,109 @@ function PersonRenderer({ obj }: { obj: CanvasObject }) {
 }
 
 // ---------------------------------------------------------------------------
+// Section / drawing / content renderers (Tools panel parity)
+// ---------------------------------------------------------------------------
+
+function SectionRenderer({ obj }: { obj: CanvasObject }) {
+  return (
+    <>
+      <div style={{ position: 'absolute', top: -22, left: 0, fontSize: 12, fontWeight: 700, color: '#4f46e5', userSelect: 'none', whiteSpace: 'nowrap' }}>
+        {obj.text || 'Section'}
+      </div>
+      <div style={{ width: '100%', height: '100%', border: '2px solid #a5b4fc', borderRadius: 10, background: 'rgba(238,242,255,0.5)', boxSizing: 'border-box' }} />
+    </>
+  );
+}
+
+function PenRenderer({ obj }: { obj: CanvasObject }) {
+  const s = resolveStyle(obj.style);
+  const pts = obj.points ?? [];
+  if (pts.length < 2) {
+    return <div style={{ width: '100%', height: '100%' }}>{obj.text ? <span style={{ fontSize: 12, color: s.textColor }}>{obj.text}</span> : null}</div>;
+  }
+  const minX = Math.min(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const rel = pts.map((p) => `${p.x - minX},${p.y - minY}`).join(' ');
+  const w = Math.max(obj.width, 1);
+  const h = Math.max(obj.height, 1);
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} style={{ overflow: 'visible' }}>
+      <polyline points={rel} fill="none" stroke={s.stroke === '#94a3b8' ? '#1e293b' : s.stroke} strokeWidth={s.strokeWidth + 1} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function LineRenderer({ obj }: { obj: CanvasObject }) {
+  const s = resolveStyle(obj.style);
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${obj.width} ${obj.height}`} preserveAspectRatio="none" style={{ overflow: 'visible' }}>
+      <line x1={0} y1={obj.height / 2} x2={obj.width} y2={obj.height / 2} stroke={s.stroke} strokeWidth={s.strokeWidth + 1} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ArrowRenderer({ obj }: { obj: CanvasObject }) {
+  const s = resolveStyle(obj.style);
+  const w = Math.max(obj.width, 1);
+  const h = Math.max(obj.height, 1);
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ overflow: 'visible' }}>
+      <defs>
+        <marker id={`arr-${obj.id}`} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+          <polygon points="0 0, 8 4, 0 8" fill={s.stroke} />
+        </marker>
+      </defs>
+      <line x1={0} y1={h / 2} x2={w - 4} y2={h / 2} stroke={s.stroke} strokeWidth={s.strokeWidth + 1} strokeLinecap="round" markerEnd={`url(#arr-${obj.id})`} />
+    </svg>
+  );
+}
+
+function ImageRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const src = (live?.src as string | undefined) ?? '';
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={obj.text || 'image'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      ) : (
+        <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: 11, userSelect: 'none', padding: 8 }}>
+          <div style={{ fontSize: 20 }}>🖼</div>
+          <div style={{ fontWeight: 600, marginTop: 4 }}>{obj.text || 'Image'}</div>
+          <div style={{ opacity: 0.7 }}>Double-click to set URL</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinkRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const url = (live?.url as string | undefined) ?? '';
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', boxSizing: 'border-box', overflow: 'hidden' }}>
+      <span style={{ color: '#2563EB', fontSize: 14 }}>🔗</span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: '#1d4ed8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{obj.text || 'Link'}</div>
+        {url ? <div style={{ fontSize: 10, color: '#60a5fa', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{url}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+function FileRenderer({ obj }: { obj: CanvasObject }) {
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', boxSizing: 'border-box', overflow: 'hidden' }}>
+      <span style={{ color: '#64748b', fontSize: 16 }}>📄</span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{obj.text || 'File'}</div>
+        <div style={{ fontSize: 10, color: '#94a3b8' }}>Attachment</div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Selection handles
 // ---------------------------------------------------------------------------
 
@@ -1048,6 +1233,20 @@ function ObjectContent({ obj }: { obj: CanvasObject }) {
       return <StickyNoteRenderer obj={obj} />;
     case 'frame':
       return <FrameRenderer obj={obj} />;
+    case 'section':
+      return <SectionRenderer obj={obj} />;
+    case 'pen':
+      return <PenRenderer obj={obj} />;
+    case 'line':
+      return <LineRenderer obj={obj} />;
+    case 'arrow':
+      return <ArrowRenderer obj={obj} />;
+    case 'image':
+      return <ImageRenderer obj={obj} />;
+    case 'link':
+      return <LinkRenderer obj={obj} />;
+    case 'file':
+      return <FileRenderer obj={obj} />;
     case 'task':
       return <TaskRenderer obj={obj} />;
     case 'milestone':

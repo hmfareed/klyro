@@ -367,6 +367,7 @@ export const RoadmapObjectTypeSchema = z.enum([
   'date',
   'task',
   'frame',
+  'section',
   'goal',
   'project',
   'phase',
@@ -374,6 +375,15 @@ export const RoadmapObjectTypeSchema = z.enum([
   'risk',
   'event',
   'meeting',
+  'sticky-note',
+  'person',
+  'image',
+  'link',
+  'file',
+  'pen',
+  'line',
+  'arrow',
+  'connector',
 ]);
 export type RoadmapObjectType = z.infer<typeof RoadmapObjectTypeSchema>;
 

@@ -12,12 +12,19 @@ export type CanvasObjectType =
   | 'connector'
   | 'sticky-note'
   | 'frame'
+  | 'section'
   | 'task'
   | 'milestone'
   | 'goal'
   | 'project'
   | 'date'
-  | 'person';
+  | 'person'
+  | 'image'
+  | 'link'
+  | 'file'
+  | 'pen'
+  | 'line'
+  | 'arrow';
 
 export type ShapeKind =
   | 'rectangle'
@@ -27,7 +34,13 @@ export type ShapeKind =
   | 'triangle'
   | 'diamond'
   | 'hexagon'
-  | 'star';
+  | 'star'
+  | 'process'
+  | 'decision'
+  | 'data'
+  | 'document'
+  | 'database'
+  | 'terminator';
 
 export type ConnectorType = 'straight' | 'curved' | 'elbow' | 'bezier';
 export type ArrowType = 'none' | 'arrow' | 'circle' | 'diamond';
@@ -36,6 +49,11 @@ export type AnchorPoint = 'top' | 'right' | 'bottom' | 'left' | 'center';
 export type ToolType =
   | 'select'
   | 'pan'
+  | 'zoom'
+  | 'pen'
+  | 'line'
+  | 'connector'
+  | 'arrow'
   | 'text'
   | 'rectangle'
   | 'rounded-rectangle'
@@ -45,15 +63,25 @@ export type ToolType =
   | 'diamond'
   | 'hexagon'
   | 'star'
+  | 'process'
+  | 'decision'
+  | 'data'
+  | 'document'
+  | 'database'
+  | 'terminator'
   | 'sticky-note'
   | 'frame'
-  | 'connector'
+  | 'section'
+  | 'group'
   | 'task'
   | 'milestone'
   | 'goal'
   | 'project'
   | 'date'
-  | 'person';
+  | 'person'
+  | 'image'
+  | 'link'
+  | 'file';
 
 export interface CanvasStyle {
   fill?: string;
@@ -82,6 +110,7 @@ export interface CanvasObject {
   style: CanvasStyle;
   text?: string;
   shapeKind?: ShapeKind;
+  points?: { x: number; y: number }[];
   frameId?: string | null;
   linkedTaskId?: string | null;
   linkedMilestoneId?: string | null;

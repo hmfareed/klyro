@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { CanvasWorkspace } from './CanvasWorkspace';
-import type { CanvasObject, CanvasConnection } from './useCanvasEngine';
+import type { CanvasObject, CanvasConnection, CanvasObjectType } from './useCanvasEngine';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -81,19 +81,6 @@ function defaultFill(type: string): string {
 // Type mapping: API item.type -> CanvasObjectType
 // ---------------------------------------------------------------------------
 
-type CanvasObjectType =
-  | 'shape'
-  | 'text'
-  | 'connector'
-  | 'sticky-note'
-  | 'frame'
-  | 'task'
-  | 'milestone'
-  | 'goal'
-  | 'project'
-  | 'date'
-  | 'person';
-
 function mapItemTypeToCanvasType(apiType: string | undefined): CanvasObjectType {
   switch (apiType) {
     case 'task':
@@ -104,6 +91,31 @@ function mapItemTypeToCanvasType(apiType: string | undefined): CanvasObjectType 
       return 'goal';
     case 'project':
       return 'project';
+    case 'date':
+      return 'date';
+    case 'person':
+      return 'person';
+    case 'text':
+      return 'text';
+    case 'sticky-note':
+    case 'note':
+      return 'sticky-note';
+    case 'frame':
+      return 'frame';
+    case 'section':
+      return 'section';
+    case 'image':
+      return 'image';
+    case 'link':
+      return 'link';
+    case 'file':
+      return 'file';
+    case 'pen':
+      return 'pen';
+    case 'line':
+      return 'line';
+    case 'arrow':
+      return 'arrow';
     case 'phase':
     case 'epic':
     case 'feature':
@@ -129,6 +141,7 @@ function convertItemToCanvasObject(item: any, index: number): CanvasObject {
 
   // For phase/epic/feature/release (mapped to 'shape'), always use rounded-rectangle
   // Milestone has no shapeKind (rendered as its own dedicated component)
+  // Flowchart kinds (process/decision/data/document/database/terminator) persist via shapeKind
   const shapeKind =
     item.shapeKind ??
     (canvasType === 'shape' ? 'rounded-rectangle' : undefined);
@@ -148,16 +161,17 @@ function convertItemToCanvasObject(item: any, index: number): CanvasObject {
     hidden: item.hidden ?? false,
     text: item.title ?? '',
     shapeKind,
+    points: item.content?.points ?? undefined,
     frameId: item.frameId ?? null,
     linkedTaskId: item.linkedTaskId ?? null,
     style: {
-      fill: item.color || defaultFill(apiType),
-      stroke: '#e2e8f0',
-      strokeWidth: 1.5,
+      fill: item.color || item.style?.fill || defaultFill(apiType),
+      stroke: item.style?.stroke ?? '#e2e8f0',
+      strokeWidth: item.style?.strokeWidth ?? 1.5,
       borderRadius: 10,
-      textColor: '#1e293b',
-      fontSize: 13,
-      textAlign: 'center',
+      textColor: item.style?.textColor ?? '#1e293b',
+      fontSize: item.style?.fontSize ?? 13,
+      textAlign: item.style?.textAlign ?? 'center',
     },
     liveData: {
       status: item.status,
@@ -166,6 +180,8 @@ function convertItemToCanvasObject(item: any, index: number): CanvasObject {
       start: item.start,
       end: item.end,
       description: item.description,
+      src: item.content?.src ?? item.liveData?.src,
+      url: item.content?.url ?? item.liveData?.url,
     },
     createdAt: now,
     updatedAt: now,
@@ -220,6 +236,13 @@ function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown
     locked: obj.locked,
     hidden: obj.hidden,
     shapeKind: obj.shapeKind,
+    content: {
+      points: obj.points,
+      src: live?.src,
+      url: live?.url,
+      text: obj.text,
+    },
+    style: obj.style,
     frameId: obj.frameId,
     linkedTaskId: obj.linkedTaskId,
   };

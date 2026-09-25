@@ -959,13 +959,23 @@ export type RoadmapObjectType =
   | 'date'
   | 'task'
   | 'frame'
+  | 'section'
   | 'goal'
   | 'project'
   | 'phase'
   | 'decision'
   | 'risk'
   | 'event'
-  | 'meeting';
+  | 'meeting'
+  | 'sticky-note'
+  | 'person'
+  | 'image'
+  | 'link'
+  | 'file'
+  | 'pen'
+  | 'line'
+  | 'arrow'
+  | 'connector';
 
 export interface IRoadmapItemDocument extends Document {
   roadmapId: mongoose.Types.ObjectId;
@@ -1030,6 +1040,7 @@ const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
         'date',
         'task',
         'frame',
+        'section',
         'goal',
         'project',
         'phase',
@@ -1037,6 +1048,15 @@ const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
         'risk',
         'event',
         'meeting',
+        'sticky-note',
+        'person',
+        'image',
+        'link',
+        'file',
+        'pen',
+        'line',
+        'arrow',
+        'connector',
       ],
       default: 'feature',
     },
