@@ -32,19 +32,21 @@ export function HeroBadge() {
 
 export function HeroActions() {
   return (
-    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+    <div className="flex flex-wrap items-center gap-3.5">
       <Link
-        href="/workspace"
-        className="inline-flex items-center justify-center gap-2 h-[42px] px-6 rounded-full font-semibold text-white text-[13.5px] bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_4px_14px_rgba(37,99,235,0.2)] transition-all duration-200"
+        href="/auth/register"
+        className="inline-flex w-auto items-center justify-center gap-2 h-[42px] px-6 rounded-full font-semibold text-white text-[13.5px] bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_4px_14px_rgba(37,99,235,0.2)] transition-all duration-200 shrink-0"
       >
-        Get Started Free <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+        <span>Get Started Free</span>
+        <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
       </Link>
       <button
         type="button"
         aria-label="Watch demo"
-        className="inline-flex items-center justify-center gap-2.5 h-[42px] px-6 rounded-full font-semibold text-[13.5px] text-[#26354D] bg-white hover:bg-[#F8FAFC] border border-[#DFE5EE] transition-all duration-200 shadow-2xs"
+        className="inline-flex w-auto items-center justify-center gap-2.5 h-[42px] px-6 rounded-full font-semibold text-[13.5px] text-[#26354D] bg-white hover:bg-[#F8FAFC] border border-[#DFE5EE] transition-all duration-200 shadow-2xs shrink-0"
       >
-        <Play className="w-3.5 h-3.5 text-[#26354D]" strokeWidth={2} fill="none" aria-hidden="true" /> Watch Demo
+        <Play className="w-3.5 h-3.5 text-[#26354D] fill-current" strokeWidth={0} aria-hidden="true" />
+        <span>Watch Demo</span>
       </button>
     </div>
   );
@@ -59,7 +61,7 @@ export function TrustIndicators() {
     >
       {items.map((t) => (
         <li key={t} className="flex items-center gap-2 whitespace-nowrap">
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#10B981] text-white shrink-0">
+          <span className="w-4 h-4 min-w-[16px] min-h-[16px] inline-flex items-center justify-center rounded-full bg-[#10B981] text-white shrink-0">
             <Check className="w-2.5 h-2.5" strokeWidth={3.5} aria-hidden="true" />
           </span>
           <span>{t}</span>

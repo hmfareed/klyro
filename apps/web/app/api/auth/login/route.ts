@@ -1,0 +1,59 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { LoginInputSchema } from '@klyro/types';
+import { loginWithEmailPassword, checkRateLimit } from '@klyro/core';
+import { setSessionCookie } from '@/lib/session';
+
+export async function POST(req: NextRequest) {
+  try {
+    const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
+    const body = await req.json();
+    const email = body?.email?.toLowerCase?.()?.trim?.() || 'unknown';
+
+    const rateCheck = await checkRateLimit(`rl:login:${ip}:${email}`, 'auth.login');
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: 'Too many failed login attempts. Please wait a few minutes before trying again.' },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(Math.ceil(rateCheck.resetMs / 1000)),
+          },
+        }
+      );
+    }
+
+    const parsed = LoginInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid input data' },
+        { status: 422 }
+      );
+    }
+
+    const user = await loginWithEmailPassword(parsed.data);
+
+    // Set session cookie
+    await setSessionCookie({
+      sub: user.id,
+      email: user.email,
+      username: user.username,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      platformRole: user.platformRole,
+      status: user.status,
+      onboardingCompleted: Boolean(user.onboardingCompleted),
+    });
+
+    const redirectUrl = user.onboardingCompleted ? '/workspace' : '/onboarding';
+
+    return NextResponse.json({
+      user,
+      redirectUrl,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err.message || 'Login failed' },
+      { status: 401 }
+    );
+  }
+}

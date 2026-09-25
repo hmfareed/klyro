@@ -1,0 +1,106 @@
+import bcrypt from 'bcryptjs';
+import * as crypto from 'node:crypto';
+import { SignJWT, jwtVerify } from 'jose';
+import type { SessionUser, User } from '@klyro/types';
+
+const AUTH_SECRET = process.env.AUTH_SECRET || 'klyro_super_secret_auth_token_at_least_32_characters_long_12345';
+const secretKey = new TextEncoder().encode(AUTH_SECRET);
+
+export const SESSION_COOKIE_NAME = 'klyro_session';
+
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
+};
+
+/**
+ * Hashes a plaintext password using bcrypt with cost factor 10.
+ */
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 10);
+}
+
+/**
+ * Verifies a plaintext password against a stored bcrypt hash.
+ */
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
+  if (!password || !hash) return false;
+  return bcrypt.compare(password, hash);
+}
+
+/**
+ * Generates a cryptographically secure random token (hex string).
+ */
+export function generateCryptoToken(byteLength = 32): string {
+  return crypto.randomBytes(byteLength).toString('hex');
+}
+
+/**
+ * Creates a deterministic SHA-256 hash of a token.
+ * Tokens (password reset, email verification, invites) should never be stored raw at rest.
+ */
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export interface SessionTokenPayload {
+  sub: string; // userId
+  email: string;
+  username: string;
+  name: string;
+  avatarUrl?: string;
+  platformRole: 'user' | 'moderator' | 'admin' | 'super_admin';
+  status: 'active' | 'suspended' | 'banned' | 'deleted';
+  onboardingCompleted: boolean;
+  workspaceId?: string;
+  workspaceRole?: 'owner' | 'admin' | 'member' | 'guest';
+}
+
+/**
+ * Signs a JWT session token for authenticated user cookies.
+ */
+export async function signSessionJWT(payload: SessionTokenPayload): Promise<string> {
+  return new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('7d')
+    .sign(secretKey);
+}
+
+/**
+ * Verifies a JWT session token and returns the decoded payload.
+ */
+export async function verifySessionJWT(token: string): Promise<SessionTokenPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, secretKey);
+    return payload as unknown as SessionTokenPayload;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Strips sensitive fields (hashes, secrets) from user objects before returning to clients.
+ */
+export function sanitizeUser(user: any): Partial<User> & { id: string } {
+  const doc = user.toObject ? user.toObject() : user;
+  const {
+    _id,
+    passwordHash,
+    passwordResetTokenHash,
+    passwordResetExpiresAt,
+    emailVerificationTokenHash,
+    emailVerificationExpiresAt,
+    twoFactor,
+    __v,
+    ...rest
+  } = doc;
+
+  return {
+    id: _id ? _id.toString() : doc.id,
+    ...rest,
+  };
+}

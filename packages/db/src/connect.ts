@@ -16,10 +16,16 @@ export async function connectDB(uri?: string): Promise<typeof mongoose> {
   }
 
   if (!g._mongoose?.promise) {
-    g._mongoose!.promise = mongoose.connect(mongoUri, {
-      maxPoolSize: 10,
-      bufferCommands: false,
-    });
+    g._mongoose!.promise = mongoose
+      .connect(mongoUri, {
+        maxPoolSize: 10,
+        bufferCommands: false,
+        serverSelectionTimeoutMS: 2000,
+      } as any)
+      .catch((err) => {
+        g._mongoose!.promise = null;
+        throw err;
+      });
   }
 
   g._mongoose!.conn = await g._mongoose!.promise;

@@ -13,8 +13,40 @@ export const ProjectRoleSchema = z.enum(['owner', 'maintainer', 'contributor', '
 export type ProjectRole = z.infer<typeof ProjectRoleSchema>;
 
 // ==========================================
-// 2. User Schemas
+// 2. User Schemas & Validation Constants
 // ==========================================
+export const RESERVED_USERNAMES = [
+  'admin',
+  'administrator',
+  'root',
+  'system',
+  'klyro',
+  'support',
+  'help',
+  'api',
+  'www',
+  'auth',
+  'login',
+  'signup',
+  'register',
+  'logout',
+  'dashboard',
+  'settings',
+  'billing',
+  'terms',
+  'privacy',
+  'legal',
+  'moderator',
+  'team',
+  'official',
+  'security',
+  'explore',
+  'projects',
+  'tasks',
+] as const;
+
+export const USERNAME_REGEX = /^[a-z0-9_-]{3,30}$/;
+
 export const UserSchema = z.object({
   id: z.string(),
   email: z.string().email(),
@@ -25,8 +57,10 @@ export const UserSchema = z.object({
   bio: z.string().optional(),
   avatarUrl: z.string().optional(),
   location: z.string().optional(),
-  website: z.string().url().optional(),
+  website: z.string().url().optional().or(z.literal('')),
   skills: z.array(z.string()).default([]),
+  interests: z.array(z.string()).default([]),
+  onboardingCompleted: z.boolean().default(false),
   platformRole: PlatformRoleSchema.default('user'),
   status: z.enum(['active', 'suspended', 'banned', 'deleted']).default('active'),
   privacy: z.object({
@@ -44,6 +78,81 @@ export const UserSchema = z.object({
   updatedAt: z.date().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
+
+export const RegisterInputSchema = z.object({
+  email: z.string().email('Please enter a valid email address').toLowerCase().trim(),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long')
+    .max(100, 'Password is too long'),
+  name: z.string().min(2, 'Name must be at least 2 characters').max(50, 'Name must be under 50 characters').trim(),
+});
+export type RegisterInput = z.infer<typeof RegisterInputSchema>;
+
+export const LoginInputSchema = z.object({
+  email: z.string().email('Please enter a valid email address').toLowerCase().trim(),
+  password: z.string().min(1, 'Password is required'),
+});
+export type LoginInput = z.infer<typeof LoginInputSchema>;
+
+export const PasswordResetRequestSchema = z.object({
+  email: z.string().email('Please enter a valid email address').toLowerCase().trim(),
+});
+export type PasswordResetRequest = z.infer<typeof PasswordResetRequestSchema>;
+
+export const PasswordResetConfirmSchema = z.object({
+  token: z.string().min(10, 'Reset token is required'),
+  newPassword: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long')
+    .max(100, 'Password is too long'),
+});
+export type PasswordResetConfirm = z.infer<typeof PasswordResetConfirmSchema>;
+
+export const OnboardingInputSchema = z.object({
+  username: z
+    .string()
+    .min(3, 'Username must be at least 3 characters')
+    .max(30, 'Username must be 30 characters or fewer')
+    .regex(USERNAME_REGEX, 'Username can only contain lowercase letters, numbers, underscores, and hyphens')
+    .refine((val) => !RESERVED_USERNAMES.includes(val.toLowerCase() as any), {
+      message: 'This username is reserved. Please pick another one.',
+    }),
+  name: z.string().min(2, 'Display name must be at least 2 characters').max(50).trim(),
+  interests: z.array(z.string()).min(1, 'Please select at least 1 interest'),
+  skills: z.array(z.string()).min(1, 'Please select at least 1 programming language or technology'),
+  headline: z.string().max(120, 'Headline must be 120 characters or fewer').optional().default(''),
+  bio: z.string().max(300, 'Bio must be 300 characters or fewer').optional().default(''),
+  avatarUrl: z.string().optional().default(''),
+  location: z.string().max(80).optional().default(''),
+  website: z.string().max(150).optional().default(''),
+  workspaceName: z.string().min(2).max(50).optional(),
+  createDefaultProject: z.boolean().default(true),
+});
+export type OnboardingInput = z.infer<typeof OnboardingInputSchema>;
+
+export const GoogleAuthInputSchema = z.object({
+  email: z.string().email(),
+  name: z.string(),
+  googleId: z.string(),
+  avatarUrl: z.string().optional(),
+});
+export type GoogleAuthInput = z.infer<typeof GoogleAuthInputSchema>;
+
+export const SessionUserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  username: z.string(),
+  name: z.string(),
+  avatarUrl: z.string().optional(),
+  platformRole: PlatformRoleSchema,
+  status: z.enum(['active', 'suspended', 'banned', 'deleted']),
+  onboardingCompleted: z.boolean(),
+  workspaceId: z.string().optional(),
+  workspaceRole: WorkspaceRoleSchema.optional(),
+});
+export type SessionUser = z.infer<typeof SessionUserSchema>;
+
 
 // ==========================================
 // 3. Workspace Schemas

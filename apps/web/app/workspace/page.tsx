@@ -28,8 +28,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  User,
   UserPlus,
   ArrowRight,
+
   TrendingUp,
   AlertTriangle,
   XCircle,
@@ -39,8 +41,12 @@ import {
   PenTool,
   Server,
   FileCode,
+  LogOut,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { useAuth } from '@/lib/auth-context';
+
+
 
 // -------------------------------------------------------------
 // Sample Initial Data matching UI Design Mockup
@@ -241,7 +247,10 @@ const RECENT_ACTIVITIES = [
 ];
 
 export default function WorkspaceDashboard() {
+  const { user, logout } = useAuth();
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [tasks, setTasks] = useState(INITIAL_TASKS);
+
   const [activeNav, setActiveNav] = useState('Home');
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -404,19 +413,61 @@ export default function WorkspaceDashboard() {
         </div>
 
         {/* Bottom user card */}
-        <div className="p-4 border-t border-[#EDF1F7]">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
-              SJ
-            </div>
+        <div className="p-3 border-t border-[#EDF1F7] relative">
+          <button
+            type="button"
+            onClick={() => setUserMenuOpen(!userMenuOpen)}
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition text-left"
+          >
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                className="w-8 h-8 rounded-full object-cover border flex-shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
+                {user ? user.name.slice(0, 2).toUpperCase() : 'SJ'}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-slate-900 truncate">Sarah Johnson</div>
-              <div className="text-[11px] text-slate-500 truncate">Product Manager</div>
+              <div className="text-xs font-semibold text-slate-900 truncate">
+                {user ? user.name : 'Sarah Johnson'}
+              </div>
+              <div className="text-[11px] text-slate-500 truncate">
+                {user ? `@${user.username}` : 'Product Manager'}
+              </div>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </div>
+          </button>
+
+          {/* User popup menu */}
+          {userMenuOpen && (
+            <div className="absolute bottom-16 left-3 right-3 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-2 z-50 space-y-1">
+              <div className="px-3 py-2 border-b border-slate-100">
+                <div className="text-xs font-bold text-slate-900">{user?.name || 'Sarah Johnson'}</div>
+                <div className="text-[11px] text-slate-400">{user?.email || 'user@klyro.dev'}</div>
+              </div>
+              <Link
+                href="/onboarding"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+              >
+                <User className="w-3.5 h-3.5 text-slate-400" />
+                <span>Edit Profile</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition"
+              >
+                <LogOut className="w-3.5 h-3.5 text-rose-500" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          )}
         </div>
       </aside>
+
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC]">
@@ -502,8 +553,18 @@ export default function WorkspaceDashboard() {
                   SJ
                 </div>
               </div>
-              <div className="w-8 h-8 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-[11px] font-bold text-slate-600">
-                S
+              <div className="flex items-center">
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-7 h-7 rounded-full object-cover border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[10px] font-bold">
+                    {user ? user.name.slice(0, 2).toUpperCase() : 'SJ'}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -514,12 +575,13 @@ export default function WorkspaceDashboard() {
           {/* 1. Welcome */}
           <div>
             <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              Good morning, Sarah <span>👋</span>
+              Good morning, {user ? user.name.split(' ')[0] : 'Sarah'} <span>👋</span>
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               Here&apos;s what&apos;s happening across your workspace today.
             </p>
           </div>
+
 
           {/* 2. Key Metrics 4-Card Row — compact so Project Overview fits like reference */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
