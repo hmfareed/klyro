@@ -23,7 +23,9 @@ import {
   Columns,
   List as ListIcon,
   Trash2,
+  PenLine,
 } from 'lucide-react';
+import { CanvasRoadmapAdapter } from './roadmap/CanvasRoadmapAdapter';
 
 interface RoadmapViewProps {
   currentProject?: any;
@@ -68,6 +70,10 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
   const [versionNote, setVersionNote] = useState('');
   const [canvasStatus, setCanvasStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+
+  // Full-screen canvas workspace
+  const [canvasMode, setCanvasMode] = useState(false);
+
 
   // Modals & Drawers
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -522,8 +528,22 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
   }
 
   return (
+    <>
+      {/* Full-screen Canvas Workspace */}
+      {canvasMode && activeRoadmap && (
+        <CanvasRoadmapAdapter
+          roadmapId={activeRoadmap.id || activeRoadmap._id}
+          roadmapName={activeRoadmap.name || 'Roadmap'}
+          initialItems={items}
+          initialConnections={connections}
+          currentProject={currentProject}
+          onClose={() => setCanvasMode(false)}
+        />
+      )}
+
     <div className="space-y-6">
       {/* 1. Header & Controls */}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -689,6 +709,19 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             <span className="hidden sm:inline">Share</span>
           </button>
 
+          {/* Open Canvas button */}
+          {activeRoadmap && (
+            <button
+              type="button"
+              onClick={() => setCanvasMode(true)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+              title="Open infinite canvas workspace"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              <span>Open Canvas</span>
+            </button>
+          )}
+
           {/* Add item button */}
           <button
             type="button"
@@ -698,6 +731,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             <Plus className="w-4 h-4" />
             <span>Add Item</span>
           </button>
+
         </div>
       </div>
 
@@ -1570,5 +1604,6 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
         </div>
       )}
     </div>
+    </>
   );
 }

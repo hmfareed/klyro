@@ -1,0 +1,1169 @@
+'use client';
+
+import React, { useState, useCallback } from 'react';
+import type { CanvasObject, CanvasStyle, ShapeKind, CanvasEngineAPI } from './useCanvasEngine';
+
+// ---------------------------------------------------------------------------
+// Props
+// ---------------------------------------------------------------------------
+
+interface CanvasObjectRendererProps {
+  obj: CanvasObject;
+  isSelected: boolean;
+  zoom: number;
+  onMouseDown: (e: React.MouseEvent, obj: CanvasObject) => void;
+  onDoubleClick: (e: React.MouseEvent, obj: CanvasObject) => void;
+  onContextMenu: (e: React.MouseEvent, obj: CanvasObject) => void;
+  onConnectionPointMouseDown?: (e: React.MouseEvent, obj: CanvasObject, anchor: 'top' | 'right' | 'bottom' | 'left') => void;
+  showConnectionPoints?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// SVG helpers
+// ---------------------------------------------------------------------------
+
+function starPoints(
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  points: number = 5,
+): string {
+  const pts: string[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const angle = (i * Math.PI) / points - Math.PI / 2;
+    const r = i % 2 === 0 ? outerR : innerR;
+    pts.push(`${cx + r * Math.cos(angle)},${cy + r * Math.sin(angle)}`);
+  }
+  return pts.join(' ');
+}
+
+function hexPoints(cx: number, cy: number, r: number): string {
+  return Array.from({ length: 6 }, (_, i) => {
+    const angle = (i * Math.PI) / 3 - Math.PI / 6;
+    return `${cx + r * Math.cos(angle)},${cy + r * Math.sin(angle)}`;
+  }).join(' ');
+}
+
+// ---------------------------------------------------------------------------
+// Colour / style utilities
+// ---------------------------------------------------------------------------
+
+const DEFAULT_FILL   = '#e2e8f0';
+const DEFAULT_STROKE = '#94a3b8';
+
+function resolveStyle(style: CanvasStyle | undefined) {
+  return {
+    fill:        style?.fill        ?? DEFAULT_FILL,
+    stroke:      style?.stroke      ?? DEFAULT_STROKE,
+    strokeWidth: style?.strokeWidth ?? 1,
+    borderRadius: style?.borderRadius ?? 0,
+    opacity:     style?.opacity     ?? 1,
+    fontSize:    style?.fontSize    ?? 14,
+    fontWeight:  style?.fontWeight  ?? 400,
+    textAlign:   (style?.textAlign  ?? 'center') as React.CSSProperties['textAlign'],
+    textColor:   style?.textColor   ?? '#1e293b',
+  };
+}
+
+function statusColor(status: string | undefined): string {
+  switch (status) {
+    case 'done':        return '#22c55e'; // green-500
+    case 'in_progress': return '#f59e0b'; // amber-500
+    case 'blocked':     return '#ef4444'; // red-500
+    default:            return '#94a3b8'; // slate-400 (planned / unknown)
+  }
+}
+
+function priorityBadgeStyle(priority: string | undefined): React.CSSProperties {
+  switch (priority) {
+    case 'critical':
+      return { background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' };
+    case 'high':
+      return { background: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa' };
+    case 'medium':
+      return { background: '#fefce8', color: '#ca8a04', border: '1px solid #fde68a' };
+    case 'low':
+      return { background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0' };
+    default:
+      return { background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0' };
+  }
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .map((p) => p[0] ?? '')
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+// ---------------------------------------------------------------------------
+// Sub-renderers
+// ---------------------------------------------------------------------------
+
+// ── Shape ──────────────────────────────────────────────────────────────────
+
+interface ShapeRendererProps {
+  obj: CanvasObject;
+}
+
+function ShapeRenderer({ obj }: ShapeRendererProps) {
+  const s = resolveStyle(obj.style);
+  const kind = obj.shapeKind as ShapeKind | undefined;
+
+  const textOverlay = (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: s.textAlign === 'left' ? 'flex-start' : s.textAlign === 'right' ? 'flex-end' : 'center',
+        padding: '4px 8px',
+        fontSize: s.fontSize,
+        fontWeight: s.fontWeight,
+        color: s.textColor,
+        textAlign: s.textAlign,
+        pointerEvents: 'none',
+        userSelect: 'none',
+        wordBreak: 'break-word',
+        overflow: 'hidden',
+      }}
+    >
+      {obj.text}
+    </div>
+  );
+
+  // ── rectangle ─────────────────────────────────────────────────────────────
+  if (!kind || kind === 'rectangle') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: s.fill,
+          border: `${s.strokeWidth}px solid ${s.stroke}`,
+          borderRadius: s.borderRadius,
+          opacity: s.opacity,
+          position: 'relative',
+          boxSizing: 'border-box',
+        }}
+      >
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── rounded-rectangle ─────────────────────────────────────────────────────
+  if (kind === 'rounded-rectangle') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: s.fill,
+          border: `${s.strokeWidth}px solid ${s.stroke}`,
+          borderRadius: s.borderRadius > 0 ? s.borderRadius : 12,
+          opacity: s.opacity,
+          position: 'relative',
+          boxSizing: 'border-box',
+        }}
+      >
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── circle ────────────────────────────────────────────────────────────────
+  if (kind === 'circle') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: s.fill,
+          border: `${s.strokeWidth}px solid ${s.stroke}`,
+          borderRadius: '50%',
+          opacity: s.opacity,
+          position: 'relative',
+          boxSizing: 'border-box',
+        }}
+      >
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── ellipse ───────────────────────────────────────────────────────────────
+  if (kind === 'ellipse') {
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${obj.width} ${obj.height}`} preserveAspectRatio="none">
+          <ellipse
+            cx={obj.width / 2}
+            cy={obj.height / 2}
+            rx={obj.width / 2 - s.strokeWidth}
+            ry={obj.height / 2 - s.strokeWidth}
+            fill={s.fill}
+            stroke={s.stroke}
+            strokeWidth={s.strokeWidth}
+          />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── triangle ──────────────────────────────────────────────────────────────
+  if (kind === 'triangle') {
+    const sw = s.strokeWidth;
+    const w = obj.width;
+    const h = obj.height;
+    const pts = `${w / 2},${sw} ${w - sw},${h - sw} ${sw},${h - sw}`;
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          <polygon points={pts} fill={s.fill} stroke={s.stroke} strokeWidth={sw} strokeLinejoin="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── diamond ───────────────────────────────────────────────────────────────
+  if (kind === 'diamond') {
+    const sw = s.strokeWidth;
+    const w = obj.width;
+    const h = obj.height;
+    const pts = `${w / 2},${sw} ${w - sw},${h / 2} ${w / 2},${h - sw} ${sw},${h / 2}`;
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          <polygon points={pts} fill={s.fill} stroke={s.stroke} strokeWidth={sw} strokeLinejoin="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── hexagon ───────────────────────────────────────────────────────────────
+  if (kind === 'hexagon') {
+    const w = obj.width;
+    const h = obj.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const r = Math.min(cx, cy) - s.strokeWidth;
+    const pts = hexPoints(cx, cy, r);
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`}>
+          <polygon points={pts} fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth} strokeLinejoin="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── star ──────────────────────────────────────────────────────────────────
+  if (kind === 'star') {
+    const w = obj.width;
+    const h = obj.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const outerR = Math.min(cx, cy) - s.strokeWidth;
+    const innerR = outerR * 0.4;
+    const pts = starPoints(cx, cy, outerR, innerR);
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', opacity: s.opacity }}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`}>
+          <polygon points={pts} fill={s.fill} stroke={s.stroke} strokeWidth={s.strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+        {textOverlay}
+      </div>
+    );
+  }
+
+  // ── fallback ──────────────────────────────────────────────────────────────
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: s.fill,
+        border: `${s.strokeWidth}px solid ${s.stroke}`,
+        borderRadius: s.borderRadius,
+        opacity: s.opacity,
+        position: 'relative',
+        boxSizing: 'border-box',
+      }}
+    >
+      {textOverlay}
+    </div>
+  );
+}
+
+// ── Text ───────────────────────────────────────────────────────────────────
+
+function TextRenderer({ obj }: { obj: CanvasObject }) {
+  const s = resolveStyle(obj.style);
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent:
+          s.textAlign === 'left'
+            ? 'flex-start'
+            : s.textAlign === 'right'
+            ? 'flex-end'
+            : 'center',
+        fontSize: s.fontSize,
+        fontWeight: s.fontWeight,
+        color: s.textColor,
+        textAlign: s.textAlign,
+        padding: '4px',
+        pointerEvents: 'none',
+        userSelect: 'none',
+        wordBreak: 'break-word',
+        overflow: 'hidden',
+        background: 'transparent',
+      }}
+    >
+      {obj.text || <span style={{ opacity: 0.35 }}>Double-click to edit</span>}
+    </div>
+  );
+}
+
+// ── Sticky Note ────────────────────────────────────────────────────────────
+
+function StickyNoteRenderer({ obj }: { obj: CanvasObject }) {
+  const accentColor = obj.style?.fill ?? '#fbbf24'; // amber-400 default strip
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: '#fef9c3',
+        border: '1px solid #fde68a',
+        borderRadius: 8,
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        boxSizing: 'border-box',
+        boxShadow: '0 2px 8px 0 rgba(0,0,0,0.07)',
+      }}
+    >
+      {/* Coloured top strip */}
+      <div style={{ height: 6, background: accentColor, flexShrink: 0 }} />
+
+      {/* Content */}
+      <div style={{ padding: '6px 8px 8px', flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span
+          style={{
+            fontSize: 8,
+            fontWeight: 700,
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: '#92400e',
+            userSelect: 'none',
+            lineHeight: 1,
+          }}
+        >
+          NOTE
+        </span>
+        <div
+          style={{
+            fontSize: 12,
+            color: '#78350f',
+            lineHeight: 1.4,
+            wordBreak: 'break-word',
+            overflow: 'hidden',
+            flex: 1,
+            userSelect: 'none',
+          }}
+        >
+          {obj.text || <span style={{ opacity: 0.45 }}>Your note here…</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Frame ──────────────────────────────────────────────────────────────────
+
+function FrameRenderer({ obj }: { obj: CanvasObject }) {
+  return (
+    <>
+      {/* Label rendered above the box (outside) */}
+      <div
+        style={{
+          position: 'absolute',
+          top: -22,
+          left: 0,
+          fontSize: 12,
+          fontWeight: 700,
+          color: '#64748b',
+          userSelect: 'none',
+          whiteSpace: 'nowrap',
+          letterSpacing: '0.01em',
+        }}
+      >
+        {obj.text || 'Frame'}
+      </div>
+
+      {/* Box */}
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          border: '2px dashed #cbd5e1',
+          borderRadius: 8,
+          background: 'rgba(241,245,249,0.6)',
+          boxSizing: 'border-box',
+        }}
+      />
+    </>
+  );
+}
+
+// ── Task ───────────────────────────────────────────────────────────────────
+
+function TaskRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const accentColor = obj.style?.fill ?? '#6366f1'; // indigo-500
+
+  const hasLiveData = !!live;
+  const taskKey   = (live?.key    as string | undefined)    ?? 'KLY-???';
+  const status    = (live?.status  as string | undefined)   ?? 'planned';
+  const priority  = (live?.priority as string | undefined)  ?? undefined;
+  const dueDate   = (live?.dueDate  as string | undefined)  ?? undefined;
+  const assignee  = (live?.assignee as string | undefined)  ?? undefined;
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: '#ffffff',
+        borderRadius: 12,
+        border: '1px solid #e2e8f0',
+        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+        display: 'flex',
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+      }}
+    >
+      {/* Left accent bar */}
+      <div style={{ width: 4, flexShrink: 0, background: accentColor }} />
+
+      {/* Content */}
+      <div style={{ flex: 1, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4, overflow: 'hidden', minWidth: 0 }}>
+        {hasLiveData ? (
+          <>
+            {/* Key */}
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                color: '#94a3b8',
+                letterSpacing: '0.05em',
+                userSelect: 'none',
+                lineHeight: 1,
+              }}
+            >
+              {taskKey}
+            </span>
+
+            {/* Title */}
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: '#1e293b',
+                lineHeight: 1.35,
+                wordBreak: 'break-word',
+                userSelect: 'none',
+                overflow: 'hidden',
+              }}
+            >
+              {obj.text || 'Untitled task'}
+            </div>
+
+            {/* Status + priority row */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+              {/* Status dot + label */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: statusColor(status),
+                    flexShrink: 0,
+                    display: 'inline-block',
+                  }}
+                />
+                <span style={{ fontSize: 10, color: '#64748b', userSelect: 'none', textTransform: 'capitalize' }}>
+                  {status?.replace(/_/g, ' ')}
+                </span>
+              </div>
+
+              {/* Priority badge */}
+              {priority && (
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 600,
+                    padding: '1px 5px',
+                    borderRadius: 4,
+                    textTransform: 'capitalize',
+                    userSelect: 'none',
+                    ...priorityBadgeStyle(priority),
+                  }}
+                >
+                  {priority}
+                </span>
+              )}
+            </div>
+
+            {/* Due date + assignee row */}
+            {(dueDate || assignee) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                {dueDate && (
+                  <span style={{ fontSize: 10, color: '#94a3b8', userSelect: 'none' }}>Due {dueDate}</span>
+                )}
+                {assignee && (
+                  <span style={{ fontSize: 10, color: '#94a3b8', userSelect: 'none' }}>{assignee}</span>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 12,
+              color: '#94a3b8',
+              userSelect: 'none',
+              textAlign: 'center',
+            }}
+          >
+            Click to link task
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Milestone ──────────────────────────────────────────────────────────────
+
+function MilestoneRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const bgColor = obj.style?.fill ?? '#1e293b';
+  const date    = (live?.date as string | undefined) ?? undefined;
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: bgColor,
+        borderRadius: 8,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        padding: '0 12px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+      }}
+    >
+      {/* Diamond icon */}
+      <span style={{ fontSize: 14, color: '#f59e0b', flexShrink: 0, lineHeight: 1, userSelect: 'none' }}>◆</span>
+
+      {/* Content */}
+      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: '#ffffff',
+            userSelect: 'none',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {obj.text || 'Milestone'}
+        </span>
+        {date && (
+          <span style={{ fontSize: 10, color: '#94a3b8', userSelect: 'none', whiteSpace: 'nowrap' }}>
+            {date}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Goal ───────────────────────────────────────────────────────────────────
+
+function GoalRenderer({ obj }: { obj: CanvasObject }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: '#eef2ff',
+        border: '1.5px solid #a5b4fc',
+        borderRadius: 10,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '6px 12px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Target icon */}
+      <span style={{ fontSize: 18, flexShrink: 0, userSelect: 'none', color: '#6366f1', lineHeight: 1 }}>◎</span>
+
+      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+        <span
+          style={{
+            fontSize: 8,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            color: '#818cf8',
+            userSelect: 'none',
+            lineHeight: 1,
+          }}
+        >
+          GOAL
+        </span>
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            color: '#312e81',
+            userSelect: 'none',
+            wordBreak: 'break-word',
+            lineHeight: 1.3,
+          }}
+        >
+          {obj.text || 'Untitled goal'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ── Project ────────────────────────────────────────────────────────────────
+
+function ProjectRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const taskCount      = (live?.taskCount      as number | undefined) ?? 0;
+  const milestoneCount = (live?.milestoneCount as number | undefined) ?? 0;
+  const progress       = (live?.progress       as number | undefined) ?? 0;
+  const accentColor    = obj.style?.fill ?? '#6366f1';
+  const clampedPct     = Math.min(100, Math.max(0, progress));
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: 12,
+        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          padding: '10px 12px 6px',
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            fontSize: 13,
+            fontWeight: 700,
+            color: '#0f172a',
+            userSelect: 'none',
+            wordBreak: 'break-word',
+            lineHeight: 1.3,
+          }}
+        >
+          {obj.text || 'Project'}
+        </div>
+
+        {/* Stats */}
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b', lineHeight: 1, userSelect: 'none' }}>
+              {taskCount}
+            </span>
+            <span style={{ fontSize: 9, color: '#94a3b8', userSelect: 'none', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Tasks
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b', lineHeight: 1, userSelect: 'none' }}>
+              {milestoneCount}
+            </span>
+            <span style={{ fontSize: 9, color: '#94a3b8', userSelect: 'none', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Milestones
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span style={{ fontSize: 16, fontWeight: 700, color: '#1e293b', lineHeight: 1, userSelect: 'none' }}>
+              {clampedPct}%
+            </span>
+            <span style={{ fontSize: 9, color: '#94a3b8', userSelect: 'none', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Done
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Progress bar */}
+      <div style={{ height: 6, background: '#f1f5f9', flexShrink: 0 }}>
+        <div
+          style={{
+            height: '100%',
+            width: `${clampedPct}%`,
+            background: accentColor,
+            transition: 'width 0.3s ease',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── Date marker ────────────────────────────────────────────────────────────
+
+function DateRenderer({ obj }: { obj: CanvasObject }) {
+  const bgColor = obj.style?.fill ?? '#0f172a';
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: bgColor,
+        borderRadius: 8,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '0 10px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        minWidth: 120,
+        boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+      }}
+    >
+      {/* Sector icon */}
+      <span style={{ fontSize: 14, color: '#60a5fa', flexShrink: 0, userSelect: 'none', lineHeight: 1 }}>◗</span>
+
+      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+        {/* Date label */}
+        {Boolean(obj.liveData && (obj.liveData as Record<string, unknown>).date) && (
+          <span
+            style={{
+              fontSize: 9,
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: '#94a3b8',
+              userSelect: 'none',
+              lineHeight: 1,
+              whiteSpace: 'nowrap',
+
+            }}
+          >
+            {(obj.liveData as Record<string, unknown>).date as string}
+          </span>
+        )}
+        {/* Event name */}
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: '#ffffff',
+            userSelect: 'none',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {obj.text || 'Event'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ── Person ─────────────────────────────────────────────────────────────────
+
+function PersonRenderer({ obj }: { obj: CanvasObject }) {
+  const live     = obj.liveData as Record<string, unknown> | undefined;
+  const avatarUrl = live?.avatarUrl as string | undefined;
+  const role      = live?.role     as string | undefined;
+  const name      = obj.text || 'Person';
+  const initials  = getInitials(name);
+  const accentBg  = obj.style?.fill ?? '#6366f1';
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        padding: 8,
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Avatar */}
+      <div
+        style={{
+          width: Math.min(obj.width * 0.5, 52),
+          height: Math.min(obj.width * 0.5, 52),
+          borderRadius: '50%',
+          overflow: 'hidden',
+          background: accentBg,
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          border: '2px solid #e2e8f0',
+          boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+        }}
+      >
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarUrl}
+            alt={name}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        ) : (
+          <span
+            style={{
+              fontSize: Math.min(obj.width * 0.18, 20),
+              fontWeight: 700,
+              color: '#ffffff',
+              userSelect: 'none',
+              lineHeight: 1,
+            }}
+          >
+            {initials}
+          </span>
+        )}
+      </div>
+
+      {/* Name */}
+      <div style={{ textAlign: 'center', minWidth: 0, overflow: 'hidden', maxWidth: '100%' }}>
+        <div
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: '#1e293b',
+            userSelect: 'none',
+            wordBreak: 'break-word',
+            lineHeight: 1.2,
+          }}
+        >
+          {name}
+        </div>
+        {role && (
+          <div
+            style={{
+              fontSize: 10,
+              color: '#64748b',
+              userSelect: 'none',
+              marginTop: 2,
+              wordBreak: 'break-word',
+            }}
+          >
+            {role}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Selection handles
+// ---------------------------------------------------------------------------
+
+interface SelectionHandlesProps {
+  zoom: number;
+}
+
+function SelectionHandles({ zoom }: SelectionHandlesProps) {
+  // Effective handle size in screen pixels is always 8px regardless of zoom
+  const handlePx = 8 / zoom;
+  const halfHandle = handlePx / 2;
+
+  // 8 handle positions: [x%, y%]  (as fractions of width/height 0..1)
+  const handles: Array<{ x: number; y: number; cursor: string }> = [
+    { x: 0,   y: 0,   cursor: 'nwse-resize' }, // TL
+    { x: 0.5, y: 0,   cursor: 'ns-resize'   }, // TC
+    { x: 1,   y: 0,   cursor: 'nesw-resize' }, // TR
+    { x: 1,   y: 0.5, cursor: 'ew-resize'   }, // RC
+    { x: 1,   y: 1,   cursor: 'nwse-resize' }, // BR
+    { x: 0.5, y: 1,   cursor: 'ns-resize'   }, // BC
+    { x: 0,   y: 1,   cursor: 'nesw-resize' }, // BL
+    { x: 0,   y: 0.5, cursor: 'ew-resize'   }, // LC
+  ];
+
+  return (
+    <>
+      {handles.map((h, i) => (
+        <div
+          key={i}
+          data-resize-handle={i}
+          style={{
+            position: 'absolute',
+            left: `calc(${h.x * 100}% - ${halfHandle}px)`,
+            top:  `calc(${h.y * 100}% - ${halfHandle}px)`,
+            width:  handlePx,
+            height: handlePx,
+            background: '#ffffff',
+            border: `${1.5 / zoom}px solid #2563EB`,
+            borderRadius: 1.5 / zoom,
+            cursor: h.cursor,
+            zIndex: 10,
+            boxSizing: 'border-box',
+            flexShrink: 0,
+          }}
+          // Prevent propagation so the parent drag logic doesn't interfere
+          onMouseDown={(e) => e.stopPropagation()}
+        />
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Connection points
+// ---------------------------------------------------------------------------
+
+interface ConnectionPointsProps {
+  obj: CanvasObject;
+  zoom: number;
+  onConnectionPointMouseDown?: (e: React.MouseEvent, obj: CanvasObject, anchor: 'top' | 'right' | 'bottom' | 'left') => void;
+}
+
+function ConnectionPoints({ obj, zoom, onConnectionPointMouseDown }: ConnectionPointsProps) {
+  const dotPx   = 10 / zoom;
+  const halfDot = dotPx / 2;
+  const bw      = 1.5 / zoom;
+
+  const anchors: Array<{ anchor: 'top' | 'right' | 'bottom' | 'left'; style: React.CSSProperties }> = [
+    {
+      anchor: 'top',
+      style: { left: '50%', top: 0, transform: `translate(-50%, -${halfDot}px)` },
+    },
+    {
+      anchor: 'right',
+      style: { right: 0, top: '50%', transform: `translate(${halfDot}px, -50%)` },
+    },
+    {
+      anchor: 'bottom',
+      style: { left: '50%', bottom: 0, transform: `translate(-50%, ${halfDot}px)` },
+    },
+    {
+      anchor: 'left',
+      style: { left: 0, top: '50%', transform: `translate(-${halfDot}px, -50%)` },
+    },
+  ];
+
+  return (
+    <>
+      {anchors.map(({ anchor, style }) => (
+        <div
+          key={anchor}
+          data-connection-anchor={anchor}
+          style={{
+            position: 'absolute',
+            width:  dotPx,
+            height: dotPx,
+            borderRadius: '50%',
+            background: '#ffffff',
+            border: `${bw}px solid #2563EB`,
+            cursor: 'crosshair',
+            zIndex: 20,
+            boxSizing: 'border-box',
+            ...style,
+          }}
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            onConnectionPointMouseDown?.(e, obj, anchor);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Inner content dispatcher
+// ---------------------------------------------------------------------------
+
+function ObjectContent({ obj }: { obj: CanvasObject }) {
+  switch (obj.type) {
+    case 'shape':
+      return <ShapeRenderer obj={obj} />;
+    case 'text':
+      return <TextRenderer obj={obj} />;
+    case 'sticky-note':
+      return <StickyNoteRenderer obj={obj} />;
+    case 'frame':
+      return <FrameRenderer obj={obj} />;
+    case 'task':
+      return <TaskRenderer obj={obj} />;
+    case 'milestone':
+      return <MilestoneRenderer obj={obj} />;
+    case 'goal':
+      return <GoalRenderer obj={obj} />;
+    case 'project':
+      return <ProjectRenderer obj={obj} />;
+    case 'date':
+      return <DateRenderer obj={obj} />;
+    case 'person':
+      return <PersonRenderer obj={obj} />;
+    default:
+      // Unknown type – render a fallback box
+      return (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            background: DEFAULT_FILL,
+            border: `1px solid ${DEFAULT_STROKE}`,
+            borderRadius: 4,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 11,
+            color: '#64748b',
+            userSelect: 'none',
+          }}
+        >
+          {obj.text}
+        </div>
+      );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
+
+export function CanvasObjectRenderer({
+  obj,
+  isSelected,
+  zoom,
+  onMouseDown,
+  onDoubleClick,
+  onContextMenu,
+  onConnectionPointMouseDown,
+  showConnectionPoints = false,
+}: CanvasObjectRendererProps) {
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handleMouseEnter = useCallback(() => setIsHovered(true),  []);
+  const handleMouseLeave = useCallback(() => setIsHovered(false), []);
+
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent) => onMouseDown(e, obj),
+    [onMouseDown, obj],
+  );
+
+  const handleDoubleClick = useCallback(
+    (e: React.MouseEvent) => onDoubleClick(e, obj),
+    [onDoubleClick, obj],
+  );
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      onContextMenu(e, obj);
+    },
+    [onContextMenu, obj],
+  );
+
+  const shouldShowConnectionPoints =
+    (showConnectionPoints || isHovered) && !isSelected;
+
+  return (
+    <div
+      data-canvas-object-id={obj.id}
+      style={{
+        position: 'absolute',
+        left:    obj.x,
+        top:     obj.y,
+        width:   obj.width,
+        height:  obj.height,
+        transform: `rotate(${obj.rotation ?? 0}deg)`,
+        zIndex:  obj.zIndex ?? 1,
+        opacity: obj.hidden ? 0.3 : 1,
+        // Selection outline
+        outline: isSelected ? `${2 / zoom}px solid #2563EB` : 'none',
+        outlineOffset: `${2 / zoom}px`,
+        borderRadius: obj.type === 'frame' ? 8 : undefined,
+        // Pointer
+        cursor: 'default',
+        boxSizing: 'border-box',
+      }}
+      onMouseDown={handleMouseDown}
+      onDoubleClick={handleDoubleClick}
+      onContextMenu={handleContextMenu}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      {/* Object content */}
+      <ObjectContent obj={obj} />
+
+      {/* Selection handles (8-point resize) */}
+      {isSelected && <SelectionHandles zoom={zoom} />}
+
+      {/* Connection points (hover or explicit) */}
+      {shouldShowConnectionPoints && (
+        <ConnectionPoints
+          obj={obj}
+          zoom={zoom}
+          onConnectionPointMouseDown={onConnectionPointMouseDown}
+        />
+      )}
+    </div>
+  );
+}
