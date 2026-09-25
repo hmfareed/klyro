@@ -277,10 +277,82 @@ export const TaskSchema = z.object({
 export type Task = z.infer<typeof TaskSchema>;
 
 // ==========================================
-// 6. Roadmap & Milestone Schemas
+// 6. Roadmap & Milestone Schemas — Visual Workspace Engine
+// Spec §4-18, §56: canvas objects, connections, viewport,
+// templates, versions, export.
 // ==========================================
-export const RoadmapItemTypeSchema = z.enum(['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note']);
-export type RoadmapItemType = z.infer<typeof RoadmapItemTypeSchema>;
+export const RoadmapCanvasModeSchema = z.enum(['timeline', 'graph', 'board', 'canvas']);
+export type RoadmapCanvasMode = z.infer<typeof RoadmapCanvasModeSchema>;
+
+export const RoadmapObjectTypeSchema = z.enum([
+  'milestone',
+  'epic',
+  'feature',
+  'release',
+  'checkpoint',
+  'note',
+  'shape',
+  'text',
+  'date',
+  'task',
+  'frame',
+  'goal',
+  'project',
+  'phase',
+  'decision',
+  'risk',
+  'event',
+  'meeting',
+]);
+export type RoadmapObjectType = z.infer<typeof RoadmapObjectTypeSchema>;
+
+// Backward-compat alias for legacy imports
+export const RoadmapItemTypeSchema = RoadmapObjectTypeSchema;
+export type RoadmapItemType = RoadmapObjectType;
+
+export const RoadmapViewportSchema = z.object({
+  x: z.number().default(0),
+  y: z.number().default(0),
+  zoom: z.number().min(0.1).max(4).default(1),
+});
+export type RoadmapViewport = z.infer<typeof RoadmapViewportSchema>;
+
+export const RoadmapCanvasSettingsSchema = z.object({
+  grid: z.boolean().default(true),
+  gridSize: z.number().min(4).max(100).default(20),
+  snapToGrid: z.boolean().default(true),
+  background: z.string().default('#F8FAFC'),
+});
+export type RoadmapCanvasSettings = z.infer<typeof RoadmapCanvasSettingsSchema>;
+
+export const RoadmapObjectStyleSchema = z.object({
+  fill: z.string().optional(),
+  border: z.string().optional(),
+  borderWidth: z.number().optional(),
+  radius: z.number().optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  shadow: z.boolean().optional(),
+  font: z.string().optional(),
+  fontSize: z.number().optional(),
+  fontWeight: z.string().optional(),
+  color: z.string().optional(),
+  align: z.string().optional(),
+}).passthrough();
+export type RoadmapObjectStyle = z.infer<typeof RoadmapObjectStyleSchema>;
+
+export const RoadmapObjectContentSchema = z.object({
+  text: z.string().optional(),
+  font: z.string().optional(),
+  size: z.number().optional(),
+  weight: z.string().optional(),
+  hyperlink: z.string().optional(),
+  date: z.string().optional(),
+  time: z.string().optional(),
+  timezone: z.string().optional(),
+  durationMinutes: z.number().optional(),
+  reminderMinutesBefore: z.number().optional(),
+}).passthrough();
+export type RoadmapObjectContent = z.infer<typeof RoadmapObjectContentSchema>;
 
 export const RoadmapItemStatusSchema = z.enum(['planned', 'in_progress', 'done', 'at_risk', 'blocked']);
 export type RoadmapItemStatus = z.infer<typeof RoadmapItemStatusSchema>;
@@ -410,7 +482,7 @@ export type Label = z.infer<typeof LabelSchema>;
 
 export const CommentSchema = z.object({
   id: z.string(),
-  entityType: z.enum(['task', 'roadmapItem', 'post', 'milestone']),
+  entityType: z.enum(['task', 'roadmapItem', 'roadmap', 'post', 'milestone']),
   entityId: z.string(),
   projectId: z.string().optional(),
   authorId: z.string(),
@@ -469,12 +541,14 @@ export const RoadmapSchema = z.object({
   name: z.string().min(1),
   description: z.string().default(''),
   viewDefaults: z.object({
-    mode: z.enum(['timeline', 'graph', 'board']).default('timeline'),
+    mode: RoadmapCanvasModeSchema.default('timeline'),
     zoom: z.enum(['week', 'month', 'quarter']).default('month'),
     showDependencies: z.boolean().default(true),
     showIcons: z.boolean().default(true),
     showProgress: z.boolean().default(true),
   }).default({ mode: 'timeline', zoom: 'month', showDependencies: true, showIcons: true, showProgress: true }),
+  viewport: RoadmapViewportSchema.default({ x: 0, y: 0, zoom: 1 }),
+  settings: RoadmapCanvasSettingsSchema.default({ grid: true, gridSize: 20, snapToGrid: true, background: '#F8FAFC' }),
   lanes: z.array(z.object({
     id: z.string(),
     name: z.string(),
@@ -483,6 +557,8 @@ export const RoadmapSchema = z.object({
   })).default([]),
   theme: z.string().default('light'),
   shareEnabled: z.boolean().default(false),
+  isTemplate: z.boolean().default(false),
+  templateKey: z.string().optional(),
   version: z.number().default(1),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
@@ -619,18 +695,21 @@ export const CreateRoadmapInputSchema = z.object({
   name: z.string().min(1, 'Roadmap name is required').max(100).trim(),
   description: z.string().max(2000).default(''),
   viewDefaults: z.object({
-    mode: z.enum(['timeline', 'graph', 'board']).default('timeline'),
+    mode: RoadmapCanvasModeSchema.default('timeline'),
     zoom: z.enum(['week', 'month', 'quarter']).default('month'),
     showDependencies: z.boolean().default(true),
     showIcons: z.boolean().default(true),
     showProgress: z.boolean().default(true),
   }).optional(),
+  viewport: RoadmapViewportSchema.optional(),
+  settings: RoadmapCanvasSettingsSchema.optional(),
   lanes: z.array(z.object({
     id: z.string(),
     name: z.string(),
     color: z.string().default('#3b82f6'),
     order: z.number().default(0),
   })).optional(),
+  templateKey: z.string().optional(),
 });
 export type CreateRoadmapInput = z.infer<typeof CreateRoadmapInputSchema>;
 
@@ -638,12 +717,14 @@ export const UpdateRoadmapInputSchema = z.object({
   name: z.string().min(1).max(100).trim().optional(),
   description: z.string().max(2000).optional(),
   viewDefaults: z.object({
-    mode: z.enum(['timeline', 'graph', 'board']).optional(),
+    mode: RoadmapCanvasModeSchema.optional(),
     zoom: z.enum(['week', 'month', 'quarter']).optional(),
     showDependencies: z.boolean().optional(),
     showIcons: z.boolean().optional(),
     showProgress: z.boolean().optional(),
   }).optional(),
+  viewport: RoadmapViewportSchema.partial().optional(),
+  settings: RoadmapCanvasSettingsSchema.partial().optional(),
   lanes: z.array(z.object({
     id: z.string(),
     name: z.string(),
@@ -654,8 +735,31 @@ export const UpdateRoadmapInputSchema = z.object({
 });
 export type UpdateRoadmapInput = z.infer<typeof UpdateRoadmapInputSchema>;
 
+export const SHAPE_KINDS = [
+  'rectangle',
+  'rounded-rectangle',
+  'circle',
+  'ellipse',
+  'triangle',
+  'diamond',
+  'hexagon',
+  'parallelogram',
+  'star',
+  'cloud',
+  'document',
+  'database',
+  'server',
+  'person',
+  'folder',
+] as const;
+
+export const CanvasPositionSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+});
+
 export const CreateRoadmapItemInputSchema = z.object({
-  type: z.enum(['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note']).default('feature'),
+  type: RoadmapObjectTypeSchema.default('feature'),
   title: z.string().min(1, 'Title is required').max(200).trim(),
   description: z.string().max(5000).default(''),
   laneId: z.string().optional(),
@@ -669,11 +773,26 @@ export const CreateRoadmapItemInputSchema = z.object({
     type: z.enum(['finish_to_start', 'start_to_start']).default('finish_to_start'),
   })).default([]),
   progress: z.number().min(0).max(100).default(0),
+  // Canvas object fields (Spec §4, §6-7, §9-10, §13-14)
+  shapeKind: z.enum(SHAPE_KINDS).optional(),
+  position: CanvasPositionSchema.optional(),
+  width: z.number().min(10).max(5000).optional(),
+  height: z.number().min(10).max(5000).optional(),
+  rotation: z.number().min(-360).max(360).optional(),
+  zIndex: z.number().optional(),
+  content: RoadmapObjectContentSchema.optional(),
+  style: RoadmapObjectStyleSchema.optional(),
+  linkedTaskId: z.string().optional(),
+  linkedMilestoneId: z.string().optional(),
+  frameId: z.string().optional(),
+  groupId: z.string().optional(),
+  locked: z.boolean().optional(),
+  hidden: z.boolean().optional(),
 });
 export type CreateRoadmapItemInput = z.infer<typeof CreateRoadmapItemInputSchema>;
 
 export const UpdateRoadmapItemInputSchema = z.object({
-  type: z.enum(['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note']).optional(),
+  type: RoadmapObjectTypeSchema.optional(),
   title: z.string().min(1).max(200).trim().optional(),
   description: z.string().max(5000).optional(),
   laneId: z.string().optional(),
@@ -687,6 +806,21 @@ export const UpdateRoadmapItemInputSchema = z.object({
     type: z.enum(['finish_to_start', 'start_to_start']).default('finish_to_start'),
   })).optional(),
   progress: z.number().min(0).max(100).optional(),
+  shapeKind: z.enum(SHAPE_KINDS).optional(),
+  position: CanvasPositionSchema.partial().optional(),
+  width: z.number().min(10).max(5000).optional(),
+  height: z.number().min(10).max(5000).optional(),
+  rotation: z.number().min(-360).max(360).optional(),
+  zIndex: z.number().optional(),
+  content: RoadmapObjectContentSchema.partial().optional(),
+  style: RoadmapObjectStyleSchema.partial().optional(),
+  linkedTaskId: z.string().nullable().optional(),
+  linkedMilestoneId: z.string().nullable().optional(),
+  linkedCalendarEventId: z.string().nullable().optional(),
+  frameId: z.string().nullable().optional(),
+  groupId: z.string().nullable().optional(),
+  locked: z.boolean().optional(),
+  hidden: z.boolean().optional(),
 });
 export type UpdateRoadmapItemInput = z.infer<typeof UpdateRoadmapItemInputSchema>;
 
@@ -734,5 +868,123 @@ export const UpdateMeetingInputSchema = z.object({
   })).optional(),
 });
 export type UpdateMeetingInput = z.infer<typeof UpdateMeetingInputSchema>;
+
+// ==========================================
+// 10. Canvas Connections, Bulk Save, Versions, Templates, Export
+// Spec §8, §16, §15, §17, §58, §60
+// ==========================================
+
+export const RoadmapConnectionTypeSchema = z.enum(['straight', 'elbow', 'curved', 'orthogonal']);
+export type RoadmapConnectionType = z.infer<typeof RoadmapConnectionTypeSchema>;
+
+export const RoadmapArrowStyleSchema = z.enum(['none', 'end', 'both', 'dot']);
+export type RoadmapArrowStyle = z.infer<typeof RoadmapArrowStyleSchema>;
+
+export const RoadmapConnectionSchema = z.object({
+  id: z.string(),
+  roadmapId: z.string(),
+  sourceObjectId: z.string(),
+  targetObjectId: z.string(),
+  connectionType: RoadmapConnectionTypeSchema.default('straight'),
+  arrowStyle: RoadmapArrowStyleSchema.default('end'),
+  label: z.string().default(''),
+  style: z.record(z.string(), z.any()).optional(),
+});
+export type RoadmapConnection = z.infer<typeof RoadmapConnectionSchema>;
+
+export const CreateRoadmapConnectionInputSchema = z.object({
+  sourceObjectId: z.string().min(1),
+  targetObjectId: z.string().min(1),
+  connectionType: RoadmapConnectionTypeSchema.default('straight'),
+  arrowStyle: RoadmapArrowStyleSchema.default('end'),
+  label: z.string().max(120).default(''),
+  style: z.record(z.string(), z.any()).optional(),
+}).refine((d) => d.sourceObjectId !== d.targetObjectId, {
+  message: 'Source and target must differ',
+});
+export type CreateRoadmapConnectionInput = z.infer<typeof CreateRoadmapConnectionInputSchema>;
+
+export const UpdateRoadmapConnectionInputSchema = z.object({
+  connectionType: RoadmapConnectionTypeSchema.optional(),
+  arrowStyle: RoadmapArrowStyleSchema.optional(),
+  label: z.string().max(120).optional(),
+  style: z.record(z.string(), z.any()).optional(),
+});
+export type UpdateRoadmapConnectionInput = z.infer<typeof UpdateRoadmapConnectionInputSchema>;
+
+// Bulk canvas save for debounced autosave (Spec §58)
+export const CanvasBulkSaveInputSchema = z.object({
+  viewport: RoadmapViewportSchema.partial().optional(),
+  settings: RoadmapCanvasSettingsSchema.partial().optional(),
+  upsertItems: z.array(z.object({
+    id: z.string().optional(),
+    type: RoadmapObjectTypeSchema.optional(),
+    title: z.string().min(1).max(200).optional(),
+    description: z.string().max(5000).optional(),
+    status: RoadmapItemStatusSchema.optional(),
+    start: z.string().datetime().or(z.date()).optional(),
+    end: z.string().datetime().or(z.date()).nullable().optional(),
+    position: CanvasPositionSchema.partial().optional(),
+    width: z.number().optional(),
+    height: z.number().optional(),
+    rotation: z.number().optional(),
+    zIndex: z.number().optional(),
+    content: z.record(z.string(), z.any()).optional(),
+    style: z.record(z.string(), z.any()).optional(),
+    laneId: z.string().optional(),
+    frameId: z.string().nullable().optional(),
+    locked: z.boolean().optional(),
+    hidden: z.boolean().optional(),
+  })).default([]),
+  deleteItemIds: z.array(z.string()).default([]),
+  upsertConnections: z.array(z.object({
+    id: z.string().optional(),
+    sourceObjectId: z.string().min(1),
+    targetObjectId: z.string().min(1),
+    connectionType: RoadmapConnectionTypeSchema.default('straight'),
+    arrowStyle: RoadmapArrowStyleSchema.default('end'),
+    label: z.string().max(120).default(''),
+    style: z.record(z.string(), z.any()).optional(),
+  })).default([]),
+  deleteConnectionIds: z.array(z.string()).default([]),
+});
+export type CanvasBulkSaveInput = z.infer<typeof CanvasBulkSaveInputSchema>;
+
+export const CreateRoadmapVersionInputSchema = z.object({
+  note: z.string().max(280).default(''),
+});
+export type CreateRoadmapVersionInput = z.infer<typeof CreateRoadmapVersionInputSchema>;
+
+export const ROADMAP_TEMPLATES = [
+  { key: 'product-launch', name: 'Product Launch', description: 'Research → Design → Build → Test → Launch' },
+  { key: 'software-development', name: 'Software Development', description: 'Plan → Frontend + Backend → QA → Deploy' },
+  { key: 'startup', name: 'Startup', description: 'Idea → MVP → Feedback → Iterate → Scale' },
+  { key: 'study-plan', name: 'Study Plan', description: 'Syllabus → Learn → Practice → Revise → Exam' },
+  { key: 'career-roadmap', name: 'Career Roadmap', description: 'Skills → Projects → Portfolio → Interviews' },
+  { key: 'marketing-campaign', name: 'Marketing Campaign', description: 'Audience → Content → Launch → Measure' },
+  { key: 'project-timeline', name: 'Project Timeline', description: 'Kickoff → Milestones → Delivery → Retro' },
+  { key: 'quarterly-planning', name: 'Quarterly Planning', description: 'Goals → Monthly milestones → Review' },
+] as const;
+export type RoadmapTemplateKey = (typeof ROADMAP_TEMPLATES)[number]['key'];
+
+export const CreateRoadmapFromTemplateInputSchema = z.object({
+  templateKey: z.string().min(1),
+  name: z.string().min(1).max(100).trim().optional(),
+});
+export type CreateRoadmapFromTemplateInput = z.infer<typeof CreateRoadmapFromTemplateInputSchema>;
+
+export const ConvertRoadmapItemToTaskInputSchema = z.object({
+  projectId: z.string().min(1),
+  title: z.string().min(1).max(500).trim().optional(),
+});
+export type ConvertRoadmapItemToTaskInput = z.infer<typeof ConvertRoadmapItemToTaskInputSchema>;
+
+export const CreateRoadmapItemFromTaskInputSchema = z.object({
+  taskId: z.string().min(1),
+  position: CanvasPositionSchema.optional(),
+  laneId: z.string().optional(),
+  frameId: z.string().optional(),
+});
+export type CreateRoadmapItemFromTaskInput = z.infer<typeof CreateRoadmapItemFromTaskInputSchema>;
 
 

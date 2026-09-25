@@ -498,7 +498,7 @@ LabelSchema.index({ projectId: 1, name: 1 }, { unique: true });
 // Comment Model
 // -------------------------------------------------------------
 export interface ICommentDocument extends Document {
-  entityType: 'task' | 'roadmapItem' | 'post' | 'milestone';
+  entityType: 'task' | 'roadmapItem' | 'roadmap' | 'post' | 'milestone';
   entityId: mongoose.Types.ObjectId;
   projectId?: mongoose.Types.ObjectId;
   authorId: mongoose.Types.ObjectId;
@@ -516,7 +516,7 @@ const CommentSchema = new Schema<ICommentDocument>(
   {
     entityType: {
       type: String,
-      enum: ['task', 'roadmapItem', 'post', 'milestone'],
+      enum: ['task', 'roadmapItem', 'roadmap', 'post', 'milestone'],
       required: true,
     },
     entityId: { type: Schema.Types.ObjectId, required: true, index: true },
@@ -746,23 +746,44 @@ const OutboxSchema = new Schema<IOutboxDocument>(
 OutboxSchema.index({ status: 1, availableAt: 1 });
 
 // -------------------------------------------------------------
-// Roadmap Model
+// Roadmap Model — Visual Workspace Engine root
+// Spec §4-5, §13-18, §56, §64: canvas viewport, settings,
+// templates, sharing. Backward-compatible: all new fields optional
+// with sensible defaults.
 // -------------------------------------------------------------
 export interface IRoadmapDocument extends Document {
   projectId: mongoose.Types.ObjectId;
+  workspaceId?: mongoose.Types.ObjectId;
+  ownerId?: mongoose.Types.ObjectId;
   name: string;
   description: string;
   viewDefaults: {
-    mode: 'timeline' | 'graph' | 'board';
+    mode: 'timeline' | 'graph' | 'board' | 'canvas';
     zoom: 'week' | 'month' | 'quarter';
     showDependencies: boolean;
     showIcons: boolean;
     showProgress: boolean;
   };
+  // Infinite canvas viewport (Spec §4)
+  viewport: {
+    x: number;
+    y: number;
+    zoom: number;
+  };
+  // Canvas settings: grid, snapping, background
+  settings: {
+    grid: boolean;
+    gridSize: number;
+    snapToGrid: boolean;
+    background: string;
+  };
   lanes: Array<{ id: string; name: string; color: string; order: number }>;
   theme: string;
   shareToken?: string;
   shareEnabled: boolean;
+  // Template support (Spec §15)
+  isTemplate: boolean;
+  templateKey?: string;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -771,14 +792,27 @@ export interface IRoadmapDocument extends Document {
 const RoadmapSchema = new Schema<IRoadmapDocument>(
   {
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
     name: { type: String, required: true, trim: true },
     description: { type: String, default: '' },
     viewDefaults: {
-      mode: { type: String, enum: ['timeline', 'graph', 'board'], default: 'timeline' },
+      mode: { type: String, enum: ['timeline', 'graph', 'board', 'canvas'], default: 'timeline' },
       zoom: { type: String, enum: ['week', 'month', 'quarter'], default: 'month' },
       showDependencies: { type: Boolean, default: true },
       showIcons: { type: Boolean, default: true },
       showProgress: { type: Boolean, default: true },
+    },
+    viewport: {
+      x: { type: Number, default: 0 },
+      y: { type: Number, default: 0 },
+      zoom: { type: Number, default: 1 },
+    },
+    settings: {
+      grid: { type: Boolean, default: true },
+      gridSize: { type: Number, default: 20 },
+      snapToGrid: { type: Boolean, default: true },
+      background: { type: String, default: '#F8FAFC' },
     },
     lanes: [
       {
@@ -791,18 +825,46 @@ const RoadmapSchema = new Schema<IRoadmapDocument>(
     theme: { type: String, default: 'light' },
     shareToken: { type: String },
     shareEnabled: { type: Boolean, default: false },
+    isTemplate: { type: Boolean, default: false },
+    templateKey: { type: String },
     version: { type: Number, default: 1 },
   },
   { timestamps: true }
 );
 
 // -------------------------------------------------------------
-// RoadmapItem Model
+// RoadmapItem Model — canvas object (Spec §6-14, §56)
+// A roadmap object is either a timeline deliverable (legacy) or a
+// free-placed canvas object: shape | text | date | task | frame |
+// milestone | epic | feature | release | checkpoint | note.
+// Canvas geometry (x,y,w,h,rotation), style, content, and live links
+// to tasks/milestones/calendar events are all stored here so the
+// same data can render to timeline, board, list, canvas, SVG, PNG.
 // -------------------------------------------------------------
+export type RoadmapObjectType =
+  | 'milestone'
+  | 'epic'
+  | 'feature'
+  | 'release'
+  | 'checkpoint'
+  | 'note'
+  | 'shape'
+  | 'text'
+  | 'date'
+  | 'task'
+  | 'frame'
+  | 'goal'
+  | 'project'
+  | 'phase'
+  | 'decision'
+  | 'risk'
+  | 'event'
+  | 'meeting';
+
 export interface IRoadmapItemDocument extends Document {
   roadmapId: mongoose.Types.ObjectId;
   projectId: mongoose.Types.ObjectId;
-  type: 'milestone' | 'epic' | 'feature' | 'release' | 'checkpoint' | 'note';
+  type: RoadmapObjectType;
   title: string;
   description: string;
   laneId?: string;
@@ -814,7 +876,31 @@ export interface IRoadmapItemDocument extends Document {
   dependsOn: Array<{ itemId: mongoose.Types.ObjectId; type: 'finish_to_start' | 'start_to_start' }>;
   milestoneId?: mongoose.Types.ObjectId;
   taskFilter?: any;
+  // --- Canvas geometry (Spec §4) ---
   position?: { x: number; y: number };
+  width?: number;
+  height?: number;
+  rotation?: number;
+  zIndex?: number;
+  // Shape kind for type='shape' (Spec §6): rectangle, rounded-rect,
+  // circle, ellipse, triangle, diamond, hexagon, parallelogram,
+  // star, cloud, document, database, server, person, folder...
+  shapeKind?: string;
+  // Free-form content + visual style (Spec §7, §9, §10)
+  // content: { text, font, size, weight, dateMeta... }
+  // style: { fill, border, borderWidth, radius, opacity, shadow... }
+  content?: any;
+  style?: any;
+  // --- Live links (Spec §11-12): canvas object <-> real objects ---
+  linkedTaskId?: mongoose.Types.ObjectId;
+  linkedProjectId?: mongoose.Types.ObjectId;
+  linkedMilestoneId?: mongoose.Types.ObjectId;
+  linkedCalendarEventId?: mongoose.Types.ObjectId;
+  // --- Frames / grouping / layers (Spec §13-14) ---
+  frameId?: string;
+  groupId?: string;
+  locked?: boolean;
+  hidden?: boolean;
   progress: number;
   createdAt: Date;
   updatedAt: Date;
@@ -826,7 +912,26 @@ const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
     type: {
       type: String,
-      enum: ['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note'],
+      enum: [
+        'milestone',
+        'epic',
+        'feature',
+        'release',
+        'checkpoint',
+        'note',
+        'shape',
+        'text',
+        'date',
+        'task',
+        'frame',
+        'goal',
+        'project',
+        'phase',
+        'decision',
+        'risk',
+        'event',
+        'meeting',
+      ],
       default: 'feature',
     },
     title: { type: String, required: true, trim: true },
@@ -853,17 +958,73 @@ const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
       x: { type: Number },
       y: { type: Number },
     },
+    width: { type: Number },
+    height: { type: Number },
+    rotation: { type: Number, default: 0 },
+    zIndex: { type: Number, default: 0 },
+    shapeKind: { type: String },
+    content: { type: Schema.Types.Mixed },
+    style: { type: Schema.Types.Mixed },
+    linkedTaskId: { type: Schema.Types.ObjectId, ref: 'Task' },
+    linkedProjectId: { type: Schema.Types.ObjectId, ref: 'Project' },
+    linkedMilestoneId: { type: Schema.Types.ObjectId, ref: 'Milestone' },
+    linkedCalendarEventId: { type: Schema.Types.ObjectId, ref: 'Meeting' },
+    frameId: { type: String },
+    groupId: { type: String },
+    locked: { type: Boolean, default: false },
+    hidden: { type: Boolean, default: false },
     progress: { type: Number, default: 0, min: 0, max: 100 },
   },
   { timestamps: true }
 );
 
+RoadmapItemSchema.index({ roadmapId: 1, frameId: 1 });
+RoadmapItemSchema.index({ linkedTaskId: 1 });
+
 // -------------------------------------------------------------
-// RoadmapSnapshot Model
+// RoadmapConnection Model — lines & arrows (Spec §8)
+// Straight | elbow | curved | orthogonal, with arrow heads and
+// semantic labels (Requires, Depends on, Leads to, Blocks...).
+// -------------------------------------------------------------
+export interface IRoadmapConnectionDocument extends Document {
+  roadmapId: mongoose.Types.ObjectId;
+  sourceObjectId: mongoose.Types.ObjectId;
+  targetObjectId: mongoose.Types.ObjectId;
+  connectionType: 'straight' | 'elbow' | 'curved' | 'orthogonal';
+  arrowStyle: 'none' | 'end' | 'both' | 'dot';
+  label?: string;
+  style?: any;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const RoadmapConnectionSchema = new Schema<IRoadmapConnectionDocument>(
+  {
+    roadmapId: { type: Schema.Types.ObjectId, ref: 'Roadmap', required: true, index: true },
+    sourceObjectId: { type: Schema.Types.ObjectId, ref: 'RoadmapItem', required: true, index: true },
+    targetObjectId: { type: Schema.Types.ObjectId, ref: 'RoadmapItem', required: true, index: true },
+    connectionType: {
+      type: String,
+      enum: ['straight', 'elbow', 'curved', 'orthogonal'],
+      default: 'straight',
+    },
+    arrowStyle: { type: String, enum: ['none', 'end', 'both', 'dot'], default: 'end' },
+    label: { type: String, default: '' },
+    style: { type: Schema.Types.Mixed },
+  },
+  { timestamps: true }
+);
+
+RoadmapConnectionSchema.index({ roadmapId: 1, sourceObjectId: 1 });
+RoadmapConnectionSchema.index({ roadmapId: 1, targetObjectId: 1 });
+
+// -------------------------------------------------------------
+// RoadmapSnapshot Model — version history (Spec §16)
 // -------------------------------------------------------------
 export interface IRoadmapSnapshotDocument extends Document {
   roadmapId: mongoose.Types.ObjectId;
   version: number;
+  note?: string;
   data: any;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -873,6 +1034,7 @@ const RoadmapSnapshotSchema = new Schema<IRoadmapSnapshotDocument>(
   {
     roadmapId: { type: Schema.Types.ObjectId, ref: 'Roadmap', required: true },
     version: { type: Number, required: true },
+    note: { type: String, default: '' },
     data: { type: Schema.Types.Mixed, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
@@ -939,5 +1101,9 @@ export const RoadmapItem: Model<IRoadmapItemDocument> =
 export const RoadmapSnapshot: Model<IRoadmapSnapshotDocument> =
   mongoose.models.RoadmapSnapshot ||
   mongoose.model<IRoadmapSnapshotDocument>('RoadmapSnapshot', RoadmapSnapshotSchema);
+
+export const RoadmapConnection: Model<IRoadmapConnectionDocument> =
+  mongoose.models.RoadmapConnection ||
+  mongoose.model<IRoadmapConnectionDocument>('RoadmapConnection', RoadmapConnectionSchema);
 
 

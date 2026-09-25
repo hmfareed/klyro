@@ -14,6 +14,8 @@ export interface DevStore {
   labels: Map<string, any>;
   roadmaps: Map<string, any>;
   roadmapItems: Map<string, any>;
+  roadmapConnections: Map<string, any>;
+  roadmapSnapshots: Map<string, any>;
   meetings: Map<string, any>;
   activityEvents: any[];
 }
@@ -117,6 +119,12 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray(parsed.roadmapItems)) {
       for (const [k, v] of parsed.roadmapItems) store.roadmapItems.set(k, v);
     }
+    if (Array.isArray(parsed.roadmapConnections)) {
+      for (const [k, v] of parsed.roadmapConnections) store.roadmapConnections.set(k, v);
+    }
+    if (Array.isArray(parsed.roadmapSnapshots)) {
+      for (const [k, v] of parsed.roadmapSnapshots) store.roadmapSnapshots.set(k, v);
+    }
     if (Array.isArray(parsed.meetings)) {
       for (const [k, v] of parsed.meetings) store.meetings.set(k, v);
     }
@@ -146,6 +154,8 @@ export function saveDevStore() {
       labels: Array.from(store.labels.entries()),
       roadmaps: Array.from(store.roadmaps.entries()),
       roadmapItems: Array.from(store.roadmapItems.entries()),
+      roadmapConnections: Array.from(store.roadmapConnections.entries()),
+      roadmapSnapshots: Array.from(store.roadmapSnapshots.entries()),
       meetings: Array.from(store.meetings.entries()),
       activityEvents: store.activityEvents,
     };
@@ -205,6 +215,8 @@ if (!g.__klyro_dev_store) {
     labels: autoPersistMap(new Map()),
     roadmaps: autoPersistMap(new Map()),
     roadmapItems: autoPersistMap(new Map()),
+    roadmapConnections: autoPersistMap(new Map()),
+    roadmapSnapshots: autoPersistMap(new Map()),
     meetings: autoPersistMap(new Map()),
     activityEvents: [],
   };
@@ -223,6 +235,12 @@ if (!g.__klyro_dev_store) {
   g.__klyro_dev_store.labels = autoPersistMap(g.__klyro_dev_store.labels);
   g.__klyro_dev_store.roadmaps = autoPersistMap(g.__klyro_dev_store.roadmaps);
   g.__klyro_dev_store.roadmapItems = autoPersistMap(g.__klyro_dev_store.roadmapItems);
+  g.__klyro_dev_store.roadmapConnections = autoPersistMap(
+    (g.__klyro_dev_store as any).roadmapConnections ?? new Map()
+  );
+  g.__klyro_dev_store.roadmapSnapshots = autoPersistMap(
+    (g.__klyro_dev_store as any).roadmapSnapshots ?? new Map()
+  );
   g.__klyro_dev_store.meetings = autoPersistMap(g.__klyro_dev_store.meetings);
   if (!Array.isArray(g.__klyro_dev_store.activityEvents)) {
     g.__klyro_dev_store.activityEvents = [];
