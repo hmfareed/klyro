@@ -355,6 +355,22 @@ export default function OnboardingPage() {
                   </div>
 
                   <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Account Email
+                    </label>
+                    <input
+                      type="text"
+                      disabled
+                      value={user?.email || ''}
+                      placeholder="Personal or work email"
+                      className="w-full bg-[#F1F5F9] border border-[#E2E8F0] text-slate-600 rounded-xl px-3.5 py-2.5 text-xs cursor-not-allowed"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Personal or work email linked to your account.
+                    </p>
+                  </div>
+
+                  <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-2">
                       Choose an Avatar
                     </label>
@@ -396,6 +412,11 @@ export default function OnboardingPage() {
                   <div className="text-xs text-[#2563EB] font-medium">
                     @{username || 'handle'}
                   </div>
+                  {user?.email && (
+                    <div className="text-[11px] text-slate-500 mt-1 truncate max-w-[200px]">
+                      {user.email}
+                    </div>
+                  )}
                   <div className="mt-3 px-3 py-1 bg-white border border-slate-200 rounded-full text-[11px] text-slate-500 font-medium">
                     Klyro Platform Member
                   </div>

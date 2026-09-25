@@ -2,7 +2,7 @@ import React from 'react';
 import Image from 'next/image';
 
 interface LogoProps {
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   showText?: boolean;
   showTagline?: boolean;
   theme?: 'dark' | 'light';
@@ -18,6 +18,7 @@ export function Logo({
 }: LogoProps) {
   // Dimensions mapping for the official logo
   const heights = {
+    xs: 20,
     sm: 26,
     md: 34,
     lg: 40,

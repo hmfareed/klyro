@@ -31,6 +31,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { SarahAvatar } from './Avatars';
+import { Logo } from '@/components/Logo';
 
 /* 
  * Klyro Hero Product Preview — Source of Truth: media_1790262025436.png
@@ -275,12 +276,7 @@ export function ProductPreview() {
             <div>
               {/* Sidebar Header */}
               <div className="flex items-center justify-between px-1 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-md bg-[#2563EB] flex items-center justify-center text-white font-bold text-[10px]">
-                    K
-                  </div>
-                  <span className="font-bold text-[13px] text-[#0B1730] tracking-tight">Klyro</span>
-                </div>
+                <Logo size="xs" theme="light" showTagline={false} />
                 <button type="button" aria-label="Collapse sidebar" className="text-[#94A3B8] hover:text-[#42526B]">
                   <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
                 </button>
