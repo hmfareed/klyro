@@ -447,7 +447,8 @@ export async function completeOnboarding(
   user.interests = input.interests;
   user.headline = input.headline || '';
   user.bio = input.bio || '';
-  user.avatarUrl = input.avatarUrl || user.avatarUrl || '';
+  const defaultSystemAvatar = `/avatars/system-${Math.floor(1 + Math.random() * 10)}.png`;
+  user.avatarUrl = input.avatarUrl || user.avatarUrl || defaultSystemAvatar;
   user.location = input.location || '';
   user.website = input.website || '';
   user.onboardingCompleted = true;
@@ -458,7 +459,7 @@ export async function completeOnboarding(
 
   // Create Workspace if provided
   let createdWorkspace: any = null;
-  const workspaceTitle = input.workspaceName || `${user.name}'s Workspace`;
+  const workspaceTitle = (input.workspaceName && input.workspaceName.trim()) || `${user.name}'s Workspace`;
   const baseSlug = slugify(workspaceTitle) || 'workspace';
   const workspaceSlug = `${baseSlug}-${Math.floor(100 + Math.random() * 900)}`;
 

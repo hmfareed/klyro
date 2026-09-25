@@ -14,7 +14,6 @@ import {
   Compass,
   FolderKanban,
   Globe,
-  Hash,
   Laptop,
   Layers,
   Loader2,
@@ -22,6 +21,7 @@ import {
   Plus,
   Rocket,
   Shield,
+  Shuffle,
   Sparkles,
   Terminal,
   User,
@@ -29,15 +29,16 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-// Curated avatar choices for developer onboarding
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80',
-];
+// 30 developer avatar choices extracted from User Interface/Avatars (system-avatar.png excluded)
+const AVATAR_PRESETS = Array.from({ length: 30 }, (_, i) => `/avatars/avatar-${i + 1}.png`);
+
+// 10 system avatar choices reserved exclusively for automatic fallback when avatar setup is skipped
+const SYSTEM_AVATARS = Array.from({ length: 10 }, (_, i) => `/avatars/system-${i + 1}.png`);
+
+function getRandomSystemAvatar(): string {
+  const randomIndex = Math.floor(Math.random() * SYSTEM_AVATARS.length);
+  return SYSTEM_AVATARS[randomIndex];
+}
 
 const INTEREST_OPTIONS = [
   { id: 'frontend', name: 'Frontend Architecture', icon: Laptop, desc: 'Next.js, React, UI performance & state' },
@@ -79,15 +80,20 @@ const PROGRAMMING_LANGUAGES = [
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, loading: authLoading, refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const [step, setStep] = useState(1);
   const totalSteps = 5;
 
-  // Step 1: Identity
+  // Step 1: Identity & Avatar
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState(AVATAR_PRESETS[0]);
+  const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
+  // Deterministic initial avatar for SSR hydration match; randomized on client mount
+  const [avatarUrl, setAvatarUrl] = useState<string>(SYSTEM_AVATARS[0]);
+  const [isSystemAvatar, setIsSystemAvatar] = useState<boolean>(true);
+  const [isShufflingAvatar, setIsShufflingAvatar] = useState<boolean>(false);
+
   const [usernameStatus, setUsernameStatus] = useState<{
     checking: boolean;
     available?: boolean;
@@ -115,7 +121,14 @@ export default function OnboardingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Prefill initial data from authenticated user
+  // Randomize initial avatar on client mount once hydrated
+  useEffect(() => {
+    if (!user?.avatarUrl && !selectedPreset) {
+      setAvatarUrl(getRandomSystemAvatar());
+    }
+  }, []);
+
+  // Prefill initial data from authenticated user if available
   useEffect(() => {
     if (user) {
       if (user.name && !displayName) setDisplayName(user.name);
@@ -124,7 +137,15 @@ export default function OnboardingPage() {
       } else if (user.name && !username) {
         setUsername(user.name.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 15));
       }
-      if (user.avatarUrl && !avatarUrl) setAvatarUrl(user.avatarUrl);
+      if (user.avatarUrl) {
+        setAvatarUrl(user.avatarUrl);
+        if (AVATAR_PRESETS.includes(user.avatarUrl)) {
+          setSelectedPreset(user.avatarUrl);
+          setIsSystemAvatar(false);
+        } else {
+          setIsSystemAvatar(true);
+        }
+      }
       if (!workspaceName && user.name) {
         setWorkspaceName(`${user.name}'s Workspace`);
       }
@@ -160,6 +181,30 @@ export default function OnboardingPage() {
     return () => clearTimeout(timer);
   }, [username, checkUsername]);
 
+  const handleSelectPreset = (url: string) => {
+    setSelectedPreset(url);
+    setAvatarUrl(url);
+    setIsSystemAvatar(false);
+  };
+
+  const handleShuffleSystemAvatar = () => {
+    if (isShufflingAvatar) return;
+    setIsShufflingAvatar(true);
+
+    setTimeout(() => {
+      // Pick a random system avatar, ensuring a different one if possible
+      let nextAvatar = getRandomSystemAvatar();
+      if (SYSTEM_AVATARS.length > 1 && nextAvatar === avatarUrl) {
+        const remaining = SYSTEM_AVATARS.filter((a) => a !== avatarUrl);
+        nextAvatar = remaining[Math.floor(Math.random() * remaining.length)];
+      }
+      setAvatarUrl(nextAvatar);
+      setSelectedPreset(null);
+      setIsSystemAvatar(true);
+      setIsShufflingAvatar(false);
+    }, 350);
+  };
+
   const toggleInterest = (id: string) => {
     setSelectedInterests((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -193,17 +238,26 @@ export default function OnboardingPage() {
         return;
       }
     }
-    if (step === 2 && selectedInterests.length === 0) {
-      setSubmitError('Please select at least 1 interest.');
-      return;
-    }
-    if (step === 3 && selectedLanguages.length === 0) {
-      setSubmitError('Please select at least 1 programming language or technology.');
-      return;
-    }
 
     setSubmitError(null);
     setStep((s) => Math.min(s + 1, totalSteps));
+  };
+
+  const handleSkipStep = (currentStep: number) => {
+    setSubmitError(null);
+    if (currentStep === 2) {
+      // Skip interests
+      setStep(3);
+    } else if (currentStep === 3) {
+      // Skip tech stack
+      setStep(4);
+    } else if (currentStep === 4) {
+      // Skip profile polish
+      setStep(5);
+    } else if (currentStep === 5) {
+      // Skip workspace setup -> launch defaults
+      handleFinishOnboarding(true);
+    }
   };
 
   const handleBack = () => {
@@ -211,23 +265,27 @@ export default function OnboardingPage() {
     setStep((s) => Math.max(s - 1, 1));
   };
 
-  const handleFinishOnboarding = async () => {
+  const handleFinishOnboarding = async (isSkipped = false) => {
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
+      const finalWorkspaceName = isSkipped
+        ? `${displayName.trim() || 'My'}'s Workspace`
+        : workspaceName.trim() || `${displayName.trim() || 'My'}'s Workspace`;
+
       const payload = {
         username: username.toLowerCase().trim(),
         name: displayName.trim(),
         interests: selectedInterests,
         skills: selectedLanguages,
-        headline: headline.trim(),
-        bio: bio.trim(),
+        headline: isSkipped ? '' : headline.trim(),
+        bio: isSkipped ? '' : bio.trim(),
         avatarUrl,
-        location: location.trim(),
-        website: website.trim(),
-        workspaceName: workspaceName.trim() || `${displayName}'s Workspace`,
-        createDefaultProject: createStarterProject,
+        location: isSkipped ? '' : location.trim(),
+        website: isSkipped ? '' : website.trim(),
+        workspaceName: finalWorkspaceName,
+        createDefaultProject: isSkipped ? true : createStarterProject,
       };
 
       const res = await fetch('/api/onboarding', {
@@ -370,31 +428,115 @@ export default function OnboardingPage() {
                     </p>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-2">
-                      Choose an Avatar
-                    </label>
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      {AVATAR_PRESETS.map((url, i) => (
+                  {/* Avatar Picker with 30 presets and Skip/System Avatar option */}
+                  <div className="space-y-2.5 pt-1">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Choose an Avatar
+                      </label>
+                      <p className="text-[11px] text-slate-400">
+                        30 developer avatars available, or skip to get a system icon.
+                      </p>
+                    </div>
+
+                    {/* Scrollable grid of 30 developer avatars */}
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-2.5 max-h-48 overflow-y-auto">
+                      <div className="grid grid-cols-6 sm:grid-cols-10 gap-2">
+                        {AVATAR_PRESETS.map((url, i) => {
+                          const isSelected = selectedPreset === url;
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => handleSelectPreset(url)}
+                              className={`relative aspect-square rounded-full overflow-hidden border-2 transition hover:scale-105 ${
+                                isSelected
+                                  ? 'border-[#2563EB] ring-2 ring-blue-200 scale-105 shadow-sm'
+                                  : 'border-slate-200 hover:border-slate-300 bg-white'
+                              }`}
+                              title={`Developer Avatar ${i + 1}`}
+                            >
+                              <img
+                                src={url}
+                                alt={`Avatar option ${i + 1}`}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                              {isSelected && (
+                                <span className="absolute inset-0 bg-[#2563EB]/25 flex items-center justify-center">
+                                  <Check className="w-3.5 h-3.5 text-white drop-shadow" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {isSystemAvatar ? (
+                      <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-100/80 border border-slate-200 rounded-2xl text-xs text-slate-600 gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="relative w-6 h-6 rounded-full overflow-hidden border border-slate-300 bg-white shrink-0">
+                            <img
+                              src={avatarUrl}
+                              alt="System avatar"
+                              suppressHydrationWarning
+                              className={`w-full h-full object-cover transition-opacity duration-200 ${
+                                isShufflingAvatar ? 'opacity-40 scale-95' : 'opacity-100 scale-100'
+                              }`}
+                            />
+                          </div>
+                          <span className="text-[11.5px] text-slate-600 truncate">
+                            System icon auto-assigned <span className="text-slate-400">(avatar step skipped)</span>
+                          </span>
+                        </div>
                         <button
-                          key={i}
                           type="button"
-                          onClick={() => setAvatarUrl(url)}
-                          className={`relative w-11 h-11 rounded-full overflow-hidden border-2 transition ${
-                            avatarUrl === url
-                              ? 'border-[#2563EB] ring-2 ring-blue-100 scale-105'
-                              : 'border-slate-200 hover:border-slate-300'
-                          }`}
+                          onClick={handleShuffleSystemAvatar}
+                          disabled={isShufflingAvatar}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 text-[#2563EB] font-semibold text-xs shadow-2xs transition disabled:opacity-60 shrink-0 cursor-pointer"
                         >
-                          <img src={url} alt={`Avatar option ${i + 1}`} className="w-full h-full object-cover" />
-                          {avatarUrl === url && (
-                            <span className="absolute inset-0 bg-[#2563EB]/20 flex items-center justify-center">
-                              <Check className="w-4 h-4 text-white drop-shadow" />
-                            </span>
+                          {isShufflingAvatar ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+                              <span>Shuffling...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Shuffle className="w-3.5 h-3.5 text-[#2563EB]" />
+                              <span>Shuffle Icon</span>
+                            </>
                           )}
                         </button>
-                      ))}
-                    </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between px-3.5 py-2 bg-slate-100/70 border border-slate-200 rounded-2xl text-xs text-slate-600 gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="text-[11.5px] text-slate-600 truncate">
+                            Custom developer avatar selected
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleShuffleSystemAvatar}
+                          disabled={isShufflingAvatar}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 text-slate-600 hover:text-[#2563EB] font-semibold text-xs shadow-2xs transition disabled:opacity-60 shrink-0 cursor-pointer"
+                        >
+                          {isShufflingAvatar ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+                              <span>Shuffling...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Shuffle className="w-3.5 h-3.5" />
+                              <span>Shuffle Icon</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -403,8 +545,20 @@ export default function OnboardingPage() {
                   <div className="text-[11px] uppercase tracking-wider font-bold text-slate-400 mb-3">
                     Live Profile Preview
                   </div>
-                  <div className="w-20 h-20 rounded-full border-2 border-white shadow-md overflow-hidden mb-3">
-                    <img src={avatarUrl} alt="Avatar Preview" className="w-full h-full object-cover" />
+                  <div className="relative w-20 h-20 rounded-full border-2 border-white shadow-md overflow-hidden mb-3 bg-white">
+                    <img
+                      src={avatarUrl}
+                      alt="Avatar Preview"
+                      suppressHydrationWarning
+                      className={`w-full h-full object-cover transition-all duration-200 ${
+                        isShufflingAvatar ? 'opacity-40 scale-95' : 'opacity-100 scale-100'
+                      }`}
+                    />
+                    {isShufflingAvatar && (
+                      <div className="absolute inset-0 bg-slate-900/10 flex items-center justify-center">
+                        <Loader2 className="w-6 h-6 text-[#2563EB] animate-spin" />
+                      </div>
+                    )}
                   </div>
                   <h3 className="text-base font-bold text-slate-900">
                     {displayName || 'Your Display Name'}
@@ -418,7 +572,7 @@ export default function OnboardingPage() {
                     </div>
                   )}
                   <div className="mt-3 px-3 py-1 bg-white border border-slate-200 rounded-full text-[11px] text-slate-500 font-medium">
-                    Klyro Platform Member
+                    {isSystemAvatar ? 'System Avatar (Auto)' : 'Custom Developer Avatar'}
                   </div>
                 </div>
               </div>
@@ -428,16 +582,26 @@ export default function OnboardingPage() {
           {/* STEP 2: INTERESTS */}
           {step === 2 && (
             <div className="space-y-6">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
-                  <Compass className="w-3.5 h-3.5" /> Specializations
-                </span>
-                <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-                  What are your engineering interests?
-                </h2>
-                <p className="text-xs md:text-sm text-slate-500 mt-1">
-                  Select the engineering domains and topics you love working on. This customizes your feed and project suggestions.
-                </p>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
+                    <Compass className="w-3.5 h-3.5" /> Specializations
+                  </span>
+                  <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
+                    What are your engineering interests?
+                  </h2>
+                  <p className="text-xs md:text-sm text-slate-500 mt-1">
+                    Select the engineering domains and topics you love working on. This customizes your feed and project suggestions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSkipStep(2)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition flex-shrink-0"
+                >
+                  <span>Skip</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 pt-2">
@@ -478,9 +642,7 @@ export default function OnboardingPage() {
 
               <div className="text-xs font-semibold text-slate-500 flex items-center justify-between">
                 <span>Selected: {selectedInterests.length} areas</span>
-                {selectedInterests.length === 0 && (
-                  <span className="text-rose-500">Pick at least one interest to proceed</span>
-                )}
+                <span className="text-slate-400">Optional — you can skip or update anytime</span>
               </div>
             </div>
           )}
@@ -488,16 +650,26 @@ export default function OnboardingPage() {
           {/* STEP 3: PROGRAMMING LANGUAGES & TECH */}
           {step === 3 && (
             <div className="space-y-6">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
-                  <Code2 className="w-3.5 h-3.5" /> Tech Stack
-                </span>
-                <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-                  Select your programming languages & frameworks
-                </h2>
-                <p className="text-xs md:text-sm text-slate-500 mt-1">
-                  Tag the languages you write in daily. You can click on presets or type your own custom tools.
-                </p>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
+                    <Code2 className="w-3.5 h-3.5" /> Tech Stack
+                  </span>
+                  <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
+                    Select your programming languages & frameworks
+                  </h2>
+                  <p className="text-xs md:text-sm text-slate-500 mt-1">
+                    Tag the languages you write in daily. You can click on presets or type your own custom tools.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSkipStep(3)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition flex-shrink-0"
+                >
+                  <span>Skip</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               {/* Add custom tag */}
@@ -567,8 +739,9 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <div className="text-xs font-semibold text-slate-500">
-                Selected: {selectedLanguages.length} technologies
+              <div className="text-xs font-semibold text-slate-500 flex items-center justify-between">
+                <span>Selected: {selectedLanguages.length} technologies</span>
+                <span className="text-slate-400">Optional — you can skip or update anytime</span>
               </div>
             </div>
           )}
@@ -576,16 +749,26 @@ export default function OnboardingPage() {
           {/* STEP 4: PROFILE POLISH */}
           {step === 4 && (
             <div className="space-y-6">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
-                  <Sparkles className="w-3.5 h-3.5" /> Profile Polish
-                </span>
-                <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-                  Tell the community a little about yourself
-                </h2>
-                <p className="text-xs md:text-sm text-slate-500 mt-1">
-                  All these details are optional and can be updated anytime from your account settings.
-                </p>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
+                    <Sparkles className="w-3.5 h-3.5" /> Profile Polish
+                  </span>
+                  <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
+                    Tell the community a little about yourself
+                  </h2>
+                  <p className="text-xs md:text-sm text-slate-500 mt-1">
+                    All these details are optional and can be updated anytime from your account settings.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSkipStep(4)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition flex-shrink-0"
+                >
+                  <span>Skip</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <div className="space-y-4 pt-2">
@@ -663,16 +846,27 @@ export default function OnboardingPage() {
           {/* STEP 5: WORKSPACE SETUP */}
           {step === 5 && (
             <div className="space-y-6">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
-                  <Rocket className="w-3.5 h-3.5" /> Workspace Launch
-                </span>
-                <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-                  Ready to launch your workspace!
-                </h2>
-                <p className="text-xs md:text-sm text-slate-500 mt-1">
-                  Your workspace is where your teams, projects, tasks, roadmaps, and video meetings come together.
-                </p>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#2563EB] mb-2">
+                    <Rocket className="w-3.5 h-3.5" /> Workspace Launch
+                  </span>
+                  <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
+                    Ready to launch your workspace!
+                  </h2>
+                  <p className="text-xs md:text-sm text-slate-500 mt-1">
+                    Your workspace is where your teams, projects, tasks, roadmaps, and video meetings come together.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSkipStep(5)}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition flex-shrink-0 disabled:opacity-60"
+                >
+                  <span>Skip & Launch</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <div className="space-y-4 pt-2">
@@ -689,7 +883,10 @@ export default function OnboardingPage() {
                   />
                 </div>
 
-                <div className="p-4 bg-[#F8FAFC] border border-slate-200 rounded-2xl flex items-center justify-between cursor-pointer" onClick={() => setCreateStarterProject(!createStarterProject)}>
+                <div
+                  className="p-4 bg-[#F8FAFC] border border-slate-200 rounded-2xl flex items-center justify-between cursor-pointer"
+                  onClick={() => setCreateStarterProject(!createStarterProject)}
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center text-[#2563EB]">
                       <FolderKanban className="w-5 h-5" />
@@ -718,7 +915,9 @@ export default function OnboardingPage() {
                     <span>You&apos;re all set!</span>
                   </div>
                   <p className="text-emerald-700 text-[11px]">
-                    Handle: <span className="font-semibold">@{username}</span> • Specializations: <span className="font-semibold">{selectedInterests.length}</span> • Stack: <span className="font-semibold">{selectedLanguages.join(', ')}</span>
+                    Handle: <span className="font-semibold">@{username || 'handle'}</span> • Specializations:{' '}
+                    <span className="font-semibold">{selectedInterests.length}</span> • Stack:{' '}
+                    <span className="font-semibold">{selectedLanguages.join(', ') || 'General'}</span>
                   </p>
                 </div>
               </div>
@@ -726,7 +925,7 @@ export default function OnboardingPage() {
           )}
 
           {/* Navigation Controls */}
-          <div className="mt-8 pt-6 border-t border-[#EDF1F7] flex items-center justify-between">
+          <div className="mt-8 pt-6 border-t border-[#EDF1F7] flex items-center justify-between gap-3">
             {step > 1 ? (
               <button
                 type="button"
@@ -741,35 +940,59 @@ export default function OnboardingPage() {
               <div />
             )}
 
-            {step < totalSteps ? (
-              <button
-                type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_4px_12px_rgba(37,99,235,0.18)] transition"
-              >
-                <span>Continue</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleFinishOnboarding}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-xs font-semibold shadow-[0_4px_16px_rgba(37,99,235,0.25)] transition"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Setting up workspace...</span>
-                  </>
-                ) : (
-                  <>
-                    <Rocket className="w-4 h-4" />
-                    <span>Finish & Launch Workspace</span>
-                  </>
-                )}
-              </button>
-            )}
+            <div className="flex items-center gap-2.5">
+              {step >= 2 && step <= 4 && (
+                <button
+                  type="button"
+                  onClick={() => handleSkipStep(step)}
+                  disabled={isSubmitting}
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
+                >
+                  Skip this step
+                </button>
+              )}
+
+              {step === 5 && (
+                <button
+                  type="button"
+                  onClick={() => handleSkipStep(5)}
+                  disabled={isSubmitting}
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
+                >
+                  Skip & Launch with Defaults
+                </button>
+              )}
+
+              {step < totalSteps ? (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_4px_12px_rgba(37,99,235,0.18)] transition"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleFinishOnboarding(false)}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-xs font-semibold shadow-[0_4px_16px_rgba(37,99,235,0.25)] transition"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Setting up workspace...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Rocket className="w-4 h-4" />
+                      <span>Finish & Launch Workspace</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </main>

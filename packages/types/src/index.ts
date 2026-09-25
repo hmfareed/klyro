@@ -119,14 +119,14 @@ export const OnboardingInputSchema = z.object({
       message: 'This username is reserved. Please pick another one.',
     }),
   name: z.string().min(2, 'Display name must be at least 2 characters').max(50).trim(),
-  interests: z.array(z.string()).min(1, 'Please select at least 1 interest'),
-  skills: z.array(z.string()).min(1, 'Please select at least 1 programming language or technology'),
+  interests: z.array(z.string()).default([]),
+  skills: z.array(z.string()).default([]),
   headline: z.string().max(120, 'Headline must be 120 characters or fewer').optional().default(''),
   bio: z.string().max(300, 'Bio must be 300 characters or fewer').optional().default(''),
   avatarUrl: z.string().optional().default(''),
   location: z.string().max(80).optional().default(''),
   website: z.string().max(150).optional().default(''),
-  workspaceName: z.string().min(2).max(50).optional(),
+  workspaceName: z.string().max(50).optional().default(''),
   createDefaultProject: z.boolean().default(true),
 });
 export type OnboardingInput = z.infer<typeof OnboardingInputSchema>;
