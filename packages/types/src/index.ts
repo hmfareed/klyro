@@ -690,3 +690,49 @@ export const UpdateRoadmapItemInputSchema = z.object({
 });
 export type UpdateRoadmapItemInput = z.infer<typeof UpdateRoadmapItemInputSchema>;
 
+// Meeting Input Schemas
+export const CreateMeetingInputSchema = z.object({
+  title: z.string().min(1, 'Meeting title is required').max(200).trim(),
+  projectId: z.string().optional(),
+  scheduledStart: z.string().datetime().or(z.date()),
+  scheduledEnd: z.string().datetime().or(z.date()),
+  timezone: z.string().default('UTC'),
+  roomName: z.string().optional(),
+  notes: z.string().default(''),
+  agenda: z.array(z.object({
+    id: z.string(),
+    text: z.string(),
+    done: z.boolean().default(false),
+    order: z.number().default(0),
+  })).default([]),
+  participantIds: z.array(z.string()).default([]),
+});
+export type CreateMeetingInput = z.infer<typeof CreateMeetingInputSchema>;
+
+export const UpdateMeetingInputSchema = z.object({
+  title: z.string().min(1).max(200).trim().optional(),
+  projectId: z.string().nullable().optional(),
+  scheduledStart: z.string().datetime().or(z.date()).optional(),
+  scheduledEnd: z.string().datetime().or(z.date()).optional(),
+  timezone: z.string().optional(),
+  status: MeetingStatusSchema.optional(),
+  roomName: z.string().optional(),
+  notes: z.string().optional(),
+  agenda: z.array(z.object({
+    id: z.string(),
+    text: z.string(),
+    done: z.boolean(),
+    order: z.number(),
+  })).optional(),
+  actionItems: z.array(z.object({
+    id: z.string(),
+    text: z.string(),
+    assigneeId: z.string().optional(),
+    dueDate: z.string().datetime().or(z.date()).optional(),
+    taskId: z.string().optional(),
+    done: z.boolean().optional(),
+  })).optional(),
+});
+export type UpdateMeetingInput = z.infer<typeof UpdateMeetingInputSchema>;
+
+

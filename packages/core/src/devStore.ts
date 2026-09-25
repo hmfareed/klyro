@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import mongoose from 'mongoose';
 import { connectDB } from '@klyro/db';
 
@@ -12,60 +14,232 @@ export interface DevStore {
   labels: Map<string, any>;
   roadmaps: Map<string, any>;
   roadmapItems: Map<string, any>;
+  meetings: Map<string, any>;
   activityEvents: any[];
 }
 
-const g = globalThis as unknown as { __klyro_dev_store?: DevStore; __klyro_mongo_status?: boolean };
+const g = globalThis as unknown as {
+  __klyro_dev_store?: DevStore;
+  __klyro_mongo_status?: boolean;
+  __klyro_save_timer?: any;
+};
 
-if (!g.__klyro_dev_store) {
-  g.__klyro_dev_store = {
-    users: new Map(),
-    workspaces: new Map(),
-    workspaceMembers: new Map(),
-    projects: new Map(),
-    projectMembers: new Map(),
-    tasks: new Map(),
-    milestones: new Map(),
-    labels: new Map(),
-    roadmaps: new Map(),
-    roadmapItems: new Map(),
-    activityEvents: [],
-  };
-} else {
-  // If previously seeded with dummy data, purge all seeded demo entities while preserving user accounts
-  g.__klyro_dev_store.workspaces.delete('ws-default-klyro');
-  g.__klyro_dev_store.projects.delete('proj-klyro-platform');
-  g.__klyro_dev_store.projects.delete('proj-mobile-app');
-  g.__klyro_dev_store.projects.delete('proj-design-system');
-  g.__klyro_dev_store.projects.delete('proj-backend-api');
-  g.__klyro_dev_store.projects.delete('proj-ai-assistant');
-  g.__klyro_dev_store.projects.delete('proj-marketing-site');
+export function getLocalStorePath(): string {
+  let curr = process.cwd();
+  for (let i = 0; i < 5; i++) {
+    if (
+      fs.existsSync(path.join(curr, 'pnpm-workspace.yaml')) ||
+      fs.existsSync(path.join(curr, 'turbo.json'))
+    ) {
+      return path.join(curr, '.klyro-local-store.json');
+    }
+    const parent = path.dirname(curr);
+    if (parent === curr) break;
+    curr = parent;
+  }
+  return path.join(process.cwd(), '.klyro-local-store.json');
+}
 
-  // Purge any tasks belonging to purged projects
-  for (const [id, t] of g.__klyro_dev_store.tasks.entries()) {
+function purgeSeededDemoData(store: DevStore) {
+  // Purge legacy seeded dummy workspaces & projects while preserving user accounts
+  store.workspaces.delete('ws-default-klyro');
+  store.projects.delete('proj-klyro-platform');
+  store.projects.delete('proj-mobile-app');
+  store.projects.delete('proj-design-system');
+  store.projects.delete('proj-backend-api');
+  store.projects.delete('proj-ai-assistant');
+  store.projects.delete('proj-marketing-site');
+
+  // Purge any tasks belonging to purged projects or exact seeded dummy IDs
+  const DUMMY_TASK_IDS = new Set(['task-1', 'task-2', 'task-3', 'task-4', 'task-5', 'task-6']);
+  for (const [id, t] of store.tasks.entries()) {
     if (
       t.projectId === 'proj-klyro-platform' ||
       t.workspaceId === 'ws-default-klyro' ||
-      id.startsWith('task-1') ||
-      id.startsWith('task-2') ||
-      id.startsWith('task-3') ||
-      id.startsWith('task-4') ||
-      id.startsWith('task-5') ||
-      id.startsWith('task-6')
+      DUMMY_TASK_IDS.has(id)
     ) {
-      g.__klyro_dev_store.tasks.delete(id);
+      store.tasks.delete(id);
     }
   }
 
-  // Purge any dummy members
-  for (const [id, m] of g.__klyro_dev_store.workspaceMembers.entries()) {
+  // Purge dummy members
+  for (const [id, m] of store.workspaceMembers.entries()) {
     if (m.workspaceId === 'ws-default-klyro' || m.userId === 'user-default-lead') {
-      g.__klyro_dev_store.workspaceMembers.delete(id);
+      store.workspaceMembers.delete(id);
+    }
+  }
+
+  for (const [id, p] of store.projectMembers.entries()) {
+    if (p.userId === 'user-default-lead') {
+      store.projectMembers.delete(id);
     }
   }
 }
 
+let isLoadingFromDisk = false;
+
+function loadDevStoreFromDisk(store: DevStore) {
+  isLoadingFromDisk = true;
+  try {
+    const filePath = getLocalStorePath();
+    if (!fs.existsSync(filePath)) return;
+    const raw = fs.readFileSync(filePath, 'utf8');
+    if (!raw.trim()) return;
+    const parsed = JSON.parse(raw);
+
+    if (Array.isArray(parsed.users)) {
+      for (const [k, v] of parsed.users) store.users.set(k, v);
+    }
+    if (Array.isArray(parsed.workspaces)) {
+      for (const [k, v] of parsed.workspaces) store.workspaces.set(k, v);
+    }
+    if (Array.isArray(parsed.workspaceMembers)) {
+      for (const [k, v] of parsed.workspaceMembers) store.workspaceMembers.set(k, v);
+    }
+    if (Array.isArray(parsed.projects)) {
+      for (const [k, v] of parsed.projects) store.projects.set(k, v);
+    }
+    if (Array.isArray(parsed.projectMembers)) {
+      for (const [k, v] of parsed.projectMembers) store.projectMembers.set(k, v);
+    }
+    if (Array.isArray(parsed.tasks)) {
+      for (const [k, v] of parsed.tasks) store.tasks.set(k, v);
+    }
+    if (Array.isArray(parsed.milestones)) {
+      for (const [k, v] of parsed.milestones) store.milestones.set(k, v);
+    }
+    if (Array.isArray(parsed.labels)) {
+      for (const [k, v] of parsed.labels) store.labels.set(k, v);
+    }
+    if (Array.isArray(parsed.roadmaps)) {
+      for (const [k, v] of parsed.roadmaps) store.roadmaps.set(k, v);
+    }
+    if (Array.isArray(parsed.roadmapItems)) {
+      for (const [k, v] of parsed.roadmapItems) store.roadmapItems.set(k, v);
+    }
+    if (Array.isArray(parsed.meetings)) {
+      for (const [k, v] of parsed.meetings) store.meetings.set(k, v);
+    }
+    if (Array.isArray(parsed.activityEvents)) {
+      store.activityEvents = parsed.activityEvents;
+    }
+  } catch (err) {
+    console.error('[devStore] Error loading local store from disk:', err);
+  } finally {
+    isLoadingFromDisk = false;
+  }
+}
+
+export function saveDevStore() {
+  const store = g.__klyro_dev_store;
+  if (!store) return;
+  try {
+    const filePath = getLocalStorePath();
+    const payload = {
+      users: Array.from(store.users.entries()),
+      workspaces: Array.from(store.workspaces.entries()),
+      workspaceMembers: Array.from(store.workspaceMembers.entries()),
+      projects: Array.from(store.projects.entries()),
+      projectMembers: Array.from(store.projectMembers.entries()),
+      tasks: Array.from(store.tasks.entries()),
+      milestones: Array.from(store.milestones.entries()),
+      labels: Array.from(store.labels.entries()),
+      roadmaps: Array.from(store.roadmaps.entries()),
+      roadmapItems: Array.from(store.roadmapItems.entries()),
+      meetings: Array.from(store.meetings.entries()),
+      activityEvents: store.activityEvents,
+    };
+    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[devStore] Error saving local store to disk:', err);
+  }
+}
+
+export function scheduleSaveDevStore() {
+  if (isLoadingFromDisk) return;
+  if (g.__klyro_save_timer) clearTimeout(g.__klyro_save_timer);
+  g.__klyro_save_timer = setTimeout(() => {
+    g.__klyro_save_timer = null;
+    saveDevStore();
+  }, 50);
+}
+
+function autoPersistMap<K, V>(map?: Map<K, V>): Map<K, V> {
+  const m = map instanceof Map ? map : new Map<K, V>();
+  if ((m as any).__autoPersist) return m;
+  (m as any).__autoPersist = true;
+
+  const origSet = m.set.bind(m);
+  const origDelete = m.delete.bind(m);
+  const origClear = m.clear.bind(m);
+
+  m.set = function (key: K, value: V) {
+    const res = origSet(key, value);
+    if (!isLoadingFromDisk) scheduleSaveDevStore();
+    return res;
+  };
+
+  m.delete = function (key: K) {
+    const res = origDelete(key);
+    if (!isLoadingFromDisk) scheduleSaveDevStore();
+    return res;
+  };
+
+  m.clear = function () {
+    origClear();
+    if (!isLoadingFromDisk) scheduleSaveDevStore();
+  };
+
+  return m;
+}
+
+if (!g.__klyro_dev_store) {
+  const store: DevStore = {
+    users: autoPersistMap(new Map()),
+    workspaces: autoPersistMap(new Map()),
+    workspaceMembers: autoPersistMap(new Map()),
+    projects: autoPersistMap(new Map()),
+    projectMembers: autoPersistMap(new Map()),
+    tasks: autoPersistMap(new Map()),
+    milestones: autoPersistMap(new Map()),
+    labels: autoPersistMap(new Map()),
+    roadmaps: autoPersistMap(new Map()),
+    roadmapItems: autoPersistMap(new Map()),
+    meetings: autoPersistMap(new Map()),
+    activityEvents: [],
+  };
+
+  loadDevStoreFromDisk(store);
+  purgeSeededDemoData(store);
+  g.__klyro_dev_store = store;
+} else {
+  g.__klyro_dev_store.users = autoPersistMap(g.__klyro_dev_store.users);
+  g.__klyro_dev_store.workspaces = autoPersistMap(g.__klyro_dev_store.workspaces);
+  g.__klyro_dev_store.workspaceMembers = autoPersistMap(g.__klyro_dev_store.workspaceMembers);
+  g.__klyro_dev_store.projects = autoPersistMap(g.__klyro_dev_store.projects);
+  g.__klyro_dev_store.projectMembers = autoPersistMap(g.__klyro_dev_store.projectMembers);
+  g.__klyro_dev_store.tasks = autoPersistMap(g.__klyro_dev_store.tasks);
+  g.__klyro_dev_store.milestones = autoPersistMap(g.__klyro_dev_store.milestones);
+  g.__klyro_dev_store.labels = autoPersistMap(g.__klyro_dev_store.labels);
+  g.__klyro_dev_store.roadmaps = autoPersistMap(g.__klyro_dev_store.roadmaps);
+  g.__klyro_dev_store.roadmapItems = autoPersistMap(g.__klyro_dev_store.roadmapItems);
+  g.__klyro_dev_store.meetings = autoPersistMap(g.__klyro_dev_store.meetings);
+  if (!Array.isArray(g.__klyro_dev_store.activityEvents)) {
+    g.__klyro_dev_store.activityEvents = [];
+  }
+
+  loadDevStoreFromDisk(g.__klyro_dev_store);
+  purgeSeededDemoData(g.__klyro_dev_store);
+}
+
+if (typeof process !== 'undefined' && process.on) {
+  process.on('beforeExit', () => {
+    saveDevStore();
+  });
+}
+
 export const devStore = g.__klyro_dev_store;
+
 
 let mongoCheckPromise: Promise<boolean> | null = null;
 let lastCheckTime = 0;

@@ -128,7 +128,7 @@ export async function getUserWorkspaces(userId: string) {
 
   if (list.length === 0) {
     const user = devStore.users.get(userId);
-    const wsName = user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'Personal Workspace';
+    const wsName = user?.name ? `${user.name}'s Workspace` : 'Personal Workspace';
     const newWs = await createWorkspace(userId, wsName);
     return [newWs];
   }

@@ -6,6 +6,9 @@ import {
   SESSION_COOKIE_OPTIONS,
   getUserById,
   SessionTokenPayload,
+  devStore,
+  saveDevStore,
+  sanitizeUser,
 } from '@klyro/core';
 
 /**
@@ -42,9 +45,36 @@ export async function clearSessionCookie(): Promise<void> {
 
 /**
  * Retrieves the full user record for the active session, or null if unauthenticated.
+ * When running with local fallback, if the user record is not yet in devStore.users
+ * but the session token is cryptographically verified, reconstructs the user record from
+ * the verified session JWT and persists it to the store.
  */
 export async function getCurrentUser() {
   const session = await getSession();
   if (!session?.sub) return null;
-  return await getUserById(session.sub);
+
+  let user = await getUserById(session.sub);
+  if (!user && session.sub) {
+    const draftUser = {
+      _id: session.sub,
+      id: session.sub,
+      email: session.email || '',
+      username: session.username || (session.name ? session.name.toLowerCase().replace(/\s+/g, '') : 'user'),
+      name: session.name || 'User',
+      avatarUrl: session.avatarUrl || '',
+      platformRole: session.platformRole || 'user',
+      status: session.status || 'active',
+      onboardingCompleted: session.onboardingCompleted ?? true,
+      skills: [],
+      interests: [],
+      counters: { followers: 0, following: 0, posts: 0, publicProjects: 0 },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    devStore.users.set(session.sub, draftUser);
+    saveDevStore();
+    return sanitizeUser(draftUser);
+  }
+  return user;
 }
+

@@ -35,11 +35,20 @@ import { KanbanBoard } from '@/components/workspace/KanbanBoard';
 import { TaskDetailModal } from '@/components/workspace/TaskDetailModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
+import { MeetingsView } from '@/components/workspace/MeetingsView';
+import { CalendarView } from '@/components/workspace/CalendarView';
 
 export default function WorkspaceDashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading: authLoading } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+
+  // Redirect if unauthenticated once auth check settles
+  useEffect(() => {
+    if (!authLoading && !user) {
+      window.location.href = '/auth/login';
+    }
+  }, [authLoading, user]);
 
   // Navigation State
   const [activeNav, setActiveNav] = useState('Home');
@@ -54,6 +63,7 @@ export default function WorkspaceDashboard() {
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProject] = useState<any | null>(null);
   const [tasks, setTasks] = useState<any[]>([]);
+  const [meetings, setMeetings] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -68,6 +78,9 @@ export default function WorkspaceDashboard() {
     priority: 'medium',
     status: 'todo',
     dueDate: '',
+    meetingDate: '',
+    meetingTime: '10:00',
+    meetingDurationMinutes: 30,
     email: '',
     role: 'member',
   });
@@ -101,6 +114,7 @@ export default function WorkspaceDashboard() {
     if (!currentWorkspace?.id && !currentWorkspace?._id) {
       setProjects([]);
       setMembers([]);
+      setMeetings([]);
       return;
     }
     const wsId = currentWorkspace.id || currentWorkspace._id;
@@ -125,6 +139,13 @@ export default function WorkspaceDashboard() {
         if (mRes.ok) {
           const mJson = await mRes.json();
           setMembers(mJson.data || []);
+        }
+
+        // Meetings
+        const mtRes = await fetch(`/api/v1/workspaces/${wsId}/meetings`);
+        if (mtRes.ok) {
+          const mtJson = await mtRes.json();
+          setMeetings(mtJson.data || []);
         }
       } catch (err) {
         console.error('Failed to load workspace data:', err);
@@ -240,7 +261,7 @@ export default function WorkspaceDashboard() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'My Workspace',
+            name: user?.name ? `${user.name}'s Workspace` : 'My Workspace',
           }),
         });
         if (wsRes.ok) {
@@ -321,6 +342,30 @@ export default function WorkspaceDashboard() {
           setMembers((prev) => [...prev, json.data]);
           setActiveModal(null);
         }
+      } else if (activeModal === 'schedule-meeting' && wsId) {
+        const startStr = modalForm.meetingDate
+          ? `${modalForm.meetingDate}T${modalForm.meetingTime || '10:00'}:00`
+          : new Date(Date.now() + 3600000).toISOString();
+        const startDate = new Date(startStr);
+        const endDate = new Date(startDate.getTime() + (modalForm.meetingDurationMinutes || 30) * 60000);
+
+        const res = await fetch(`/api/v1/workspaces/${wsId}/meetings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: modalForm.title.trim() || 'Team Sync',
+            projectId: projId || undefined,
+            scheduledStart: startDate.toISOString(),
+            scheduledEnd: endDate.toISOString(),
+            notes: modalForm.description.trim(),
+            agenda: [],
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setMeetings((prev) => [...prev, json.data]);
+          setActiveModal(null);
+        }
       } else {
         setActiveModal(null);
       }
@@ -338,6 +383,9 @@ export default function WorkspaceDashboard() {
         priority: 'medium',
         status: 'todo',
         dueDate: '',
+        meetingDate: '',
+        meetingTime: '10:00',
+        meetingDurationMinutes: 30,
         email: '',
         role: 'member',
       });
@@ -357,7 +405,7 @@ export default function WorkspaceDashboard() {
   const userDisplayName = user?.name || 'User';
   const userHandle = user?.username ? `@${user.username}` : user?.email || '@user';
   const workspaceDisplayName =
-    currentWorkspace?.name || (user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'Workspace');
+    currentWorkspace?.name || (user?.name ? `${user.name}'s Workspace` : 'Workspace');
 
   // Derived KPI metrics
   const activeProjectsCount = projects.filter((p) => p.status !== 'archived').length;
@@ -368,6 +416,17 @@ export default function WorkspaceDashboard() {
   const totalTasks = tasks.length;
   const doneTasks = tasks.filter((t) => t.status === 'done').length;
   const progressPercent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+  if (authLoading && !user) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#F8FAFC]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-medium text-slate-500">Loading your workspace...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
@@ -781,7 +840,36 @@ export default function WorkspaceDashboard() {
             />
           )}
 
-          {/* TAB 4: HOME OVERVIEW (Default) */}
+          {/* TAB 4: CALENDAR VIEW */}
+          {activeNav === 'Calendar' && (
+            <CalendarView
+              tasks={tasks}
+              meetings={meetings}
+              onSelectTask={(t) => setSelectedTask(t)}
+              onSelectMeeting={() => setActiveNav('Meetings')}
+              onScheduleMeeting={() => setActiveModal('schedule-meeting')}
+              onAddTask={() => setActiveModal('add-task')}
+            />
+          )}
+
+          {/* TAB 5: MEETINGS VIEW */}
+          {activeNav === 'Meetings' && (
+            <MeetingsView
+              currentWorkspace={currentWorkspace}
+              projects={projects}
+              onScheduleMeeting={() => setActiveModal('schedule-meeting')}
+              onRefreshMeetings={() => {
+                const wsId = currentWorkspace?.id || currentWorkspace?._id;
+                if (wsId) {
+                  fetch(`/api/v1/workspaces/${wsId}/meetings`)
+                    .then((res) => res.json())
+                    .then((json) => setMeetings(json.data || []));
+                }
+              }}
+            />
+          )}
+
+          {/* TAB 6: HOME OVERVIEW (Default) */}
           {activeNav === 'Home' && (
             <>
               {/* 1. Welcome Banner */}
@@ -1197,13 +1285,51 @@ export default function WorkspaceDashboard() {
                       </button>
                     </div>
 
-                    <div className="py-8 text-center space-y-2">
-                      <Video className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-xs text-slate-500 font-medium">No upcoming meetings scheduled</p>
-                      <p className="text-[11px] text-slate-400">
-                        Book video syncs or planning meetings with your team.
-                      </p>
-                    </div>
+                    {meetings.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {meetings.slice(0, 3).map((m) => (
+                          <div
+                            key={m.id || m._id}
+                            onClick={() => setActiveNav('Meetings')}
+                            className="p-3 bg-slate-50 border border-slate-100 hover:border-purple-300 rounded-xl transition cursor-pointer flex items-center justify-between gap-3 group"
+                          >
+                            <div className="min-w-0">
+                              <h4 className="text-xs font-bold text-slate-800 group-hover:text-purple-600 truncate">
+                                {m.title}
+                              </h4>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                {new Date(m.scheduledStart).toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}{' '}
+                                ·{' '}
+                                {new Date(m.scheduledStart).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                m.status === 'live'
+                                  ? 'bg-rose-50 border-rose-200 text-rose-600 animate-pulse'
+                                  : 'bg-white border-purple-200 text-purple-700'
+                              }`}
+                            >
+                              {m.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="py-8 text-center space-y-2">
+                        <Video className="w-8 h-8 text-slate-300 mx-auto" />
+                        <p className="text-xs text-slate-500 font-medium">No upcoming meetings scheduled</p>
+                        <p className="text-[11px] text-slate-400">
+                          Book video syncs or planning meetings with your team.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1395,6 +1521,30 @@ export default function WorkspaceDashboard() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Date</label>
+                      <input
+                        type="date"
+                        required
+                        value={modalForm.meetingDate}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, meetingDate: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Time</label>
+                      <input
+                        type="time"
+                        required
+                        value={modalForm.meetingTime}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, meetingTime: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">Agenda / Details</label>
                     <textarea

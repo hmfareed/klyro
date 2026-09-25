@@ -17,6 +17,7 @@ build/
 .env
 .env*.local
 !.env.example
+.klyro-local-store.json
 
 # Logs
 npm-debug.log*

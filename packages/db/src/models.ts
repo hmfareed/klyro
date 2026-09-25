@@ -304,13 +304,29 @@ export interface IMeetingDocument extends Document {
   workspaceId: mongoose.Types.ObjectId;
   projectId?: mongoose.Types.ObjectId;
   title: string;
+  agenda: Array<{ id: string; text: string; done: boolean; order: number }>;
   scheduledStart: Date;
   scheduledEnd: Date;
   timezone: string;
   hostId: mongoose.Types.ObjectId;
+  participants: Array<{
+    userId: mongoose.Types.ObjectId;
+    role: 'host' | 'participant' | 'guest';
+    status: 'accepted' | 'declined' | 'tentative' | 'joined';
+  }>;
   status: 'scheduled' | 'live' | 'ended' | 'canceled';
   roomName?: string;
   notes?: string;
+  actionItems: Array<{
+    id: string;
+    text: string;
+    assigneeId?: mongoose.Types.ObjectId;
+    dueDate?: Date;
+    taskId?: mongoose.Types.ObjectId;
+    done?: boolean;
+  }>;
+  startedAt?: Date;
+  endedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -320,10 +336,25 @@ const MeetingSchema = new Schema<IMeetingDocument>(
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
     projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
     title: { type: String, required: true, trim: true },
+    agenda: [
+      {
+        id: { type: String, required: true },
+        text: { type: String, required: true },
+        done: { type: Boolean, default: false },
+        order: { type: Number, default: 0 },
+      },
+    ],
     scheduledStart: { type: Date, required: true },
     scheduledEnd: { type: Date, required: true },
     timezone: { type: String, default: 'UTC' },
     hostId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    participants: [
+      {
+        userId: { type: Schema.Types.ObjectId, ref: 'User' },
+        role: { type: String, enum: ['host', 'participant', 'guest'], default: 'participant' },
+        status: { type: String, enum: ['accepted', 'declined', 'tentative', 'joined'], default: 'accepted' },
+      },
+    ],
     status: {
       type: String,
       enum: ['scheduled', 'live', 'ended', 'canceled'],
@@ -331,6 +362,18 @@ const MeetingSchema = new Schema<IMeetingDocument>(
     },
     roomName: { type: String },
     notes: { type: String, default: '' },
+    actionItems: [
+      {
+        id: { type: String, required: true },
+        text: { type: String, required: true },
+        assigneeId: { type: Schema.Types.ObjectId, ref: 'User' },
+        dueDate: { type: Date },
+        taskId: { type: Schema.Types.ObjectId, ref: 'Task' },
+        done: { type: Boolean, default: false },
+      },
+    ],
+    startedAt: { type: Date },
+    endedAt: { type: Date },
   },
   { timestamps: true }
 );

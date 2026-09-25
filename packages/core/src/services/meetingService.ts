@@ -1,0 +1,279 @@
+import mongoose from 'mongoose';
+import { connectDB, Meeting, Task } from '@klyro/db';
+import { CreateMeetingInput, UpdateMeetingInput } from '@klyro/types';
+import { isMongoAvailable, devStore, toJSON } from '../devStore';
+import { createTask } from './taskService';
+
+export async function getWorkspaceMeetings(
+  workspaceId: string,
+  options?: { projectId?: string; status?: string }
+) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const query: any = { workspaceId: new mongoose.Types.ObjectId(workspaceId) };
+    if (options?.projectId) query.projectId = new mongoose.Types.ObjectId(options.projectId);
+    if (options?.status) query.status = options.status;
+
+    const meetings = await Meeting.find(query)
+      .sort({ scheduledStart: 1 })
+      .lean();
+    return meetings.map(toJSON);
+  }
+
+  const list: any[] = [];
+  for (const m of devStore.meetings.values()) {
+    if (m.workspaceId === workspaceId) {
+      if (options?.projectId && m.projectId !== options.projectId) continue;
+      if (options?.status && m.status !== options.status) continue;
+      list.push(m);
+    }
+  }
+
+  return list.sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime()).map(toJSON);
+}
+
+export async function getProjectMeetings(projectId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const meetings = await Meeting.find({
+      projectId: new mongoose.Types.ObjectId(projectId),
+    })
+      .sort({ scheduledStart: 1 })
+      .lean();
+    return meetings.map(toJSON);
+  }
+
+  const list: any[] = [];
+  for (const m of devStore.meetings.values()) {
+    if (m.projectId === projectId) {
+      list.push(m);
+    }
+  }
+  return list.sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime()).map(toJSON);
+}
+
+export async function createMeeting(
+  workspaceId: string,
+  hostId: string,
+  input: CreateMeetingInput
+) {
+  const mongoOk = await isMongoAvailable();
+  const roomName = input.roomName || `klyro-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const mongoParticipants = [
+    {
+      userId: new mongoose.Types.ObjectId(hostId),
+      role: 'host' as const,
+      status: 'accepted' as const,
+    },
+    ...input.participantIds
+      .filter((id) => id !== hostId)
+      .map((id) => ({
+        userId: new mongoose.Types.ObjectId(id),
+        role: 'participant' as const,
+        status: 'accepted' as const,
+      })),
+  ];
+
+  if (mongoOk) {
+    await connectDB();
+    const meeting = await Meeting.create({
+      workspaceId: new mongoose.Types.ObjectId(workspaceId),
+      projectId: input.projectId ? new mongoose.Types.ObjectId(input.projectId) : undefined,
+      title: input.title.trim(),
+      scheduledStart: new Date(input.scheduledStart),
+      scheduledEnd: new Date(input.scheduledEnd),
+      timezone: input.timezone || 'UTC',
+      hostId: new mongoose.Types.ObjectId(hostId),
+      participants: mongoParticipants,
+      status: 'scheduled',
+      roomName,
+      notes: input.notes || '',
+      agenda: input.agenda || [],
+      actionItems: [],
+    });
+    return toJSON(meeting);
+  }
+
+  const devParticipants = [
+    {
+      userId: hostId,
+      role: 'host' as const,
+      status: 'accepted' as const,
+    },
+    ...input.participantIds
+      .filter((id) => id !== hostId)
+      .map((id) => ({
+        userId: id,
+        role: 'participant' as const,
+        status: 'accepted' as const,
+      })),
+  ];
+
+  const id = new mongoose.Types.ObjectId().toString();
+  const meeting = {
+    _id: id,
+    id,
+    workspaceId,
+    projectId: input.projectId,
+    title: input.title.trim(),
+    scheduledStart: new Date(input.scheduledStart),
+    scheduledEnd: new Date(input.scheduledEnd),
+    timezone: input.timezone || 'UTC',
+    hostId,
+    participants: devParticipants,
+    status: 'scheduled',
+    roomName,
+    notes: input.notes || '',
+    agenda: input.agenda || [],
+    actionItems: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  devStore.meetings.set(id, meeting);
+  return toJSON(meeting);
+}
+
+export async function getMeetingById(meetingId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const meeting = await Meeting.findById(meetingId).lean();
+    return meeting ? toJSON(meeting) : null;
+  }
+  const meeting = devStore.meetings.get(meetingId);
+  return meeting ? toJSON(meeting) : null;
+}
+
+export async function updateMeeting(meetingId: string, input: UpdateMeetingInput) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const updates: any = { ...input };
+    if (input.scheduledStart) updates.scheduledStart = new Date(input.scheduledStart);
+    if (input.scheduledEnd) updates.scheduledEnd = new Date(input.scheduledEnd);
+    if (input.projectId !== undefined) {
+      updates.projectId = input.projectId ? new mongoose.Types.ObjectId(input.projectId) : null;
+    }
+
+    const updated = await Meeting.findByIdAndUpdate(
+      meetingId,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).lean();
+    return updated ? toJSON(updated) : null;
+  }
+
+  const m = devStore.meetings.get(meetingId);
+  if (!m) return null;
+  const updated = {
+    ...m,
+    ...input,
+    scheduledStart: input.scheduledStart ? new Date(input.scheduledStart) : m.scheduledStart,
+    scheduledEnd: input.scheduledEnd ? new Date(input.scheduledEnd) : m.scheduledEnd,
+    projectId: input.projectId !== undefined ? input.projectId : m.projectId,
+    updatedAt: new Date(),
+  };
+  devStore.meetings.set(meetingId, updated);
+  return toJSON(updated);
+}
+
+export async function deleteMeeting(meetingId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    await Meeting.findByIdAndDelete(meetingId);
+    return { success: true };
+  }
+
+  devStore.meetings.delete(meetingId);
+  return { success: true };
+}
+
+export async function startMeeting(meetingId: string) {
+  return updateMeeting(meetingId, { status: 'live' });
+}
+
+export async function endMeeting(meetingId: string) {
+  return updateMeeting(meetingId, { status: 'ended' });
+}
+
+export async function addAgendaItem(meetingId: string, text: string) {
+  const m = await getMeetingById(meetingId);
+  if (!m) return null;
+
+  const agenda = m.agenda || [];
+  const newItem = {
+    id: new mongoose.Types.ObjectId().toString(),
+    text: text.trim(),
+    done: false,
+    order: agenda.length,
+  };
+
+  agenda.push(newItem);
+  return updateMeeting(meetingId, { agenda });
+}
+
+export async function toggleAgendaItem(meetingId: string, agendaId: string) {
+  const m = await getMeetingById(meetingId);
+  if (!m) return null;
+
+  const agenda = (m.agenda || []).map((item: any) =>
+    item.id === agendaId ? { ...item, done: !item.done } : item
+  );
+
+  return updateMeeting(meetingId, { agenda });
+}
+
+export async function addActionItem(
+  meetingId: string,
+  text: string,
+  assigneeId?: string,
+  dueDate?: Date
+) {
+  const m = await getMeetingById(meetingId);
+  if (!m) return null;
+
+  const actionItems = m.actionItems || [];
+  const newItem = {
+    id: new mongoose.Types.ObjectId().toString(),
+    text: text.trim(),
+    assigneeId,
+    dueDate,
+    done: false,
+  };
+
+  actionItems.push(newItem);
+  return updateMeeting(meetingId, { actionItems });
+}
+
+export async function convertActionItemToTask(
+  meetingId: string,
+  actionItemId: string,
+  projectId: string,
+  userId: string
+) {
+  const m = await getMeetingById(meetingId);
+  if (!m) throw new Error('Meeting not found');
+
+  const actionItem = (m.actionItems || []).find((a: any) => a.id === actionItemId);
+  if (!actionItem) throw new Error('Action item not found');
+
+  const task = await createTask(projectId, m.workspaceId.toString(), userId, {
+    title: actionItem.text,
+    description: `Generated from meeting "${m.title}"`,
+    dueDate: actionItem.dueDate ? new Date(actionItem.dueDate).toISOString() : undefined,
+  });
+
+  const taskId = task.id || task._id;
+
+  // Update action item with linked taskId
+  const updatedActionItems = (m.actionItems || []).map((a: any) =>
+    a.id === actionItemId ? { ...a, taskId, done: true } : a
+  );
+  await updateMeeting(meetingId, { actionItems: updatedActionItems });
+
+  return { success: true, taskId };
+}

@@ -157,5 +157,6 @@ export function assertCan(ctx: AuthContext, action: Action, resource: ResourceCo
 export * from './auth';
 export * from './ratelimit';
 export * from './userService';
+export * from './devStore';
 export * from './services';
 
