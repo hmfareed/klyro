@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ data: { kind: 'task', ...result } }, { status: 201 });
     }
     return NextResponse.json(
-      { error: 'Unknown key format. Project keys look like KLY-PROJ-XXXXXX.' },
+      { error: 'Unknown key format. Project keys look like KLY-OWNER-PROJ-….' },
       { status: 400 }
     );
   } catch (err: any) {

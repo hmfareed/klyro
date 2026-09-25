@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { connectDB, Project, User } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
+import { createPrimaryProjectLink } from './projectKey';
 
 function slugify(text: string): string {
   return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -75,7 +76,24 @@ export async function createProject(
           { session }
         );
       });
-      return toJSON(project);
+
+      // Permanent project key (KLY-<OWNER>-PROJ-<15>): auto-generated, unique.
+      // Best-effort after commit — a failure here never fails project creation
+      // (the Share dialog can generate it lazily).
+      let joinKey: string | null = null;
+      try {
+        const ownerUser: any = await User.findById(userId).select('username').lean();
+        const primary = await createPrimaryProjectLink(
+          project._id.toString(),
+          workspaceId,
+          userId,
+          ownerUser?.username || ''
+        );
+        joinKey = primary.key;
+      } catch (err) {
+        console.error('[project] Failed to mint primary project key:', err);
+      }
+      return { ...toJSON(project), joinKey };
     } finally {
       await session.endSession();
     }
@@ -124,7 +142,20 @@ export async function createProject(
   const ws = devStore.workspaces.get(workspaceId);
   if (ws?.counters) ws.counters.projects = (ws.counters.projects || 0) + 1;
 
-  return toJSON(proj);
+  let joinKey: string | null = null;
+  try {
+    const primary = await createPrimaryProjectLink(
+      id,
+      workspaceId,
+      userId,
+      devStore.users.get(userId)?.username || ''
+    );
+    joinKey = primary.key;
+  } catch (err) {
+    console.error('[project] Failed to mint primary project key:', err);
+  }
+
+  return { ...toJSON(proj), joinKey };
 }
 
 export async function getProjectById(projectId: string) {
@@ -230,13 +261,63 @@ export async function deleteProject(projectId: string, workspaceId: string) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
-    const { ProjectMember, Workspace } = await import('@klyro/db');
+    const {
+      ProjectMember,
+      Workspace,
+      Task,
+      TaskAccess,
+      TaskShareLink,
+      Comment,
+      Roadmap,
+      RoadmapItem,
+      RoadmapConnection,
+      RoadmapSnapshot,
+      Milestone,
+      Label,
+      Invitation,
+      Meeting,
+    } = await import('@klyro/db');
+    const pid = new mongoose.Types.ObjectId(projectId);
 
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
+        // Collect child ids for relation cleanup
+        const tasks = await Task.find({ projectId: pid }).select('_id').session(session).lean();
+        const taskIds = tasks.map((t) => t._id);
+        const roadmaps = await Roadmap.find({ projectId: pid }).select('_id').session(session).lean();
+        const roadmapIds = roadmaps.map((r) => r._id);
+        const roadmapItems = await RoadmapItem.find({ projectId: pid }).select('_id').session(session).lean();
+        const roadmapItemIds = roadmapItems.map((i) => i._id);
+        const milestones = await Milestone.find({ projectId: pid }).select('_id').session(session).lean();
+        const milestoneIds = milestones.map((m) => m._id);
+
+        await TaskAccess.deleteMany({ taskId: { $in: taskIds } }, { session });
+        await TaskShareLink.deleteMany({ taskId: { $in: taskIds } }, { session });
+        await Task.deleteMany({ projectId: pid }, { session });
+
+        await Comment.deleteMany(
+          {
+            $or: [
+              { projectId: pid },
+              { entityId: { $in: [...taskIds, ...roadmapIds, ...roadmapItemIds, ...milestoneIds] } },
+            ],
+          },
+          { session }
+        );
+
+        await RoadmapConnection.deleteMany({ roadmapId: { $in: roadmapIds } }, { session });
+        await RoadmapSnapshot.deleteMany({ roadmapId: { $in: roadmapIds } }, { session });
+        await RoadmapItem.deleteMany({ projectId: pid }, { session });
+        await Roadmap.deleteMany({ projectId: pid }, { session });
+
+        await Milestone.deleteMany({ projectId: pid }, { session });
+        await Label.deleteMany({ projectId: pid }, { session });
+        await Invitation.deleteMany({ projectId: pid }, { session });
+        await Meeting.updateMany({ projectId: pid }, { $unset: { projectId: '' } }, { session });
+
         await Project.findByIdAndDelete(projectId, { session });
-        await ProjectMember.deleteMany({ projectId: new mongoose.Types.ObjectId(projectId) }, { session });
+        await ProjectMember.deleteMany({ projectId: pid }, { session });
         await Workspace.updateOne(
           { _id: new mongoose.Types.ObjectId(workspaceId) },
           { $inc: { 'counters.projects': -1 } },
@@ -247,6 +328,59 @@ export async function deleteProject(projectId: string, workspaceId: string) {
     } finally {
       await session.endSession();
     }
+  }
+
+  // In-memory fallback: purge everything belonging to the project.
+  const taskIds = new Set<string>();
+  for (const [id, t] of devStore.tasks.entries()) {
+    if ((t.projectId?.toString?.() || t.projectId) === projectId) {
+      taskIds.add(id);
+      devStore.tasks.delete(id);
+    }
+  }
+  for (const [k, a] of [...devStore.taskAccesses.entries()]) {
+    if (taskIds.has(a.taskId)) devStore.taskAccesses.delete(k);
+  }
+  for (const [k, l] of [...devStore.taskShareLinks.entries()]) {
+    if (taskIds.has(l.taskId)) devStore.taskShareLinks.delete(k);
+  }
+
+  const roadmapIds = new Set<string>();
+  for (const [id, r] of devStore.roadmaps.entries()) {
+    if ((r.projectId?.toString?.() || r.projectId) === projectId) {
+      roadmapIds.add(id);
+      devStore.roadmaps.delete(id);
+    }
+  }
+  const roadmapItemIds = new Set<string>();
+  for (const [id, i] of devStore.roadmapItems.entries()) {
+    if ((i.projectId?.toString?.() || i.projectId) === projectId) {
+      roadmapItemIds.add(id);
+      devStore.roadmapItems.delete(id);
+    }
+  }
+  for (const [id, c] of devStore.roadmapConnections.entries()) {
+    if (roadmapIds.has(c.roadmapId)) devStore.roadmapConnections.delete(id);
+  }
+  for (const [id, s] of devStore.roadmapSnapshots.entries()) {
+    if (roadmapIds.has(s.roadmapId)) devStore.roadmapSnapshots.delete(id);
+  }
+
+  const milestoneIds = new Set<string>();
+  for (const [id, m] of devStore.milestones.entries()) {
+    if ((m.projectId?.toString?.() || m.projectId) === projectId) {
+      milestoneIds.add(id);
+      devStore.milestones.delete(id);
+    }
+  }
+  for (const [id, l] of devStore.labels.entries()) {
+    if ((l.projectId?.toString?.() || l.projectId) === projectId) devStore.labels.delete(id);
+  }
+  for (const [k, inv] of [...devStore.invitations.entries()]) {
+    if (inv.projectId === projectId) devStore.invitations.delete(k);
+  }
+  for (const m of devStore.meetings.values()) {
+    if ((m.projectId?.toString?.() || m.projectId) === projectId) m.projectId = undefined;
   }
 
   devStore.projects.delete(projectId);

@@ -10,7 +10,7 @@ import {
   listProjectShareLinks,
 } from '@klyro/core';
 
-// Project share keys (KLY-PROJ-XXXXXX): members join the project and see
+// Project share keys (KLY-<OWNER>-PROJ-<15 chars>): members join the project and see
 // all its tasks and roadmaps.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {

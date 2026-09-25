@@ -10,7 +10,7 @@ interface JoinModalProps {
   onJoinedTask: (task: any) => void;
 }
 
-// One join box: KLY-PROJ-… joins the whole project (tasks + roadmaps),
+// One join box: KLY-<OWNER>-PROJ-… joins the whole project (tasks + roadmaps),
 // KLY-TASK-… joins a single task.
 export function JoinModal({ open, onClose, onJoinedProject, onJoinedTask }: JoinModalProps) {
   const [key, setKey] = useState('');
@@ -95,14 +95,14 @@ export function JoinModal({ open, onClose, onJoinedProject, onJoinedTask }: Join
         <div className="p-6 space-y-4">
           <form onSubmit={handlePreview} className="space-y-3">
             <label className="block text-xs font-medium text-slate-500">
-              Enter a project key (<span className="font-mono">KLY-PROJ-…</span>) to join the whole
+              Enter a project key (<span className="font-mono">KLY-OWNER-PROJ-…</span>) to join the whole
               project, or a task key (<span className="font-mono">KLY-TASK-…</span>) for one task.
             </label>
             <input
               type="text"
               value={key}
               onChange={(e) => setKey(e.target.value.toUpperCase())}
-              placeholder="KLY-PROJ-XXXXXX"
+              placeholder="KLY-OWNER-PROJ-…"
               autoFocus
               className="w-full text-sm font-mono font-bold tracking-wider text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#2563EB] uppercase"
             />

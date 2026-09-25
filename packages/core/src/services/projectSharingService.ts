@@ -1,38 +1,25 @@
-import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { connectDB, Invitation, Project, ProjectMember } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { getProjectById, getProjectMembership } from './projectService';
+import {
+  generateUniqueProjectKey,
+  hashProjectKey,
+  isJoinProjectKey,
+  resolveOwnerSegment,
+} from './projectKey';
 
 // Join Project via key: the project is the unit users join — members then
-// see all its tasks and roadmaps. Keys look like KLY-PROJ-XXXXXX and are
+// see all its tasks and roadmaps. Keys look like KLY-<OWNER>-PROJ-<15 chars>
 // stored as hashes only (Invitation.tokenHash), never raw.
 
-const TOKEN_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const NEVER_EXPIRES_YEARS = 100;
-
-export function generateProjectKey(): string {
-  const bytes = crypto.randomBytes(6);
-  let suffix = '';
-  for (let i = 0; i < 6; i++) {
-    suffix += TOKEN_ALPHABET[bytes[i] % TOKEN_ALPHABET.length];
-  }
-  return `KLY-PROJ-${suffix}`;
-}
-
-export function hashProjectKey(raw: string): string {
-  return crypto.createHash('sha256').update(raw.toUpperCase().trim()).digest('hex');
-}
 
 function expiryDate(expiresInHours: number): Date {
   if (expiresInHours > 0) return new Date(Date.now() + expiresInHours * 3600_000);
   const d = new Date();
   d.setFullYear(d.getFullYear() + NEVER_EXPIRES_YEARS);
   return d;
-}
-
-export function isJoinProjectKey(key: string): boolean {
-  return key.toUpperCase().trim().startsWith('KLY-PROJ-');
 }
 
 export function isJoinTaskKey(key: string): boolean {
@@ -51,8 +38,9 @@ export async function createProjectShareLink(
   if (!['viewer', 'contributor', 'maintainer'].includes(role)) {
     throw new Error('Join keys can only grant viewer, contributor, or maintainer.');
   }
-  const rawKey = generateProjectKey();
-  const tokenHash = hashProjectKey(rawKey);
+  // Auto-generated, owner-namespaced, and guaranteed unique.
+  const ownerSegment = await resolveOwnerSegment(projectId, createdBy);
+  const { rawKey, tokenHash } = await generateUniqueProjectKey(ownerSegment);
   const mongoOk = await isMongoAvailable();
 
   if (mongoOk) {
@@ -189,7 +177,7 @@ function findDevLinkByHash(tokenHash: string) {
 async function loadProjectLink(rawKey: string) {
   const key = rawKey.toUpperCase().trim();
   if (!isJoinProjectKey(key)) {
-    const err: any = new Error('This is not a project key. Project keys look like KLY-PROJ-XXXXXX.');
+    const err: any = new Error('This is not a project key. Project keys look like KLY-OWNER-PROJ-….');
     err.code = 'NOT_PROJECT_KEY';
     err.status = 400;
     throw err;

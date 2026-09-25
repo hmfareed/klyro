@@ -7,17 +7,20 @@ interface ShareProjectModalProps {
   project: any | null;
   onClose: () => void;
   onLeft?: (projectId: string) => void;
+  // Raw permanent key, present only right after creation/rotation.
+  initialKey?: string | null;
 }
 
-// Share a project: members with roles, plus KLY-PROJ-XXXXXX join keys.
+// Share a project: members with roles, plus KLY-<OWNER>-PROJ-… join keys.
 // Anyone joining with a key sees all the project's tasks and roadmaps.
-export function ShareProjectModal({ project, onClose, onLeft }: ShareProjectModalProps) {
+export function ShareProjectModal({ project, onClose, onLeft, initialKey }: ShareProjectModalProps) {
   const [members, setMembers] = useState<any[]>([]);
   const [links, setLinks] = useState<any[]>([]);
+  const [primary, setPrimary] = useState<any | null>(null);
   const [role, setRole] = useState('contributor');
   const [expiresInHours, setExpiresInHours] = useState(0);
   const [maxUses, setMaxUses] = useState(0);
-  const [newKey, setNewKey] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState<string | null>(initialKey || null);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,9 +29,10 @@ export function ShareProjectModal({ project, onClose, onLeft }: ShareProjectModa
 
   const refreshAll = async () => {
     if (!projectId) return;
-    const [mRes, lRes] = await Promise.all([
+    const [mRes, lRes, pRes] = await Promise.all([
       fetch(`/api/v1/projects/${projectId}/members`),
       fetch(`/api/v1/projects/${projectId}/share-links`),
+      fetch(`/api/v1/projects/${projectId}/primary-key`),
     ]);
     if (mRes.ok) {
       const json = await mRes.json();
@@ -38,11 +42,15 @@ export function ShareProjectModal({ project, onClose, onLeft }: ShareProjectModa
       const json = await lRes.json();
       setLinks(json.data || []);
     }
+    if (pRes.ok) {
+      const json = await pRes.json();
+      setPrimary(json.data || null);
+    }
   };
 
   useEffect(() => {
     if (!projectId) return;
-    setNewKey(null);
+    setNewKey(initialKey || null);
     setError('');
     refreshAll().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,6 +101,26 @@ export function ShareProjectModal({ project, onClose, onLeft }: ShareProjectModa
         setNewKey(json.data.key);
         refreshLinks();
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Permanent project key: shown once when (re)generated, like an API key.
+  // Rotating keeps all existing members.
+  const handlePrimaryRotate = async () => {
+    if (primary && !confirm('Generate a new project key? The current key will stop working. Existing members keep access.')) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/v1/projects/${projectId}/primary-key`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'Could not generate project key.');
+        return;
+      }
+      setNewKey(json.data.key);
+      refreshAll();
     } finally {
       setLoading(false);
     }
@@ -218,6 +246,45 @@ export function ShareProjectModal({ project, onClose, onLeft }: ShareProjectModa
                 <p className="text-xs text-slate-400 italic">Only you are here.</p>
               )}
             </div>
+          </div>
+
+          {/* Permanent project key */}
+          <div className="border border-slate-200 rounded-2xl p-4 space-y-2 bg-slate-50/50">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Project key (permanent)
+            </h4>
+            {primary ? (
+              <>
+                <p className="text-xs text-slate-600">
+                  Active · <span className="font-semibold capitalize">{primary.role}</span> access ·{' '}
+                  {primary.usedCount || 0} joins
+                  {primary.createdAt ? ` · since ${new Date(primary.createdAt).toLocaleDateString()}` : ''}
+                </p>
+                <button
+                  type="button"
+                  onClick={handlePrimaryRotate}
+                  disabled={loading}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:border-slate-300 disabled:opacity-50 transition flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{loading ? 'Working…' : 'Rotate key'}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-slate-500">
+                  This project has no key yet (created before keys existed).
+                </p>
+                <button
+                  type="button"
+                  onClick={handlePrimaryRotate}
+                  disabled={loading}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 transition"
+                >
+                  {loading ? 'Working…' : 'Generate project key'}
+                </button>
+              </>
+            )}
           </div>
 
           {/* New key */}

@@ -67,6 +67,7 @@ export default function WorkspaceDashboard() {
   const [showJoin, setShowJoin] = useState(false);
   const [shareTask, setShareTask] = useState<any | null>(null);
   const [shareProject, setShareProject] = useState<any | null>(null);
+  const [createdProjectKey, setCreatedProjectKey] = useState<string | null>(null);
   const [createDefaultStatus, setCreateDefaultStatus] = useState('backlog');
 
   // Data States
@@ -310,6 +311,38 @@ export default function WorkspaceDashboard() {
     }
   };
 
+  // Delete one, several, or all projects (cascade: tasks, roadmaps, …).
+  const handleDeleteProjects = async (ids: string[]) => {
+    const wsId = currentWorkspace?.id || currentWorkspace?._id;
+    if (!wsId) return { deleted: [], failed: ids.map((id) => ({ id, error: 'No workspace selected.' })) };
+    try {
+      const res = await fetch(`/api/v1/workspaces/${wsId}/projects/bulk-delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectIds: ids }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { deleted: [], failed: ids.map((id) => ({ id, error: json.error || 'Delete failed.' })) };
+      }
+      const deleted: string[] = json.data?.deleted || [];
+      const failed: { id: string; error: string }[] = json.data?.failed || [];
+      if (deleted.length > 0) {
+        const deletedSet = new Set(deleted);
+        setProjects((prev) => prev.filter((p) => !deletedSet.has(p.id || p._id)));
+        const curId = currentProject?.id || currentProject?._id;
+        if (curId && deletedSet.has(curId)) {
+          setCurrentProject(null);
+          setProjectFilter('all');
+        }
+        refreshTasks();
+      }
+      return { deleted, failed };
+    } catch (err) {
+      console.error('Failed to delete projects:', err);
+      return { deleted: [], failed: ids.map((id) => ({ id, error: 'Delete failed.' })) };
+    }
+  };
   // Spec §62: duplicate — refresh list after copy lands with a new key.
   const handleDuplicateTask = async (taskId: string) => {
     try {
@@ -413,6 +446,11 @@ export default function WorkspaceDashboard() {
           setProjects((prev) => [json.data, ...prev]);
           setCurrentProject(json.data);
           setActiveModal(null);
+          // Surface the auto-generated project key immediately.
+          if (json.data?.joinKey) {
+            setCreatedProjectKey(json.data.joinKey);
+            setShareProject(json.data);
+          }
         }
       } else if (activeModal === 'invite-members' && wsId) {
         const res = await fetch(`/api/v1/workspaces/${wsId}/members`, {
@@ -978,6 +1016,7 @@ export default function WorkspaceDashboard() {
               onCreateProject={() => setActiveModal('create-project')}
               onShareProject={(p) => setShareProject(p)}
               onJoinProject={() => setShowJoin(true)}
+              onDeleteProjects={handleDeleteProjects}
               currentWorkspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
             />
           )}
@@ -1530,7 +1569,16 @@ export default function WorkspaceDashboard() {
                       required
                       placeholder="e.g. Core App"
                       value={modalForm.name}
-                      onChange={(e) => setModalForm((prev) => ({ ...prev, name: e.target.value }))}
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        setModalForm((prev) => {
+                          if (prev.key) return { ...prev, name };
+                          const words = name.split(/\s+/).filter(Boolean);
+                          let suggest = words.map((w) => w[0]).join('').slice(0, 3);
+                          if (suggest.length < 2 && words[0]) suggest = (suggest + words[0].slice(1)).slice(0, 3);
+                          return { ...prev, name, key: suggest.replace(/[^A-Za-z]/g, '').toUpperCase() };
+                        });
+                      }}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
@@ -1728,7 +1776,11 @@ export default function WorkspaceDashboard() {
       {shareProject && (
         <ShareProjectModal
           project={shareProject}
-          onClose={() => setShareProject(null)}
+          initialKey={createdProjectKey}
+          onClose={() => {
+            setShareProject(null);
+            setCreatedProjectKey(null);
+          }}
           onLeft={(projectId) => {
             setProjects((prev) => prev.filter((p) => (p.id || p._id) !== projectId));
             if ((currentProject?.id || currentProject?._id) === projectId) {

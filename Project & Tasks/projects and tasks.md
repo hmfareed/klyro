@@ -2384,7 +2384,7 @@ granular mechanism for single-task collaboration.
 User A                          User B
   │                                │
   │  Share Project                 │
-  │  KLY-PROJ-7X4P9Q               │
+  │  KLY-FAREED-PROJ-…            │
   │ ─────────────────────────────▶ │
   │                                │ Join with key
   │                                │       ↓
@@ -2402,21 +2402,31 @@ User A                          User B
 ## Project key
 
 ```text
-KLY-PROJ-7X4P9Q
+KLY-FAREED-PROJ-9X4K7Q2M8P3A6B5
 ```
 
-- Cryptographically random, stored as a hash only (never raw).
-- Grants one role: `viewer` | `contributor` | `maintainer` (never `owner`).
-- Optional expiration (never / 1h / 24h / 7d) and max uses.
-- Regenerating invalidates old keys; **existing members keep access**.
-- Revoking a single key does not remove members.
+Format: `KLY-<OWNER>-PROJ-<15 chars>`.
+
+- `<OWNER>` is the project owner's username (uppercased, alphanumeric).
+- The 15-char suffix mixes letters and digits (unambiguous alphabet, no 0/O/1/I).
+- **Auto-generated at project creation** — the Create Project dialog shows the
+  format up front, and the fresh key is presented immediately after creation.
+- Uniqueness is enforced twice: the hash is checked against all existing keys
+  (regenerated on collision) and a unique index backstops it — a key never
+  matches another project.
+- Stored as a hash only (never raw); shown once, like an API key.
+- Every project owns ONE permanent primary key (contributor role, never
+  expires, unlimited uses). Rotating it keeps all existing members.
+- Additional temporary keys can grant `viewer` | `contributor` | `maintainer`
+  with optional expiration and max uses.
+- Revoking a key never removes members.
 
 ## Join flow
 
 ```text
 Join with key
   ↓
-Enter KLY-PROJ-7X4P9Q
+Enter KLY-FAREED-PROJ-9X4K7Q2M8P3A6B5
   ↓
 Preview: project name, key, role you'll get
   ↓

@@ -14,6 +14,8 @@ import {
   AlertTriangle,
   Share2,
   KeyRound,
+  Trash2,
+  X,
 } from 'lucide-react';
 
 interface ProjectsViewProps {
@@ -22,12 +24,18 @@ interface ProjectsViewProps {
   onCreateProject: () => void;
   onShareProject?: (project: any) => void;
   onJoinProject?: () => void;
+  onDeleteProjects?: (ids: string[]) => Promise<{ deleted: string[]; failed: { id: string; error: string }[] }>;
   currentWorkspaceId?: string | null;
 }
 
-export function ProjectsView({ projects, onSelectProject, onCreateProject, onShareProject, onJoinProject, currentWorkspaceId }: ProjectsViewProps) {
+export function ProjectsView({ projects, onSelectProject, onCreateProject, onShareProject, onJoinProject, onDeleteProjects, currentWorkspaceId }: ProjectsViewProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [pendingDelete, setPendingDelete] = useState<any[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const filtered = projects.filter((p) => {
     const matchSearch =
@@ -36,6 +44,34 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
     const matchStatus = filterStatus === 'all' || p.status === filterStatus;
     return matchSearch && matchStatus;
   });
+
+  const projectIdOf = (p: any) => p.id || p._id;
+
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete || !onDeleteProjects) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const result = await onDeleteProjects(pendingDelete.map(projectIdOf));
+      const deletedSet = new Set(result.deleted);
+      setSelected((prev) => prev.filter((s) => !deletedSet.has(s)));
+      if (result.failed.length > 0) {
+        setDeleteError(
+          `${result.failed.length} project${result.failed.length > 1 ? 's' : ''} could not be deleted (${result.failed[0].error})`
+        );
+      }
+      if (result.deleted.length === pendingDelete.length) {
+        setSelectMode(false);
+      }
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -79,10 +115,62 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
               <span>Join Project</span>
             </button>
           )}
+
+          {onDeleteProjects && !selectMode && projects.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectMode(true);
+                setDeleteError('');
+              }}
+              className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-rose-300 hover:text-rose-600 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete</span>
+            </button>
+          )}
+
+          {onDeleteProjects && selectMode && (
+            <>
+              <button
+                type="button"
+                disabled={selected.length === 0}
+                onClick={() => setPendingDelete(projects.filter((p) => selected.includes(projectIdOf(p))))}
+                className="flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete selected ({selected.length})</span>
+              </button>
+              <button
+                type="button"
+                disabled={filtered.length === 0}
+                onClick={() => setPendingDelete([...filtered])}
+                className="flex items-center gap-1.5 px-4 py-2 bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 rounded-xl text-xs font-semibold shadow-sm transition"
+              >
+                <span>Delete all ({filtered.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectMode(false);
+                  setSelected([]);
+                }}
+                className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 text-slate-500 rounded-xl text-xs font-semibold transition"
+              >
+                <X className="w-4 h-4" />
+                <span>Cancel</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
       {/* Projects Grid */}
+      {deleteError && (
+        <p className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">
+          {deleteError}
+        </p>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filtered.map((p) => {
           const progress = p.progress?.percent ?? p.progress ?? 0;
@@ -92,17 +180,33 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
           return (
             <div
               key={p.id || p._id}
-              onClick={() => onSelectProject(p)}
-              className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between space-y-4 group"
+              onClick={() => (selectMode ? toggleSelect(projectIdOf(p)) : onSelectProject(p))}
+              className={`bg-white border rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between space-y-4 group ${
+                selectMode && selected.includes(projectIdOf(p))
+                  ? 'border-rose-400 ring-1 ring-rose-200'
+                  : 'border-[#EDF1F7] hover:border-[#2563EB]/40'
+              }`}
             >
               <div className="space-y-3">
                 {/* Header Icon + Key & Visibility */}
                 <div className="flex items-start justify-between">
-                  <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-base shadow-sm"
-                    style={{ backgroundColor: color }}
-                  >
-                    {p.name?.slice(0, 1).toUpperCase() || 'P'}
+                  <div className="flex items-center gap-2.5">
+                    {selectMode && (
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(projectIdOf(p))}
+                        onChange={() => toggleSelect(projectIdOf(p))}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-4 h-4 rounded accent-rose-600 cursor-pointer"
+                        aria-label={`Select ${p.name}`}
+                      />
+                    )}
+                    <div
+                      className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-base shadow-sm"
+                      style={{ backgroundColor: color }}
+                    >
+                      {p.name?.slice(0, 1).toUpperCase() || 'P'}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -128,6 +232,20 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                         title="Share project"
                       >
                         <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {onDeleteProjects && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteError('');
+                          setPendingDelete([p]);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        title="Delete project"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                     <span className="text-slate-400 text-xs">
@@ -210,6 +328,62 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
           </div>
         )}
       </div>
+
+      {/* Delete confirmation */}
+      {pendingDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-rose-600" />
+                <span>
+                  Delete {pendingDelete.length} project{pendingDelete.length > 1 ? 's' : ''}?
+                </span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {pendingDelete.slice(0, 8).map((p) => (
+                  <p key={projectIdOf(p)} className="text-xs font-semibold text-slate-800 truncate">
+                    {(p.key ? `${p.key} · ` : '') + p.name}
+                  </p>
+                ))}
+                {pendingDelete.length > 8 && (
+                  <p className="text-xs text-slate-400">…and {pendingDelete.length - 8} more</p>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                This permanently deletes the project{pendingDelete.length > 1 ? 's' : ''} with all
+                tasks, roadmaps, milestones, labels, comments and invites. This cannot be undone.
+              </p>
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-200 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmDelete}
+                className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 shadow-md transition"
+              >
+                {deleting ? 'Deleting…' : `Delete ${pendingDelete.length > 1 ? `(${pendingDelete.length})` : ''}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

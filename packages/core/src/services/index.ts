@@ -1,5 +1,6 @@
 export * from './workspaceService';
 export * from './projectService';
+export * from './projectKey';
 export * from './projectSharingService';
 export * from './taskService';
 export * from './taskSharingService';

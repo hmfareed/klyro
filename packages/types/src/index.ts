@@ -575,6 +575,7 @@ export const InvitationSchema = z.object({
   email: z.string().email().optional(),
   role: z.string(),
   kind: z.enum(['email', 'link']),
+  isPrimary: z.boolean().default(false),
   maxUses: z.number().default(1),
   usedCount: z.number().default(0),
   expiresAt: z.date(),
@@ -771,7 +772,7 @@ export const MyTasksFilterSchema = z.enum([
 export type MyTasksFilter = z.infer<typeof MyTasksFilterSchema>;
 
 // Join Project via key: the project is the unit users join — members then
-// see all its tasks and roadmaps. Keys look like KLY-PROJ-XXXXXX.
+// see all its tasks and roadmaps. Keys look like KLY-<OWNER>-PROJ-<15 chars>.
 export const ProjectJoinRoleSchema = z.enum(['viewer', 'contributor', 'maintainer']);
 export type ProjectJoinRole = z.infer<typeof ProjectJoinRoleSchema>;
 
@@ -793,6 +794,12 @@ export const JoinKeyInputSchema = z.object({
   key: z.string().min(6).max(64).trim().toUpperCase(),
 });
 export type JoinKeyInput = z.infer<typeof JoinKeyInputSchema>;
+
+// Delete one, several, or all projects in a workspace.
+export const BulkDeleteProjectsInputSchema = z.object({
+  projectIds: z.array(z.string().min(1)).min(1).max(100),
+});
+export type BulkDeleteProjectsInput = z.infer<typeof BulkDeleteProjectsInputSchema>;
 
 export const CreateMilestoneInputSchema = z.object({
   title: z.string().min(1, 'Milestone title is required').max(200).trim(),

@@ -650,6 +650,7 @@ export interface IInvitationDocument extends Document {
   role: string;
   tokenHash: string;
   kind: 'email' | 'link';
+  isPrimary: boolean;
   maxUses: number;
   usedCount: number;
   expiresAt: Date;
@@ -669,6 +670,7 @@ const InvitationSchema = new Schema<IInvitationDocument>(
     role: { type: String, required: true },
     tokenHash: { type: String, required: true, unique: true },
     kind: { type: String, enum: ['email', 'link'], default: 'link' },
+    isPrimary: { type: Boolean, default: false },
     maxUses: { type: Number, default: 1 },
     usedCount: { type: Number, default: 0 },
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
