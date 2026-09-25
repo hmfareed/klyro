@@ -13,5 +13,9 @@
   "devDependencies": {
     "turbo": "^2.4.4",
     "typescript": "^5.8.2"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

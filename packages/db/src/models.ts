@@ -815,9 +815,6 @@ const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
   { timestamps: true }
 );
 
-RoadmapItemSchema.index({ roadmapId: 1 });
-RoadmapItemSchema.index({ projectId: 1 });
-
 // -------------------------------------------------------------
 // RoadmapSnapshot Model
 // -------------------------------------------------------------

@@ -473,13 +473,25 @@ export async function completeOnboarding(
   } else {
     const wsId = new mongoose.Types.ObjectId().toString();
     createdWorkspace = {
+      _id: wsId,
       id: wsId,
       name: workspaceTitle,
       slug: workspaceSlug,
       ownerId: userId,
       plan: 'free',
+      counters: { members: 1, projects: 0, storageBytes: 0 },
+      createdAt: new Date(),
+      updatedAt: new Date(),
     };
     memoryWorkspaces.set(wsId, createdWorkspace);
+    memoryMembers.set(`${wsId}:${userId}`, {
+      id: `${wsId}:${userId}`,
+      workspaceId: wsId,
+      userId,
+      role: 'owner',
+      status: 'active',
+      joinedAt: new Date(),
+    });
   }
 
   return {

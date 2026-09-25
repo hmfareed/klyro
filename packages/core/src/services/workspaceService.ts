@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { connectDB, Workspace, WorkspaceMember } from '@klyro/db';
+import { connectDB, Workspace, WorkspaceMember, User } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 
 function slugify(text: string): string {
@@ -93,9 +93,22 @@ export async function getUserWorkspaces(userId: string) {
     }).lean();
 
     const workspaceIds = memberships.map((m) => m.workspaceId);
-    const workspaces = await Workspace.find({ _id: { $in: workspaceIds } })
+    let workspaces = await Workspace.find({
+      $or: [
+        { _id: { $in: workspaceIds } },
+        { ownerId: new mongoose.Types.ObjectId(userId) },
+      ],
+    })
       .sort({ updatedAt: -1 })
       .lean();
+
+    if (workspaces.length === 0) {
+      const user = await User.findById(userId).lean();
+      const wsName = user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'Personal Workspace';
+      const newWs = await createWorkspace(userId, wsName);
+      return [newWs];
+    }
+
     return workspaces.map(toJSON);
   }
 
@@ -106,6 +119,20 @@ export async function getUserWorkspaces(userId: string) {
       if (ws) list.push(ws);
     }
   }
+
+  for (const ws of devStore.workspaces.values()) {
+    if (ws.ownerId === userId && !list.some((w) => (w.id || w._id) === (ws.id || ws._id))) {
+      list.push(ws);
+    }
+  }
+
+  if (list.length === 0) {
+    const user = devStore.users.get(userId);
+    const wsName = user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'Personal Workspace';
+    const newWs = await createWorkspace(userId, wsName);
+    return [newWs];
+  }
+
   return list.map(toJSON);
 }
 

@@ -4,3 +4,4 @@ export * from './taskService';
 export * from './milestoneService';
 export * from './labelService';
 export * from './commentService';
+export * from './roadmapService';

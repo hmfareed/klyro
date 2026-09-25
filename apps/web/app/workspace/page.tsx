@@ -39,6 +39,7 @@ import { RoadmapView } from '@/components/workspace/RoadmapView';
 export default function WorkspaceDashboard() {
   const { user, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
 
   // Navigation State
   const [activeNav, setActiveNav] = useState('Home');
@@ -252,7 +253,21 @@ export default function WorkspaceDashboard() {
 
       const projId = currentProject?.id || currentProject?._id;
 
-      if (activeModal === 'create-project' && wsId) {
+      if (activeModal === 'create-workspace') {
+        const res = await fetch('/api/v1/workspaces', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: modalForm.name.trim(),
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setWorkspaces((prev) => [json.data, ...prev]);
+          setCurrentWorkspace(json.data);
+          setActiveModal(null);
+        }
+      } else if (activeModal === 'create-project' && wsId) {
         const key = modalForm.key.trim() || modalForm.name.slice(0, 3).toUpperCase();
         const res = await fetch(`/api/v1/workspaces/${wsId}/projects`, {
           method: 'POST',
@@ -367,9 +382,10 @@ export default function WorkspaceDashboard() {
           </div>
 
           {/* Workspace Switcher */}
-          <div className="px-4 pt-4">
+          <div className="px-4 pt-4 relative">
             <button
               type="button"
+              onClick={() => setWorkspaceMenuOpen(!workspaceMenuOpen)}
               className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-300 transition"
             >
               <span className="flex items-center gap-2 truncate">
@@ -378,8 +394,48 @@ export default function WorkspaceDashboard() {
                 </span>
                 <span className="truncate">{workspaceDisplayName}</span>
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${workspaceMenuOpen ? 'rotate-180' : ''}`} />
             </button>
+
+            {workspaceMenuOpen && (
+              <div className="absolute left-4 right-4 mt-1 bg-white border border-[#EDF1F7] rounded-xl shadow-lg z-30 py-1 text-xs">
+                <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Workspaces
+                </div>
+                {workspaces.map((ws) => {
+                  const wsKey = ws.id || ws._id;
+                  const isCurrent = wsKey === (currentWorkspace?.id || currentWorkspace?._id);
+                  return (
+                    <button
+                      key={wsKey}
+                      type="button"
+                      onClick={() => {
+                        setCurrentWorkspace(ws);
+                        setWorkspaceMenuOpen(false);
+                      }}
+                      className={`w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 ${
+                        isCurrent ? 'font-semibold text-[#2563EB]' : 'text-slate-700'
+                      }`}
+                    >
+                      <span className="truncate">{ws.name}</span>
+                      {isCurrent && <Check className="w-3.5 h-3.5 text-[#2563EB]" />}
+                    </button>
+                  );
+                })}
+                <div className="border-t border-slate-100 my-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWorkspaceMenuOpen(false);
+                    setActiveModal('create-workspace');
+                  }}
+                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-[#2563EB] hover:bg-blue-50 font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New Workspace</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Navigation Items */}
@@ -718,13 +774,10 @@ export default function WorkspaceDashboard() {
           {/* TAB 3: ROADMAP VIEW */}
           {activeNav === 'Roadmaps' && (
             <RoadmapView
-              onAddItem={() => {
-                if (projects.length === 0) {
-                  setActiveModal('create-project');
-                } else {
-                  setActiveModal('add-task');
-                }
-              }}
+              currentProject={currentProject}
+              projects={projects}
+              onSelectProject={(p) => setCurrentProject(p)}
+              onCreateProject={() => setActiveModal('create-project')}
             />
           )}
 
@@ -1032,13 +1085,10 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     <RoadmapView
-                      onAddItem={() => {
-                        if (projects.length === 0) {
-                          setActiveModal('create-project');
-                        } else {
-                          setActiveModal('add-task');
-                        }
-                      }}
+                      currentProject={currentProject}
+                      projects={projects}
+                      onSelectProject={(p) => setCurrentProject(p)}
+                      onCreateProject={() => setActiveModal('create-project')}
                     />
                   </div>
                 </div>
@@ -1180,6 +1230,21 @@ export default function WorkspaceDashboard() {
             </div>
 
             <form onSubmit={handleModalSubmit} className="space-y-4 text-xs">
+              {/* CREATE WORKSPACE MODAL */}
+              {activeModal === 'create-workspace' && (
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Workspace Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Acme Studio"
+                    value={modalForm.name}
+                    onChange={(e) => setModalForm((prev) => ({ ...prev, name: e.target.value }))}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+              )}
+
               {/* CREATE PROJECT MODAL */}
               {activeModal === 'create-project' && (
                 <>

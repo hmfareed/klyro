@@ -48,14 +48,11 @@ export function Footer() {
         <div className="pt-16 pb-12">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
             
-            {/* Column 1: Brand & Tagline (~35%) */}
+            {/* Column 1: Brand & Tagline (~35%) — official full lockup with tagline */}
             <div className="lg:col-span-4">
               <Link href="/" aria-label="Klyro home" className="inline-block">
-                <Logo size="md" theme="light" showTagline={false} />
+                <Logo size="md" theme="light" showTagline={true} />
               </Link>
-              <p className="mt-3 text-[13px] text-[#718096]">
-                Code • Collaborate • Build
-              </p>
             </div>
 
             {/* Column 2: Product */}

@@ -614,3 +614,79 @@ export const PaginationParamsSchema = z.object({
   cursor: z.string().optional(),
 });
 export type PaginationParams = z.infer<typeof PaginationParamsSchema>;
+
+export const CreateRoadmapInputSchema = z.object({
+  name: z.string().min(1, 'Roadmap name is required').max(100).trim(),
+  description: z.string().max(2000).default(''),
+  viewDefaults: z.object({
+    mode: z.enum(['timeline', 'graph', 'board']).default('timeline'),
+    zoom: z.enum(['week', 'month', 'quarter']).default('month'),
+    showDependencies: z.boolean().default(true),
+    showIcons: z.boolean().default(true),
+    showProgress: z.boolean().default(true),
+  }).optional(),
+  lanes: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    color: z.string().default('#3b82f6'),
+    order: z.number().default(0),
+  })).optional(),
+});
+export type CreateRoadmapInput = z.infer<typeof CreateRoadmapInputSchema>;
+
+export const UpdateRoadmapInputSchema = z.object({
+  name: z.string().min(1).max(100).trim().optional(),
+  description: z.string().max(2000).optional(),
+  viewDefaults: z.object({
+    mode: z.enum(['timeline', 'graph', 'board']).optional(),
+    zoom: z.enum(['week', 'month', 'quarter']).optional(),
+    showDependencies: z.boolean().optional(),
+    showIcons: z.boolean().optional(),
+    showProgress: z.boolean().optional(),
+  }).optional(),
+  lanes: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    color: z.string(),
+    order: z.number(),
+  })).optional(),
+  shareEnabled: z.boolean().optional(),
+});
+export type UpdateRoadmapInput = z.infer<typeof UpdateRoadmapInputSchema>;
+
+export const CreateRoadmapItemInputSchema = z.object({
+  type: z.enum(['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note']).default('feature'),
+  title: z.string().min(1, 'Title is required').max(200).trim(),
+  description: z.string().max(5000).default(''),
+  laneId: z.string().optional(),
+  start: z.string().datetime().or(z.date()),
+  end: z.string().datetime().or(z.date()).optional(),
+  status: z.enum(['planned', 'in_progress', 'done', 'at_risk', 'blocked']).default('planned'),
+  icon: z.string().default('sparkles'),
+  color: z.string().default('#2563EB'),
+  dependsOn: z.array(z.object({
+    itemId: z.string(),
+    type: z.enum(['finish_to_start', 'start_to_start']).default('finish_to_start'),
+  })).default([]),
+  progress: z.number().min(0).max(100).default(0),
+});
+export type CreateRoadmapItemInput = z.infer<typeof CreateRoadmapItemInputSchema>;
+
+export const UpdateRoadmapItemInputSchema = z.object({
+  type: z.enum(['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note']).optional(),
+  title: z.string().min(1).max(200).trim().optional(),
+  description: z.string().max(5000).optional(),
+  laneId: z.string().optional(),
+  start: z.string().datetime().or(z.date()).optional(),
+  end: z.string().datetime().or(z.date()).nullable().optional(),
+  status: z.enum(['planned', 'in_progress', 'done', 'at_risk', 'blocked']).optional(),
+  icon: z.string().optional(),
+  color: z.string().optional(),
+  dependsOn: z.array(z.object({
+    itemId: z.string(),
+    type: z.enum(['finish_to_start', 'start_to_start']).default('finish_to_start'),
+  })).optional(),
+  progress: z.number().min(0).max(100).optional(),
+});
+export type UpdateRoadmapItemInput = z.infer<typeof UpdateRoadmapItemInputSchema>;
+
