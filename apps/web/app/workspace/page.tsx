@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Home,
@@ -22,247 +22,337 @@ import {
   Bell,
   ChevronDown,
   Plus,
-  ArrowUpRight,
-  ArrowDownRight,
-  MoreVertical,
+  ArrowRight,
   Check,
-  CheckCircle2,
-  Clock,
   User,
   UserPlus,
-  ArrowRight,
-
-  TrendingUp,
-  AlertTriangle,
-  XCircle,
   X,
-  FileText,
-  Smartphone,
-  PenTool,
-  Server,
-  FileCode,
   LogOut,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
-
-
-
-// -------------------------------------------------------------
-// Sample Initial Data matching UI Design Mockup
-// -------------------------------------------------------------
-const INITIAL_PROJECTS = [
-  {
-    id: 'klyro-website',
-    name: 'Klyro Website',
-    desc: 'Marketing website and landing pages',
-    iconBg: 'bg-[#7C3AED]',
-    iconText: 'K',
-    progress: 68,
-    status: 'In Progress',
-    statusColor: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-    members: ['FA', 'SW', 'AJ'],
-    extraMembers: 0,
-  },
-  {
-    id: 'mobile-app',
-    name: 'Mobile App',
-    desc: 'iOS & Android application',
-    iconBg: 'bg-[#2563EB]',
-    iconText: 'M',
-    progress: 42,
-    status: 'Planning',
-    statusColor: 'bg-blue-50 text-blue-600 border-blue-100',
-    members: ['FA', 'MA'],
-    extraMembers: 0,
-  },
-  {
-    id: 'design-system',
-    name: 'Design System',
-    desc: 'UI components and design tokens',
-    iconBg: 'bg-[#E11D48]',
-    iconText: 'D',
-    progress: 76,
-    status: 'In Progress',
-    statusColor: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-    members: ['SW', 'AJ'],
-    extraMembers: 0,
-  },
-  {
-    id: 'backend-api',
-    name: 'Backend API',
-    desc: 'Core API services and database',
-    iconBg: 'bg-[#059669]',
-    iconText: 'B',
-    progress: 55,
-    status: 'In Progress',
-    statusColor: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-    members: ['FA', 'AB'],
-    extraMembers: 0,
-  },
-  {
-    id: 'ai-assistant',
-    name: 'AI Assistant',
-    desc: 'AI features and integrations',
-    iconBg: 'bg-[#8B5CF6]',
-    iconText: 'A',
-    progress: 28,
-    status: 'Planning',
-    statusColor: 'bg-blue-50 text-blue-600 border-blue-100',
-    members: ['FA', 'SW'],
-    extraMembers: 0,
-  },
-  {
-    id: 'marketing-site',
-    name: 'Marketing Site',
-    desc: 'Product marketing and docs',
-    iconBg: 'bg-[#D97706]',
-    iconText: 'M',
-    progress: 90,
-    status: 'Review',
-    statusColor: 'bg-amber-50 text-amber-600 border-amber-100',
-    members: ['AJ', 'SW'],
-    extraMembers: 0,
-  },
-];
-
-const INITIAL_TASKS = [
-  {
-    id: 'task-1',
-    title: 'Fix payment webhook handling',
-    priority: 'High',
-    priorityColor: 'bg-red-50 text-red-600 border-red-100',
-    due: 'Today',
-    assignee: 'FA',
-    completed: false,
-  },
-  {
-    id: 'task-2',
-    title: 'Update landing page copy',
-    priority: 'Medium',
-    priorityColor: 'bg-amber-50 text-amber-600 border-amber-100',
-    due: 'Today',
-    assignee: 'SW',
-    completed: false,
-  },
-  {
-    id: 'task-3',
-    title: 'Implement user analytics',
-    priority: 'Medium',
-    priorityColor: 'bg-amber-50 text-amber-600 border-amber-100',
-    due: 'Today',
-    assignee: 'AJ',
-    completed: false,
-  },
-  {
-    id: 'task-4',
-    title: 'Design mobile onboarding',
-    priority: 'Low',
-    priorityColor: 'bg-blue-50 text-blue-600 border-blue-100',
-    due: 'Tomorrow',
-    assignee: 'SW',
-    completed: false,
-  },
-  {
-    id: 'task-5',
-    title: 'Write API documentation',
-    priority: 'Medium',
-    priorityColor: 'bg-amber-50 text-amber-600 border-amber-100',
-    due: 'Tomorrow',
-    assignee: 'FA',
-    completed: false,
-  },
-];
-
-const UPCOMING_MEETINGS = [
-  {
-    id: 'meet-1',
-    title: 'Weekly Engineering Sync',
-    time: 'Today • 10:00 AM – 11:00 AM',
-    color: 'bg-blue-500/20 text-blue-400',
-    avatars: ['FA', 'AJ', 'SW'],
-  },
-  {
-    id: 'meet-2',
-    title: 'Design Review',
-    time: 'Today • 2:00 PM – 3:00 PM',
-    color: 'bg-pink-500/20 text-pink-400',
-    avatars: ['SW', 'FA'],
-  },
-  {
-    id: 'meet-3',
-    title: 'Product Planning',
-    time: 'Tomorrow • 11:00 AM – 12:00 PM',
-    color: 'bg-emerald-500/20 text-emerald-400',
-    avatars: ['MA', 'FA', 'AJ'],
-  },
-];
-
-const RECENT_ACTIVITIES = [
-  {
-    id: 'act-1',
-    actor: 'Sarah',
-    action: 'completed',
-    target: 'Design system components',
-    time: '2h ago',
-    icon: CheckCircle2,
-    iconColor: 'bg-blue-50 text-blue-600',
-  },
-  {
-    id: 'act-2',
-    actor: 'Abdul',
-    action: 'assigned you',
-    target: 'Backend API integration',
-    time: '3h ago',
-    icon: ArrowRight,
-    iconColor: 'bg-purple-50 text-purple-600',
-  },
-  {
-    id: 'act-3',
-    actor: 'Mohammed',
-    action: 'created a new project',
-    target: 'Mobile App',
-    time: '5h ago',
-    icon: Plus,
-    iconColor: 'bg-emerald-50 text-emerald-600',
-  },
-  {
-    id: 'act-4',
-    actor: 'Team',
-    action: 'had a meeting',
-    target: 'Product Planning',
-    time: 'Yesterday',
-    icon: Video,
-    iconColor: 'bg-indigo-50 text-indigo-600',
-  },
-  {
-    id: 'act-5',
-    actor: 'You',
-    action: 'uploaded a file',
-    target: 'Project requirements.pdf',
-    time: 'Yesterday',
-    icon: FileText,
-    iconColor: 'bg-violet-50 text-violet-600',
-  },
-];
+import { KanbanBoard } from '@/components/workspace/KanbanBoard';
+import { TaskDetailModal } from '@/components/workspace/TaskDetailModal';
+import { ProjectsView } from '@/components/workspace/ProjectsView';
+import { RoadmapView } from '@/components/workspace/RoadmapView';
 
 export default function WorkspaceDashboard() {
   const { user, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [tasks, setTasks] = useState(INITIAL_TASKS);
 
+  // Navigation State
   const [activeNav, setActiveNav] = useState('Home');
   const [activeModal, setActiveModal] = useState<string | null>(null);
+  const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  // Toggle task completion status
-  const toggleTask = (taskId: string) => {
+  // Data States
+  const [workspaces, setWorkspaces] = useState<any[]>([]);
+  const [currentWorkspace, setCurrentWorkspace] = useState<any | null>(null);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [currentProject, setCurrentProject] = useState<any | null>(null);
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Form State for Modals
+  const [modalForm, setModalForm] = useState({
+    name: '',
+    key: '',
+    description: '',
+    color: '#2563EB',
+    visibility: 'workspace',
+    title: '',
+    priority: 'medium',
+    status: 'todo',
+    dueDate: '',
+    email: '',
+    role: 'member',
+  });
+  const [modalSubmitting, setModalSubmitting] = useState(false);
+
+  // 1. Fetch initial workspaces
+  useEffect(() => {
+    async function loadWorkspaces() {
+      try {
+        setLoading(true);
+        const res = await fetch('/api/v1/workspaces');
+        if (res.ok) {
+          const json = await res.json();
+          const wsList = json.data || [];
+          setWorkspaces(wsList);
+          if (wsList.length > 0) {
+            setCurrentWorkspace(wsList[0]);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load workspaces:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadWorkspaces();
+  }, []);
+
+  // 2. Fetch projects & members when current workspace changes
+  useEffect(() => {
+    if (!currentWorkspace?.id && !currentWorkspace?._id) {
+      setProjects([]);
+      setMembers([]);
+      return;
+    }
+    const wsId = currentWorkspace.id || currentWorkspace._id;
+
+    async function loadWorkspaceData() {
+      try {
+        // Projects
+        const pRes = await fetch(`/api/v1/workspaces/${wsId}/projects`);
+        if (pRes.ok) {
+          const pJson = await pRes.json();
+          const pList = pJson.data || [];
+          setProjects(pList);
+          if (pList.length > 0) {
+            setCurrentProject(pList[0]);
+          } else {
+            setCurrentProject(null);
+          }
+        }
+
+        // Members
+        const mRes = await fetch(`/api/v1/workspaces/${wsId}/members`);
+        if (mRes.ok) {
+          const mJson = await mRes.json();
+          setMembers(mJson.data || []);
+        }
+      } catch (err) {
+        console.error('Failed to load workspace data:', err);
+      }
+    }
+    loadWorkspaceData();
+  }, [currentWorkspace]);
+
+  // 3. Fetch tasks when current project changes
+  useEffect(() => {
+    if (!currentProject?.id && !currentProject?._id) {
+      setTasks([]);
+      return;
+    }
+    const pId = currentProject.id || currentProject._id;
+
+    async function loadTasks() {
+      try {
+        const res = await fetch(`/api/v1/projects/${pId}/tasks`);
+        if (res.ok) {
+          const json = await res.json();
+          setTasks(json.data || []);
+        }
+      } catch (err) {
+        console.error('Failed to load tasks:', err);
+      }
+    }
+    loadTasks();
+  }, [currentProject]);
+
+  // Toggle task completion
+  const toggleTask = async (taskId: string) => {
+    const task = tasks.find((t) => (t.id || t._id) === taskId);
+    if (!task) return;
+
+    const newStatus = task.status === 'done' ? 'todo' : 'done';
+
+    // Optimistic UI update
     setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
+      prev.map((t) => ((t.id || t._id) === taskId ? { ...t, status: newStatus } : t))
     );
+
+    try {
+      await fetch(`/api/v1/tasks/${taskId}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+    } catch {
+      // Revert if error
+      setTasks((prev) =>
+        prev.map((t) => ((t.id || t._id) === taskId ? { ...t, status: task.status } : t))
+      );
+    }
   };
+
+  // Move task status from Kanban
+  const handleMoveTask = async (taskId: string, newStatus: string) => {
+    setTasks((prev) =>
+      prev.map((t) => ((t.id || t._id) === taskId ? { ...t, status: newStatus } : t))
+    );
+
+    try {
+      await fetch(`/api/v1/tasks/${taskId}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+    } catch (err) {
+      console.error('Failed to move task:', err);
+    }
+  };
+
+  // Update task details from modal
+  const handleUpdateTask = async (taskId: string, updates: Record<string, any>) => {
+    setTasks((prev) =>
+      prev.map((t) => ((t.id || t._id) === taskId ? { ...t, ...updates } : t))
+    );
+
+    try {
+      await fetch(`/api/v1/tasks/${taskId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+    } catch (err) {
+      console.error('Failed to update task:', err);
+    }
+  };
+
+  // Delete task
+  const handleDeleteTask = async (taskId: string) => {
+    setTasks((prev) => prev.filter((t) => (t.id || t._id) !== taskId));
+
+    try {
+      await fetch(`/api/v1/tasks/${taskId}`, { method: 'DELETE' });
+    } catch (err) {
+      console.error('Failed to delete task:', err);
+    }
+  };
+
+  // Handle Quick Modal Submissions
+  const handleModalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalSubmitting(true);
+
+    try {
+      let wsId = currentWorkspace?.id || currentWorkspace?._id;
+
+      // If user has no workspace yet, create one automatically
+      if (!wsId && activeModal === 'create-project') {
+        const wsRes = await fetch('/api/v1/workspaces', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'My Workspace',
+          }),
+        });
+        if (wsRes.ok) {
+          const wsJson = await wsRes.json();
+          wsId = wsJson.data?.id || wsJson.data?._id;
+          setCurrentWorkspace(wsJson.data);
+          setWorkspaces((prev) => [wsJson.data, ...prev]);
+        }
+      }
+
+      const projId = currentProject?.id || currentProject?._id;
+
+      if (activeModal === 'create-project' && wsId) {
+        const key = modalForm.key.trim() || modalForm.name.slice(0, 3).toUpperCase();
+        const res = await fetch(`/api/v1/workspaces/${wsId}/projects`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: modalForm.name.trim(),
+            key: key.replace(/[^A-Z]/g, '') || 'PRJ',
+            description: modalForm.description.trim(),
+            color: modalForm.color,
+            visibility: modalForm.visibility,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setProjects((prev) => [json.data, ...prev]);
+          setCurrentProject(json.data);
+          setActiveModal(null);
+        }
+      } else if (activeModal === 'add-task') {
+        if (!projId) {
+          alert('Please create or select a project first.');
+          return;
+        }
+        const res = await fetch(`/api/v1/projects/${projId}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: modalForm.title.trim(),
+            description: modalForm.description.trim(),
+            priority: modalForm.priority,
+            status: modalForm.status,
+            dueDate: modalForm.dueDate ? new Date(modalForm.dueDate).toISOString() : undefined,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setTasks((prev) => [json.data, ...prev]);
+          setActiveModal(null);
+        }
+      } else if (activeModal === 'invite-members' && wsId) {
+        const res = await fetch(`/api/v1/workspaces/${wsId}/members`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: modalForm.email,
+            role: modalForm.role,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setMembers((prev) => [...prev, json.data]);
+          setActiveModal(null);
+        }
+      } else {
+        setActiveModal(null);
+      }
+    } catch (err) {
+      console.error('Modal submit error:', err);
+    } finally {
+      setModalSubmitting(false);
+      setModalForm({
+        name: '',
+        key: '',
+        description: '',
+        color: '#2563EB',
+        visibility: 'workspace',
+        title: '',
+        priority: 'medium',
+        status: 'todo',
+        dueDate: '',
+        email: '',
+        role: 'member',
+      });
+    }
+  };
+
+  // User Profile Helpers
+  const userInitials = user?.name
+    ? user.name
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'U';
+
+  const userDisplayName = user?.name || 'User';
+  const userHandle = user?.username ? `@${user.username}` : user?.email || '@user';
+  const workspaceDisplayName =
+    currentWorkspace?.name || (user?.name ? `${user.name.split(' ')[0]}'s Workspace` : 'Workspace');
+
+  // Derived KPI metrics
+  const activeProjectsCount = projects.filter((p) => p.status !== 'archived').length;
+  const openTasksCount = tasks.filter((t) => t.status !== 'done').length;
+  const teamMembersCount = members.length > 0 ? members.length : 1;
+
+  // Project Health Calculation
+  const totalTasks = tasks.length;
+  const doneTasks = tasks.filter((t) => t.status === 'done').length;
+  const progressPercent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
@@ -274,22 +364,21 @@ export default function WorkspaceDashboard() {
             <Link href="/" className="flex items-center gap-2">
               <Logo size="sm" theme="light" showTagline={false} />
             </Link>
-            <ChevronDown className="w-4 h-4 text-slate-400" />
           </div>
 
-          {/* Workspace switcher */}
+          {/* Workspace Switcher */}
           <div className="px-4 pt-4">
             <button
               type="button"
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-200 transition"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-300 transition"
             >
-              <span className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-md bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center">
+              <span className="flex items-center gap-2 truncate">
+                <span className="w-5 h-5 rounded-md bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center flex-shrink-0">
                   <Users className="w-3 h-3 text-[#2563EB]" />
                 </span>
-                Product Team
+                <span className="truncate">{workspaceDisplayName}</span>
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
             </button>
           </div>
 
@@ -412,7 +501,7 @@ export default function WorkspaceDashboard() {
           </nav>
         </div>
 
-        {/* Bottom user card */}
+        {/* Bottom User Card */}
         <div className="p-3 border-t border-[#EDF1F7] relative">
           <button
             type="button"
@@ -422,31 +511,31 @@ export default function WorkspaceDashboard() {
             {user?.avatarUrl ? (
               <img
                 src={user.avatarUrl}
-                alt={user.name}
+                alt={userDisplayName}
                 className="w-8 h-8 rounded-full object-cover border flex-shrink-0"
               />
             ) : (
               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
-                {user ? user.name.slice(0, 2).toUpperCase() : 'SJ'}
+                {userInitials}
               </div>
             )}
             <div className="flex-1 min-w-0">
               <div className="text-xs font-semibold text-slate-900 truncate">
-                {user ? user.name : 'Sarah Johnson'}
+                {userDisplayName}
               </div>
               <div className="text-[11px] text-slate-500 truncate">
-                {user ? `@${user.username}` : 'Product Manager'}
+                {userHandle}
               </div>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
           </button>
 
-          {/* User popup menu */}
+          {/* User Popup Menu */}
           {userMenuOpen && (
             <div className="absolute bottom-16 left-3 right-3 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-2 z-50 space-y-1">
               <div className="px-3 py-2 border-b border-slate-100">
-                <div className="text-xs font-bold text-slate-900">{user?.name || 'Sarah Johnson'}</div>
-                <div className="text-[11px] text-slate-400">{user?.email || 'user@klyro.dev'}</div>
+                <div className="text-xs font-bold text-slate-900">{userDisplayName}</div>
+                <div className="text-[11px] text-slate-400">{user?.email || ''}</div>
               </div>
               <Link
                 href="/onboarding"
@@ -467,7 +556,6 @@ export default function WorkspaceDashboard() {
           )}
         </div>
       </aside>
-
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC]">
@@ -505,10 +593,9 @@ export default function WorkspaceDashboard() {
                 aria-label="Notifications"
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white" />
               </button>
 
-              {/* Notification Popover */}
               {showNotifications && (
                 <div className="absolute right-0 mt-2 w-80 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-4 z-50">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -523,10 +610,7 @@ export default function WorkspaceDashboard() {
                   </div>
                   <div className="space-y-3 pt-3 text-xs">
                     <div className="p-2 rounded-lg bg-slate-50 text-slate-600">
-                      <span className="text-[#2563EB] font-semibold">Sarah Williams</span> merged PR #42 into staging.
-                    </div>
-                    <div className="p-2 rounded-lg bg-slate-50 text-slate-600">
-                      Meeting <span className="text-emerald-600 font-semibold">Engineering Sync</span> starts in 2 hours.
+                      Welcome to Klyro, <span className="text-[#2563EB] font-semibold">{userDisplayName}</span>. Your workspace is ready!
                     </div>
                   </div>
                 </div>
@@ -540,500 +624,545 @@ export default function WorkspaceDashboard() {
               <Settings className="w-5 h-5" />
             </button>
 
-            {/* Avatars + profile */}
-            <div className="flex items-center gap-3 pl-3 border-l border-slate-100">
-              <div className="flex items-center -space-x-2">
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
-                  FA
+            {/* User Profile Avatar */}
+            <div className="flex items-center pl-3 border-l border-slate-100">
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={userDisplayName}
+                  className="w-7 h-7 rounded-full object-cover border border-slate-200"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[10px] font-bold">
+                  {userInitials}
                 </div>
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-500 border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
-                  SW
-                </div>
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
-                  SJ
-                </div>
-              </div>
-              <div className="flex items-center">
-                {user?.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name}
-                    className="w-7 h-7 rounded-full object-cover border border-slate-200"
-                  />
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[10px] font-bold">
-                    {user ? user.name.slice(0, 2).toUpperCase() : 'SJ'}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </header>
 
         {/* Dashboard Scrollable Body */}
-        <main className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
-          {/* 1. Welcome */}
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              Good morning, {user ? user.name.split(' ')[0] : 'Sarah'} <span>👋</span>
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Here&apos;s what&apos;s happening across your workspace today.
-            </p>
-          </div>
-
-
-          {/* 2. Key Metrics 4-Card Row — compact so Project Overview fits like reference */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {/* Active Projects */}
-            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <div className="flex items-center gap-1.5">
-                <FolderKanban className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span className="text-[11px] font-medium text-slate-500">Active Projects</span>
-              </div>
-              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">6</div>
-              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 mt-0.5">
-                <span>↑</span>
-                <span>2 this week</span>
-              </div>
-            </div>
-
-            {/* Open Tasks */}
-            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <div className="flex items-center gap-1.5">
-                <CheckSquare className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span className="text-[11px] font-medium text-slate-500">Open Tasks</span>
-              </div>
-              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">23</div>
-              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 mt-0.5">
-                <span>↓</span>
-                <span>5 completed</span>
-              </div>
-            </div>
-
-            {/* Upcoming Meetings */}
-            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <div className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span className="text-[11px] font-medium text-slate-500">Upcoming Meetings</span>
-              </div>
-              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">3</div>
-              <div className="text-[11px] font-medium text-slate-500 mt-0.5">Next: 2h 30m</div>
-            </div>
-
-            {/* Team Members */}
-            <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <div className="flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span className="text-[11px] font-medium text-slate-500">Team Members</span>
-              </div>
-              <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">8</div>
-              <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 mt-0.5">
-                <span>↑</span>
-                <span>1 joined</span>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Main Dashboard Grid (3 Columns) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left & Center Section (8 Cols) */}
-            <div className="lg:col-span-8 space-y-6">
-              {/* Project Overview Card — exact match to reference, compact sizing */}
-              <div className="bg-white border border-[#EDF1F7] rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <div className="flex items-center justify-between pb-3">
-                  <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">Project Overview</h2>
-                  <button
-                    type="button"
-                    className="text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
-                  >
-                    <span>View all</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Projects list — 6 rows like reference */}
+        <main className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+          {/* TAB 1: KANBAN BOARD */}
+          {activeNav === 'Tasks' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
                 <div>
-                  {INITIAL_PROJECTS.map((project) => (
-                    <div
-                      key={project.id}
-                      className="flex items-center gap-3 py-[9px]"
-                    >
-                      {/* Icon + titles */}
-                      <div className="flex items-center gap-3 w-[228px] flex-shrink-0 min-w-0">
-                        <div
-                          className={`w-10 h-10 rounded-xl ${project.iconBg} flex items-center justify-center font-bold text-[15px] text-white shadow-sm flex-shrink-0`}
-                        >
-                          {project.iconText}
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-semibold text-slate-900 truncate leading-tight">
-                            {project.name}
-                          </h4>
-                          <p className="text-xs text-slate-500 truncate leading-tight mt-0.5">{project.desc}</p>
-                        </div>
-                      </div>
-
-                      {/* Blue bar + percentage */}
-                      <div className="flex items-center gap-2.5 flex-1 min-w-[120px]">
-                        <div className="w-full max-w-[190px] bg-[#E9EEF5] rounded-full h-[7px] overflow-hidden">
-                          <div
-                            className="bg-[#2563EB] h-[7px] rounded-full transition-all"
-                            style={{ width: `${project.progress}%` }}
-                          />
-                        </div>
-                        <span className="text-[13px] font-medium text-slate-500 w-10 text-right flex-shrink-0 tabular-nums">
-                          {project.progress}%
-                        </span>
-                      </div>
-
-                      {/* Status pill */}
-                      <div className="w-[92px] flex-shrink-0 flex justify-center">
-                        <span
-                          className={`px-3 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${project.statusColor}`}
-                        >
-                          {project.status}
-                        </span>
-                      </div>
-
-                      {/* Team Avatars — solid gray like reference */}
-                      <div className="flex items-center -space-x-2 flex-shrink-0">
-                        {project.members.map((m, idx) => (
-                          <div
-                            key={idx}
-                            className="w-7 h-7 rounded-full bg-[#9CA3AF] border-2 border-white flex items-center justify-center text-[9px] font-semibold text-white"
-                          >
-                            {m}
-                          </div>
-                        ))}
-                        {project.extraMembers > 0 && (
-                          <div className="w-7 h-7 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[9px] font-semibold text-slate-500">
-                            +{project.extraMembers}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                    {currentProject?.name ? `${currentProject.name} • Tasks` : 'Tasks'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {currentProject
+                      ? 'Drag or advance cards to transition workflow statuses.'
+                      : 'Create or select a project to view and manage tasks.'}
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!currentProject) {
+                      setActiveModal('create-project');
+                    } else {
+                      setActiveModal('add-task');
+                    }
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{currentProject ? 'Add Task' : 'Create Project'}</span>
+                </button>
               </div>
 
-              {/* Sub-grid: Project Health & Quick Actions */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Project Health */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                  <div>
-                    <h3 className="text-[13px] font-bold text-slate-900">Project Health</h3>
-                    <p className="text-[11px] text-slate-500">Overall workspace health</p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <div className="space-y-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                        <span className="text-slate-700 font-medium">On Track</span>
-                        <span className="text-slate-400 ml-2">4 projects</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                        <span className="text-slate-700 font-medium">At Risk</span>
-                        <span className="text-slate-400 ml-2">1 project</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                        <span className="text-slate-700 font-medium">Blocked</span>
-                        <span className="text-slate-400 ml-2">1 project</span>
-                      </div>
-                    </div>
-
-                    {/* Circular Progress Gauge */}
-                    <div className="relative w-24 h-24 flex items-center justify-center">
-                      <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                        <path
-                          className="text-slate-100"
-                          strokeWidth="3.5"
-                          stroke="currentColor"
-                          fill="none"
-                          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                        />
-                        <path
-                          className="text-emerald-500"
-                          strokeDasharray="82, 100"
-                          strokeWidth="3.5"
-                          strokeLinecap="round"
-                          stroke="currentColor"
-                          fill="none"
-                          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                        />
-                      </svg>
-                      <div className="absolute flex flex-col items-center justify-center text-center">
-                        <span className="text-base font-extrabold text-slate-900">82%</span>
-                        <span className="text-[8px] text-slate-400 uppercase">Progress</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick Actions */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                  <div>
-                    <h3 className="text-[13px] font-bold text-slate-900">Quick Actions</h3>
-                    <p className="text-[11px] text-slate-500">Common shortcuts</p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal('create-project')}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] transition text-left space-y-1"
-                    >
-                      <FolderKanban className="w-4 h-4 text-[#2563EB]" />
-                      <div className="font-semibold text-slate-900">Create Project</div>
-                      <div className="text-[10px] text-slate-500">Start a new project &gt;</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal('add-task')}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 hover:bg-emerald-50 transition text-left space-y-1"
-                    >
-                      <CheckSquare className="w-4 h-4 text-emerald-600" />
-                      <div className="font-semibold text-slate-900">Add Task</div>
-                      <div className="text-[10px] text-slate-500">Create a new task &gt;</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal('schedule-meeting')}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-purple-500/40 hover:bg-purple-50 transition text-left space-y-1"
-                    >
-                      <Calendar className="w-4 h-4 text-purple-600" />
-                      <div className="font-semibold text-slate-900">Schedule Meeting</div>
-                      <div className="text-[10px] text-slate-500">Book a meeting &gt;</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveModal('invite-members')}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-500/40 hover:bg-blue-50 transition text-left space-y-1"
-                    >
-                      <UserPlus className="w-4 h-4 text-blue-600" />
-                      <div className="font-semibold text-slate-900">Invite Members</div>
-                      <div className="text-[10px] text-slate-500">Add your team &gt;</div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Project Roadmap Visualizer Card */}
-              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-[15px] font-bold text-slate-900">Project Roadmap</h3>
-                    <p className="text-[11px] text-slate-500">Delivery timeline across quarters</p>
-                  </div>
+              {currentProject ? (
+                <KanbanBoard
+                  tasks={tasks}
+                  onAddTask={(status) => {
+                    setModalForm((prev) => ({ ...prev, status: status || 'todo' }));
+                    setActiveModal('add-task');
+                  }}
+                  onSelectTask={(task) => setSelectedTask(task)}
+                  onMoveTask={handleMoveTask}
+                />
+              ) : (
+                <div className="py-20 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
+                  <CheckSquare className="w-10 h-10 text-slate-300 mx-auto" />
+                  <h4 className="text-sm font-bold text-slate-700">No project selected</h4>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    Create a project first, then add tasks to organize your team&apos;s workflow.
+                  </p>
                   <button
                     type="button"
-                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                    onClick={() => setActiveModal('create-project')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
                   >
-                    <span>View roadmap</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4" />
+                    <span>Create First Project</span>
                   </button>
                 </div>
-
-                {/* Timeline Grid */}
-                <div className="bg-[#F8FAFC] rounded-xl p-4 border border-slate-100 space-y-4">
-                  {/* Months bar */}
-                  <div className="grid grid-cols-4 text-center text-xs font-bold text-slate-500 pb-2 border-b border-slate-200">
-                    <div>Sep</div>
-                    <div>Oct</div>
-                    <div>Nov</div>
-                    <div>Dec</div>
-                  </div>
-
-                  {/* Swimlane items */}
-                  <div className="space-y-3 pt-1">
-                    {/* Item 1: Authentication */}
-                    <div className="grid grid-cols-4 items-center">
-                      <div className="col-span-2">
-                        <div className="bg-indigo-600/90 text-white text-[11px] font-semibold py-1.5 px-3 rounded-xl shadow-sm flex items-center gap-1.5 w-11/12">
-                          <span>◆</span>
-                          <span>Authentication</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Item 2: Payments */}
-                    <div className="grid grid-cols-4 items-center">
-                      <div className="col-start-2 col-span-2">
-                        <div className="bg-blue-600/90 text-white text-[11px] font-semibold py-1.5 px-3 rounded-xl shadow-sm flex items-center gap-1.5 w-10/12">
-                          <span>◆</span>
-                          <span>Payments</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Item 3: Dashboard */}
-                    <div className="grid grid-cols-4 items-center">
-                      <div className="col-start-3 col-span-2">
-                        <div className="bg-emerald-600/90 text-white text-[11px] font-semibold py-1.5 px-3 rounded-xl shadow-sm flex items-center gap-1.5 w-11/12">
-                          <span>◆</span>
-                          <span>Dashboard</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Item 4: Mobile App */}
-                    <div className="grid grid-cols-4 items-center">
-                      <div className="col-start-3 col-span-2 pl-6">
-                        <div className="bg-amber-600/90 text-white text-[11px] font-semibold py-1.5 px-3 rounded-xl shadow-sm flex items-center gap-1.5 w-full">
-                          <span>◆</span>
-                          <span>Mobile App</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Upcoming Meetings List */}
-              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[15px] font-bold text-slate-900">Upcoming Meetings</h3>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
-                  >
-                    <span>View all</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {UPCOMING_MEETINGS.map((m) => (
-                    <div
-                      key={m.id}
-                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2 flex items-center gap-3"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center flex-shrink-0">
-                        <Video className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h5 className="text-[13px] font-semibold text-slate-900 leading-snug truncate">{m.title}</h5>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{m.time}</p>
-                      </div>
-                      <div className="flex items-center -space-x-1.5 flex-shrink-0">
-                        {m.avatars.map((av, idx) => (
-                          <div
-                            key={idx}
-                            className="w-6 h-6 rounded-full bg-gradient-to-tr from-slate-400 to-slate-500 border-2 border-white flex items-center justify-center text-[8px] font-bold text-white"
-                          >
-                            {av}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              )}
             </div>
+          )}
 
-            {/* Right Column (4 Cols): Today's Tasks & Recent Activity */}
-            <div className="lg:col-span-4 space-y-6">
-              {/* Today's Tasks */}
-              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[15px] font-bold text-slate-900">Today&apos;s Tasks</h3>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
-                  >
-                    <span>View all</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+          {/* TAB 2: PROJECTS VIEW */}
+          {activeNav === 'Projects' && (
+            <ProjectsView
+              projects={projects}
+              onSelectProject={(p) => {
+                setCurrentProject(p);
+                setActiveNav('Tasks');
+              }}
+              onCreateProject={() => setActiveModal('create-project')}
+            />
+          )}
+
+          {/* TAB 3: ROADMAP VIEW */}
+          {activeNav === 'Roadmaps' && (
+            <RoadmapView
+              onAddItem={() => {
+                if (projects.length === 0) {
+                  setActiveModal('create-project');
+                } else {
+                  setActiveModal('add-task');
+                }
+              }}
+            />
+          )}
+
+          {/* TAB 4: HOME OVERVIEW (Default) */}
+          {activeNav === 'Home' && (
+            <>
+              {/* 1. Welcome Banner */}
+              <div>
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                  Good morning, {user?.name ? user.name.split(' ')[0] : 'there'} <span>👋</span>
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Here&apos;s what&apos;s happening across your workspace today.
+                </p>
+              </div>
+
+              {/* 2. Key Metrics Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* Active Projects */}
+                <div
+                  onClick={() => setActiveNav('Projects')}
+                  className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <FolderKanban className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="text-[11px] font-medium text-slate-500">Active Projects</span>
+                  </div>
+                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
+                    {activeProjectsCount}
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
+                    <span>{activeProjectsCount} total</span>
+                  </div>
                 </div>
 
-                <div className="space-y-2.5">
-                  {tasks.map((t) => (
-                    <div
-                      key={t.id}
-                      onClick={() => toggleTask(t.id)}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-                        t.completed
-                          ? 'bg-slate-50 border-slate-100 opacity-60'
-                          : 'bg-white border-slate-100 hover:border-[#2563EB]/40 hover:shadow-sm'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center transition flex-shrink-0 ${
-                          t.completed
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
-                            : 'border-slate-300 hover:border-[#2563EB]'
-                        }`}
-                      >
-                        {t.completed && <Check className="w-3 h-3 stroke-[3]" />}
-                      </span>
+                {/* Open Tasks */}
+                <div
+                  onClick={() => setActiveNav('Tasks')}
+                  className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <CheckSquare className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="text-[11px] font-medium text-slate-500">Open Tasks</span>
+                  </div>
+                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
+                    {openTasksCount}
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
+                    <span>{tasks.filter((t) => t.status === 'done').length} completed</span>
+                  </div>
+                </div>
 
-                      <div className="flex-1 min-w-0">
-                        <p
-                          className={`text-[13px] font-medium leading-snug ${
-                            t.completed ? 'line-through text-slate-400' : 'text-slate-900'
-                          }`}
-                        >
-                          {t.title}
+                {/* Upcoming Meetings */}
+                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="text-[11px] font-medium text-slate-500">Upcoming Meetings</span>
+                  </div>
+                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">0</div>
+                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">None scheduled</div>
+                </div>
+
+                {/* Team Members */}
+                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span className="text-[11px] font-medium text-slate-500">Team Members</span>
+                  </div>
+                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
+                    {teamMembersCount}
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
+                    <span>Active team</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Main Dashboard Content Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left (8 cols) */}
+                <div className="lg:col-span-8 space-y-6">
+                  {/* Project Overview Card */}
+                  <div className="bg-white border border-[#EDF1F7] rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="flex items-center justify-between pb-3">
+                      <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">Project Overview</h2>
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('Projects')}
+                        className="text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                      >
+                        <span>View all</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Projects Table */}
+                    {projects.length > 0 ? (
+                      <div className="divide-y divide-slate-100">
+                        {projects.slice(0, 6).map((project) => {
+                          const progress = project.progress?.percent ?? 0;
+                          const color = project.color || '#2563EB';
+
+                          return (
+                            <div
+                              key={project.id || project._id}
+                              onClick={() => {
+                                setCurrentProject(project);
+                                setActiveNav('Tasks');
+                              }}
+                              className="flex items-center gap-3 py-3 hover:bg-slate-50/60 px-2 rounded-xl transition cursor-pointer"
+                            >
+                              {/* Icon + Title */}
+                              <div className="flex items-center gap-3 w-[228px] flex-shrink-0 min-w-0">
+                                <div
+                                  className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-[14px] text-white shadow-sm flex-shrink-0"
+                                  style={{ backgroundColor: color }}
+                                >
+                                  {project.name?.slice(0, 1).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <h4 className="text-xs font-semibold text-slate-900 truncate leading-tight">
+                                    {project.name}
+                                  </h4>
+                                  <p className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
+                                    {project.description || 'Project deliverables'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Progress bar */}
+                              <div className="flex items-center gap-2.5 flex-1 min-w-[120px]">
+                                <div className="w-full max-w-[190px] bg-[#E9EEF5] rounded-full h-[7px] overflow-hidden">
+                                  <div
+                                    className="h-[7px] rounded-full transition-all"
+                                    style={{ width: `${progress}%`, backgroundColor: color }}
+                                  />
+                                </div>
+                                <span className="text-xs font-medium text-slate-500 w-9 text-right flex-shrink-0 tabular-nums">
+                                  {progress}%
+                                </span>
+                              </div>
+
+                              {/* Status pill */}
+                              <div className="w-[88px] flex-shrink-0 flex justify-center">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-blue-100 bg-blue-50 text-blue-600 whitespace-nowrap capitalize">
+                                  {project.status || 'Active'}
+                                </span>
+                              </div>
+
+                              {/* User Avatar */}
+                              <div className="w-6 h-6 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[9px] font-bold flex-shrink-0">
+                                {userInitials}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="py-12 text-center space-y-3">
+                        <FolderKanban className="w-10 h-10 text-slate-300 mx-auto" />
+                        <h4 className="text-sm font-bold text-slate-800">No projects yet</h4>
+                        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                          Create your first project to start tracking tasks, roadmaps, and team deliverables.
                         </p>
-                        <div className="flex items-center gap-2 mt-1.5">
-                          <span
-                            className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${t.priorityColor}`}
-                          >
-                            {t.priority}
-                          </span>
-                          <span className="text-[11px] text-slate-400">{t.due}</span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('create-project')}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#1D4ED8] transition"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Create Project</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Subgrid: Health & Quick Actions */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Health Card */}
+                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                      <div>
+                        <h3 className="text-[13px] font-bold text-slate-900">Project Health</h3>
+                        <p className="text-[11px] text-slate-500">Overall workspace health</p>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <div className="space-y-2 text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                            <span className="text-slate-700 font-medium">On Track</span>
+                            <span className="text-slate-400 ml-2">{activeProjectsCount} projects</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                            <span className="text-slate-700 font-medium">At Risk</span>
+                            <span className="text-slate-400 ml-2">0 projects</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                            <span className="text-slate-700 font-medium">Blocked</span>
+                            <span className="text-slate-400 ml-2">0 projects</span>
+                          </div>
+                        </div>
+
+                        {/* Circular Gauge */}
+                        <div className="relative w-24 h-24 flex items-center justify-center">
+                          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                            <path
+                              className="text-slate-100"
+                              strokeWidth="3.5"
+                              stroke="currentColor"
+                              fill="none"
+                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                            />
+                            <path
+                              className="text-emerald-500"
+                              strokeDasharray={`${progressPercent}, 100`}
+                              strokeWidth="3.5"
+                              strokeLinecap="round"
+                              stroke="currentColor"
+                              fill="none"
+                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                            />
+                          </svg>
+                          <div className="absolute flex flex-col items-center justify-center text-center">
+                            <span className="text-base font-extrabold text-slate-900">{progressPercent}%</span>
+                            <span className="text-[8px] text-slate-400 uppercase">Progress</span>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Recent Activity */}
-              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[15px] font-bold text-slate-900">Recent Activity</h3>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
-                  >
-                    <span>View all</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    {/* Quick Actions Shortcuts */}
+                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                      <div>
+                        <h3 className="text-[13px] font-bold text-slate-900">Quick Actions</h3>
+                        <p className="text-[11px] text-slate-500">Common shortcuts</p>
+                      </div>
 
-                <div className="space-y-4">
-                  {RECENT_ACTIVITIES.map((act) => (
-                    <div key={act.id} className="flex items-start gap-3">
-                      <div
-                        className={`w-8 h-8 rounded-full ${act.iconColor} flex items-center justify-center flex-shrink-0`}
+                      <div className="grid grid-cols-2 gap-2.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('create-project')}
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] transition text-left space-y-1"
+                        >
+                          <FolderKanban className="w-4 h-4 text-[#2563EB]" />
+                          <div className="font-semibold text-slate-900">Create Project</div>
+                          <div className="text-[10px] text-slate-500">Start a project &gt;</div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (projects.length === 0) {
+                              setActiveModal('create-project');
+                            } else {
+                              setActiveModal('add-task');
+                            }
+                          }}
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 hover:bg-emerald-50 transition text-left space-y-1"
+                        >
+                          <CheckSquare className="w-4 h-4 text-emerald-600" />
+                          <div className="font-semibold text-slate-900">Add Task</div>
+                          <div className="text-[10px] text-slate-500">Create task &gt;</div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('schedule-meeting')}
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-purple-500/40 hover:bg-purple-50 transition text-left space-y-1"
+                        >
+                          <Calendar className="w-4 h-4 text-purple-600" />
+                          <div className="font-semibold text-slate-900">Schedule Meeting</div>
+                          <div className="text-[10px] text-slate-500">Book meeting &gt;</div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('invite-members')}
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-500/40 hover:bg-blue-50 transition text-left space-y-1"
+                        >
+                          <UserPlus className="w-4 h-4 text-blue-600" />
+                          <div className="font-semibold text-slate-900">Invite Members</div>
+                          <div className="text-[10px] text-slate-500">Add team &gt;</div>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Roadmap Visualizer Preview Card */}
+                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-[15px] font-bold text-slate-900">Project Roadmap</h3>
+                        <p className="text-[11px] text-slate-500">Delivery timeline across quarters</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('Roadmaps')}
+                        className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
                       >
-                        <act.icon className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="flex-1 text-xs leading-relaxed min-w-0">
-                        <div className="text-[12px]">
-                          <span className="font-semibold text-slate-900">{act.actor}</span>{' '}
-                          <span className="text-slate-500">{act.action}</span>{' '}
-                          <span className="font-medium text-slate-700">{act.target}</span>
-                        </div>
-                        <span className="text-[11px] text-slate-400">{act.time}</span>
-                      </div>
+                        <span>View full roadmap</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                  ))}
+
+                    <RoadmapView
+                      onAddItem={() => {
+                        if (projects.length === 0) {
+                          setActiveModal('create-project');
+                        } else {
+                          setActiveModal('add-task');
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Right Column (4 cols) */}
+                <div className="lg:col-span-4 space-y-6">
+                  {/* Today's Tasks Interactive Checklist */}
+                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[15px] font-bold text-slate-900">Today&apos;s Tasks</h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('Tasks')}
+                        className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                      >
+                        <span>View all</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {tasks.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {tasks.slice(0, 5).map((t) => {
+                          const isDone = t.status === 'done';
+                          const priorityClass =
+                            t.priority === 'urgent'
+                              ? 'bg-red-50 text-red-600 border-red-100'
+                              : t.priority === 'high'
+                              ? 'bg-rose-50 text-rose-600 border-rose-100'
+                              : 'bg-amber-50 text-amber-600 border-amber-100';
+
+                          return (
+                            <div
+                              key={t.id || t._id}
+                              onClick={() => toggleTask(t.id || t._id)}
+                              className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                                isDone
+                                  ? 'bg-slate-50 border-slate-100 opacity-60'
+                                  : 'bg-white border-slate-100 hover:border-[#2563EB]/40 hover:shadow-sm'
+                              }`}
+                            >
+                              <span
+                                className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center transition flex-shrink-0 ${
+                                  isDone
+                                    ? 'bg-emerald-500 border-emerald-500 text-white'
+                                    : 'border-slate-300 hover:border-[#2563EB]'
+                                }`}
+                              >
+                                {isDone && <Check className="w-3 h-3 stroke-[3]" />}
+                              </span>
+
+                              <div className="flex-1 min-w-0">
+                                <p
+                                  className={`text-[13px] font-medium leading-snug ${
+                                    isDone ? 'line-through text-slate-400' : 'text-slate-900'
+                                  }`}
+                                >
+                                  {t.title}
+                                </p>
+                                <div className="flex items-center gap-2 mt-1.5">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${priorityClass} uppercase`}
+                                  >
+                                    {t.priority || 'medium'}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    {t.dueDate ? 'Today' : 'No date'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="py-8 text-center space-y-2">
+                        <CheckSquare className="w-8 h-8 text-slate-300 mx-auto" />
+                        <p className="text-xs text-slate-500 font-medium">No tasks assigned for today</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (projects.length === 0) {
+                              setActiveModal('create-project');
+                            } else {
+                              setActiveModal('add-task');
+                            }
+                          }}
+                          className="text-xs font-semibold text-[#2563EB] hover:underline"
+                        >
+                          + Create a task
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Upcoming Meetings Card */}
+                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[15px] font-bold text-slate-900">Upcoming Meetings</h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveModal('schedule-meeting')}
+                        className="text-xs font-semibold text-[#2563EB] hover:underline"
+                      >
+                        + Schedule
+                      </button>
+                    </div>
+
+                    <div className="py-8 text-center space-y-2">
+                      <Video className="w-8 h-8 text-slate-300 mx-auto" />
+                      <p className="text-xs text-slate-500 font-medium">No upcoming meetings scheduled</p>
+                      <p className="text-[11px] text-slate-400">
+                        Book video syncs or planning meetings with your team.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </>
+          )}
         </main>
       </div>
 
-      {/* ---------------- MODAL / DIALOG ---------------- */}
+      {/* ---------------- QUICK ACTION MODALS ---------------- */}
       {activeModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-5 text-slate-900 shadow-2xl">
@@ -1050,44 +1179,199 @@ export default function WorkspaceDashboard() {
               </button>
             </div>
 
-            <div className="space-y-4 text-xs">
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">Name / Title</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Realtime Notifications Engine"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
+            <form onSubmit={handleModalSubmit} className="space-y-4 text-xs">
+              {/* CREATE PROJECT MODAL */}
+              {activeModal === 'create-project' && (
+                <>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Project Name</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Core App"
+                      value={modalForm.name}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, name: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">Description / Details</label>
-                <textarea
-                  rows={3}
-                  placeholder="Provide scope, requirements, or agenda..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Key (2-5 chars)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. APP"
+                        maxLength={5}
+                        value={modalForm.key}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, key: e.target.value.toUpperCase() }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 uppercase focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Visibility</label>
+                      <select
+                        value={modalForm.visibility}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, visibility: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      >
+                        <option value="workspace">Workspace</option>
+                        <option value="public">Public</option>
+                        <option value="private">Private</option>
+                      </select>
+                    </div>
+                  </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] shadow-md"
-              >
-                Confirm
-              </button>
-            </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Description</label>
+                    <textarea
+                      rows={2}
+                      placeholder="Project goals, scope, and deliverables..."
+                      value={modalForm.description}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, description: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* ADD TASK MODAL */}
+              {activeModal === 'add-task' && (
+                <>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Task Title</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Set up database migrations"
+                      value={modalForm.title}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, title: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Priority</label>
+                      <select
+                        value={modalForm.priority}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, priority: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      >
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Due Date</label>
+                      <input
+                        type="date"
+                        value={modalForm.dueDate}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, dueDate: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Description</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Requirements, scope, or checklist..."
+                      value={modalForm.description}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, description: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* INVITE MEMBERS MODAL */}
+              {activeModal === 'invite-members' && (
+                <>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Teammate Email</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="collaborator@company.com"
+                      value={modalForm.email}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, email: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Workspace Role</label>
+                    <select
+                      value={modalForm.role}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, role: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="member">Member</option>
+                      <option value="admin">Admin</option>
+                      <option value="guest">Guest</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {/* SCHEDULE MEETING MODAL */}
+              {activeModal === 'schedule-meeting' && (
+                <>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Meeting Title</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Architecture Sync"
+                      value={modalForm.title}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, title: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Agenda / Details</label>
+                    <textarea
+                      rows={2}
+                      placeholder="Topics to discuss..."
+                      value={modalForm.description}
+                      onChange={(e) => setModalForm((prev) => ({ ...prev, description: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSubmitting}
+                  className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 shadow-md transition"
+                >
+                  {modalSubmitting ? 'Saving...' : 'Confirm'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
+      )}
+
+      {/* ---------------- TASK DETAIL DRAWER ---------------- */}
+      {selectedTask && (
+        <TaskDetailModal
+          task={selectedTask}
+          onClose={() => setSelectedTask(null)}
+          onUpdate={handleUpdateTask}
+          onDelete={handleDeleteTask}
+        />
       )}
     </div>
   );

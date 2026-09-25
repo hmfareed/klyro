@@ -355,3 +355,262 @@ export const ActivityEventSchema = z.object({
   createdAt: z.date(),
 });
 export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
+
+// ==========================================
+// 9. Additional Entities & API Inputs
+// ==========================================
+
+export const ProjectMemberSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  workspaceId: z.string(),
+  userId: z.string(),
+  role: ProjectRoleSchema.default('contributor'),
+  title: z.string().optional(),
+  capacityHoursPerWeek: z.number().optional(),
+  skills: z.array(z.string()).default([]),
+  joinedAt: z.date().optional(),
+  status: z.enum(['active', 'inactive']).default('active'),
+  lastSeenAt: z.date().optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type ProjectMember = z.infer<typeof ProjectMemberSchema>;
+
+export const MilestoneStatusSchema = z.enum(['open', 'in_progress', 'completed', 'missed']);
+export type MilestoneStatus = z.infer<typeof MilestoneStatusSchema>;
+
+export const MilestoneSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  title: z.string().min(1),
+  description: z.string().default(''),
+  dueDate: z.date().optional(),
+  status: MilestoneStatusSchema.default('open'),
+  order: z.number().default(0),
+  progress: z.object({
+    total: z.number().default(0),
+    done: z.number().default(0),
+    percent: z.number().default(0),
+  }).default({ total: 0, done: 0, percent: 0 }),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Milestone = z.infer<typeof MilestoneSchema>;
+
+export const LabelSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string().min(1).max(50),
+  color: z.string().default('#6366f1'),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Label = z.infer<typeof LabelSchema>;
+
+export const CommentSchema = z.object({
+  id: z.string(),
+  entityType: z.enum(['task', 'roadmapItem', 'post', 'milestone']),
+  entityId: z.string(),
+  projectId: z.string().optional(),
+  authorId: z.string(),
+  body: z.string().min(1),
+  mentions: z.array(z.string()).default([]),
+  parentId: z.string().optional(),
+  editedAt: z.date().optional(),
+  deletedAt: z.date().optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Comment = z.infer<typeof CommentSchema>;
+
+export const InvitationSchema = z.object({
+  id: z.string(),
+  scope: z.enum(['workspace', 'project']),
+  workspaceId: z.string(),
+  projectId: z.string().optional(),
+  email: z.string().email().optional(),
+  role: z.string(),
+  kind: z.enum(['email', 'link']),
+  maxUses: z.number().default(1),
+  usedCount: z.number().default(0),
+  expiresAt: z.date(),
+  status: z.enum(['pending', 'accepted', 'revoked', 'expired']).default('pending'),
+  invitedBy: z.string(),
+  acceptedBy: z.string().optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Invitation = z.infer<typeof InvitationSchema>;
+
+export const NotificationSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  type: z.string(),
+  actorId: z.string().optional(),
+  entityType: z.string().optional(),
+  entityId: z.string().optional(),
+  projectId: z.string().optional(),
+  workspaceId: z.string().optional(),
+  title: z.string(),
+  body: z.string().default(''),
+  url: z.string().default(''),
+  readAt: z.date().nullable().optional(),
+  seenAt: z.date().nullable().optional(),
+  groupKey: z.string().optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Notification = z.infer<typeof NotificationSchema>;
+
+export const RoadmapSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string().min(1),
+  description: z.string().default(''),
+  viewDefaults: z.object({
+    mode: z.enum(['timeline', 'graph', 'board']).default('timeline'),
+    zoom: z.enum(['week', 'month', 'quarter']).default('month'),
+    showDependencies: z.boolean().default(true),
+    showIcons: z.boolean().default(true),
+    showProgress: z.boolean().default(true),
+  }).default({ mode: 'timeline', zoom: 'month', showDependencies: true, showIcons: true, showProgress: true }),
+  lanes: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    color: z.string(),
+    order: z.number(),
+  })).default([]),
+  theme: z.string().default('light'),
+  shareEnabled: z.boolean().default(false),
+  version: z.number().default(1),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Roadmap = z.infer<typeof RoadmapSchema>;
+
+// === API Input Schemas ===
+
+export const CreateWorkspaceInputSchema = z.object({
+  name: z.string().min(2, 'Workspace name must be at least 2 characters').max(50).trim(),
+});
+export type CreateWorkspaceInput = z.infer<typeof CreateWorkspaceInputSchema>;
+
+export const UpdateWorkspaceInputSchema = z.object({
+  name: z.string().min(2).max(50).trim().optional(),
+  settings: z.object({
+    defaultProjectVisibility: z.enum(['private', 'workspace', 'public']).optional(),
+    aiEnabled: z.boolean().optional(),
+    allowedEmailDomains: z.array(z.string()).optional(),
+  }).optional(),
+}).refine(data => Object.keys(data).length > 0, { message: 'At least one field must be provided' });
+export type UpdateWorkspaceInput = z.infer<typeof UpdateWorkspaceInputSchema>;
+
+export const CreateProjectInputSchema = z.object({
+  name: z.string().min(2, 'Project name must be at least 2 characters').max(100).trim(),
+  key: z.string().min(2).max(5).toUpperCase().regex(/^[A-Z]{2,5}$/, 'Key must be 2-5 uppercase letters'),
+  description: z.string().max(2000).default(''),
+  icon: z.string().default('folder'),
+  color: z.string().default('#6366f1'),
+  visibility: ProjectVisibilitySchema.default('workspace'),
+  tags: z.array(z.string()).max(20).default([]),
+  startDate: z.string().datetime().optional(),
+  targetDate: z.string().datetime().optional(),
+});
+export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
+
+export const UpdateProjectInputSchema = z.object({
+  name: z.string().min(2).max(100).trim().optional(),
+  description: z.string().max(2000).optional(),
+  icon: z.string().optional(),
+  color: z.string().optional(),
+  visibility: ProjectVisibilitySchema.optional(),
+  status: ProjectStatusSchema.optional(),
+  tags: z.array(z.string()).max(20).optional(),
+  startDate: z.string().datetime().nullable().optional(),
+  targetDate: z.string().datetime().nullable().optional(),
+});
+export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
+
+export const CreateTaskInputSchema = z.object({
+  title: z.string().min(1, 'Task title is required').max(500).trim(),
+  description: z.string().max(50000).default(''),
+  type: TaskTypeSchema.default('task'),
+  status: TaskStatusSchema.default('todo'),
+  priority: TaskPrioritySchema.default('medium'),
+  assigneeIds: z.array(z.string()).default([]),
+  labelIds: z.array(z.string()).default([]),
+  milestoneId: z.string().optional(),
+  parentId: z.string().optional(),
+  startDate: z.string().datetime().optional(),
+  dueDate: z.string().datetime().optional(),
+  estimateHours: z.number().min(0).max(9999).optional(),
+});
+export type CreateTaskInput = z.infer<typeof CreateTaskInputSchema>;
+
+export const UpdateTaskInputSchema = z.object({
+  title: z.string().min(1).max(500).trim().optional(),
+  description: z.string().max(50000).optional(),
+  type: TaskTypeSchema.optional(),
+  status: TaskStatusSchema.optional(),
+  priority: TaskPrioritySchema.optional(),
+  assigneeIds: z.array(z.string()).optional(),
+  labelIds: z.array(z.string()).optional(),
+  milestoneId: z.string().nullable().optional(),
+  startDate: z.string().datetime().nullable().optional(),
+  dueDate: z.string().datetime().nullable().optional(),
+  estimateHours: z.number().min(0).max(9999).nullable().optional(),
+  checklist: z.array(z.object({
+    id: z.string(),
+    text: z.string(),
+    done: z.boolean(),
+  })).optional(),
+});
+export type UpdateTaskInput = z.infer<typeof UpdateTaskInputSchema>;
+
+export const MoveTaskInputSchema = z.object({
+  status: TaskStatusSchema,
+  boardOrder: z.string().optional(),
+});
+export type MoveTaskInput = z.infer<typeof MoveTaskInputSchema>;
+
+export const CreateMilestoneInputSchema = z.object({
+  title: z.string().min(1, 'Milestone title is required').max(200).trim(),
+  description: z.string().max(2000).default(''),
+  dueDate: z.string().datetime().optional(),
+});
+export type CreateMilestoneInput = z.infer<typeof CreateMilestoneInputSchema>;
+
+export const CreateLabelInputSchema = z.object({
+  name: z.string().min(1, 'Label name is required').max(50).trim(),
+  color: z.string().default('#6366f1'),
+});
+export type CreateLabelInput = z.infer<typeof CreateLabelInputSchema>;
+
+export const CreateCommentInputSchema = z.object({
+  body: z.string().min(1, 'Comment body is required').max(10000),
+  parentId: z.string().optional(),
+});
+export type CreateCommentInput = z.infer<typeof CreateCommentInputSchema>;
+
+export const CreateInvitationInputSchema = z.object({
+  scope: z.enum(['workspace', 'project']),
+  email: z.string().email().optional(),
+  role: z.string(),
+  kind: z.enum(['email', 'link']).default('link'),
+  maxUses: z.number().min(1).max(100).default(1),
+  expiresInDays: z.number().min(1).max(30).default(7),
+});
+export type CreateInvitationInput = z.infer<typeof CreateInvitationInputSchema>;
+
+export const UpdateMemberRoleInputSchema = z.object({
+  role: z.string(),
+});
+export type UpdateMemberRoleInput = z.infer<typeof UpdateMemberRoleInputSchema>;
+
+// Cursor pagination params
+export const PaginationParamsSchema = z.object({
+  limit: z.coerce.number().min(1).max(100).default(30),
+  cursor: z.string().optional(),
+});
+export type PaginationParams = z.infer<typeof PaginationParamsSchema>;

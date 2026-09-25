@@ -1,0 +1,49 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { CreateWorkspaceInputSchema } from '@klyro/types';
+import { checkRateLimit } from '@klyro/core';
+import { getSession } from '@/lib/session';
+import { createWorkspace, getUserWorkspaces } from '@klyro/core';
+
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getSession();
+    if (!session?.sub) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    
+    const rl = await checkRateLimit(`rl:api.read:${session.sub}`, 'api.read');
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429, headers: { 'Retry-After': String(Math.ceil(rl.resetMs / 1000)) } });
+    }
+    
+    const workspaces = await getUserWorkspaces(session.sub);
+    return NextResponse.json({ data: workspaces });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Failed to fetch workspaces' }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getSession();
+    if (!session?.sub) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    
+    const rl = await checkRateLimit(`rl:api.write:${session.sub}`, 'api.write');
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429, headers: { 'Retry-After': String(Math.ceil(rl.resetMs / 1000)) } });
+    }
+    
+    const body = await req.json();
+    const parsed = CreateWorkspaceInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message, details: parsed.error.issues } }, { status: 422 });
+    }
+    
+    const workspace = await createWorkspace(session.sub, parsed.data.name);
+    return NextResponse.json({ data: workspace }, { status: 201 });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Failed to create workspace' }, { status: 400 });
+  }
+}

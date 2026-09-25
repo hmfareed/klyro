@@ -52,34 +52,11 @@ interface DevUserStore {
   updatedAt: Date;
 }
 
-const globalDevStore = globalThis as unknown as {
-  __klyro_memory_users?: Map<string, DevUserStore>;
-  __klyro_memory_workspaces?: Map<string, any>;
-  __klyro_memory_members?: Map<string, any>;
-};
+import { isMongoAvailable, devStore } from './devStore';
 
-if (!globalDevStore.__klyro_memory_users) {
-  globalDevStore.__klyro_memory_users = new Map<string, DevUserStore>();
-}
-if (!globalDevStore.__klyro_memory_workspaces) {
-  globalDevStore.__klyro_memory_workspaces = new Map<string, any>();
-}
-if (!globalDevStore.__klyro_memory_members) {
-  globalDevStore.__klyro_memory_members = new Map<string, any>();
-}
-
-const memoryUsers = globalDevStore.__klyro_memory_users;
-const memoryWorkspaces = globalDevStore.__klyro_memory_workspaces;
-const memoryMembers = globalDevStore.__klyro_memory_members;
-
-async function isMongoAvailable(): Promise<boolean> {
-  try {
-    const conn = await connectDB();
-    return conn.connection.readyState === 1;
-  } catch {
-    return false;
-  }
-}
+const memoryUsers = devStore.users;
+const memoryWorkspaces = devStore.workspaces;
+const memoryMembers = devStore.workspaceMembers;
 
 function slugify(text: string): string {
   return text

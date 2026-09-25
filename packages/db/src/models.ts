@@ -362,6 +362,486 @@ const WorkspaceMemberSchema = new Schema<IWorkspaceMemberDocument>(
 WorkspaceMemberSchema.index({ workspaceId: 1, userId: 1 }, { unique: true });
 
 // -------------------------------------------------------------
+// ProjectMember Model
+// -------------------------------------------------------------
+export interface IProjectMemberDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  workspaceId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: 'owner' | 'maintainer' | 'contributor' | 'viewer';
+  status: 'active' | 'suspended';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ProjectMemberSchema = new Schema<IProjectMemberDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: { type: String, enum: ['owner', 'maintainer', 'contributor', 'viewer'], default: 'contributor' },
+    status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+  },
+  { timestamps: true }
+);
+
+ProjectMemberSchema.index({ projectId: 1, userId: 1 }, { unique: true });
+
+// -------------------------------------------------------------
+// Milestone Model
+// -------------------------------------------------------------
+export interface IMilestoneDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  title: string;
+  description: string;
+  dueDate?: Date;
+  status: 'open' | 'in_progress' | 'completed' | 'missed';
+  order: number;
+  progress: {
+    total: number;
+    done: number;
+    percent: number;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const MilestoneSchema = new Schema<IMilestoneDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    dueDate: { type: Date },
+    status: {
+      type: String,
+      enum: ['open', 'in_progress', 'completed', 'missed'],
+      default: 'open',
+    },
+    order: { type: Number, default: 0 },
+    progress: {
+      total: { type: Number, default: 0 },
+      done: { type: Number, default: 0 },
+      percent: { type: Number, default: 0 },
+    },
+  },
+  { timestamps: true }
+);
+
+MilestoneSchema.index({ projectId: 1, order: 1 });
+
+// -------------------------------------------------------------
+// Label Model
+// -------------------------------------------------------------
+export interface ILabelDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  name: string;
+  color: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const LabelSchema = new Schema<ILabelDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    color: { type: String, default: '#6366f1' },
+  },
+  { timestamps: true }
+);
+
+LabelSchema.index({ projectId: 1, name: 1 }, { unique: true });
+
+// -------------------------------------------------------------
+// Comment Model
+// -------------------------------------------------------------
+export interface ICommentDocument extends Document {
+  entityType: 'task' | 'roadmapItem' | 'post' | 'milestone';
+  entityId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  authorId: mongoose.Types.ObjectId;
+  body: string;
+  mentions: mongoose.Types.ObjectId[];
+  parentId?: mongoose.Types.ObjectId;
+  editedAt?: Date;
+  deletedAt?: Date;
+  reactions: any;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const CommentSchema = new Schema<ICommentDocument>(
+  {
+    entityType: {
+      type: String,
+      enum: ['task', 'roadmapItem', 'post', 'milestone'],
+      required: true,
+    },
+    entityId: { type: Schema.Types.ObjectId, required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
+    authorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    body: { type: String, required: true },
+    mentions: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    parentId: { type: Schema.Types.ObjectId, ref: 'Comment' },
+    editedAt: { type: Date },
+    deletedAt: { type: Date },
+    reactions: { type: Schema.Types.Mixed, default: {} },
+  },
+  { timestamps: true }
+);
+
+CommentSchema.index({ entityType: 1, entityId: 1, _id: -1 });
+CommentSchema.index({ parentId: 1 });
+
+// -------------------------------------------------------------
+// Invitation Model
+// -------------------------------------------------------------
+export interface IInvitationDocument extends Document {
+  scope: 'workspace' | 'project';
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  email?: string;
+  role: string;
+  tokenHash: string;
+  kind: 'email' | 'link';
+  maxUses: number;
+  usedCount: number;
+  expiresAt: Date;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  invitedBy: mongoose.Types.ObjectId;
+  acceptedBy?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const InvitationSchema = new Schema<IInvitationDocument>(
+  {
+    scope: { type: String, enum: ['workspace', 'project'], required: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
+    email: { type: String, lowercase: true, trim: true },
+    role: { type: String, required: true },
+    tokenHash: { type: String, required: true, unique: true },
+    kind: { type: String, enum: ['email', 'link'], default: 'link' },
+    maxUses: { type: Number, default: 1 },
+    usedCount: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true, index: { expires: 0 } },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'revoked', 'expired'],
+      default: 'pending',
+    },
+    invitedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    acceptedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true }
+);
+
+InvitationSchema.index({ workspaceId: 1, status: 1 });
+
+// -------------------------------------------------------------
+// JoinRequest Model
+// -------------------------------------------------------------
+export interface IJoinRequestDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  message: string;
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  reviewedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const JoinRequestSchema = new Schema<IJoinRequestDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    message: { type: String, default: '' },
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected', 'withdrawn'],
+      default: 'pending',
+    },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+JoinRequestSchema.index(
+  { projectId: 1, userId: 1 },
+  { unique: true, partialFilterExpression: { status: 'pending' } }
+);
+
+// -------------------------------------------------------------
+// ActivityEvent Model
+// -------------------------------------------------------------
+export interface IActivityEventDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  actor: {
+    type: 'user' | 'system' | 'integration' | 'automation';
+    id: mongoose.Types.ObjectId;
+    name: string;
+    avatarUrl?: string;
+  };
+  verb: string;
+  entityType: string;
+  entityId: mongoose.Types.ObjectId;
+  entityTitle: string;
+  before?: any;
+  after?: any;
+  meta?: any;
+  source: 'klyro' | 'github' | 'vercel' | 'figma' | 'slack';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ActivityEventSchema = new Schema<IActivityEventDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true },
+    actor: {
+      type: {
+        type: String,
+        enum: ['user', 'system', 'integration', 'automation'],
+        default: 'user',
+      },
+      id: { type: Schema.Types.ObjectId, required: true },
+      name: { type: String, default: '' },
+      avatarUrl: { type: String },
+    },
+    verb: { type: String, required: true },
+    entityType: { type: String, required: true },
+    entityId: { type: Schema.Types.ObjectId, required: true },
+    entityTitle: { type: String, default: '' },
+    before: { type: Schema.Types.Mixed },
+    after: { type: Schema.Types.Mixed },
+    meta: { type: Schema.Types.Mixed },
+    source: {
+      type: String,
+      enum: ['klyro', 'github', 'vercel', 'figma', 'slack'],
+      default: 'klyro',
+    },
+  },
+  { timestamps: true }
+);
+
+ActivityEventSchema.index({ projectId: 1, _id: -1 });
+ActivityEventSchema.index({ entityType: 1, entityId: 1, _id: -1 });
+
+// -------------------------------------------------------------
+// Notification Model
+// -------------------------------------------------------------
+export interface INotificationDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  type: string;
+  actorId?: mongoose.Types.ObjectId;
+  entityType?: string;
+  entityId?: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  workspaceId?: mongoose.Types.ObjectId;
+  title: string;
+  body: string;
+  url: string;
+  readAt?: Date | null;
+  seenAt?: Date | null;
+  groupKey?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const NotificationSchema = new Schema<INotificationDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    type: { type: String, required: true },
+    actorId: { type: Schema.Types.ObjectId, ref: 'User' },
+    entityType: { type: String },
+    entityId: { type: Schema.Types.ObjectId },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace' },
+    title: { type: String, required: true },
+    body: { type: String, default: '' },
+    url: { type: String, default: '' },
+    readAt: { type: Date, default: null },
+    seenAt: { type: Date, default: null },
+    groupKey: { type: String },
+  },
+  { timestamps: true }
+);
+
+NotificationSchema.index({ userId: 1, readAt: 1, _id: -1 });
+
+// -------------------------------------------------------------
+// Outbox Model
+// -------------------------------------------------------------
+export interface IOutboxDocument extends Document {
+  type: string;
+  payload: any;
+  status: 'pending' | 'processing' | 'done' | 'failed';
+  attempts: number;
+  availableAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OutboxSchema = new Schema<IOutboxDocument>(
+  {
+    type: { type: String, required: true },
+    payload: { type: Schema.Types.Mixed, required: true },
+    status: {
+      type: String,
+      enum: ['pending', 'processing', 'done', 'failed'],
+      default: 'pending',
+    },
+    attempts: { type: Number, default: 0 },
+    availableAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+OutboxSchema.index({ status: 1, availableAt: 1 });
+
+// -------------------------------------------------------------
+// Roadmap Model
+// -------------------------------------------------------------
+export interface IRoadmapDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  name: string;
+  description: string;
+  viewDefaults: {
+    mode: 'timeline' | 'graph' | 'board';
+    zoom: 'week' | 'month' | 'quarter';
+    showDependencies: boolean;
+    showIcons: boolean;
+    showProgress: boolean;
+  };
+  lanes: Array<{ id: string; name: string; color: string; order: number }>;
+  theme: string;
+  shareToken?: string;
+  shareEnabled: boolean;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const RoadmapSchema = new Schema<IRoadmapDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    viewDefaults: {
+      mode: { type: String, enum: ['timeline', 'graph', 'board'], default: 'timeline' },
+      zoom: { type: String, enum: ['week', 'month', 'quarter'], default: 'month' },
+      showDependencies: { type: Boolean, default: true },
+      showIcons: { type: Boolean, default: true },
+      showProgress: { type: Boolean, default: true },
+    },
+    lanes: [
+      {
+        id: { type: String, required: true },
+        name: { type: String, required: true },
+        color: { type: String, default: '#3b82f6' },
+        order: { type: Number, default: 0 },
+      },
+    ],
+    theme: { type: String, default: 'light' },
+    shareToken: { type: String },
+    shareEnabled: { type: Boolean, default: false },
+    version: { type: Number, default: 1 },
+  },
+  { timestamps: true }
+);
+
+// -------------------------------------------------------------
+// RoadmapItem Model
+// -------------------------------------------------------------
+export interface IRoadmapItemDocument extends Document {
+  roadmapId: mongoose.Types.ObjectId;
+  projectId: mongoose.Types.ObjectId;
+  type: 'milestone' | 'epic' | 'feature' | 'release' | 'checkpoint' | 'note';
+  title: string;
+  description: string;
+  laneId?: string;
+  start: Date;
+  end?: Date;
+  status: 'planned' | 'in_progress' | 'done' | 'at_risk' | 'blocked';
+  icon: string;
+  color: string;
+  dependsOn: Array<{ itemId: mongoose.Types.ObjectId; type: 'finish_to_start' | 'start_to_start' }>;
+  milestoneId?: mongoose.Types.ObjectId;
+  taskFilter?: any;
+  position?: { x: number; y: number };
+  progress: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
+  {
+    roadmapId: { type: Schema.Types.ObjectId, ref: 'Roadmap', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    type: {
+      type: String,
+      enum: ['milestone', 'epic', 'feature', 'release', 'checkpoint', 'note'],
+      default: 'feature',
+    },
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    laneId: { type: String },
+    start: { type: Date, required: true },
+    end: { type: Date },
+    status: {
+      type: String,
+      enum: ['planned', 'in_progress', 'done', 'at_risk', 'blocked'],
+      default: 'planned',
+    },
+    icon: { type: String, default: 'sparkles' },
+    color: { type: String, default: 'blue' },
+    dependsOn: [
+      {
+        itemId: { type: Schema.Types.ObjectId, ref: 'RoadmapItem' },
+        type: { type: String, enum: ['finish_to_start', 'start_to_start'], default: 'finish_to_start' },
+      },
+    ],
+    milestoneId: { type: Schema.Types.ObjectId, ref: 'Milestone' },
+    taskFilter: { type: Schema.Types.Mixed },
+    position: {
+      x: { type: Number },
+      y: { type: Number },
+    },
+    progress: { type: Number, default: 0, min: 0, max: 100 },
+  },
+  { timestamps: true }
+);
+
+RoadmapItemSchema.index({ roadmapId: 1 });
+RoadmapItemSchema.index({ projectId: 1 });
+
+// -------------------------------------------------------------
+// RoadmapSnapshot Model
+// -------------------------------------------------------------
+export interface IRoadmapSnapshotDocument extends Document {
+  roadmapId: mongoose.Types.ObjectId;
+  version: number;
+  data: any;
+  createdBy: mongoose.Types.ObjectId;
+  createdAt: Date;
+}
+
+const RoadmapSnapshotSchema = new Schema<IRoadmapSnapshotDocument>(
+  {
+    roadmapId: { type: Schema.Types.ObjectId, ref: 'Roadmap', required: true },
+    version: { type: Number, required: true },
+    data: { type: Schema.Types.Mixed, required: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+RoadmapSnapshotSchema.index({ roadmapId: 1, version: -1 });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -377,9 +857,47 @@ export const WorkspaceMember: Model<IWorkspaceMemberDocument> =
 export const Project: Model<IProjectDocument> =
   mongoose.models.Project || mongoose.model<IProjectDocument>('Project', ProjectSchema);
 
+export const ProjectMember: Model<IProjectMemberDocument> =
+  mongoose.models.ProjectMember || mongoose.model<IProjectMemberDocument>('ProjectMember', ProjectMemberSchema);
+
 export const Task: Model<ITaskDocument> =
   mongoose.models.Task || mongoose.model<ITaskDocument>('Task', TaskSchema);
 
 export const Meeting: Model<IMeetingDocument> =
   mongoose.models.Meeting || mongoose.model<IMeetingDocument>('Meeting', MeetingSchema);
+
+export const Milestone: Model<IMilestoneDocument> =
+  mongoose.models.Milestone || mongoose.model<IMilestoneDocument>('Milestone', MilestoneSchema);
+
+export const Label: Model<ILabelDocument> =
+  mongoose.models.Label || mongoose.model<ILabelDocument>('Label', LabelSchema);
+
+export const Comment: Model<ICommentDocument> =
+  mongoose.models.Comment || mongoose.model<ICommentDocument>('Comment', CommentSchema);
+
+export const Invitation: Model<IInvitationDocument> =
+  mongoose.models.Invitation || mongoose.model<IInvitationDocument>('Invitation', InvitationSchema);
+
+export const JoinRequest: Model<IJoinRequestDocument> =
+  mongoose.models.JoinRequest || mongoose.model<IJoinRequestDocument>('JoinRequest', JoinRequestSchema);
+
+export const ActivityEvent: Model<IActivityEventDocument> =
+  mongoose.models.ActivityEvent || mongoose.model<IActivityEventDocument>('ActivityEvent', ActivityEventSchema);
+
+export const Notification: Model<INotificationDocument> =
+  mongoose.models.Notification || mongoose.model<INotificationDocument>('Notification', NotificationSchema);
+
+export const Outbox: Model<IOutboxDocument> =
+  mongoose.models.Outbox || mongoose.model<IOutboxDocument>('Outbox', OutboxSchema);
+
+export const Roadmap: Model<IRoadmapDocument> =
+  mongoose.models.Roadmap || mongoose.model<IRoadmapDocument>('Roadmap', RoadmapSchema);
+
+export const RoadmapItem: Model<IRoadmapItemDocument> =
+  mongoose.models.RoadmapItem || mongoose.model<IRoadmapItemDocument>('RoadmapItem', RoadmapItemSchema);
+
+export const RoadmapSnapshot: Model<IRoadmapSnapshotDocument> =
+  mongoose.models.RoadmapSnapshot ||
+  mongoose.model<IRoadmapSnapshotDocument>('RoadmapSnapshot', RoadmapSnapshotSchema);
+
 
