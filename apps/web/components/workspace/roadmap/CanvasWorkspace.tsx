@@ -14,6 +14,7 @@ import { CanvasToolPanel } from './CanvasToolPanel';
 import { CanvasObjectRenderer } from './CanvasObjectRenderer';
 import { CanvasConnectors } from './CanvasConnectors';
 import CanvasPropertiesPanel from './CanvasPropertiesPanel';
+import { Logo } from '../../Logo';
 import {
   ZoomIn,
   ZoomOut,
@@ -29,25 +30,27 @@ import {
   X,
   ChevronDown,
   Layers,
+  Save,
 } from 'lucide-react';
 
 type SaveState = 'saved' | 'saving' | 'error' | 'dirty';
 
-function SavePill({ status, onRetry }: { status: SaveState; onRetry?: () => void }) {
+function SavePopup({ status, onRetry, onDismiss }: { status: 'saved' | 'error'; onRetry?: () => void; onDismiss: () => void }) {
   if (status === 'saved') {
-    return <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Saved ✓</span>;
-  }
-  if (status === 'saving') {
-    return <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-blue-50 text-blue-700 border-blue-200"><span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" /> Saving…</span>;
-  }
-  if (status === 'dirty') {
-    return <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-amber-50 text-amber-700 border-amber-200"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved changes</span>;
+    return (
+      <div role="status" className="absolute right-0 top-full mt-2 z-50 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200 shadow-lg whitespace-nowrap animate-fade-in">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Saved ✓
+      </div>
+    );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-rose-50 text-rose-700 border-rose-200">
-      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Unable to save — stored locally
-      {onRetry && <button type="button" onClick={onRetry} className="underline hover:no-underline ml-1">Retry</button>}
-    </span>
+    <div role="alert" className="absolute right-0 top-full mt-2 z-50 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-rose-50 text-rose-700 border-rose-200 shadow-lg whitespace-nowrap">
+      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Couldn&apos;t save — kept locally
+      {onRetry && <button type="button" onClick={() => { onRetry(); onDismiss(); }} className="underline hover:no-underline ml-1">Retry</button>}
+      <button type="button" onClick={onDismiss} className="ml-1 text-rose-400 hover:text-rose-700" aria-label="Dismiss">
+        <X className="w-3 h-3" />
+      </button>
+    </div>
   );
 }
 
@@ -338,8 +341,34 @@ export function CanvasWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialViewport]);
 
-  // Autosave effect (objects + connections + viewport, debounced; drag persists on release)
+  // Autosave (objects + connections + viewport, debounced; drag persists on release)
+  // Gated by the Auto-save toggle — manual Save always works.
+  const [autoSave, setAutoSave] = useState(true);
+  // Transient save popup — appears only when a save completes or fails, never static.
+  const [savePopup, setSavePopup] = useState<'saved' | 'error' | null>(null);
+  const prevSaveStatus = useRef<SaveState>(saveStatus);
+  const savePopupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    const prev = prevSaveStatus.current;
+    prevSaveStatus.current = saveStatus;
+    if (savePopupTimer.current) clearTimeout(savePopupTimer.current);
+    if (saveStatus === 'saved' && (prev === 'saving' || prev === 'dirty' || prev === 'error')) {
+      setSavePopup('saved');
+      savePopupTimer.current = setTimeout(() => setSavePopup(null), 2500);
+    } else if (saveStatus === 'error') {
+      setSavePopup('error');
+    } else if (saveStatus === 'saving' || saveStatus === 'dirty') {
+      setSavePopup(null);
+    }
+    return () => {
+      if (savePopupTimer.current) clearTimeout(savePopupTimer.current);
+    };
+  }, [saveStatus]);
+  useEffect(() => {
+    if (!autoSave) {
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+      return;
+    }
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
       onSave(objects, connections, { x: viewport.x, y: viewport.y, zoom: viewport.zoom });
@@ -347,6 +376,11 @@ export function CanvasWorkspace({
     return () => {
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     };
+  }, [objects, connections, viewport.x, viewport.y, viewport.zoom, onSave, autoSave]);
+
+  const handleManualSave = useCallback(() => {
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    onSave(objects, connections, { x: viewport.x, y: viewport.y, zoom: viewport.zoom });
   }, [objects, connections, viewport.x, viewport.y, viewport.zoom, onSave]);
 
   // Keyboard shortcuts
@@ -559,6 +593,24 @@ export function CanvasWorkspace({
       default: return 'shape';
     }
   };
+
+  const handleResizeStart = useCallback(
+    (e: React.MouseEvent, obj: CanvasObject, handleIndex: number) => {
+      if (e.button !== 0 || obj.locked) return;
+      if (!canvasContainerRef.current) return;
+      const rect = canvasContainerRef.current.getBoundingClientRect();
+      const x = (e.clientX - rect.left - viewport.x) / viewport.zoom;
+      const y = (e.clientY - rect.top - viewport.y) / viewport.zoom;
+      resizeRef.current = {
+        objectId: obj.id,
+        handleIndex,
+        startX: x,
+        startY: y,
+        orig: { x: obj.x, y: obj.y, width: obj.width, height: obj.height },
+      };
+    },
+    [viewport]
+  );
 
   const findObjectAt = (x: number, y: number): CanvasObject | undefined => {
     return [...objects].reverse().find((obj) => !obj.hidden && x >= obj.x && x <= obj.x + obj.width && y >= obj.y && y <= obj.y + obj.height);
@@ -1025,7 +1077,7 @@ export function CanvasWorkspace({
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
       <div className="h-12 border-b border-slate-200 bg-white flex items-center justify-between px-4 shrink-0 shadow-sm z-20 relative">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="font-bold text-blue-600 text-lg tracking-tight shrink-0">Klyro</div>
+          <div className="shrink-0"><Logo size="xs" /></div>
           <div className="w-px h-5 bg-slate-200 shrink-0" />
           <nav className="hidden md:flex items-center gap-1 text-xs text-slate-400 shrink-0" aria-label="Breadcrumb">
             <span>Roadmaps</span>
@@ -1048,7 +1100,44 @@ export function CanvasWorkspace({
         </div>
 
         <div className="flex items-center gap-2">
-          <SavePill status={saveStatus} onRetry={onRetrySave} />
+          <div className="relative">
+            <button
+              type="button"
+              onClick={handleManualSave}
+              disabled={saveStatus === 'saving'}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-70 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+              title="Save canvas now"
+            >
+              {saveStatus === 'saving' ? (
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">{saveStatus === 'saving' ? 'Saving…' : 'Save'}</span>
+            </button>
+            {savePopup && (
+              <SavePopup status={savePopup} onRetry={onRetrySave} onDismiss={() => setSavePopup(null)} />
+            )}
+          </div>
+          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none" title="Enable or disable automatic saving">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoSave}
+              aria-label="Auto-save"
+              onClick={() => setAutoSave((v) => !v)}
+              className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1 ${
+                autoSave ? 'bg-[#2563EB]' : 'bg-slate-200'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                  autoSave ? 'translate-x-4' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+            Auto-save
+          </label>
           <div className="w-px h-5 bg-slate-200 mx-1" />
           <button onClick={onShare} className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 rounded-lg transition-colors">
             <Share2 className="w-4 h-4" /> <span className="hidden sm:inline">Share</span>
@@ -1114,6 +1203,7 @@ export function CanvasWorkspace({
                 onDoubleClick={handleObjectDoubleClick}
                 onContextMenu={handleObjectContextMenu}
                 onConnectionPointMouseDown={handleConnectionPointMouseDown}
+                onResizeStart={handleResizeStart}
                 showConnectionPoints={activeTool === 'connector'}
               />
             ))}
@@ -1137,6 +1227,7 @@ export function CanvasWorkspace({
                 onDoubleClick={handleObjectDoubleClick}
                 onContextMenu={handleObjectContextMenu}
                 onConnectionPointMouseDown={handleConnectionPointMouseDown}
+                onResizeStart={handleResizeStart}
                 showConnectionPoints={activeTool === 'connector'}
               />
             ))}

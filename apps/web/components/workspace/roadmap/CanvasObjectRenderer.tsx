@@ -15,6 +15,7 @@ interface CanvasObjectRendererProps {
   onDoubleClick: (e: React.MouseEvent, obj: CanvasObject) => void;
   onContextMenu: (e: React.MouseEvent, obj: CanvasObject) => void;
   onConnectionPointMouseDown?: (e: React.MouseEvent, obj: CanvasObject, anchor: 'top' | 'right' | 'bottom' | 'left') => void;
+  onResizeStart?: (e: React.MouseEvent, obj: CanvasObject, handleIndex: number) => void;
   showConnectionPoints?: boolean;
 }
 
@@ -1257,9 +1258,10 @@ function ReleaseRenderer({ obj }: { obj: CanvasObject }) {
 
 interface SelectionHandlesProps {
   zoom: number;
+  onResizeStart?: (e: React.MouseEvent, handleIndex: number) => void;
 }
 
-function SelectionHandles({ zoom }: SelectionHandlesProps) {
+function SelectionHandles({ zoom, onResizeStart }: SelectionHandlesProps) {
   // Effective handle size in screen pixels is always 8px regardless of zoom
   const handlePx = 8 / zoom;
   const halfHandle = handlePx / 2;
@@ -1296,8 +1298,12 @@ function SelectionHandles({ zoom }: SelectionHandlesProps) {
             boxSizing: 'border-box',
             flexShrink: 0,
           }}
-          // Prevent propagation so the parent drag logic doesn't interfere
-          onMouseDown={(e) => e.stopPropagation()}
+          // Start a resize drag — stop propagation so object-move doesn't kick in
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            onResizeStart?.(e, i);
+          }}
         />
       ))}
     </>
@@ -1455,6 +1461,7 @@ export function CanvasObjectRenderer({
   onDoubleClick,
   onContextMenu,
   onConnectionPointMouseDown,
+  onResizeStart,
   showConnectionPoints = false,
 }: CanvasObjectRendererProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -1478,6 +1485,11 @@ export function CanvasObjectRenderer({
       onContextMenu(e, obj);
     },
     [onContextMenu, obj],
+  );
+
+  const handleResizeStart = useCallback(
+    (e: React.MouseEvent, handleIndex: number) => onResizeStart?.(e, obj, handleIndex),
+    [onResizeStart, obj],
   );
 
   const shouldShowConnectionPoints =
@@ -1513,7 +1525,7 @@ export function CanvasObjectRenderer({
       <ObjectContent obj={obj} />
 
       {/* Selection handles (8-point resize) */}
-      {isSelected && <SelectionHandles zoom={zoom} />}
+      {isSelected && <SelectionHandles zoom={zoom} onResizeStart={handleResizeStart} />}
 
       {/* Connection points (hover or explicit) */}
       {shouldShowConnectionPoints && (

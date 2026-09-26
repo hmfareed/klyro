@@ -57,7 +57,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
   const [loading, setLoading] = useState(false);
 
   // View & Filter State
-  const [viewMode, setViewMode] = useState<'timeline' | 'board' | 'list' | 'canvas'>('timeline');
+  const [viewMode, setViewMode] = useState<'timeline' | 'board' | 'list'>('timeline');
   const [laneFilter, setLaneFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
 
@@ -71,7 +71,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
   const [canvasStatus, setCanvasStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
-  // Full-screen canvas workspace
+  // Full-screen canvas workspace — opens only via the Open Canvas button
   const [canvasMode, setCanvasMode] = useState(false);
 
 
@@ -560,6 +560,19 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Open Canvas — primary entry to the visual workspace */}
+          {activeRoadmap && (
+            <button
+              type="button"
+              onClick={() => setCanvasMode(true)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+              title="Open infinite canvas workspace"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              <span>Open Canvas</span>
+            </button>
+          )}
+
           {/* View mode switcher */}
           <div className="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-sm text-xs">
             <button
@@ -591,17 +604,6 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             >
               <ListIcon className="w-3.5 h-3.5" />
               <span>List</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('canvas')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
-                viewMode === 'canvas' ? 'bg-[#2563EB] text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Visual canvas (infinite workspace foundation)"
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Canvas</span>
             </button>
           </div>
 
@@ -708,19 +710,6 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             <Share2 className="w-3.5 h-3.5 text-slate-500" />
             <span className="hidden sm:inline">Share</span>
           </button>
-
-          {/* Open Canvas button */}
-          {activeRoadmap && (
-            <button
-              type="button"
-              onClick={() => setCanvasMode(true)}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
-              title="Open infinite canvas workspace"
-            >
-              <PenLine className="w-3.5 h-3.5" />
-              <span>Open Canvas</span>
-            </button>
-          )}
 
           {/* Add item button */}
           <button
@@ -999,119 +988,6 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
           {filteredItems.length === 0 && (
             <div className="py-12 text-center text-xs text-slate-400">No deliverables found</div>
-          )}
-        </div>
-      )}
-
-      {/* 6b. CANVAS VIEW — visual workspace foundation (Spec §4) */}
-      {viewMode === 'canvas' && (
-        <div className="bg-white border border-[#EDF1F7] rounded-2xl shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-slate-600">
-              <Layers className="w-4 h-4 text-[#2563EB]" />
-              <span className="font-semibold">Canvas</span>
-              <span className="text-slate-400">
-                {filteredItems.length} objects · {connections.length} connections
-                {activeRoadmap?.viewport ? ` · zoom ${activeRoadmap.viewport.zoom ?? 1}x` : ''}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400">
-              Grid {activeRoadmap?.settings?.grid === false ? 'off' : 'on'} · Snap{' '}
-              {activeRoadmap?.settings?.snapToGrid === false ? 'off' : 'on'} · Full infinite
-              pan/zoom engine lands next — objects below already carry x/y/w/h/rotation/zIndex.
-            </div>
-          </div>
-          <div
-            className="relative overflow-auto"
-            style={{
-              minHeight: 480,
-              backgroundColor: activeRoadmap?.settings?.background || '#F8FAFC',
-              backgroundImage:
-                activeRoadmap?.settings?.grid === false
-                  ? 'none'
-                  : 'linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(90deg, #e2e8f0 1px, transparent 1px)',
-              backgroundSize: `${activeRoadmap?.settings?.gridSize || 20}px ${activeRoadmap?.settings?.gridSize || 20}px`,
-            }}
-          >
-            <div className="relative" style={{ width: 1400, height: 700 }}>
-              {filteredItems.map((item, idx) => {
-                const x = item.position?.x ?? 60 + (idx % 4) * 320;
-                const y = item.position?.y ?? 60 + Math.floor(idx / 4) * 180;
-                const w = item.width || 260;
-                const h = item.height || 110;
-                return (
-                  <div
-                    key={item.id || item._id}
-                    onClick={() => setSelectedItem(item)}
-                    className="absolute cursor-pointer group"
-                    style={{
-                      left: x,
-                      top: y,
-                      width: w,
-                      minHeight: h,
-                      transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined,
-                      zIndex: item.zIndex || 1,
-                      opacity: item.hidden ? 0.35 : 1,
-                    }}
-                    title={`${item.type}${item.frameId ? ` · frame ${item.frameId}` : ''}${item.locked ? ' · locked' : ''}`}
-                  >
-                    <div
-                      className="rounded-xl border shadow-sm p-3 text-xs bg-white hover:shadow-md hover:border-[#2563EB] transition"
-                      style={{ borderColor: item.locked ? '#f59e0b' : undefined }}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide"
-                          style={{ backgroundColor: `${item.color || '#2563EB'}1a`, color: item.color || '#2563EB' }}
-                        >
-                          {item.type}
-                        </span>
-                        {item.linkedTaskId && (
-                          <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                            linked task
-                          </span>
-                        )}
-                        {item.shapeKind && (
-                          <span className="text-[10px] text-slate-500">· {item.shapeKind}</span>
-                        )}
-                      </div>
-                      <div className="mt-1.5 font-bold text-slate-900 line-clamp-2">{item.title}</div>
-                      {item.content?.text && (
-                        <div className="mt-1 text-[11px] text-slate-500 line-clamp-2">{item.content.text}</div>
-                      )}
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                        <span>
-                          ({Math.round(x)}, {Math.round(y)}) · {Math.round(w)}×{Math.round(h)}
-                        </span>
-                        <span className="font-semibold text-slate-600">{item.progress || 0}%</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-              {filteredItems.length === 0 && (
-                <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-                  Empty canvas — add an item or create from a template.
-                </div>
-              )}
-            </div>
-          </div>
-          {connections.length > 0 && (
-            <div className="px-5 py-3 border-t border-slate-100 text-xs space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Connections ({connections.length})
-              </div>
-              {connections.slice(0, 8).map((c) => (
-                <div key={c.id} className="flex items-center gap-2 text-slate-600">
-                  <span className="font-mono text-[11px] truncate">{c.sourceObjectId}</span>
-                  <span className="text-slate-400">—[{c.label || c.connectionType}]→</span>
-                  <span className="font-mono text-[11px] truncate">{c.targetObjectId}</span>
-                </div>
-              ))}
-              {connections.length > 8 && (
-                <div className="text-[11px] text-slate-400">+ {connections.length - 8} more…</div>
-              )}
-            </div>
           )}
         </div>
       )}
