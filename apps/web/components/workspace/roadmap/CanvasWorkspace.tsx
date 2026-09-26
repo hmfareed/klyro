@@ -31,18 +31,217 @@ import {
   Layers,
 } from 'lucide-react';
 
+type SaveState = 'saved' | 'saving' | 'error' | 'dirty';
+
+function SavePill({ status, onRetry }: { status: SaveState; onRetry?: () => void }) {
+  if (status === 'saved') {
+    return <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Saved ✓</span>;
+  }
+  if (status === 'saving') {
+    return <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-blue-50 text-blue-700 border-blue-200"><span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" /> Saving…</span>;
+  }
+  if (status === 'dirty') {
+    return <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-amber-50 text-amber-700 border-amber-200"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved changes</span>;
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1 rounded-md border bg-rose-50 text-rose-700 border-rose-200">
+      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Unable to save — stored locally
+      {onRetry && <button type="button" onClick={onRetry} className="underline hover:no-underline ml-1">Retry</button>}
+    </span>
+  );
+}
+
+function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
+  open: boolean;
+  objectsCount: number;
+  onClose: () => void;
+  onConfirm: (format: 'png' | 'jpg' | 'jpeg' | 'heic' | 'pdf' | 'svg' | 'json', opts: { area: string; quality: string; background: boolean; taskInfo: boolean; dates: boolean; branding: boolean }) => void;
+}) {
+  const [format, setFormat] = useState<'png' | 'jpg' | 'jpeg' | 'heic' | 'pdf' | 'svg' | 'json'>('png');
+  const [area, setArea] = useState('entire');
+  const [quality, setQuality] = useState('high');
+  const [background, setBackground] = useState(true);
+  const [taskInfo, setTaskInfo] = useState(true);
+  const [dates, setDates] = useState(true);
+  const [branding, setBranding] = useState(true);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4 text-xs">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-900">Export Roadmap <span className="font-medium text-slate-400">· {objectsCount} objects</span></h3>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close export"><X className="w-4 h-4" /></button>
+        </div>
+        <div>
+          <div className="font-semibold text-slate-600 mb-1.5">Format</div>
+          <div className="flex flex-wrap gap-1.5">
+            {(['png', 'jpg', 'jpeg', 'heic', 'pdf', 'svg', 'json'] as const).map((f) => (
+              <button key={f} type="button" onClick={() => setFormat(f)} className={`px-2.5 py-1.5 rounded-lg border font-bold uppercase ${format === f ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{f}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="font-semibold text-slate-600 mb-1.5">Area</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[['entire', 'Entire roadmap'], ['viewport', 'Current viewport'], ['selected', 'Selected objects'], ['frame', 'Frame']].map(([v, l]) => (
+              <button key={v} type="button" onClick={() => setArea(v)} className={`px-2.5 py-1.5 rounded-lg border font-semibold ${area === v ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="font-semibold text-slate-600 mb-1.5">Quality</div>
+          <div className="flex gap-1.5">
+            {[['standard', 'Standard'], ['high', 'High'], ['print', 'Print']].map(([v, l]) => (
+              <button key={v} type="button" onClick={() => setQuality(v)} className={`px-2.5 py-1.5 rounded-lg border font-semibold ${quality === v ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {[[background, setBackground, 'Background'], [taskInfo, setTaskInfo, 'Task information'], [dates, setDates, 'Dates'], [branding, setBranding, 'Klyro branding']].map(([v, set, l], i) => (
+            <label key={i} className="flex items-center gap-2 font-medium text-slate-600">
+              <input type="checkbox" checked={v as boolean} onChange={(e) => (set as (b: boolean) => void)(e.target.checked)} className="accent-[#2563EB]" /> {l as string}
+            </label>
+          ))}
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold">Cancel</button>
+          <button type="button" onClick={() => { onConfirm(format, { area, quality, background, taskInfo, dates, branding }); onClose(); }} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold">Export</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TaskModal({ objectId, objectTitle, tasks, members, onClose, onPick, onCreate }: {
+  objectId: string;
+  objectTitle: string;
+  tasks: Array<{ id: string; key?: string; title?: string; status?: string; priority?: string; assignee?: string; dueDate?: string }>;
+  members: Array<{ id?: string; name?: string; role?: string }>;
+  onClose: () => void;
+  onPick: (taskId: string, opts: { displayMode: string; theme: string }) => void;
+  onCreate: (input: { title: string; assignee?: string; status?: string; priority?: string; start?: string; due?: string }) => Promise<{ id: string; key?: string } | null>;
+}) {
+  const [tab, setTab] = useState<'existing' | 'new'>('existing');
+  const [query, setQuery] = useState('');
+  const [displayMode, setDisplayMode] = useState('detailed');
+  const [theme, setTheme] = useState('blue');
+  const [title, setTitle] = useState(objectTitle && objectTitle !== 'task' ? objectTitle : '');
+  const [assignee, setAssignee] = useState('');
+  const [status, setStatus] = useState('planned');
+  const [priority, setPriority] = useState('medium');
+  const [due, setDue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const filtered = tasks.filter((t) => !query || `${t.key ?? ''} ${t.title ?? ''}`.toLowerCase().includes(query.toLowerCase())).slice(0, 30);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4 text-xs">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-900">Create Task</h3>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close"><X className="w-4 h-4" /></button>
+        </div>
+        <div className="flex gap-1 bg-slate-100 rounded-xl p-1">
+          {(['existing', 'new'] as const).map((t) => (
+            <button key={t} type="button" onClick={() => setTab(t)} className={`flex-1 rounded-lg px-2 py-1.5 font-bold capitalize ${tab === t ? 'bg-white shadow text-slate-900' : 'text-slate-500'}`}>{t === 'existing' ? 'Existing task' : 'Create new task'}</button>
+          ))}
+        </div>
+        {tab === 'existing' ? (
+          <>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks…" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-400" />
+            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
+              {filtered.map((t) => (
+                <button key={t.id} type="button" onClick={() => onPick(t.id, { displayMode, theme })} className="w-full text-left px-3 py-2 hover:bg-blue-50 transition">
+                  <div className="font-bold text-slate-800">{t.key ? `${t.key} — ` : ''}{t.title ?? 'Untitled'}</div>
+                  <div className="text-[11px] text-slate-400 capitalize">{t.status?.replace(/_/g, ' ') ?? ''}{t.assignee ? ` · ${t.assignee}` : ''}</div>
+                </button>
+              ))}
+              {filtered.length === 0 && <div className="px-3 py-6 text-center text-slate-400 italic">No tasks found.</div>}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 font-semibold text-slate-500">Display
+                <select value={displayMode} onChange={(e) => setDisplayMode(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800">
+                  {['compact', 'standard', 'detailed', 'progress', 'minimal', 'timeline'].map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 font-semibold text-slate-500">Theme
+                <select value={theme} onChange={(e) => setTheme(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800">
+                  {['blue', 'purple', 'green', 'orange', 'pink', 'neutral'].map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+            </div>
+          </>
+        ) : (
+          <>
+            <label className="block space-y-1 font-semibold text-slate-500">Title
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Frontend Development" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-400" />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 font-semibold text-slate-500">Assignee
+                <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800">
+                  <option value="">Unassigned</option>
+                  {members.map((m) => <option key={m.id ?? m.name} value={m.name ?? ''}>{m.name}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 font-semibold text-slate-500">Status
+                <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800">
+                  {['planned', 'in_progress', 'review', 'done', 'blocked'].map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 font-semibold text-slate-500">Priority
+                <select value={priority} onChange={(e) => setPriority(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800">
+                  {['low', 'medium', 'high', 'critical'].map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 font-semibold text-slate-500">Due
+                <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800" />
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={!title.trim() || busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const created = await onCreate({ title: title.trim(), assignee: assignee || undefined, status, priority, due: due || undefined });
+                  if (created) onPick(created.id, { displayMode, theme });
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="w-full px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white font-bold"
+            >
+              {busy ? 'Creating…' : 'Create Task'}
+            </button>
+            <span className="hidden">{objectId}</span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export interface CanvasWorkspaceProps {
   roadmapId: string;
   roadmapName: string;
+  roadmapDescription?: string;
   initialObjects: CanvasObject[];
   initialConnections: CanvasConnection[];
-  saveStatus: 'saved' | 'saving' | 'error';
-  onSave: (objects: CanvasObject[], connections: CanvasConnection[]) => void;
-  onExport: (format: 'png' | 'svg' | 'pdf' | 'json', objects?: CanvasObject[], connections?: CanvasConnection[]) => void;
+  initialViewport?: { x: number; y: number; zoom: number };
+  saveStatus: 'saved' | 'saving' | 'error' | 'dirty';
+  onSave: (objects: CanvasObject[], connections: CanvasConnection[], viewport?: { x: number; y: number; zoom: number }) => void;
+  onExport: (format: 'png' | 'jpg' | 'jpeg' | 'heic' | 'pdf' | 'svg' | 'json', objects?: CanvasObject[], connections?: CanvasConnection[], options?: { area?: string; quality?: string; background?: boolean; taskInfo?: boolean; dates?: boolean; branding?: boolean }) => void;
   onShare: () => void;
   onVersionHistory: () => void;
   onAddObject?: (obj: CanvasObject) => void;
   onConvertToTask?: (objectId: string) => void;
+  onRetrySave?: () => void;
+  onRoadmapMeta?: (patch: { name?: string; description?: string }) => void;
+  projectTasks?: Array<{ id: string; key?: string; title?: string; status?: string; priority?: string; assignee?: string; dueDate?: string }>;
+  projectMembers?: Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>;
+  onCreateTask?: (input: { title: string; assignee?: string; status?: string; priority?: string; start?: string; due?: string }) => Promise<{ id: string; key?: string } | null>;
+  onLinkTask?: (objectId: string, taskId: string, opts?: { displayMode?: string; theme?: string }) => void;
+  onOpenTask?: (taskId: string) => void;
   currentProject?: unknown;
   onClose?: () => void;
 }
@@ -50,26 +249,37 @@ export interface CanvasWorkspaceProps {
 export function CanvasWorkspace({
   roadmapId: _roadmapId,
   roadmapName: initialRoadmapName,
+  roadmapDescription,
   initialObjects,
   initialConnections,
+  initialViewport,
   saveStatus,
   onSave,
   onExport,
   onShare,
   onVersionHistory,
   onConvertToTask,
+  onRetrySave,
+  onRoadmapMeta,
+  projectTasks,
+  projectMembers,
+  onCreateTask,
+  onLinkTask,
+  onOpenTask,
   onClose,
 }: CanvasWorkspaceProps) {
   const engine = useCanvasEngine(initialObjects, initialConnections);
+  const viewportInitRef = useRef(false);
 
   const { objects, connections, selectedIds, activeTool, viewport, grid, snapToGrid } = engine.state;
   const { canUndo, canRedo } = engine;
 
   const [roadmapName, setRoadmapName] = useState(initialRoadmapName);
   const [isEditingName, setIsEditingName] = useState(false);
-  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showExportDialog, setShowExportDialog] = useState(false);
   const [showTools, setShowTools] = useState(true);
   const [selectedConnectionIds, setSelectedConnectionIds] = useState<string[]>([]);
+  const [taskModalObjectId, setTaskModalObjectId] = useState<string | null>(null);
 
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
@@ -119,16 +329,25 @@ export function CanvasWorkspace({
     [viewport]
   );
 
-  // Autosave effect
+  // Restore persisted viewport once
+  useEffect(() => {
+    if (!viewportInitRef.current && initialViewport) {
+      viewportInitRef.current = true;
+      engine.setViewport({ x: initialViewport.x ?? 0, y: initialViewport.y ?? 0, zoom: initialViewport.zoom ?? 1 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialViewport]);
+
+  // Autosave effect (objects + connections + viewport, debounced; drag persists on release)
   useEffect(() => {
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
-      onSave(objects, connections);
+      onSave(objects, connections, { x: viewport.x, y: viewport.y, zoom: viewport.zoom });
     }, 1200);
     return () => {
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     };
-  }, [objects, connections, onSave]);
+  }, [objects, connections, viewport.x, viewport.y, viewport.zoom, onSave]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -218,6 +437,44 @@ export function CanvasWorkspace({
     }
   }, [contextMenu]);
 
+  const defaultTextForTool = (tool: ToolType, objType: CanvasObjectType): string => {
+    switch (tool) {
+      case 'text': return '';
+      case 'header': return 'Product Delivery Roadmap';
+      case 'phase': return 'New Phase';
+      case 'metric': return 'Key Metrics';
+      case 'progress': return 'Progress';
+      case 'team': return 'Team';
+      case 'task': return 'New Task';
+      case 'milestone': return 'Milestone';
+      case 'release': return 'Release';
+      case 'goal': return 'Goal';
+      case 'project': return 'Project';
+      case 'date': return 'Date';
+      case 'person': return 'Person';
+      case 'image': return 'Image';
+      case 'link': return 'Link';
+      case 'file': return 'File';
+      case 'sticky-note': return '';
+      default: return objType === 'shape' ? '' : objType;
+    }
+  };
+
+  const defaultLiveDataForTool = (tool: ToolType): Record<string, unknown> | undefined => {
+    switch (tool) {
+      case 'task': return { status: 'planned', progress: 0, displayMode: 'detailed', theme: 'blue', show: { key: true, status: true, assignee: true, dates: true, progress: true, priority: true } };
+      case 'header': return { description: 'From idea to launch — building together.', icon: '🚀' };
+      case 'phase': return { start: new Date().toISOString(), end: new Date(Date.now() + 30 * 86400000).toISOString(), order: objects.filter((o) => o.type === 'phase').length + 1 };
+      case 'metric': return { metric: 'tasks', value: 0 };
+      case 'progress': return { source: 'manual', value: 0 };
+      case 'team': return { members: [], count: 0 };
+      case 'release': return { version: 'v1.0', date: new Date().toISOString() };
+      case 'milestone': return { date: new Date().toISOString() };
+      case 'date': return { date: new Date().toISOString() };
+      default: return undefined;
+    }
+  };
+
   const getDefaultSizeAndStyle = (tool: ToolType) => {
     const base = { fill: '#ffffff', stroke: '#94a3b8', strokeWidth: 1.5, borderRadius: 8, textColor: '#1e293b', fontSize: 14, textAlign: 'center' as const };
     switch (tool) {
@@ -245,12 +502,18 @@ export function CanvasWorkspace({
       case 'image': return { width: 220, height: 150, style: { fill: '#f8fafc', stroke: '#e2e8f0', strokeWidth: 1 } };
       case 'link': return { width: 220, height: 56, style: { fill: '#eff6ff', stroke: '#bfdbfe', strokeWidth: 1 } };
       case 'file': return { width: 220, height: 60, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1 } };
-      case 'task': return { width: 260, height: 110, style: { fill: '#6366f1', stroke: '#e2e8f0', strokeWidth: 1 } };
-      case 'milestone': return { width: 180, height: 60, style: { fill: '#1e293b', stroke: '#475569', strokeWidth: 1 } };
+      case 'task': return { width: 260, height: 120, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1, accentColor: '#2563EB' } };
+      case 'milestone': return { width: 200, height: 64, style: { fill: '#1e293b', stroke: '#475569', strokeWidth: 1 } };
       case 'goal': return { width: 220, height: 80, style: { fill: '#eef2ff', stroke: '#a5b4fc', strokeWidth: 1.5 } };
       case 'project': return { width: 240, height: 120, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1 } };
+      case 'release': return { width: 220, height: 64, style: { fill: '#0f172a', stroke: '#334155', strokeWidth: 1 } };
       case 'date': return { width: 150, height: 60, style: { fill: '#0f172a', stroke: '#334155', strokeWidth: 1 } };
-      case 'person': return { width: 120, height: 150, style: { fill: '#f8fafc', stroke: '#e2e8f0', strokeWidth: 1 } };
+      case 'person': return { width: 140, height: 150, style: { fill: '#f8fafc', stroke: '#e2e8f0', strokeWidth: 1 } };
+      case 'team': return { width: 240, height: 130, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1 } };
+      case 'metric': return { width: 220, height: 120, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1 } };
+      case 'progress': return { width: 240, height: 110, style: { fill: '#ffffff', stroke: '#e2e8f0', strokeWidth: 1, accentColor: '#2563EB' } };
+      case 'header': return { width: 460, height: 90, style: { ...base, fill: 'transparent', stroke: 'transparent', fontSize: 22, textColor: '#0f172a' } };
+      case 'phase': return { width: 320, height: 84, style: { fill: '#DBEAFE', stroke: '#93C5FD', strokeWidth: 1.5, borderRadius: 12 } };
       default: return { width: 100, height: 100, style: base };
     }
   };
@@ -285,8 +548,14 @@ export function CanvasWorkspace({
       case 'milestone':
       case 'goal':
       case 'project':
+      case 'release':
       case 'date':
-      case 'person': return tool;
+      case 'person':
+      case 'team':
+      case 'metric':
+      case 'progress':
+      case 'header':
+      case 'phase': return tool;
       default: return 'shape';
     }
   };
@@ -362,10 +631,12 @@ export function CanvasWorkspace({
       drawStart.current = { x, y };
       setDrawEnd({ x, y });
 
-      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'date', 'person', 'image', 'link', 'file'].includes(activeTool)) {
+      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'release', 'date', 'person', 'team', 'metric', 'progress', 'header', 'phase', 'image', 'link', 'file'].includes(activeTool)) {
         const { width, height, style } = getDefaultSizeAndStyle(activeTool);
         const objType = getObjectTypeFromTool(activeTool);
         const snapped = snapToGrid ? { x: Math.round(x / grid.size) * grid.size, y: Math.round(y / grid.size) * grid.size } : { x, y };
+        const defaultLive = defaultLiveDataForTool(activeTool);
+        const defaultText = defaultTextForTool(activeTool, objType);
         const newId = engine.addObject({
           type: objType,
           x: snapped.x - width / 2,
@@ -377,8 +648,9 @@ export function CanvasWorkspace({
           locked: false,
           hidden: false,
           style,
-          text: objType === 'text' ? '' : objType,
+          text: defaultText,
           shapeKind: objType === 'shape' ? (activeTool as ShapeKind) : undefined,
+          ...(defaultLive ? { liveData: defaultLive } : {}),
         });
         drawingShape.current = false;
         setDrawEnd(null);
@@ -387,6 +659,9 @@ export function CanvasWorkspace({
         if (activeTool === 'text') {
           setEditingObjectId(newId);
           setEditingText('');
+        }
+        if (activeTool === 'task' && (projectTasks !== undefined || onCreateTask || onLinkTask)) {
+          setTaskModalObjectId(newId);
         }
       }
     }
@@ -542,7 +817,7 @@ export function CanvasWorkspace({
       }
       const objType = getObjectTypeFromTool(activeTool);
       // click-created types already handled on mouse-down; only create drag types here
-      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'date', 'person', 'image', 'link', 'file'].includes(activeTool)) {
+      if (['text', 'sticky-note', 'task', 'milestone', 'goal', 'project', 'release', 'date', 'person', 'team', 'metric', 'progress', 'header', 'phase', 'image', 'link', 'file'].includes(activeTool)) {
         setDrawEnd(null);
         return;
       }
@@ -749,55 +1024,44 @@ export function CanvasWorkspace({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
       <div className="h-12 border-b border-slate-200 bg-white flex items-center justify-between px-4 shrink-0 shadow-sm z-20 relative">
-        <div className="flex items-center gap-4">
-          <div className="font-bold text-blue-600 text-lg tracking-tight">Klyro</div>
-          <div className="w-px h-5 bg-slate-200" />
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="font-bold text-blue-600 text-lg tracking-tight shrink-0">Klyro</div>
+          <div className="w-px h-5 bg-slate-200 shrink-0" />
+          <nav className="hidden md:flex items-center gap-1 text-xs text-slate-400 shrink-0" aria-label="Breadcrumb">
+            <span>Roadmaps</span>
+            <span>›</span>
+          </nav>
           {isEditingName ? (
             <input
               autoFocus
-              className="text-sm font-medium border-b border-blue-500 outline-none bg-transparent"
+              className="text-sm font-semibold border-b border-blue-500 outline-none bg-transparent min-w-0"
               value={roadmapName}
-              onChange={(e) => setRoadmapName(e.target.value)}
+              onChange={(e) => { setRoadmapName(e.target.value); onRoadmapMeta?.({ name: e.target.value }); }}
               onBlur={() => setIsEditingName(false)}
               onKeyDown={(e) => e.key === 'Enter' && setIsEditingName(false)}
             />
           ) : (
-            <div className="text-sm font-medium cursor-text hover:bg-slate-100 px-2 py-1 rounded transition-colors" onClick={() => setIsEditingName(true)}>
+            <button type="button" className="text-sm font-semibold truncate hover:bg-slate-100 px-2 py-1 rounded transition-colors max-w-[320px]" onClick={() => setIsEditingName(true)} title="Rename roadmap">
               {roadmapName}
-            </div>
+            </button>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-2">
-            {saveStatus === 'saved' && <><div className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Saved</>}
-            {saveStatus === 'saving' && <><div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" /> Saving...</>}
-            {saveStatus === 'error' && <><div className="w-1.5 h-1.5 rounded-full bg-red-500" /> Error saving</>}
-          </div>
+        <div className="flex items-center gap-2">
+          <SavePill status={saveStatus} onRetry={onRetrySave} />
           <div className="w-px h-5 bg-slate-200 mx-1" />
-          <button onClick={onShare} className="text-sm font-medium text-slate-700 flex items-center gap-2 px-3 py-1.5 hover:bg-slate-100 rounded-md transition-colors">
-            <Share2 className="w-4 h-4" /> Share
+          <button onClick={onShare} className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 rounded-lg transition-colors">
+            <Share2 className="w-4 h-4" /> <span className="hidden sm:inline">Share</span>
           </button>
-          <div className="relative">
-            <button onClick={() => setShowExportMenu(!showExportMenu)} className="text-sm font-medium text-slate-700 flex items-center gap-2 px-3 py-1.5 hover:bg-slate-100 rounded-md transition-colors">
-              <Download className="w-4 h-4" /> Export <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-            {showExportMenu && (
-              <div className="absolute right-0 top-full mt-1 w-32 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-50">
-                {(['png', 'svg', 'pdf', 'json'] as const).map((fmt) => (
-                  <button key={fmt} onClick={() => { onExport(fmt, objects, connections); setShowExportMenu(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-slate-50 uppercase text-slate-700">
-                    {fmt}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <button onClick={() => setShowExportDialog(true)} className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 px-3 py-1.5 hover:bg-slate-100 rounded-lg transition-colors">
+            <Download className="w-4 h-4" /> <span className="hidden sm:inline">Export</span> <ChevronDown className="w-3 h-3 text-slate-400" />
+          </button>
           <button onClick={onVersionHistory} className="text-slate-500 hover:text-slate-900 p-1.5 hover:bg-slate-100 rounded-md transition-colors" title="Version History">
             <History className="w-4 h-4" />
           </button>
           <div className="w-px h-5 bg-slate-200 mx-1" />
           {onClose && (
-            <button onClick={onClose} className="text-slate-500 hover:text-red-600 p-1.5 hover:bg-red-50 rounded-md transition-colors">
+            <button onClick={onClose} className="text-slate-500 hover:text-red-600 p-1.5 hover:bg-red-50 rounded-md transition-colors" aria-label="Close canvas">
               <X className="w-5 h-5" />
             </button>
           )}
@@ -965,8 +1229,9 @@ export function CanvasWorkspace({
               <button className="w-full text-left px-4 py-2 hover:bg-slate-50" onClick={() => { const o = objects.find((x) => x.id === contextMenu.objectId); if (o) engine.lockObject(o.id, !o.locked); setContextMenu(null); }}>Lock / unlock</button>
               <button className="w-full text-left px-4 py-2 hover:bg-slate-50" onClick={() => { engine.groupSelected(); setContextMenu(null); }}>Group selected</button>
               <div className="h-px bg-slate-200 my-1" />
+              <button className="w-full text-left px-4 py-2 hover:bg-slate-50 text-blue-600" onClick={() => { setTaskModalObjectId(contextMenu.objectId); setContextMenu(null); }}>Link / Create Task</button>
               {onConvertToTask && (
-                <button className="w-full text-left px-4 py-2 hover:bg-slate-50 text-blue-600" onClick={() => { onConvertToTask(contextMenu.objectId); setContextMenu(null); }}>Convert to Task</button>
+                <button className="w-full text-left px-4 py-2 hover:bg-slate-50 text-slate-600" onClick={() => { onConvertToTask(contextMenu.objectId); setContextMenu(null); }}>Convert to Task (quick)</button>
               )}
               <div className="h-px bg-slate-200 my-1" />
               <button className="w-full text-left px-4 py-2 hover:bg-red-50 text-red-600" onClick={() => { engine.deleteSelected(); setContextMenu(null); }}>Delete</button>
@@ -989,8 +1254,10 @@ export function CanvasWorkspace({
             onSendToBack={(id) => engine.sendToBack(id)}
             onLockObject={(id, locked) => engine.lockObject(id, locked)}
             onHideObject={(id, hidden) => engine.hideObject(id, hidden)}
-            onConvertToTask={onConvertToTask}
+            onConvertToTask={(id) => setTaskModalObjectId(id)}
             roadmapName={roadmapName}
+            roadmapDescription={roadmapDescription}
+            onRoadmapMeta={onRoadmapMeta}
             gridEnabled={grid.enabled}
             snapEnabled={snapToGrid}
             onGridToggle={(v) => engine.setGrid(v)}
@@ -1004,6 +1271,11 @@ export function CanvasWorkspace({
             }}
             onAlignSelected={(a) => engine.alignSelected(a)}
             onDistributeSelected={(d) => engine.distributeSelected(d)}
+            allObjects={objects}
+            onSelectObjects={(ids) => { engine.selectObjects(ids); setSelectedConnectionIds([]); }}
+            projectMembers={projectMembers}
+            onOpenTask={onOpenTask}
+            onLinkTask={(id) => setTaskModalObjectId(id)}
           />
         )}
       </div>
@@ -1040,10 +1312,56 @@ export function CanvasWorkspace({
           </button>
         </div>
         <div className="flex-1" />
-        <div className="text-xs font-medium text-slate-500">
-          {selectedIds.length > 0 ? `${selectedIds.length} selected` : `${objects.length} objects`}
+        <div className="text-xs font-medium text-slate-500 tabular-nums">
+          {objects.length} objects{connections.length ? ` · ${connections.length} links` : ''}{selectedIds.length > 0 ? ` · ${selectedIds.length} selected` : ''}
+        </div>
+        <div className="hidden sm:block text-[11px] text-slate-400">
+          Grid {grid.enabled ? 'on' : 'off'} · Snap {snapToGrid ? 'on' : 'off'}
         </div>
       </div>
+
+      <ExportDialog
+        open={showExportDialog}
+        objectsCount={objects.length}
+        onClose={() => setShowExportDialog(false)}
+        onConfirm={(format, opts) => onExport(format, objects, connections, opts)}
+      />
+
+      {taskModalObjectId && (
+        <TaskModal
+          objectId={taskModalObjectId}
+          objectTitle={objects.find((o) => o.id === taskModalObjectId)?.text ?? ''}
+          tasks={projectTasks ?? []}
+          members={projectMembers ?? []}
+          onClose={() => setTaskModalObjectId(null)}
+          onPick={(taskId, opts) => {
+            const t = (projectTasks ?? []).find((x) => x.id === taskId);
+            engine.updateObject(taskModalObjectId, {
+              type: 'task',
+              linkedTaskId: taskId,
+              text: t?.title ?? objects.find((o) => o.id === taskModalObjectId)?.text ?? 'Task',
+              liveData: {
+                ...(objects.find((o) => o.id === taskModalObjectId)?.liveData ?? {}),
+                taskId,
+                key: t?.key,
+                status: t?.status ?? 'planned',
+                priority: t?.priority,
+                assignee: t?.assignee,
+                dueDate: t?.dueDate,
+                displayMode: opts.displayMode,
+                theme: opts.theme,
+              },
+            });
+            onLinkTask?.(taskModalObjectId, taskId, opts);
+            setTaskModalObjectId(null);
+          }}
+          onCreate={async (input) => {
+            if (!onCreateTask) return null;
+            const created = await onCreateTask(input);
+            return created;
+          }}
+        />
+      )}
     </div>
   );
 }

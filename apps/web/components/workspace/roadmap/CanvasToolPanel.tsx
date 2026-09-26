@@ -23,6 +23,7 @@ import {
   FolderOpen,
   Calendar,
   User,
+  Users,
   FileText,
   Database,
   Image as ImageIcon,
@@ -33,6 +34,10 @@ import {
   X,
   RectangleHorizontal,
   Pill,
+  Rocket,
+  Gauge,
+  Activity,
+  Heading,
 } from 'lucide-react';
 
 interface CanvasToolPanelProps {
@@ -203,15 +208,24 @@ export function CanvasToolPanel({ activeTool, onToolSelect, onGroupAction, onClo
         </div>
 
         {/* ── Klyro Objects (2-col) ── */}
-        <SectionTitle>Klyro Objects</SectionTitle>
-        <div className="grid grid-cols-2 gap-0.5">
-          {row('task', 'Task', <CheckSquare className="w-4 h-4" />)}
-          {row('person', 'Person', <User className="w-4 h-4" />)}
-          {row('project', 'Project', <FolderOpen className="w-4 h-4" />)}
-          {row('section', 'Section', <LayoutGrid className="w-4 h-4" />)}
-          {row('milestone', 'Milestone', <Flag className="w-4 h-4" />)}
-          {row('date', 'Date', <Calendar className="w-4 h-4" />)}
-          {row('goal', 'Goal', <Target className="w-4 h-4" />)}
+        <div className="mt-2 rounded-xl bg-blue-50/60 ring-1 ring-blue-100 p-1.5">
+          <p className="text-[10px] font-bold text-blue-700 px-1 pt-1 pb-1 select-none">
+            Klyro Objects <span className="font-medium text-blue-500">— live project data</span>
+          </p>
+          <div className="grid grid-cols-2 gap-0.5">
+            {row('task', 'Task', <CheckSquare className="w-4 h-4" />)}
+            {row('project', 'Project', <FolderOpen className="w-4 h-4" />)}
+            {row('milestone', 'Milestone', <Flag className="w-4 h-4" />)}
+            {row('goal', 'Goal', <Target className="w-4 h-4" />)}
+            {row('release', 'Release', <Rocket className="w-4 h-4" />)}
+            {row('person', 'Person', <User className="w-4 h-4" />)}
+            {row('team', 'Team', <Users className="w-4 h-4" />)}
+            {row('date', 'Date', <Calendar className="w-4 h-4" />)}
+            {row('metric', 'Metric', <Gauge className="w-4 h-4" />)}
+            {row('progress', 'Progress', <Activity className="w-4 h-4" />)}
+            {row('header', 'Header', <Heading className="w-4 h-4" />)}
+            {row('phase', 'Phase', <Flag className="w-4 h-4" />)}
+          </div>
         </div>
 
         {/* ── Content (2-col) ── */}

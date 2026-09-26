@@ -24,7 +24,13 @@ export type CanvasObjectType =
   | 'file'
   | 'pen'
   | 'line'
-  | 'arrow';
+  | 'arrow'
+  | 'header'
+  | 'phase'
+  | 'metric'
+  | 'progress'
+  | 'team'
+  | 'release';
 
 export type ShapeKind =
   | 'rectangle'
@@ -81,7 +87,13 @@ export type ToolType =
   | 'person'
   | 'image'
   | 'link'
-  | 'file';
+  | 'file'
+  | 'header'
+  | 'phase'
+  | 'metric'
+  | 'progress'
+  | 'team'
+  | 'release';
 
 export interface CanvasStyle {
   fill?: string;
@@ -94,7 +106,11 @@ export interface CanvasStyle {
   fontWeight?: string;
   textAlign?: 'left' | 'center' | 'right';
   textColor?: string;
+  accentColor?: string;
+  shadow?: 'none' | 'soft' | 'medium';
 }
+
+export type TaskDisplayMode = 'compact' | 'standard' | 'detailed' | 'progress' | 'minimal' | 'timeline';
 
 export interface CanvasObject {
   id: string;

@@ -384,6 +384,12 @@ export const RoadmapObjectTypeSchema = z.enum([
   'line',
   'arrow',
   'connector',
+  'header',
+  'phase',
+  'metric',
+  'progress',
+  'team',
+  'release',
 ]);
 export type RoadmapObjectType = z.infer<typeof RoadmapObjectTypeSchema>;
 
@@ -912,6 +918,10 @@ export const SHAPE_KINDS = [
   'server',
   'person',
   'folder',
+  'process',
+  'decision',
+  'data',
+  'terminator',
 ] as const;
 
 export const CanvasPositionSchema = z.object({
@@ -1094,6 +1104,13 @@ export const CanvasBulkSaveInputSchema = z.object({
     style: z.record(z.string(), z.any()).optional(),
     laneId: z.string().optional(),
     frameId: z.string().nullable().optional(),
+    groupId: z.string().nullable().optional(),
+    shapeKind: z.string().optional(),
+    color: z.string().optional(),
+    progress: z.number().min(0).max(100).optional(),
+    linkedTaskId: z.string().nullable().optional(),
+    linkedMilestoneId: z.string().nullable().optional(),
+    linkedCalendarEventId: z.string().nullable().optional(),
     locked: z.boolean().optional(),
     hidden: z.boolean().optional(),
   })).default([]),
@@ -1102,8 +1119,13 @@ export const CanvasBulkSaveInputSchema = z.object({
     id: z.string().optional(),
     sourceObjectId: z.string().min(1),
     targetObjectId: z.string().min(1),
+    sourceAnchor: z.string().optional(),
+    targetAnchor: z.string().optional(),
     connectionType: RoadmapConnectionTypeSchema.default('straight'),
     arrowStyle: RoadmapArrowStyleSchema.default('end'),
+    startArrow: z.string().optional(),
+    endArrow: z.string().optional(),
+    semanticType: z.string().optional(),
     label: z.string().max(120).default(''),
     style: z.record(z.string(), z.any()).optional(),
   })).default([]),

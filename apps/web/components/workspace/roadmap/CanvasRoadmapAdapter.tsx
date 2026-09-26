@@ -21,7 +21,7 @@ interface CanvasRoadmapAdapterProps {
 // Save status type
 // ---------------------------------------------------------------------------
 
-type SaveStatus = 'saved' | 'saving' | 'error';
+type SaveStatus = 'saved' | 'saving' | 'error' | 'dirty';
 
 // ---------------------------------------------------------------------------
 // Version history entry type
@@ -51,17 +51,29 @@ function autoLayout(index: number): { x: number; y: number } {
 
 function getDefaultWidth(type: string): number {
   if (type === 'task') return 260;
-  if (type === 'milestone') return 180;
+  if (type === 'milestone') return 200;
   if (type === 'goal') return 220;
   if (type === 'project') return 240;
+  if (type === 'header') return 460;
+  if (type === 'phase') return 320;
+  if (type === 'metric') return 220;
+  if (type === 'progress') return 240;
+  if (type === 'team') return 240;
+  if (type === 'release') return 220;
   return 200;
 }
 
 function getDefaultHeight(type: string): number {
-  if (type === 'task') return 110;
-  if (type === 'milestone') return 60;
+  if (type === 'task') return 120;
+  if (type === 'milestone') return 64;
   if (type === 'goal') return 80;
   if (type === 'project') return 120;
+  if (type === 'header') return 90;
+  if (type === 'phase') return 84;
+  if (type === 'metric') return 120;
+  if (type === 'progress') return 110;
+  if (type === 'team') return 130;
+  if (type === 'release') return 64;
   return 90;
 }
 
@@ -116,10 +128,20 @@ function mapItemTypeToCanvasType(apiType: string | undefined): CanvasObjectType 
       return 'line';
     case 'arrow':
       return 'arrow';
+    case 'header':
+      return 'header';
     case 'phase':
+      return 'phase';
+    case 'metric':
+      return 'metric';
+    case 'progress':
+      return 'progress';
+    case 'team':
+      return 'team';
+    case 'release':
+      return 'release';
     case 'epic':
     case 'feature':
-    case 'release':
       return 'shape';
     default:
       return 'shape';
@@ -175,13 +197,29 @@ function convertItemToCanvasObject(item: any, index: number): CanvasObject {
     },
     liveData: {
       status: item.status,
-      progress: item.progress,
+      progress: item.progress ?? item.content?.value,
       laneId: item.laneId,
       start: item.start,
       end: item.end,
-      description: item.description,
+      description: item.description ?? item.content?.description,
       src: item.content?.src ?? item.liveData?.src,
       url: item.content?.url ?? item.liveData?.url,
+      displayMode: item.content?.displayMode ?? (item.liveData as any)?.displayMode ?? 'detailed',
+      theme: item.content?.theme ?? (item.liveData as any)?.theme ?? 'blue',
+      show: item.content?.show ?? (item.liveData as any)?.show,
+      key: item.content?.key ?? (item.liveData as any)?.key,
+      taskId: item.linkedTaskId ?? item.content?.taskId,
+      metric: item.content?.metric,
+      value: item.content?.value,
+      source: item.content?.source,
+      members: item.content?.members,
+      count: item.content?.count,
+      version: item.content?.version,
+      icon: item.content?.icon,
+      order: item.content?.order,
+      date: item.content?.date,
+      role: item.content?.role,
+      avatarUrl: item.content?.avatarUrl,
     },
     createdAt: now,
     updatedAt: now,
@@ -221,9 +259,9 @@ function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown
     id: obj.id,
     type: obj.type,
     title: obj.text ?? '',
-    description: live?.description,
+    description: (live?.description as string | undefined) ?? '',
     status: live?.status,
-    progress: live?.progress,
+    progress: (live?.progress as number | undefined) ?? (live?.value as number | undefined),
     laneId: live?.laneId,
     start: live?.start,
     end: live?.end,
@@ -241,10 +279,27 @@ function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown
       src: live?.src,
       url: live?.url,
       text: obj.text,
+      displayMode: live?.displayMode,
+      theme: live?.theme,
+      show: live?.show,
+      key: live?.key,
+      taskId: live?.taskId,
+      metric: live?.metric,
+      value: live?.value,
+      source: live?.source,
+      members: live?.members,
+      count: live?.count,
+      version: live?.version,
+      icon: live?.icon,
+      order: live?.order,
+      date: live?.date,
+      role: live?.role,
+      avatarUrl: live?.avatarUrl,
+      description: live?.description,
     },
     style: obj.style,
     frameId: obj.frameId,
-    linkedTaskId: obj.linkedTaskId,
+    linkedTaskId: obj.linkedTaskId ?? (live?.taskId as string | undefined),
   };
 }
 
@@ -485,6 +540,10 @@ export function CanvasRoadmapAdapter({
   // ---------------------------------------------------------------------------
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  const [projectTasks, setProjectTasks] = useState<Array<{ id: string; key?: string; title?: string; status?: string; priority?: string; assignee?: string; dueDate?: string }>>([]);
+  const [projectMembers, setProjectMembers] = useState<Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>>([]);
+  const [initialViewport, setInitialViewport] = useState<{ x: number; y: number; zoom: number } | undefined>(undefined);
+  const lastPayloadRef = useRef<string | null>(null);
 
   // ---------------------------------------------------------------------------
   // Version history state
@@ -536,53 +595,151 @@ export function CanvasRoadmapAdapter({
   }, [roadmapId]);
 
   // ---------------------------------------------------------------------------
+  // Load project tasks + members for live pickers, and roadmap viewport
+  // ---------------------------------------------------------------------------
+
+  useEffect(() => {
+    const projId = currentProject?.id ?? currentProject?._id;
+    if (!projId) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/v1/projects/${projId}/tasks?limit=100`);
+        if (res.ok) {
+          const json = await res.json();
+          const list = json.data?.items ?? json.data ?? [];
+          setProjectTasks(
+            (Array.isArray(list) ? list : []).map((t: any) => ({
+              id: t.id ?? t._id,
+              key: t.key,
+              title: t.title,
+              status: t.status,
+              priority: t.priority,
+              assignee: t.assigneeName ?? t.assignee,
+              dueDate: t.dueDate,
+            }))
+          );
+        }
+      } catch { /* non-fatal */ }
+      try {
+        const res = await fetch(`/api/v1/projects/${projId}/members`);
+        if (res.ok) {
+          const json = await res.json();
+          const list = json.data ?? [];
+          setProjectMembers(
+            (Array.isArray(list) ? list : []).map((m: any) => ({
+              id: m.userId ?? m.id ?? m._id,
+              name: m.name ?? m.username ?? m.email,
+              role: m.role,
+              avatarUrl: m.avatarUrl,
+            }))
+          );
+        }
+      } catch { /* non-fatal */ }
+    })();
+  }, [currentProject]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`/api/v1/roadmaps/${roadmapId}`);
+        if (res.ok) {
+          const json = await res.json();
+          const vp = json.data?.viewport;
+          if (vp && typeof vp.x === 'number') setInitialViewport({ x: vp.x, y: vp.y ?? 0, zoom: vp.zoom ?? 1 });
+        }
+      } catch { /* non-fatal */ }
+    })();
+  }, [roadmapId]);
+
+  // ---------------------------------------------------------------------------
   // onSave handler (called by CanvasWorkspace on any canvas mutation)
   // Debounced 500ms. Converts CanvasObject[] + CanvasConnection[] -> API payload.
+  // Viewport persisted; last payload kept locally for retry (spec §44-46).
   // ---------------------------------------------------------------------------
 
   const handleSave = useCallback(
-    (objects: CanvasObject[], connections: CanvasConnection[]) => {
+    (objects: CanvasObject[], connections: CanvasConnection[], viewport?: { x: number; y: number; zoom: number }) => {
       // Cancel any pending debounced save
       if (saveTimerRef.current !== null) {
         clearTimeout(saveTimerRef.current);
       }
 
-      setSaveStatus('saving');
+      setSaveStatus('dirty');
 
       saveTimerRef.current = setTimeout(async () => {
+        setSaveStatus('saving');
         try {
           const payload = {
             items: objects.map(convertCanvasObjectToApiItem),
             connections: connections.map(convertCanvasConnectionToApi),
+            viewport,
           };
+          lastPayloadRef.current = JSON.stringify(payload);
+          try {
+            localStorage.setItem(`klyro:roadmap:${roadmapId}:draft`, lastPayloadRef.current);
+          } catch { /* storage optional */ }
 
           const res = await fetch(`/api/v1/roadmaps/${roadmapId}/canvas`, {
-            method: 'POST',
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: lastPayloadRef.current,
           });
 
           if (res.ok) {
             setSaveStatus('saved');
           } else {
             setSaveStatus('error');
-            showToast('Failed to save canvas. Changes may be lost.', 'error');
+            showToast('Failed to save canvas. Changes stored locally.', 'error');
           }
         } catch {
           setSaveStatus('error');
-          showToast('Network error while saving.', 'error');
+          showToast('Network error while saving. Changes stored locally.', 'error');
         }
       }, 500);
     },
     [roadmapId]
   );
 
+  const handleRetrySave = useCallback(async () => {
+    if (!lastPayloadRef.current) return;
+    setSaveStatus('saving');
+    try {
+      const res = await fetch(`/api/v1/roadmaps/${roadmapId}/canvas`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: lastPayloadRef.current,
+      });
+      if (res.ok) setSaveStatus('saved');
+      else setSaveStatus('error');
+    } catch {
+      setSaveStatus('error');
+    }
+  }, [roadmapId]);
+
+  const handleRoadmapMeta = useCallback(async (patch: { name?: string; description?: string }) => {
+    try {
+      await fetch(`/api/v1/roadmaps/${roadmapId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+    } catch { /* non-fatal */ }
+  }, [roadmapId]);
+
   // ---------------------------------------------------------------------------
   // onExport handler
   // ---------------------------------------------------------------------------
 
   const handleExport = useCallback(
-    async (format: 'json' | 'svg' | 'pdf' | 'png', objects: CanvasObject[] = [], connections: CanvasConnection[] = []) => {
+    async (
+      format: 'json' | 'svg' | 'pdf' | 'png' | 'jpg' | 'jpeg' | 'heic',
+      objects: CanvasObject[] = [],
+      connections: CanvasConnection[] = [],
+      opts?: { area?: string; quality?: string; background?: boolean; taskInfo?: boolean; dates?: boolean; branding?: boolean }
+    ) => {
+      const q = new URLSearchParams({ format });
+      if (opts?.area) q.set('area', opts.area);
+      if (opts?.quality) q.set('quality', opts.quality);
       if (format === 'json') {
         const data = {
           roadmapId,
@@ -604,38 +761,94 @@ export function CanvasRoadmapAdapter({
       }
 
       if (format === 'svg') {
-        window.open(`/api/v1/roadmaps/${roadmapId}/export?format=svg`, '_blank');
+        window.open(`/api/v1/roadmaps/${roadmapId}/export?${q.toString()}`, '_blank');
         return;
       }
 
       if (format === 'pdf') {
-        window.open(`/api/v1/roadmaps/${roadmapId}/export?format=pdf`, '_blank');
+        window.open(`/api/v1/roadmaps/${roadmapId}/export?${q.toString()}`, '_blank');
         return;
       }
 
-      if (format === 'png') {
-        // Attempt server-side PNG export; fall back to a user-facing notice
+      if (format === 'png' || format === 'jpg' || format === 'jpeg' || format === 'heic') {
+        // Attempt server-side raster export; fall back to a user-facing notice
         try {
-          const res = await fetch(`/api/v1/roadmaps/${roadmapId}/export?format=png`);
+          const res = await fetch(`/api/v1/roadmaps/${roadmapId}/export?${q.toString()}`);
           if (res.ok) {
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${roadmapName || 'roadmap'}-canvas.png`;
+            a.download = `${roadmapName || 'roadmap'}-canvas.${format}`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('Canvas exported as PNG', 'success');
+            showToast(`Canvas exported as ${format.toUpperCase()}`, 'success');
           } else {
-            showToast('PNG export coming soon', 'info');
+            showToast(`${format.toUpperCase()} export coming soon`, 'info');
           }
         } catch {
-          showToast('PNG export coming soon', 'info');
+          showToast(`${format.toUpperCase()} export coming soon`, 'info');
         }
       }
     },
     [roadmapId, roadmapName, currentProject]
   );
+
+  const handleLinkTask = useCallback(
+    async (objectId: string, taskId: string): Promise<void> => {
+      try {
+        const res = await fetch(`/api/v1/roadmaps/${roadmapId}/items/${objectId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ linkedTaskId: taskId, type: 'task' }),
+        });
+        if (res.ok) showToast('Task linked', 'success');
+        else showToast('Link saved locally (server sync pending).', 'info');
+      } catch { /* non-fatal: canvas liveData already updated locally */ }
+    },
+    [roadmapId]
+  );
+
+  const handleCreateTask = useCallback(
+    async (input: { title: string; assignee?: string; status?: string; priority?: string; start?: string; due?: string }) => {
+      const projId = currentProject?.id ?? currentProject?._id;
+      if (!projId) {
+        showToast('No project selected.', 'error');
+        return null;
+      }
+      try {
+        const res = await fetch(`/api/v1/projects/${projId}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: input.title,
+            assignee: input.assignee,
+            status: input.status ?? 'todo',
+            priority: input.priority ?? 'medium',
+            dueDate: input.due,
+          }),
+        });
+        if (!res.ok) {
+          showToast('Failed to create task.', 'error');
+          return null;
+        }
+        const json = await res.json();
+        const t = json.data;
+        const entry = { id: t.id ?? t._id, key: t.key, title: t.title, status: t.status, priority: t.priority, assignee: input.assignee, dueDate: input.due };
+        setProjectTasks((prev) => [entry, ...prev]);
+        showToast(`Task created: ${entry.key ?? 'new task'}`, 'success');
+        return { id: entry.id, key: entry.key };
+      } catch {
+        showToast('Network error while creating task.', 'error');
+        return null;
+      }
+    },
+    [currentProject]
+  );
+
+  const handleOpenTask = useCallback((taskId: string) => {
+    showToast(`Opening task ${taskId}…`, 'info');
+  }, []);
 
   // ---------------------------------------------------------------------------
   // onConvertToTask handler
@@ -778,12 +991,21 @@ export function CanvasRoadmapAdapter({
       <CanvasWorkspace
         roadmapId={roadmapId}
         roadmapName={roadmapName}
+        roadmapDescription={(initialItems as any[]).length ? (initialItems[0] as any)?.roadmapDescription : undefined}
         initialObjects={canvasObjects}
         initialConnections={canvasConnections}
+        initialViewport={initialViewport}
         saveStatus={saveStatus}
         onSave={handleSave}
         onExport={handleExport}
         onConvertToTask={handleConvertToTask}
+        onRetrySave={handleRetrySave}
+        onRoadmapMeta={handleRoadmapMeta}
+        projectTasks={projectTasks}
+        projectMembers={projectMembers}
+        onCreateTask={handleCreateTask}
+        onLinkTask={handleLinkTask}
+        onOpenTask={handleOpenTask}
         onShare={handleShare}
         onVersionHistory={handleOpenVersionHistory}
         onClose={onClose}

@@ -975,7 +975,13 @@ export type RoadmapObjectType =
   | 'pen'
   | 'line'
   | 'arrow'
-  | 'connector';
+  | 'connector'
+  | 'header'
+  | 'phase'
+  | 'metric'
+  | 'progress'
+  | 'team'
+  | 'release';
 
 export interface IRoadmapItemDocument extends Document {
   roadmapId: mongoose.Types.ObjectId;
@@ -1057,6 +1063,12 @@ const RoadmapItemSchema = new Schema<IRoadmapItemDocument>(
         'line',
         'arrow',
         'connector',
+        'header',
+        'phase',
+        'metric',
+        'progress',
+        'team',
+        'release',
       ],
       default: 'feature',
     },
@@ -1116,8 +1128,13 @@ export interface IRoadmapConnectionDocument extends Document {
   roadmapId: mongoose.Types.ObjectId;
   sourceObjectId: mongoose.Types.ObjectId;
   targetObjectId: mongoose.Types.ObjectId;
+  sourceAnchor?: string;
+  targetAnchor?: string;
   connectionType: 'straight' | 'elbow' | 'curved' | 'orthogonal';
   arrowStyle: 'none' | 'end' | 'both' | 'dot';
+  startArrow?: string;
+  endArrow?: string;
+  semanticType?: string;
   label?: string;
   style?: any;
   createdAt: Date;
@@ -1129,12 +1146,17 @@ const RoadmapConnectionSchema = new Schema<IRoadmapConnectionDocument>(
     roadmapId: { type: Schema.Types.ObjectId, ref: 'Roadmap', required: true, index: true },
     sourceObjectId: { type: Schema.Types.ObjectId, ref: 'RoadmapItem', required: true, index: true },
     targetObjectId: { type: Schema.Types.ObjectId, ref: 'RoadmapItem', required: true, index: true },
+    sourceAnchor: { type: String },
+    targetAnchor: { type: String },
     connectionType: {
       type: String,
       enum: ['straight', 'elbow', 'curved', 'orthogonal'],
       default: 'straight',
     },
     arrowStyle: { type: String, enum: ['none', 'end', 'both', 'dot'], default: 'end' },
+    startArrow: { type: String },
+    endArrow: { type: String },
+    semanticType: { type: String },
     label: { type: String, default: '' },
     style: { type: Schema.Types.Mixed },
   },

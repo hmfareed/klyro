@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useState } from 'react';
 import type { CanvasObject, CanvasConnection, CanvasStyle, ToolType } from './useCanvasEngine';
 import {
   X,
@@ -38,6 +38,8 @@ interface CanvasPropertiesPanelProps {
   onHideObject: (id: string, hidden: boolean) => void;
   onConvertToTask?: (id: string) => void;
   roadmapName?: string;
+  roadmapDescription?: string;
+  onRoadmapMeta?: (patch: { name?: string; description?: string }) => void;
   gridEnabled?: boolean;
   snapEnabled?: boolean;
   onGridToggle?: (enabled: boolean) => void;
@@ -48,7 +50,26 @@ interface CanvasPropertiesPanelProps {
   onZoomToFit?: () => void;
   onAlignSelected?: (alignment: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => void;
   onDistributeSelected?: (direction: 'horizontal' | 'vertical') => void;
+  allObjects?: CanvasObject[];
+  onSelectObjects?: (ids: string[]) => void;
+  projectMembers?: Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>;
+  onOpenTask?: (taskId: string) => void;
+  onLinkTask?: (objectId: string) => void;
 }
+
+export const CONNECTION_SEMANTICS = [
+  { value: '', label: 'None' },
+  { value: 'depends_on', label: 'Depends On' },
+  { value: 'blocks', label: 'Blocks' },
+  { value: 'leads_to', label: 'Leads To' },
+  { value: 'requires', label: 'Requires' },
+  { value: 'related_to', label: 'Related To' },
+  { value: 'precedes', label: 'Precedes' },
+  { value: 'follows', label: 'Follows' },
+] as const;
+
+export const TASK_LAYOUTS = ['compact', 'standard', 'detailed', 'progress', 'minimal', 'timeline'] as const;
+export const TASK_THEMES = ['blue', 'purple', 'green', 'orange', 'pink', 'neutral'] as const;
 
 // ---------------------------------------------------------------------------
 // Primitive components
@@ -1047,12 +1068,11 @@ function ConnectionPanel({ conn, onUpdateConnection, onDeleteConnection }: Conne
           />
         </div>
         <div className="space-y-1">
-          <Label>Semantic</Label>
-          <TextInput
-            type="text"
+          <Label>Relationship</Label>
+          <SelectInput<string>
             value={conn.semanticType ?? ''}
-            onChange={(e) => onUpdateConnection(conn.id, { semanticType: e.target.value })}
-            placeholder="e.g. depends-on, blocks…"
+            options={CONNECTION_SEMANTICS.map((s) => ({ value: s.value, label: s.label }))}
+            onChange={(v) => onUpdateConnection(conn.id, { semanticType: v })}
           />
         </div>
       </div>
@@ -1182,6 +1202,272 @@ function EmptyHint() {
 }
 
 // ---------------------------------------------------------------------------
+// Enterprise contextual panels (spec §24-28)
+// ---------------------------------------------------------------------------
+
+function RoadmapPanel(props: {
+  roadmapName?: string;
+  roadmapDescription?: string;
+  onRoadmapMeta?: (patch: { name?: string; description?: string }) => void;
+  gridEnabled?: boolean;
+  snapEnabled?: boolean;
+  onGridToggle?: (v: boolean) => void;
+  onSnapToggle?: (v: boolean) => void;
+  zoom?: number;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onZoomToFit?: () => void;
+}) {
+  return (
+    <div>
+      <SectionHeader title="Roadmap" />
+      <div className="px-4 py-3 space-y-2 border-b border-slate-100">
+        <Label>Name</Label>
+        <TextInput value={props.roadmapName ?? ''} onChange={(e) => props.onRoadmapMeta?.({ name: e.target.value })} placeholder="Roadmap name" />
+        <Label>Description</Label>
+        <textarea
+          value={props.roadmapDescription ?? ''}
+          onChange={(e) => props.onRoadmapMeta?.({ description: e.target.value })}
+          placeholder="From idea to launch — building together."
+          rows={2}
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] w-full"
+        />
+      </div>
+      <div className="px-4 py-3 border-b border-slate-100 space-y-3">
+        <Label>Canvas</Label>
+        <div className="flex items-center justify-between">
+          <Label>Grid</Label>
+          <ToggleSwitch enabled={!!props.gridEnabled} onToggle={(v) => props.onGridToggle?.(v)} label="Toggle grid" />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label>Snap</Label>
+          <ToggleSwitch enabled={!!props.snapEnabled} onToggle={(v) => props.onSnapToggle?.(v)} label="Toggle snap" />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label>Zoom</Label>
+          <span className="text-xs font-semibold text-slate-700">{Math.round((props.zoom ?? 1) * 100)}%</span>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={props.onZoomOut} className="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700">−</button>
+          <button type="button" onClick={props.onZoomIn} className="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700">+</button>
+        </div>
+        <button type="button" onClick={props.onZoomToFit} className="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700">Fit to canvas</button>
+      </div>
+    </div>
+  );
+}
+
+function TaskElitePanel(props: {
+  obj: CanvasObject;
+  onUpdateObject: (id: string, updates: Partial<CanvasObject>) => void;
+  onDeleteObject: (id: string) => void;
+  onDuplicateObject: (id: string) => void;
+  onConvertToTask?: (id: string) => void;
+  projectMembers?: Array<{ id?: string; name?: string; role?: string }>;
+  onOpenTask?: (taskId: string) => void;
+  onLinkTask?: (objectId: string) => void;
+  updateLive: (id: string, patch: Record<string, unknown>) => void;
+  updateStyle: (id: string, patch: Partial<CanvasStyle>) => void;
+}) {
+  const { obj } = props;
+  const live = (obj.liveData ?? {}) as Record<string, unknown>;
+  const show = (live.show ?? { key: true, status: true, assignee: true, dates: true, progress: true, priority: true }) as Record<string, boolean>;
+  const toggleShow = (k: string) => props.updateLive(obj.id, { show: { ...show, [k]: !show[k] } });
+  const linkedTaskId = obj.linkedTaskId ?? (live.taskId as string | undefined) ?? '';
+  return (
+    <div>
+      <SectionHeader title={`Task ${typeof live.key === 'string' && live.key ? `· ${live.key}` : ''}`} />
+      <div className="px-4 py-3 space-y-2 border-b border-slate-100">
+        <Label>Title</Label>
+        <TextInput value={obj.text ?? ''} onChange={(e) => props.onUpdateObject(obj.id, { text: e.target.value })} placeholder="Task title" />
+        <div className="flex gap-2">
+          <button type="button" onClick={() => props.onDuplicateObject(obj.id)} className="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600">Duplicate</button>
+          <button type="button" onClick={() => props.onDeleteObject(obj.id)} className="flex-1 bg-red-50 hover:bg-red-100 border border-red-100 rounded-lg px-2 py-1.5 text-xs font-medium text-red-500">Delete</button>
+        </div>
+        {linkedTaskId ? (
+          <button type="button" onClick={() => props.onOpenTask?.(String(linkedTaskId))} className="w-full bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-700">Open Task ↗</button>
+        ) : (
+          <button type="button" onClick={() => props.onLinkTask?.(obj.id) ?? props.onConvertToTask?.(obj.id)} className="w-full bg-[#2563EB] hover:bg-[#1d4ed8] text-white rounded-lg px-2 py-1.5 text-xs font-semibold">Link / Create task</button>
+        )}
+        <div className="space-y-1">
+          <Label>Assignee</Label>
+          <select
+            value={(live.assignee as string | undefined) ?? ''}
+            onChange={(e) => props.updateLive(obj.id, { assignee: e.target.value })}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 w-full"
+          >
+            <option value="">Unassigned</option>
+            {(props.projectMembers ?? []).map((m) => (
+              <option key={m.id ?? m.name} value={m.name ?? ''}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label>Status</Label>
+            <SelectInput<string>
+              value={(live.status as string | undefined) ?? 'planned'}
+              options={[{ value: 'planned', label: 'Planned' }, { value: 'in_progress', label: 'In Progress' }, { value: 'review', label: 'Review' }, { value: 'done', label: 'Done' }, { value: 'blocked', label: 'Blocked' }, { value: 'not_started', label: 'Not Started' }]}
+              onChange={(v) => props.updateLive(obj.id, { status: v })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Priority</Label>
+            <SelectInput<string>
+              value={(live.priority as string | undefined) ?? 'medium'}
+              options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'critical', label: 'Critical' }]}
+              onChange={(v) => props.updateLive(obj.id, { priority: v })}
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label>Start</Label>
+            <TextInput type="date" value={String(live.start ?? live.startDate ?? '').slice(0, 10)} onChange={(e) => props.updateLive(obj.id, { start: e.target.value, startDate: e.target.value })} />
+          </div>
+          <div className="space-y-1">
+            <Label>Due</Label>
+            <TextInput type="date" value={String(live.end ?? live.dueDate ?? '').slice(0, 10)} onChange={(e) => props.updateLive(obj.id, { end: e.target.value, dueDate: e.target.value })} />
+          </div>
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between"><Label>Progress</Label><span className="text-[11px] text-slate-500">{Math.round(Number(live.progress ?? 0))}%</span></div>
+          <input type="range" min={0} max={100} value={Number(live.progress ?? 0)} onChange={(e) => props.updateLive(obj.id, { progress: Number(e.target.value) })} className="w-full accent-[#2563EB]" />
+        </div>
+      </div>
+      <div className="px-4 py-3 space-y-3 border-b border-slate-100">
+        <Label>Display</Label>
+        <div className="space-y-1">
+          <Label>Layout</Label>
+          <SelectInput<string>
+            value={(live.displayMode as string | undefined) ?? 'detailed'}
+            options={TASK_LAYOUTS.map((l) => ({ value: l, label: l[0].toUpperCase() + l.slice(1) }))}
+            onChange={(v) => props.updateLive(obj.id, { displayMode: v })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label>Theme</Label>
+          <SelectInput<string>
+            value={(live.theme as string | undefined) ?? 'blue'}
+            options={TASK_THEMES.map((t) => ({ value: t, label: t[0].toUpperCase() + t.slice(1) }))}
+            onChange={(v) => props.updateLive(obj.id, { theme: v })}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {['key', 'status', 'assignee', 'dates', 'progress', 'priority'].map((k) => (
+            <label key={k} className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 capitalize">
+              <input type="checkbox" checked={!!show[k]} onChange={() => toggleShow(k)} className="accent-[#2563EB]" /> {k}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="px-4 py-3 space-y-3">
+        <Label>Style</Label>
+        <div className="flex items-center justify-between">
+          <Label>Background</Label>
+          <ColorSwatch value={obj.style?.fill ?? '#ffffff'} onChange={(c) => props.updateStyle(obj.id, { fill: c })} label="Background" />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label>Accent</Label>
+          <ColorSwatch value={obj.style?.accentColor ?? '#2563EB'} onChange={(c) => props.updateStyle(obj.id, { accentColor: c })} label="Accent" />
+        </div>
+        <div className="space-y-1">
+          <Label>Shadow</Label>
+          <SelectInput<'none' | 'soft' | 'medium'>
+            value={obj.style?.shadow ?? 'soft'}
+            options={[{ value: 'none', label: 'None' }, { value: 'soft', label: 'Soft' }, { value: 'medium', label: 'Medium' }]}
+            onChange={(v) => props.updateStyle(obj.id, { shadow: v })}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KlyroObjectPanel(props: {
+  obj: CanvasObject;
+  onUpdateObject: (id: string, updates: Partial<CanvasObject>) => void;
+  updateLive: (id: string, patch: Record<string, unknown>) => void;
+  updateStyle: (id: string, patch: Partial<CanvasStyle>) => void;
+  projectMembers?: Array<{ id?: string; name?: string; role?: string }>;
+  onOpenTask?: (taskId: string) => void;
+}) {
+  const { obj } = props;
+  const live = (obj.liveData ?? {}) as Record<string, unknown>;
+  return (
+    <div>
+      <SectionHeader title={obj.type.toUpperCase()} />
+      <div className="px-4 py-3 space-y-2 border-b border-slate-100">
+        <Label>Name</Label>
+        <TextInput value={obj.text ?? ''} onChange={(e) => props.onUpdateObject(obj.id, { text: e.target.value })} placeholder={`${obj.type} name`} />
+        {(obj.type === 'phase' || obj.type === 'milestone' || obj.type === 'release' || obj.type === 'date') && (
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label>Start / Date</Label>
+              <TextInput type="date" value={String(live.start ?? live.date ?? '').slice(0, 10)} onChange={(e) => props.updateLive(obj.id, { start: e.target.value, date: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label>End</Label>
+              <TextInput type="date" value={String(live.end ?? '').slice(0, 10)} onChange={(e) => props.updateLive(obj.id, { end: e.target.value })} />
+            </div>
+          </div>
+        )}
+        {obj.type === 'header' && (
+          <>
+            <Label>Description</Label>
+            <textarea value={String(live.description ?? '')} onChange={(e) => props.updateLive(obj.id, { description: e.target.value })} rows={2} className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs w-full" />
+            <Label>Icon</Label>
+            <TextInput value={String(live.icon ?? '')} onChange={(e) => props.updateLive(obj.id, { icon: e.target.value })} placeholder="🚀" />
+          </>
+        )}
+        {obj.type === 'metric' && (
+          <>
+            <Label>Metric</Label>
+            <SelectInput<string>
+              value={String(live.metric ?? 'tasks')}
+              options={['tasks', 'completed_tasks', 'open_tasks', 'milestones', 'team_members', 'project_progress', 'releases', 'custom'].map((m) => ({ value: m, label: m.replace(/_/g, ' ') }))}
+              onChange={(v) => props.updateLive(obj.id, { metric: v })}
+            />
+            <Label>Value (auto when linked)</Label>
+            <NumberInput value={Number(live.value ?? 0)} onChange={(v) => props.updateLive(obj.id, { value: v })} />
+          </>
+        )}
+        {obj.type === 'progress' && (
+          <>
+            <Label>Source</Label>
+            <SelectInput<string>
+              value={String(live.source ?? 'manual')}
+              options={['manual', 'task_completion', 'project_completion', 'milestone_completion', 'custom_metric'].map((m) => ({ value: m, label: m.replace(/_/g, ' ') }))}
+              onChange={(v) => props.updateLive(obj.id, { source: v })}
+            />
+            <Label>Value %</Label>
+            <NumberInput value={Number(live.value ?? live.progress ?? 0)} min={0} max={100} onChange={(v) => props.updateLive(obj.id, { value: v, progress: v })} />
+          </>
+        )}
+        {obj.type === 'release' && (
+          <>
+            <Label>Version</Label>
+            <TextInput value={String(live.version ?? '')} onChange={(e) => props.updateLive(obj.id, { version: e.target.value })} placeholder="v1.0" />
+          </>
+        )}
+        {obj.type === 'person' && (
+          <>
+            <Label>Role</Label>
+            <TextInput value={String(live.role ?? '')} onChange={(e) => props.updateLive(obj.id, { role: e.target.value })} placeholder="Role" />
+            <Label>Avatar URL</Label>
+            <TextInput value={String(live.avatarUrl ?? '')} onChange={(e) => props.updateLive(obj.id, { avatarUrl: e.target.value })} placeholder="https://…" />
+          </>
+        )}
+        <div className="flex items-center justify-between pt-1">
+          <Label>Fill</Label>
+          <ColorSwatch value={obj.style?.fill ?? '#ffffff'} onChange={(c) => props.updateStyle(obj.id, { fill: c })} label="Fill" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Main export
 // ---------------------------------------------------------------------------
 
@@ -1201,6 +1487,8 @@ export default function CanvasPropertiesPanel({
   onHideObject,
   onConvertToTask,
   roadmapName,
+  roadmapDescription,
+  onRoadmapMeta,
   gridEnabled,
   snapEnabled,
   onGridToggle,
@@ -1211,13 +1499,20 @@ export default function CanvasPropertiesPanel({
   onZoomToFit,
   onAlignSelected,
   onDistributeSelected,
+  allObjects,
+  onSelectObjects,
+  projectMembers,
+  onOpenTask,
+  onLinkTask,
 }: CanvasPropertiesPanelProps) {
+  const [tab, setTab] = useState<'properties' | 'layers'>('properties');
   const hasObjects = selectedObjects.length > 0;
   const hasConnections = selectedConnections.length > 0;
   const nothingSelected = !hasObjects && !hasConnections;
   const onlyObjects = hasObjects && !hasConnections;
   const onlyConnections = !hasObjects && hasConnections;
   const mixed = hasObjects && hasConnections;
+  const single = onlyObjects && selectedObjects.length === 1 ? selectedObjects[0] : null;
 
   const handleDeleteAllObjects = () => {
     selectedObjects.forEach((o) => onDeleteObject(o.id));
@@ -1232,12 +1527,79 @@ export default function CanvasPropertiesPanel({
     handleDeleteAllConnections();
   };
 
+  const updateLive = (id: string, patch: Record<string, unknown>) => {
+    const obj = selectedObjects.find((o) => o.id === id) ?? single;
+    if (!obj) return;
+    onUpdateObject(id, { liveData: { ...(obj.liveData ?? {}), ...patch } });
+  };
+
+  const updateStyle = (id: string, patch: Partial<CanvasStyle>) => {
+    const obj = selectedObjects.find((o) => o.id === id) ?? single;
+    if (!obj) return;
+    onUpdateObject(id, { style: { ...obj.style, ...patch } });
+  };
+
+  const layers = (() => {
+    const src = allObjects ?? selectedObjects;
+    const groups: Record<string, CanvasObject[]> = {};
+    for (const o of src) {
+      const g = layerGroupFor(o.type);
+      (groups[g] ??= []).push(o);
+    }
+    return groups;
+  })();
+
   return (
-    <aside className="w-64 flex-shrink-0 border-l border-slate-200 bg-white overflow-y-auto">
+    <aside className="w-72 flex-shrink-0 border-l border-slate-200 bg-white overflow-y-auto flex flex-col">
+      <div className="flex items-center gap-1 px-3 pt-3 shrink-0">
+        {(['properties', 'layers'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold capitalize transition ${tab === t ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-800'}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'layers' ? (
+        <div className="py-2">
+          <SectionHeader title="Layers" />
+          {Object.keys(layers).length === 0 && <EmptyHint />}
+          {Object.entries(layers).map(([group, items]) => (
+            <div key={group} className="px-3 py-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">{group} ({items.length})</div>
+              <div className="space-y-1">
+                {items.map((o) => {
+                  const isSel = selectedObjects.some((s) => s.id === o.id);
+                  return (
+                    <div key={o.id} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${isSel ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
+                      <button type="button" onClick={() => onSelectObjects?.([o.id])} className="flex-1 truncate text-left font-medium text-slate-700 hover:text-slate-900">
+                        {o.text || o.type}
+                      </button>
+                      <button type="button" title={o.hidden ? 'Show' : 'Hide'} onClick={() => onHideObject(o.id, !o.hidden)} className="text-slate-400 hover:text-slate-700">
+                        {o.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                      </button>
+                      <button type="button" title={o.locked ? 'Unlock' : 'Lock'} onClick={() => onLockObject(o.id, !o.locked)} className={o.locked ? 'text-amber-500' : 'text-slate-400 hover:text-slate-700'}>
+                        <Lock size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+      <div className="flex-1">
       {nothingSelected && (
         <>
-          <CanvasSettingsPanel
+          <RoadmapPanel
             roadmapName={roadmapName}
+            roadmapDescription={roadmapDescription}
+            onRoadmapMeta={onRoadmapMeta}
             gridEnabled={gridEnabled}
             snapEnabled={snapEnabled}
             onGridToggle={onGridToggle}
@@ -1251,7 +1613,26 @@ export default function CanvasPropertiesPanel({
         </>
       )}
 
-      {onlyObjects && selectedObjects.length === 1 && (
+      {single?.type === 'task' && (
+        <TaskElitePanel
+          obj={single}
+          onUpdateObject={onUpdateObject}
+          onDeleteObject={onDeleteObject}
+          onDuplicateObject={onDuplicateObject}
+          onConvertToTask={onConvertToTask}
+          projectMembers={projectMembers}
+          onOpenTask={onOpenTask}
+          onLinkTask={onLinkTask}
+          updateLive={updateLive}
+          updateStyle={updateStyle}
+        />
+      )}
+
+      {single && ['phase', 'header', 'metric', 'progress', 'team', 'person', 'release', 'milestone', 'date', 'project', 'goal'].includes(single.type) && (
+        <KlyroObjectPanel obj={single} onUpdateObject={onUpdateObject} updateLive={updateLive} updateStyle={updateStyle} projectMembers={projectMembers} onOpenTask={onOpenTask} />
+      )}
+
+      {onlyObjects && selectedObjects.length === 1 && single && single.type !== 'task' && !['phase', 'header', 'metric', 'progress', 'team', 'person', 'release', 'milestone', 'date', 'project', 'goal'].includes(single.type) && (
         <SingleObjectPanel
           obj={selectedObjects[0]}
           onUpdateObject={onUpdateObject}
@@ -1265,6 +1646,24 @@ export default function CanvasPropertiesPanel({
           onHideObject={onHideObject}
           onConvertToTask={onConvertToTask}
         />
+      )}
+
+      {single && (single.type === 'task' || ['phase', 'header', 'metric', 'progress', 'team', 'person', 'release', 'milestone', 'date', 'project', 'goal'].includes(single.type)) && (
+        <div className="border-t border-slate-100">
+          <SectionHeader title="Geometry & Layer" />
+          <div className="px-4 py-3 space-y-2">
+            <PositionSizeSection obj={single} onUpdateObject={onUpdateObject} />
+            <LayerSection
+              obj={single}
+              onBringForward={onBringForward}
+              onSendBackward={onSendBackward}
+              onBringToFront={onBringToFront}
+              onSendToBack={onSendToBack}
+              onLockObject={onLockObject}
+              onHideObject={onHideObject}
+            />
+          </div>
+        </div>
       )}
 
       {onlyObjects && selectedObjects.length > 1 && (
@@ -1299,6 +1698,19 @@ export default function CanvasPropertiesPanel({
           onDeleteAll={handleDeleteAllMixed}
         />
       )}
+      </div>
+      )}
     </aside>
   );
+}
+
+function layerGroupFor(type: string): string {
+  if (type === 'header') return 'Header';
+  if (type === 'milestone' || type === 'release' || type === 'date') return 'Milestones';
+  if (type === 'phase' || type === 'section' || type === 'frame') return 'Phases';
+  if (type === 'task') return 'Tasks';
+  if (type === 'metric' || type === 'progress') return 'Metrics';
+  if (type === 'team' || type === 'person') return 'Team';
+  if (type === 'project' || type === 'goal') return 'Planning';
+  return 'Shapes & Content';
 }

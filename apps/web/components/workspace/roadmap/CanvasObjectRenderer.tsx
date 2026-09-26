@@ -66,12 +66,35 @@ function resolveStyle(style: CanvasStyle | undefined) {
   };
 }
 
+export const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
+  done: { label: 'Done', color: '#16a34a', bg: '#dcfce7' },
+  in_progress: { label: 'In Progress', color: '#2563EB', bg: '#dbeafe' },
+  planned: { label: 'Planned', color: '#7c3aed', bg: '#ede9fe' },
+  review: { label: 'Review', color: '#ea580c', bg: '#ffedd5' },
+  blocked: { label: 'Blocked', color: '#dc2626', bg: '#fee2e2' },
+  not_started: { label: 'Not Started', color: '#64748b', bg: '#f1f5f9' },
+};
+
 function statusColor(status: string | undefined): string {
-  switch (status) {
-    case 'done':        return '#22c55e'; // green-500
-    case 'in_progress': return '#f59e0b'; // amber-500
-    case 'blocked':     return '#ef4444'; // red-500
-    default:            return '#94a3b8'; // slate-400 (planned / unknown)
+  if (!status) return '#94a3b8';
+  const key = status.toLowerCase().replace(/[\s-]+/g, '_');
+  return STATUS_META[key]?.color ?? '#94a3b8';
+}
+
+function statusBg(status: string | undefined): string {
+  if (!status) return '#f1f5f9';
+  const key = status.toLowerCase().replace(/[\s-]+/g, '_');
+  return STATUS_META[key]?.bg ?? '#f1f5f9';
+}
+
+export function formatDateLabel(v: unknown): string {
+  if (!v) return '';
+  try {
+    const d = v instanceof Date ? v : new Date(String(v));
+    if (Number.isNaN(d.getTime())) return String(v);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  } catch {
+    return String(v);
   }
 }
 
@@ -512,136 +535,136 @@ function FrameRenderer({ obj }: { obj: CanvasObject }) {
   );
 }
 
-// ── Task ───────────────────────────────────────────────────────────────────
+// ── Task (enterprise: display modes, themes, show toggles) ────────────────
+
+type TaskShow = { key?: boolean; status?: boolean; assignee?: boolean; dates?: boolean; progress?: boolean; priority?: boolean };
 
 function TaskRenderer({ obj }: { obj: CanvasObject }) {
   const live = obj.liveData as Record<string, unknown> | undefined;
-  const accentColor = obj.style?.fill ?? '#6366f1'; // indigo-500
+  const displayMode = (live?.displayMode as string | undefined) ?? 'detailed';
+  const theme = (live?.theme as string | undefined) ?? 'blue';
+  const show = (live?.show as TaskShow | undefined) ?? { key: true, status: true, assignee: true, dates: true, progress: true, priority: true };
 
-  const hasLiveData = !!live;
-  const taskKey   = (live?.key    as string | undefined)    ?? 'KLY-???';
-  const status    = (live?.status  as string | undefined)   ?? 'planned';
-  const priority  = (live?.priority as string | undefined)  ?? undefined;
-  const dueDate   = (live?.dueDate  as string | undefined)  ?? undefined;
-  const assignee  = (live?.assignee as string | undefined)  ?? undefined;
+  const THEMES: Record<string, string> = {
+    blue: '#2563EB', purple: '#7c3aed', green: '#16a34a', orange: '#ea580c',
+    pink: '#db2777', neutral: '#64748b',
+  };
+  const accentColor = obj.style?.accentColor ?? THEMES[theme] ?? obj.style?.fill ?? '#2563EB';
 
-  return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        background: '#ffffff',
-        borderRadius: 12,
-        border: '1px solid #e2e8f0',
-        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-        display: 'flex',
-        overflow: 'hidden',
-        boxSizing: 'border-box',
-      }}
-    >
-      {/* Left accent bar */}
+  const taskKey = (live?.key as string | undefined) ?? (live?.taskKey as string | undefined) ?? '';
+  const status = (live?.status as string | undefined) ?? 'planned';
+  const priority = (live?.priority as string | undefined) ?? undefined;
+  const dueDate = (live?.dueDate as string | undefined) ?? (live?.end as string | undefined) ?? undefined;
+  const startDate = (live?.startDate as string | undefined) ?? (live?.start as string | undefined) ?? undefined;
+  const assignee = (live?.assignee as string | undefined) ?? (live?.assigneeName as string | undefined) ?? undefined;
+  const avatarUrl = live?.avatarUrl as string | undefined;
+  const progress = typeof live?.progress === 'number' ? (live.progress as number) : 0;
+
+  const cardBg = obj.style?.fill && obj.style.fill !== '#6366f1' ? obj.style.fill : '#ffffff';
+  const shadow = obj.style?.shadow === 'none' ? 'none' : obj.style?.shadow === 'medium' ? '0 4px 12px rgba(0,0,0,0.12)' : '0 1px 4px rgba(0,0,0,0.06)';
+
+  const shell = (children: React.ReactNode) => (
+    <div style={{ width: '100%', height: '100%', background: cardBg, borderRadius: obj.style?.borderRadius ?? 12, border: `1px solid ${obj.style?.stroke ?? '#e2e8f0'}`, boxShadow: shadow, display: 'flex', overflow: 'hidden', boxSizing: 'border-box' }}>
       <div style={{ width: 4, flexShrink: 0, background: accentColor }} />
-
-      {/* Content */}
       <div style={{ flex: 1, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4, overflow: 'hidden', minWidth: 0 }}>
-        {hasLiveData ? (
-          <>
-            {/* Key */}
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 600,
-                color: '#94a3b8',
-                letterSpacing: '0.05em',
-                userSelect: 'none',
-                lineHeight: 1,
-              }}
-            >
-              {taskKey}
-            </span>
-
-            {/* Title */}
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: '#1e293b',
-                lineHeight: 1.35,
-                wordBreak: 'break-word',
-                userSelect: 'none',
-                overflow: 'hidden',
-              }}
-            >
-              {obj.text || 'Untitled task'}
-            </div>
-
-            {/* Status + priority row */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-              {/* Status dot + label */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: statusColor(status),
-                    flexShrink: 0,
-                    display: 'inline-block',
-                  }}
-                />
-                <span style={{ fontSize: 10, color: '#64748b', userSelect: 'none', textTransform: 'capitalize' }}>
-                  {status?.replace(/_/g, ' ')}
-                </span>
-              </div>
-
-              {/* Priority badge */}
-              {priority && (
-                <span
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 600,
-                    padding: '1px 5px',
-                    borderRadius: 4,
-                    textTransform: 'capitalize',
-                    userSelect: 'none',
-                    ...priorityBadgeStyle(priority),
-                  }}
-                >
-                  {priority}
-                </span>
-              )}
-            </div>
-
-            {/* Due date + assignee row */}
-            {(dueDate || assignee) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                {dueDate && (
-                  <span style={{ fontSize: 10, color: '#94a3b8', userSelect: 'none' }}>Due {dueDate}</span>
-                )}
-                {assignee && (
-                  <span style={{ fontSize: 10, color: '#94a3b8', userSelect: 'none' }}>{assignee}</span>
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 12,
-              color: '#94a3b8',
-              userSelect: 'none',
-              textAlign: 'center',
-            }}
-          >
-            Click to link task
-          </div>
-        )}
+        {children}
       </div>
     </div>
+  );
+
+  const titleEl = (
+    <div style={{ fontSize: 13, fontWeight: 600, color: '#1e293b', lineHeight: 1.35, wordBreak: 'break-word', userSelect: 'none', overflow: 'hidden' }}>
+      {obj.text || 'Untitled task'}
+    </div>
+  );
+
+  const statusEl = show.status ? (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 600, color: statusColor(status), background: statusBg(status), borderRadius: 999, padding: '1px 7px', userSelect: 'none', textTransform: 'capitalize' }}>
+      <span style={{ width: 6, height: 6, borderRadius: '50%', background: statusColor(status), display: 'inline-block' }} />
+      {(STATUS_META[status?.toLowerCase().replace(/[\s-]+/g, '_')]?.label ?? status?.replace(/_/g, ' '))}
+    </span>
+  ) : null;
+
+  const metaLine = (show.dates || show.assignee) ? (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2, minWidth: 0 }}>
+      {show.assignee && assignee ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, color: '#64748b', userSelect: 'none', minWidth: 0 }}>
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt={assignee} style={{ width: 14, height: 14, borderRadius: '50%', objectFit: 'cover' }} />
+          ) : (
+            <span style={{ width: 14, height: 14, borderRadius: '50%', background: '#e2e8f0', color: '#475569', fontSize: 8, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              {getInitials(assignee)}
+            </span>
+          )}
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{assignee}</span>
+        </span>
+      ) : null}
+      {show.dates && (startDate || dueDate) ? (
+        <span style={{ fontSize: 10, color: '#94a3b8', userSelect: 'none', whiteSpace: 'nowrap' }}>
+          {[startDate ? formatDateLabel(startDate) : '', dueDate ? formatDateLabel(dueDate) : ''].filter(Boolean).join(' — ') || formatDateLabel(dueDate)}
+        </span>
+      ) : null}
+    </div>
+  ) : null;
+
+  const progressEl = show.progress ? (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+      <div style={{ flex: 1, height: 5, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${Math.min(100, Math.max(0, progress))}%`, background: accentColor, borderRadius: 999 }} />
+      </div>
+      <span style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>{Math.round(progress)}%</span>
+    </div>
+  ) : null;
+
+  if (!live || (!taskKey && !live?.taskId && displayMode !== 'minimal')) {
+    return shell(
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#94a3b8', userSelect: 'none', textAlign: 'center' }}>
+        Click to link task
+      </div>
+    );
+  }
+
+  if (displayMode === 'compact') {
+    return shell(
+      <>
+        {titleEl}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{statusEl}{show.assignee && assignee ? <span style={{ fontSize: 10, color: '#64748b' }}>{assignee}</span> : null}</div>
+      </>
+    );
+  }
+
+  if (displayMode === 'minimal') {
+    return shell(<div style={{ flex: 1, display: 'flex', alignItems: 'center', fontSize: 12, fontWeight: 600, color: '#1e293b' }}>{obj.text || 'Task'}</div>);
+  }
+
+  if (displayMode === 'progress') {
+    return shell(
+      <>
+        {titleEl}
+        <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{Math.round(progress)}%</div>
+        {progressEl}
+        {metaLine}
+      </>
+    );
+  }
+
+  // standard + detailed + timeline
+  return shell(
+    <>
+      {show.key && taskKey ? (
+        <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', letterSpacing: '0.05em', userSelect: 'none', lineHeight: 1 }}>{taskKey}</span>
+      ) : null}
+      {titleEl}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+        {statusEl}
+        {show.priority && priority ? (
+          <span style={{ fontSize: 9, fontWeight: 600, padding: '1px 5px', borderRadius: 4, textTransform: 'capitalize', userSelect: 'none', ...priorityBadgeStyle(priority) }}>{priority}</span>
+        ) : null}
+      </div>
+      {metaLine}
+      {(displayMode === 'detailed' || displayMode === 'timeline') ? progressEl : null}
+    </>
   );
 }
 
@@ -1104,6 +1127,131 @@ function FileRenderer({ obj }: { obj: CanvasObject }) {
 }
 
 // ---------------------------------------------------------------------------
+// Enterprise objects: header / phase / metric / progress / team / release
+// ---------------------------------------------------------------------------
+
+function HeaderRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const description = (live?.description as string | undefined) ?? '';
+  const icon = (live?.icon as string | undefined) ?? '🚀';
+  return (
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, padding: '8px 4px', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        <span style={{ fontSize: Math.min(28, obj.height * 0.3), lineHeight: 1 }}>{icon}</span>
+        <div style={{ fontSize: obj.style?.fontSize ?? 22, fontWeight: 800, color: obj.style?.textColor ?? '#0f172a', letterSpacing: '-0.01em', lineHeight: 1.15, wordBreak: 'break-word', userSelect: 'none' }}>
+          {obj.text || 'Roadmap title'}
+        </div>
+      </div>
+      {description ? (
+        <div style={{ fontSize: 12, color: '#64748b', lineHeight: 1.4, userSelect: 'none', wordBreak: 'break-word' }}>{description}</div>
+      ) : null}
+    </div>
+  );
+}
+
+function PhaseRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const start = (live?.start as string | undefined) ?? (live?.startDate as string | undefined);
+  const end = (live?.end as string | undefined) ?? (live?.endDate as string | undefined);
+  const order = live?.order as number | undefined;
+  const color = obj.style?.fill ?? '#DBEAFE';
+  return (
+    <div style={{ width: '100%', height: '100%', background: color, border: `1px solid ${obj.style?.stroke ?? '#93C5FD'}`, borderRadius: obj.style?.borderRadius ?? 12, padding: '10px 12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {typeof order === 'number' ? (
+          <span style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8', background: 'rgba(255,255,255,0.7)', borderRadius: 999, padding: '1px 7px' }}>{order}</span>
+        ) : null}
+        <span style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', userSelect: 'none', wordBreak: 'break-word' }}>{obj.text || 'Phase'}</span>
+      </div>
+      {(start || end) ? (
+        <span style={{ fontSize: 11, color: '#334155', userSelect: 'none' }}>{[start ? formatDateLabel(start) : '', end ? formatDateLabel(end) : ''].filter(Boolean).join(' – ')}</span>
+      ) : null}
+    </div>
+  );
+}
+
+function MetricRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const value = live?.value ?? live?.count ?? 0;
+  const unit = (live?.unit as string | undefined) ?? '';
+  const metric = (live?.metric as string | undefined) ?? 'Tasks';
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '10px 12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 2, overflow: 'hidden' }}>
+      <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#94a3b8', userSelect: 'none' }}>{obj.text || 'Key Metrics'}</span>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+        <span style={{ fontSize: 26, fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{String(value)}</span>
+        {unit ? <span style={{ fontSize: 11, color: '#64748b' }}>{unit}</span> : null}
+      </div>
+      <span style={{ fontSize: 11, color: '#64748b', textTransform: 'capitalize' }}>{String(metric).replace(/_/g, ' ')}</span>
+    </div>
+  );
+}
+
+function ProgressRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const value = typeof live?.value === 'number' ? (live.value as number) : typeof live?.progress === 'number' ? (live.progress as number) : 0;
+  const source = (live?.source as string | undefined) ?? 'manual';
+  const accent = obj.style?.accentColor ?? '#2563EB';
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '10px 12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{obj.text || 'Progress'}</span>
+        <span style={{ fontSize: 10, color: '#94a3b8', textTransform: 'capitalize' }}>{source.replace(/_/g, ' ')}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ flex: 1, height: 8, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${Math.min(100, Math.max(0, value))}%`, background: accent, borderRadius: 999 }} />
+        </div>
+        <span style={{ fontSize: 13, fontWeight: 800, color: '#0f172a' }}>{Math.round(value)}%</span>
+      </div>
+    </div>
+  );
+}
+
+function TeamRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const members = (live?.members as Array<{ name?: string; avatarUrl?: string }> | undefined) ?? [];
+  const count = (live?.count as number | undefined) ?? members.length;
+  const shown = members.slice(0, 4);
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '10px 12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, overflow: 'hidden' }}>
+      <span style={{ fontSize: 12, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>👥 {obj.text || 'Team'}</span>
+      <div style={{ display: 'flex', alignItems: 'center' }}>
+        {shown.map((m, i) => (
+          <span key={i} style={{ width: 24, height: 24, borderRadius: '50%', background: '#e2e8f0', border: '2px solid #fff', marginLeft: i === 0 ? 0 : -8, overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: '#475569' }} title={m.name ?? ''}>
+            {m.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={m.avatarUrl} alt={m.name ?? ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              getInitials(m.name ?? '?')
+            )}
+          </span>
+        ))}
+        {count > shown.length ? (
+          <span style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginLeft: 6 }}>+{count - shown.length}</span>
+        ) : null}
+      </div>
+      <span style={{ fontSize: 10, color: '#94a3b8' }}>{count} member{count === 1 ? '' : 's'}</span>
+    </div>
+  );
+}
+
+function ReleaseRenderer({ obj }: { obj: CanvasObject }) {
+  const live = obj.liveData as Record<string, unknown> | undefined;
+  const version = (live?.version as string | undefined) ?? '';
+  const date = (live?.date as string | undefined) ?? (live?.start as string | undefined);
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#0f172a', borderRadius: 10, padding: '10px 12px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
+      <span style={{ fontSize: 16 }}>🚀</span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{obj.text || 'Release'}{version ? ` ${version}` : ''}</div>
+        {date ? <div style={{ fontSize: 10, color: '#94a3b8' }}>{formatDateLabel(date)}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Selection handles
 // ---------------------------------------------------------------------------
 
@@ -1259,6 +1407,18 @@ function ObjectContent({ obj }: { obj: CanvasObject }) {
       return <DateRenderer obj={obj} />;
     case 'person':
       return <PersonRenderer obj={obj} />;
+    case 'header':
+      return <HeaderRenderer obj={obj} />;
+    case 'phase':
+      return <PhaseRenderer obj={obj} />;
+    case 'metric':
+      return <MetricRenderer obj={obj} />;
+    case 'progress':
+      return <ProgressRenderer obj={obj} />;
+    case 'team':
+      return <TeamRenderer obj={obj} />;
+    case 'release':
+      return <ReleaseRenderer obj={obj} />;
     default:
       // Unknown type – render a fallback box
       return (
