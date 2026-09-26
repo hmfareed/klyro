@@ -1281,6 +1281,112 @@ const UserSocialLinkSchema = new Schema<IUserSocialLinkDocument>(
 UserSocialLinkSchema.index({ userId: 1, sortOrder: 1 });
 
 // -------------------------------------------------------------
+// Team Model — Step 3 (§§14-21)
+// Teams are workspace-scoped collaboration groups. Adding someone
+// NEVER happens directly: always via TeamInvitation + accept.
+// -------------------------------------------------------------
+export type TeamRole = 'owner' | 'admin' | 'member';
+
+export interface ITeamDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  name: string;
+  description: string;
+  color: string;
+  avatarUrl?: string;
+  createdBy: mongoose.Types.ObjectId;
+  counters: {
+    members: number;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TeamSchema = new Schema<ITeamDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    description: { type: String, default: '', maxlength: 500 },
+    color: { type: String, default: '#2563EB' },
+    avatarUrl: { type: String, default: '' },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    counters: {
+      members: { type: Number, default: 1 },
+    },
+  },
+  { timestamps: true }
+);
+
+TeamSchema.index({ workspaceId: 1, name: 1 });
+
+// -------------------------------------------------------------
+// TeamMember Model — Step 3 (§20)
+// Created ONLY via invitation acceptance (or team creation for
+// the initial owner). Never by direct insert from the UI.
+// -------------------------------------------------------------
+export interface ITeamMemberDocument extends Document {
+  teamId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: TeamRole;
+  joinedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TeamMemberSchema = new Schema<ITeamMemberDocument>(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+TeamMemberSchema.index({ teamId: 1, userId: 1 }, { unique: true });
+TeamMemberSchema.index({ userId: 1, teamId: 1 });
+
+// -------------------------------------------------------------
+// TeamInvitation Model — Step 3 (§§15-19)
+// pending → accepted | declined | cancelled | expired.
+// Expiry is evaluated lazily (on read/accept); no cron required.
+// -------------------------------------------------------------
+export type TeamInvitationStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
+
+export interface ITeamInvitationDocument extends Document {
+  teamId: mongoose.Types.ObjectId;
+  invitedUserId: mongoose.Types.ObjectId;
+  invitedByUserId: mongoose.Types.ObjectId;
+  role: TeamRole;
+  message?: string;
+  status: TeamInvitationStatus;
+  expiresAt?: Date;
+  respondedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TeamInvitationSchema = new Schema<ITeamInvitationDocument>(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    invitedUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    invitedByUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
+    message: { type: String, default: '', maxlength: 300 },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'declined', 'cancelled', 'expired'],
+      default: 'pending',
+    },
+    expiresAt: { type: Date },
+    respondedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+TeamInvitationSchema.index({ teamId: 1, invitedUserId: 1, status: 1 });
+TeamInvitationSchema.index({ invitedUserId: 1, status: 1, createdAt: -1 });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1356,5 +1462,15 @@ export const UserFollow: Model<IUserFollowDocument> =
 export const UserSocialLink: Model<IUserSocialLinkDocument> =
   mongoose.models.UserSocialLink ||
   mongoose.model<IUserSocialLinkDocument>('UserSocialLink', UserSocialLinkSchema);
+
+export const Team: Model<ITeamDocument> =
+  mongoose.models.Team || mongoose.model<ITeamDocument>('Team', TeamSchema);
+
+export const TeamMember: Model<ITeamMemberDocument> =
+  mongoose.models.TeamMember || mongoose.model<ITeamMemberDocument>('TeamMember', TeamMemberSchema);
+
+export const TeamInvitation: Model<ITeamInvitationDocument> =
+  mongoose.models.TeamInvitation ||
+  mongoose.model<ITeamInvitationDocument>('TeamInvitation', TeamInvitationSchema);
 
 

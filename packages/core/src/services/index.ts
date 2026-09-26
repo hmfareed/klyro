@@ -2,6 +2,7 @@ export * from './workspaceService';
 export * from './profileService';
 export * from './socialLinkService';
 export * from './followService';
+export * from './teamService';
 export * from './projectService';
 export * from './projectKey';
 export * from './projectSharingService';

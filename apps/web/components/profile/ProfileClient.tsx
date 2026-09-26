@@ -44,6 +44,9 @@ import { FollowListModal } from './FollowListModal';
 import { FollowRequestsCard } from './FollowRequestsCard';
 import { ConnectedAccountsCard } from './ConnectedAccountsCard';
 import { ProfileMenu } from './ProfileMenu';
+import { AddToTeamModal } from './AddToTeamModal';
+import { TeamsSection } from './TeamsSection';
+import { TeamInvitationsCard } from './TeamInvitationsCard';
 
 const TABS = ['Overview', 'Projects', 'Roadmaps', 'Tasks', 'Activity'];
 
@@ -79,6 +82,8 @@ export function ProfileClient({ username }: { username: string }) {
   const [socialLinks, setSocialLinks] = useState<any[]>([]);
   const [followRel, setFollowRel] = useState<{ isFollowing: boolean; status: string | null } | null>(null);
   const [followListTab, setFollowListTab] = useState<'followers' | 'following' | null>(null);
+  const [showAddToTeam, setShowAddToTeam] = useState(false);
+  const [teamsRefreshKey, setTeamsRefreshKey] = useState(0);
 
   async function refreshSocialLinks(targetUsername: string) {
     try {
@@ -380,6 +385,15 @@ export function ProfileClient({ username }: { username: string }) {
                           </div>
                           <EmptyState title="No activity yet" hint="Task completions, roadmap updates and comments will show up here." />
                         </div>
+                        <div className="lg:col-span-2">
+                          <TeamsSection
+                            key={`self-teams-${teamsRefreshKey}`}
+                            username={profile.username}
+                            displayName={displayName}
+                            isSelf
+                            viewerUsername={user?.username}
+                          />
+                        </div>
                         <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 lg:col-span-2">
                           <h3 className="text-xs font-bold mb-3">Skills & Expertise</h3>
                           {profile.skills?.length ? (
@@ -403,6 +417,13 @@ export function ProfileClient({ username }: { username: string }) {
                             <EmptyState title="No skills listed" hint="Skills will appear here once added." compact />
                           )}
                         </div>
+                        <TeamsSection
+                          key={`other-teams-${teamsRefreshKey}`}
+                          username={profile.username}
+                          displayName={displayName}
+                          isSelf={false}
+                          viewerUsername={user?.username}
+                        />
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                           <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                             <h3 className="text-xs font-bold mb-3">Recent Projects</h3>
@@ -436,6 +457,7 @@ export function ProfileClient({ username }: { username: string }) {
                         counters: { ...prev.counters, followers: (prev.counters?.followers || 0) + 1 },
                       } : prev)}
                     />
+                    <TeamInvitationsCard onChanged={() => setTeamsRefreshKey((k) => k + 1)} />
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Profile Settings</h3>
                       <div className="space-y-1 text-xs font-medium">
@@ -476,7 +498,7 @@ export function ProfileClient({ username }: { username: string }) {
                 ) : (
                   <>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 space-y-2">
-                      <button type="button" disabled title="Team invitations arrive in Step 3 (new Teams model)" className="w-full py-2.5 bg-[#2563EB] text-white rounded-xl text-xs font-bold opacity-90 cursor-not-allowed inline-flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Add to Team</button>
+                      <button type="button" onClick={() => setShowAddToTeam(true)} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Add to Team</button>
                       <button type="button" disabled title="Messaging arrives in a later step" className="w-full py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-400 cursor-not-allowed inline-flex items-center justify-center gap-1.5"><Mail className="w-4 h-4" /> Send Message</button>
                     </div>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
@@ -497,7 +519,6 @@ export function ProfileClient({ username }: { username: string }) {
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>
                     </div>
                     {[
-                      'Team',
                       'Shared Roadmaps',
                       'Shared Projects',
                     ].map((t) => (
@@ -524,6 +545,14 @@ export function ProfileClient({ username }: { username: string }) {
           tab={followListTab}
           viewerUsername={user?.username}
           onClose={() => setFollowListTab(null)}
+        />
+      )}
+      {showAddToTeam && profile && !isSelf && (
+        <AddToTeamModal
+          username={profile.username}
+          displayName={displayName}
+          onClose={() => setShowAddToTeam(false)}
+          onSent={() => setTeamsRefreshKey((k) => k + 1)}
         />
       )}
     </div>

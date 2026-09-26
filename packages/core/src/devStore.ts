@@ -7,6 +7,9 @@ export interface DevStore {
   users: Map<string, any>;
   userFollows: Map<string, any>;
   socialLinks: Map<string, any>;
+  teams: Map<string, any>;
+  teamMembers: Map<string, any>;
+  teamInvitations: Map<string, any>;
   workspaces: Map<string, any>;
   workspaceMembers: Map<string, any>;
   projects: Map<string, any>;
@@ -103,6 +106,15 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).socialLinks)) {
       for (const [k, v] of (parsed as any).socialLinks) store.socialLinks.set(k, v);
     }
+    if (Array.isArray((parsed as any).teams)) {
+      for (const [k, v] of (parsed as any).teams) store.teams.set(k, v);
+    }
+    if (Array.isArray((parsed as any).teamMembers)) {
+      for (const [k, v] of (parsed as any).teamMembers) store.teamMembers.set(k, v);
+    }
+    if (Array.isArray((parsed as any).teamInvitations)) {
+      for (const [k, v] of (parsed as any).teamInvitations) store.teamInvitations.set(k, v);
+    }
     if (Array.isArray(parsed.workspaces)) {
       for (const [k, v] of parsed.workspaces) store.workspaces.set(k, v);
     }
@@ -167,6 +179,9 @@ export function saveDevStore() {
       users: Array.from(store.users.entries()),
       userFollows: Array.from(store.userFollows.entries()),
       socialLinks: Array.from(store.socialLinks.entries()),
+      teams: Array.from(store.teams.entries()),
+      teamMembers: Array.from(store.teamMembers.entries()),
+      teamInvitations: Array.from(store.teamInvitations.entries()),
       workspaces: Array.from(store.workspaces.entries()),
       workspaceMembers: Array.from(store.workspaceMembers.entries()),
       projects: Array.from(store.projects.entries()),
@@ -233,6 +248,9 @@ if (!g.__klyro_dev_store) {
     users: autoPersistMap(new Map()),
     userFollows: autoPersistMap(new Map()),
     socialLinks: autoPersistMap(new Map()),
+    teams: autoPersistMap(new Map()),
+    teamMembers: autoPersistMap(new Map()),
+    teamInvitations: autoPersistMap(new Map()),
     workspaces: autoPersistMap(new Map()),
     workspaceMembers: autoPersistMap(new Map()),
     projects: autoPersistMap(new Map()),
@@ -261,6 +279,15 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.socialLinks = autoPersistMap(
     (g.__klyro_dev_store as any).socialLinks ?? new Map()
+  );
+  g.__klyro_dev_store.teams = autoPersistMap(
+    (g.__klyro_dev_store as any).teams ?? new Map()
+  );
+  g.__klyro_dev_store.teamMembers = autoPersistMap(
+    (g.__klyro_dev_store as any).teamMembers ?? new Map()
+  );
+  g.__klyro_dev_store.teamInvitations = autoPersistMap(
+    (g.__klyro_dev_store as any).teamInvitations ?? new Map()
   );
   g.__klyro_dev_store.workspaces = autoPersistMap(g.__klyro_dev_store.workspaces);
   g.__klyro_dev_store.workspaceMembers = autoPersistMap(g.__klyro_dev_store.workspaceMembers);

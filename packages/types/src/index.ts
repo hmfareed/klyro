@@ -277,6 +277,101 @@ export const ConnectedAccountSchema = z.object({
 });
 export type ConnectedAccount = z.infer<typeof ConnectedAccountSchema>;
 
+// ==========================================
+// 2d. Team Schemas (Step 3: §§14-21)
+// Add-to-Team NEVER adds directly — always an invitation that the
+// invitee accepts. Membership is created only on acceptance.
+// ==========================================
+export const TeamRoleSchema = z.enum(['owner', 'admin', 'member']);
+export type TeamRole = z.infer<typeof TeamRoleSchema>;
+
+export const TeamInvitationStatusSchema = z.enum([
+  'pending',
+  'accepted',
+  'declined',
+  'cancelled',
+  'expired',
+]);
+export type TeamInvitationStatus = z.infer<typeof TeamInvitationStatusSchema>;
+
+export const CreateTeamInputSchema = z.object({
+  workspaceId: z.string().min(1, 'Workspace is required'),
+  name: z.string().min(2, 'Team name must be at least 2 characters').max(80).trim(),
+  description: z.string().max(500).default(''),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').default('#2563EB'),
+});
+export type CreateTeamInput = z.infer<typeof CreateTeamInputSchema>;
+
+export const InviteToTeamInputSchema = z.object({
+  username: z.string().min(1, 'Username is required').trim(),
+  role: z.enum(['admin', 'member']).default('member'),
+  message: z.string().max(300).default(''),
+});
+export type InviteToTeamInput = z.infer<typeof InviteToTeamInputSchema>;
+
+export const TeamSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  workspaceName: z.string().optional(),
+  name: z.string(),
+  description: z.string().default(''),
+  color: z.string().default('#2563EB'),
+  avatarUrl: z.string().optional(),
+  counters: z.object({ members: z.number().default(1) }).default({ members: 1 }),
+  myRole: TeamRoleSchema.optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Team = z.infer<typeof TeamSchema>;
+
+export const TeamMemberSchema = z.object({
+  id: z.string(),
+  teamId: z.string(),
+  user: z.object({
+    id: z.string(),
+    username: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+    headline: z.string().optional(),
+    isVerified: z.boolean().default(false),
+  }),
+  role: TeamRoleSchema,
+  joinedAt: z.date().optional(),
+});
+export type TeamMember = z.infer<typeof TeamMemberSchema>;
+
+export const TeamInvitationSchema = z.object({
+  id: z.string(),
+  teamId: z.string(),
+  team: z.object({
+    id: z.string(),
+    name: z.string(),
+    color: z.string().optional(),
+    workspaceName: z.string().optional(),
+  }).optional(),
+  invitedUserId: z.string(),
+  invitedUser: z.object({
+    id: z.string(),
+    username: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+  }).optional(),
+  invitedByUserId: z.string(),
+  invitedByUser: z.object({
+    id: z.string(),
+    username: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+  }).optional(),
+  role: TeamRoleSchema,
+  message: z.string().default(''),
+  status: TeamInvitationStatusSchema,
+  expiresAt: z.date().optional().nullable(),
+  respondedAt: z.date().optional().nullable(),
+  createdAt: z.date().optional(),
+});
+export type TeamInvitation = z.infer<typeof TeamInvitationSchema>;
+
 
 // ==========================================
 // 3. Workspace Schemas
