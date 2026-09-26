@@ -777,6 +777,13 @@ export default function WorkspaceDashboard() {
                 <div className="text-[11px] text-slate-400">{user?.email || ''}</div>
               </div>
               <Link
+                href="/u/me"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+              >
+                <User className="w-3.5 h-3.5 text-slate-400" />
+                <span>View Profile</span>
+              </Link>
+              <Link
                 href="/onboarding"
                 className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
               >

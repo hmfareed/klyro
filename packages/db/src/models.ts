@@ -13,6 +13,11 @@ export interface IUserDocument extends Document {
   headline?: string;
   bio?: string;
   avatarUrl?: string;
+  coverImageUrl?: string;
+  jobTitle?: string;
+  company?: string;
+  phone?: string;
+  timezone?: string;
   location?: string;
   website?: string;
   skills: string[];
@@ -24,6 +29,8 @@ export interface IUserDocument extends Document {
   emailVerificationExpiresAt?: Date | null;
   platformRole: 'user' | 'moderator' | 'admin' | 'super_admin';
   status: 'active' | 'suspended' | 'banned' | 'deleted';
+  isVerified?: boolean;
+  profileVisibility?: 'public' | 'workspace' | 'private';
   counters: {
     followers: number;
     following: number;
@@ -46,6 +53,11 @@ const UserSchema = new Schema<IUserDocument>(
     headline: { type: String, default: '' },
     bio: { type: String, default: '' },
     avatarUrl: { type: String, default: '' },
+    coverImageUrl: { type: String, default: '' },
+    jobTitle: { type: String, default: '' },
+    company: { type: String, default: '' },
+    phone: { type: String, default: '' },
+    timezone: { type: String, default: '' },
     location: { type: String, default: '' },
     website: { type: String, default: '' },
     skills: { type: [String], default: [] },
@@ -64,6 +76,12 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       enum: ['active', 'suspended', 'banned', 'deleted'],
       default: 'active',
+    },
+    isVerified: { type: Boolean, default: false },
+    profileVisibility: {
+      type: String,
+      enum: ['public', 'workspace', 'private'],
+      default: 'workspace',
     },
     counters: {
       followers: { type: Number, default: 0 },

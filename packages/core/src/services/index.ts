@@ -1,4 +1,5 @@
 export * from './workspaceService';
+export * from './profileService';
 export * from './projectService';
 export * from './projectKey';
 export * from './projectSharingService';

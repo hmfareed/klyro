@@ -56,8 +56,15 @@ export const UserSchema = z.object({
   headline: z.string().optional(),
   bio: z.string().optional(),
   avatarUrl: z.string().optional(),
+  coverImageUrl: z.string().optional(),
+  jobTitle: z.string().optional(),
+  company: z.string().optional(),
+  phone: z.string().optional(),
+  timezone: z.string().optional(),
   location: z.string().optional(),
   website: z.string().url().optional().or(z.literal('')),
+  isVerified: z.boolean().default(false),
+  profileVisibility: z.enum(['public', 'workspace', 'private']).default('workspace'),
   skills: z.array(z.string()).default([]),
   interests: z.array(z.string()).default([]),
   onboardingCompleted: z.boolean().default(false),
@@ -152,6 +159,51 @@ export const SessionUserSchema = z.object({
   workspaceRole: WorkspaceRoleSchema.optional(),
 });
 export type SessionUser = z.infer<typeof SessionUserSchema>;
+
+// ==========================================
+// 2b. Profile Schemas (Step 1: §§1-7 — identity + header + avatar + online status)
+// Fresh-data rule: every field falls back to empty, never seeded.
+// ==========================================
+export const OnlineStatusSchema = z.enum(['online', 'away', 'offline']);
+export type OnlineStatus = z.infer<typeof OnlineStatusSchema>;
+
+export const UpdateProfileInputSchema = z.object({
+  name: z.string().min(2, 'Display name must be at least 2 characters').max(50).trim().optional(),
+  headline: z.string().max(120).optional(),
+  bio: z.string().max(500).optional(),
+  avatarUrl: z.string().max(500).optional(),
+  coverImageUrl: z.string().max(500).optional(),
+  jobTitle: z.string().max(80).optional(),
+  company: z.string().max(80).optional(),
+  location: z.string().max(80).optional(),
+  timezone: z.string().max(60).optional(),
+  website: z.string().max(200).optional(),
+  phone: z.string().max(30).optional(),
+  skills: z.array(z.string().max(40)).max(30).optional(),
+});
+export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
+
+export const PublicProfileSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  name: z.string(),
+  headline: z.string().optional(),
+  bio: z.string().optional(),
+  avatarUrl: z.string().optional(),
+  coverImageUrl: z.string().optional(),
+  jobTitle: z.string().optional(),
+  company: z.string().optional(),
+  location: z.string().optional(),
+  timezone: z.string().optional(),
+  website: z.string().optional(),
+  skills: z.array(z.string()).default([]),
+  isVerified: z.boolean().default(false),
+  onlineStatus: OnlineStatusSchema.default('offline'),
+  lastActiveAt: z.date().optional(),
+  memberSince: z.date().optional(),
+  isSelf: z.boolean().default(false),
+});
+export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 
 
 // ==========================================
