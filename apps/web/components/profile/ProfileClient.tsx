@@ -21,10 +21,8 @@ import {
   CalendarDays,
   BadgeCheck,
   Pencil,
-  MoreHorizontal,
   BellRing,
   ShieldCheck,
-  Link2,
   Mail,
   Phone,
   Globe,
@@ -40,6 +38,12 @@ import { useAuth } from '@/lib/auth-context';
 import { Logo } from '@/components/Logo';
 import { KlyroAvatar } from './KlyroAvatar';
 import { EditProfileModal } from './EditProfileModal';
+import { SocialIconRow, SocialLinksManager } from './SocialLinks';
+import { FollowButton } from './FollowButton';
+import { FollowListModal } from './FollowListModal';
+import { FollowRequestsCard } from './FollowRequestsCard';
+import { ConnectedAccountsCard } from './ConnectedAccountsCard';
+import { ProfileMenu } from './ProfileMenu';
 
 const TABS = ['Overview', 'Projects', 'Roadmaps', 'Tasks', 'Activity'];
 
@@ -72,6 +76,19 @@ export function ProfileClient({ username }: { username: string }) {
   const [activeTab, setActiveTab] = useState('Overview');
   const [showEdit, setShowEdit] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [socialLinks, setSocialLinks] = useState<any[]>([]);
+  const [followRel, setFollowRel] = useState<{ isFollowing: boolean; status: string | null } | null>(null);
+  const [followListTab, setFollowListTab] = useState<'followers' | 'following' | null>(null);
+
+  async function refreshSocialLinks(targetUsername: string) {
+    try {
+      const res = await fetch(`/api/v1/users/${encodeURIComponent(targetUsername)}/social-links`);
+      const json = await res.json();
+      if (res.ok) setSocialLinks(json.data || []);
+    } catch {
+      // links are progressive enhancement
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -83,6 +100,19 @@ export function ProfileClient({ username }: { username: string }) {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Failed to load profile');
         setProfile(json.data);
+        const uname = json.data?.username || username;
+        refreshSocialLinks(uname);
+        if (!json.data?.isSelf) {
+          try {
+            const fr = await fetch(`/api/v1/users/${encodeURIComponent(uname)}/follow-status`);
+            const fj = await fr.json();
+            if (fr.ok) setFollowRel({ isFollowing: fj.data.isFollowing, status: fj.data.status });
+          } catch {
+            // follow state is progressive enhancement
+          }
+        } else {
+          setFollowRel(null);
+        }
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -245,21 +275,30 @@ export function ProfileClient({ username }: { username: string }) {
                             <button type="button" onClick={() => setShowEdit(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold hover:border-[#2563EB]/50 transition">
                               <Pencil className="w-3.5 h-3.5" /> Edit Profile
                             </button>
-                            <button type="button" className="p-2 border border-slate-200 rounded-xl text-slate-400" title="More options (later steps)">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </button>
+                            <ProfileMenu username={profile.username} displayName={displayName} />
                           </>
                         ) : (
                           <>
                             <button type="button" disabled title="Messaging arrives in a later step" className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold opacity-90 cursor-not-allowed">
                               <MessageSquare className="w-3.5 h-3.5" /> Message
                             </button>
-                            <button type="button" disabled title="Follow arrives in Step 2" className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-400 cursor-not-allowed">
-                              <BellRing className="w-3.5 h-3.5" /> Follow
-                            </button>
-                            <button type="button" className="p-2 border border-slate-200 rounded-xl text-slate-400" title="Share / Block / Report arrive in later steps">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </button>
+                            {followRel && (
+                              <FollowButton
+                                username={profile.username}
+                                initial={followRel}
+                                onChange={(next, delta) => {
+                                  setFollowRel(next);
+                                  setProfile((prev: any) => prev ? {
+                                    ...prev,
+                                    counters: {
+                                      ...prev.counters,
+                                      followers: Math.max(0, (prev.counters?.followers || 0) + delta.followers),
+                                    },
+                                  } : prev);
+                                }}
+                              />
+                            )}
+                            <ProfileMenu username={profile.username} displayName={displayName} />
                           </>
                         )}
                       </div>
@@ -271,6 +310,17 @@ export function ProfileClient({ username }: { username: string }) {
                       {profile.memberSince && <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5" />Joined {new Date(profile.memberSince).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>}
                       {profile.company && <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />{profile.company}</span>}
                     </div>
+                    <div className="flex items-center gap-4 mt-2.5 text-xs">
+                      <button type="button" onClick={() => setFollowListTab('followers')} className="hover:text-[#2563EB] transition">
+                        <span className="font-bold">{profile.counters?.followers ?? 0}</span>{' '}
+                        <span className="text-slate-500">Followers</span>
+                      </button>
+                      <button type="button" onClick={() => setFollowListTab('following')} className="hover:text-[#2563EB] transition">
+                        <span className="font-bold">{profile.counters?.following ?? 0}</span>{' '}
+                        <span className="text-slate-500">Following</span>
+                      </button>
+                    </div>
+                    <SocialIconRow links={socialLinks} />
                   </div>
                   {/* Tabs */}
                   <div className="px-5 border-t border-slate-100 flex items-center gap-5 text-xs font-semibold overflow-x-auto">
@@ -380,6 +430,12 @@ export function ProfileClient({ username }: { username: string }) {
               <div className="xl:col-span-4 space-y-4">
                 {isSelf ? (
                   <>
+                    <FollowRequestsCard
+                      onAccepted={() => setProfile((prev: any) => prev ? {
+                        ...prev,
+                        counters: { ...prev.counters, followers: (prev.counters?.followers || 0) + 1 },
+                      } : prev)}
+                    />
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Profile Settings</h3>
                       <div className="space-y-1 text-xs font-medium">
@@ -388,7 +444,6 @@ export function ProfileClient({ username }: { username: string }) {
                           { icon: ShieldCheck, label: 'Change Password' },
                           { icon: BellRing, label: 'Notifications' },
                           { icon: Settings, label: 'Privacy' },
-                          { icon: Link2, label: 'Connected Accounts' },
                         ].map((r) => (
                           <span key={r.label} title="Arrives in a later step" className="w-full flex items-center justify-between px-2 py-2 rounded-xl text-slate-400 cursor-not-allowed"><span className="inline-flex items-center gap-2"><r.icon className="w-3.5 h-3.5" />{r.label}</span><ArrowRight className="w-3.5 h-3.5 text-slate-200" /></span>
                         ))}
@@ -403,6 +458,11 @@ export function ProfileClient({ username }: { username: string }) {
                         <div className="flex justify-between gap-3"><dt className="text-slate-400">Location</dt><dd className="font-semibold text-right">{profile.location || '—'}</dd></div>
                       </dl>
                     </div>
+                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                      <h3 className="text-xs font-bold mb-3">Social Links</h3>
+                      <SocialLinksManager onChanged={() => profile?.username && refreshSocialLinks(profile.username)} />
+                    </div>
+                    <ConnectedAccountsCard />
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold">Member Since</h3>
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>
@@ -426,6 +486,11 @@ export function ProfileClient({ username }: { username: string }) {
                         <div className="flex items-center gap-2 text-slate-500"><Clock className="w-3.5 h-3.5" />{profile.timezone || 'No timezone'}</div>
                         <div className="flex items-center gap-2 text-slate-500"><MapPin className="w-3.5 h-3.5" />{profile.location || 'No location'}</div>
                       </div>
+                      {socialLinks.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-slate-100">
+                          <SocialIconRow links={socialLinks} />
+                        </div>
+                      )}
                     </div>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold">Member Since</h3>
@@ -451,6 +516,15 @@ export function ProfileClient({ username }: { username: string }) {
 
       {showEdit && profile && (
         <EditProfileModal profile={profile} onClose={() => setShowEdit(false)} onSaved={(p) => setProfile((prev: any) => ({ ...prev, ...p }))} />
+      )}
+      {followListTab && profile && (
+        <FollowListModal
+          username={profile.username}
+          displayName={displayName}
+          tab={followListTab}
+          viewerUsername={user?.username}
+          onClose={() => setFollowListTab(null)}
+        />
       )}
     </div>
   );

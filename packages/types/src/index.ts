@@ -205,6 +205,78 @@ export const PublicProfileSchema = z.object({
 });
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 
+// ==========================================
+// 2c. Social Links + Follow Schemas (Step 2: §§8-13)
+// Social links are display-only URLs — never imply OAuth access.
+// Following is NOT team membership and grants no project access.
+// ==========================================
+export const SocialPlatformSchema = z.enum([
+  'github',
+  'linkedin',
+  'x',
+  'dribbble',
+  'behance',
+  'website',
+  'other',
+]);
+export type SocialPlatform = z.infer<typeof SocialPlatformSchema>;
+
+const SocialUrlSchema = z
+  .string()
+  .trim()
+  .min(1, 'URL is required')
+  .max(500)
+  .refine((v) => /^https?:\/\/.+\..+/.test(v), {
+    message: 'URL must start with http(s)://',
+  });
+
+export const CreateSocialLinkInputSchema = z.object({
+  platform: SocialPlatformSchema,
+  url: SocialUrlSchema,
+  label: z.string().max(80).optional().default(''),
+  isVisible: z.boolean().default(true),
+});
+export type CreateSocialLinkInput = z.infer<typeof CreateSocialLinkInputSchema>;
+
+export const UpdateSocialLinkInputSchema = z.object({
+  platform: SocialPlatformSchema.optional(),
+  url: SocialUrlSchema.optional(),
+  label: z.string().max(80).optional(),
+  isVisible: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+});
+export type UpdateSocialLinkInput = z.infer<typeof UpdateSocialLinkInputSchema>;
+
+export const SocialLinkSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  platform: SocialPlatformSchema,
+  url: z.string(),
+  label: z.string().default(''),
+  isVisible: z.boolean().default(true),
+  sortOrder: z.number().default(0),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type SocialLink = z.infer<typeof SocialLinkSchema>;
+
+export const FollowStatusSchema = z.enum(['active', 'pending']);
+export type FollowStatus = z.infer<typeof FollowStatusSchema>;
+
+export const FollowRelationshipSchema = z.object({
+  isFollowing: z.boolean().default(false),
+  status: FollowStatusSchema.nullable().default(null),
+  isSelf: z.boolean().default(false),
+});
+export type FollowRelationship = z.infer<typeof FollowRelationshipSchema>;
+
+export const ConnectedAccountSchema = z.object({
+  provider: z.enum(['google', 'github', 'slack', 'figma']),
+  connected: z.boolean(),
+  label: z.string(),
+});
+export type ConnectedAccount = z.infer<typeof ConnectedAccountSchema>;
+
 
 // ==========================================
 // 3. Workspace Schemas

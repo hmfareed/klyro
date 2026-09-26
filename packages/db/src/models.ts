@@ -1210,6 +1210,77 @@ const RoadmapSnapshotSchema = new Schema<IRoadmapSnapshotDocument>(
 RoadmapSnapshotSchema.index({ roadmapId: 1, version: -1 });
 
 // -------------------------------------------------------------
+// UserFollow Model — Step 2 (§§11-13)
+// Following is NOT team membership. status pending = follow request
+// on private profiles; active = following.
+// -------------------------------------------------------------
+export type UserFollowStatus = 'active' | 'pending';
+
+export interface IUserFollowDocument extends Document {
+  followerId: mongoose.Types.ObjectId;
+  followingId: mongoose.Types.ObjectId;
+  status: UserFollowStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserFollowSchema = new Schema<IUserFollowDocument>(
+  {
+    followerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    followingId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    status: { type: String, enum: ['active', 'pending'], default: 'active' },
+  },
+  { timestamps: true }
+);
+
+UserFollowSchema.index({ followerId: 1, followingId: 1 }, { unique: true });
+UserFollowSchema.index({ followingId: 1, status: 1, createdAt: -1 });
+UserFollowSchema.index({ followerId: 1, status: 1, createdAt: -1 });
+
+// -------------------------------------------------------------
+// UserSocialLink Model — Step 2 (§§8-9)
+// Display-only professional/social URLs. NEVER implies OAuth access
+// (see Connected Accounts, derived from User.googleId etc.).
+// -------------------------------------------------------------
+export type SocialLinkPlatform =
+  | 'github'
+  | 'linkedin'
+  | 'x'
+  | 'dribbble'
+  | 'behance'
+  | 'website'
+  | 'other';
+
+export interface IUserSocialLinkDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  platform: SocialLinkPlatform;
+  url: string;
+  label?: string;
+  isVisible: boolean;
+  sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserSocialLinkSchema = new Schema<IUserSocialLinkDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    platform: {
+      type: String,
+      enum: ['github', 'linkedin', 'x', 'dribbble', 'behance', 'website', 'other'],
+      required: true,
+    },
+    url: { type: String, required: true, trim: true, maxlength: 500 },
+    label: { type: String, default: '', maxlength: 80 },
+    isVisible: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+UserSocialLinkSchema.index({ userId: 1, sortOrder: 1 });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1278,5 +1349,12 @@ export const RoadmapSnapshot: Model<IRoadmapSnapshotDocument> =
 export const RoadmapConnection: Model<IRoadmapConnectionDocument> =
   mongoose.models.RoadmapConnection ||
   mongoose.model<IRoadmapConnectionDocument>('RoadmapConnection', RoadmapConnectionSchema);
+
+export const UserFollow: Model<IUserFollowDocument> =
+  mongoose.models.UserFollow || mongoose.model<IUserFollowDocument>('UserFollow', UserFollowSchema);
+
+export const UserSocialLink: Model<IUserSocialLinkDocument> =
+  mongoose.models.UserSocialLink ||
+  mongoose.model<IUserSocialLinkDocument>('UserSocialLink', UserSocialLinkSchema);
 
 
