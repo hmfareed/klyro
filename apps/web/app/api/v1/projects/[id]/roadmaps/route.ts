@@ -89,7 +89,7 @@ export async function POST(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const roadmap = await createRoadmap(projectId, parsed.data);
+    const roadmap = await createRoadmap(projectId, parsed.data, { ownerId: session.sub });
     return NextResponse.json({ data: roadmap }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json(

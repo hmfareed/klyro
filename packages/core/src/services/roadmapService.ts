@@ -78,12 +78,15 @@ export async function getProjectRoadmaps(projectId: string) {
   return list.map(toJSON);
 }
 
-export async function createRoadmap(projectId: string, input: CreateRoadmapInput) {
+export async function createRoadmap(projectId: string, input: CreateRoadmapInput, opts?: { ownerId?: string }) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
     const rm = await Roadmap.create({
       projectId: new mongoose.Types.ObjectId(projectId),
+      ownerId: opts?.ownerId && mongoose.Types.ObjectId.isValid(opts.ownerId)
+        ? new mongoose.Types.ObjectId(opts.ownerId)
+        : undefined,
       name: input.name.trim(),
       description: input.description || '',
       viewDefaults: input.viewDefaults,
@@ -97,6 +100,7 @@ export async function createRoadmap(projectId: string, input: CreateRoadmapInput
     _id: id,
     id,
     projectId,
+    ownerId: opts?.ownerId,
     name: input.name.trim(),
     description: input.description || '',
     viewDefaults: input.viewDefaults || {

@@ -26,10 +26,6 @@ import {
   Mail,
   Phone,
   Globe,
-  Folder,
-  Rocket,
-  Map as MapIcon,
-  CircleCheck,
   ArrowRight,
   LogOut,
   User as UserIcon,
@@ -47,8 +43,17 @@ import { ProfileMenu } from './ProfileMenu';
 import { AddToTeamModal } from './AddToTeamModal';
 import { TeamsSection } from './TeamsSection';
 import { TeamInvitationsCard } from './TeamInvitationsCard';
+import {
+  ProfileStats,
+  RecentProjects,
+  ProjectsPanel,
+  RoadmapsPanel,
+  TasksPanel,
+  SharedProjectsCard,
+  SharedRoadmapsCard,
+} from './ProfileContent';
 
-const TABS = ['Overview', 'Projects', 'Roadmaps', 'Tasks', 'Activity'];
+const TABS = ['Overview', 'Projects', 'Roadmaps', 'Tasks', 'Teams', 'Activity'];
 
 function formatDate(d?: string | Date) {
   if (!d) return '—';
@@ -339,45 +344,11 @@ export function ProfileClient({ username }: { username: string }) {
 
                 {activeTab === 'Overview' ? (
                   <>
-                    {/* Stats — fresh zeros until activity exists */}
-                    <div className={`grid gap-3 ${isSelf ? 'grid-cols-2 lg:grid-cols-4' : 'bg-white border border-[#EDF1F7] rounded-2xl p-4 grid-cols-2 sm:grid-cols-4'}`}>
-                      {isSelf ? (
-                        [
-                          { icon: Folder, label: 'Total Projects', value: profile.counters?.publicProjects ?? 0 },
-                          { icon: Rocket, label: 'Active Projects', value: 0 },
-                          { icon: MapIcon, label: 'Roadmaps Created', value: 0 },
-                          { icon: CircleCheck, label: 'Tasks Completed', value: 0 },
-                        ].map((s) => (
-                          <div key={s.label} className="bg-white border border-[#EDF1F7] rounded-2xl p-4">
-                            <s.icon className="w-4 h-4 text-[#2563EB]" />
-                            <div className="text-xl font-bold mt-2">{s.value}</div>
-                            <div className="text-[11px] text-slate-500">{s.label}</div>
-                          </div>
-                        ))
-                      ) : (
-                        [
-                          { icon: Folder, label: 'Projects', value: 0 },
-                          { icon: CircleCheck, label: 'Tasks', value: 0 },
-                          { icon: MapIcon, label: 'Roadmaps', value: 0 },
-                          { icon: BadgeCheck, label: 'Milestones', value: 0 },
-                        ].map((s) => (
-                          <div key={s.label} className="flex items-center gap-2.5">
-                            <span className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center"><s.icon className="w-4 h-4 text-[#2563EB]" /></span>
-                            <span><span className="block text-sm font-bold leading-tight">{s.value}</span><span className="block text-[11px] text-slate-500">{s.label}</span></span>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                    <ProfileStats username={profile.username} isSelf={isSelf} onNavigate={(t) => setActiveTab(t)} />
 
                     {isSelf ? (
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                          <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-xs font-bold">Recent Projects</h3>
-                            <span className="text-[11px] font-semibold text-slate-300 cursor-not-allowed">View all →</span>
-                          </div>
-                          <EmptyState title="No projects yet" hint="Projects you create or join will appear here." />
-                        </div>
+                        <RecentProjects username={profile.username} isSelf onViewAll={() => setActiveTab('Projects')} />
                         <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                           <div className="flex items-center justify-between mb-3">
                             <h3 className="text-xs font-bold">Recent Activity</h3>
@@ -425,10 +396,7 @@ export function ProfileClient({ username }: { username: string }) {
                           viewerUsername={user?.username}
                         />
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                          <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                            <h3 className="text-xs font-bold mb-3">Recent Projects</h3>
-                            <EmptyState title="No visible projects" hint="Shared or public projects will appear here." />
-                          </div>
+                          <RecentProjects username={profile.username} isSelf={false} onViewAll={() => setActiveTab('Projects')} />
                           <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                             <h3 className="text-xs font-bold mb-3">Recent Activity</h3>
                             <EmptyState title="No recent activity" hint="Permitted activity will appear here." />
@@ -437,11 +405,25 @@ export function ProfileClient({ username }: { username: string }) {
                       </div>
                     )}
                   </>
+                ) : activeTab === 'Projects' ? (
+                  <ProjectsPanel username={profile.username} />
+                ) : activeTab === 'Roadmaps' ? (
+                  <RoadmapsPanel username={profile.username} />
+                ) : activeTab === 'Tasks' ? (
+                  <TasksPanel username={profile.username} />
+                ) : activeTab === 'Teams' ? (
+                  <TeamsSection
+                    key={`tab-teams-${teamsRefreshKey}`}
+                    username={profile.username}
+                    displayName={displayName}
+                    isSelf={isSelf}
+                    viewerUsername={user?.username}
+                  />
                 ) : (
                   <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center space-y-2">
                     <h3 className="text-sm font-bold">{activeTab}</h3>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      {activeTab} on profiles is wired to live project data in an upcoming step (spec §§22–29, §54–55). Nothing is seeded — items appear here once activity exists.
+                      {activeTab} is wired to the live activity feed in an upcoming step (spec §§27–29). Nothing is seeded — items appear here once activity exists.
                     </p>
                   </div>
                 )}
@@ -518,15 +500,8 @@ export function ProfileClient({ username }: { username: string }) {
                       <h3 className="text-xs font-bold">Member Since</h3>
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>
                     </div>
-                    {[
-                      'Shared Roadmaps',
-                      'Shared Projects',
-                    ].map((t) => (
-                      <div key={t} className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                        <h3 className="text-xs font-bold mb-2">{t}</h3>
-                        <EmptyState title="Nothing shared yet" hint="Shared work appears here once it exists." compact />
-                      </div>
-                    ))}
+                    <SharedRoadmapsCard username={profile.username} onViewAll={() => setActiveTab('Roadmaps')} />
+                    <SharedProjectsCard username={profile.username} onViewAll={() => setActiveTab('Projects')} />
                   </>
                 )}
               </div>
