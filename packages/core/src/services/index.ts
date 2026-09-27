@@ -10,6 +10,7 @@ export * from './skillService';
 export * from './messageService';
 export * from './securityService';
 export * from './blockService';
+export * from './discoveryService';
 export * from './projectService';
 export * from './projectKey';
 export * from './projectSharingService';
