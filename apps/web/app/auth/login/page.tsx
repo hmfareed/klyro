@@ -3,8 +3,10 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
+import { AuthLeftPanel } from '@/components/auth/AuthLeftPanel';
+import type { AuthFeature } from '@/components/auth/AuthLeftPanel';
+import { Logo } from '@/components/Logo';
 import {
   ArrowRight,
   Eye,
@@ -18,25 +20,6 @@ import {
   Users,
   Shield,
 } from 'lucide-react';
-
-// ─── Left panel feature list ──────────────────────────────────────────────────
-const FEATURES = [
-  {
-    icon: Zap,
-    title: 'Work faster',
-    desc: 'Build and deploy with powerful tools, in minutes.',
-  },
-  {
-    icon: Users,
-    title: 'Real-time collaboration',
-    desc: 'Work together, share progress, and get things done.',
-  },
-  {
-    icon: Shield,
-    title: 'Enterprise-grade security',
-    desc: 'Your code and data are always protected.',
-  },
-];
 
 // ─── Google SVG mark ─────────────────────────────────────────────────────────
 function GoogleIcon() {
@@ -62,65 +45,25 @@ function GoogleIcon() {
   );
 }
 
-// ─── Left branding panel ──────────────────────────────────────────────────────
-function LeftPanel() {
-  return (
-    <div className="hidden lg:flex lg:w-[46%] xl:w-[48%] flex-col justify-between relative overflow-hidden bg-[#080E27] px-10 xl:px-14 py-10">
-      {/* Glowing blob accents */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#2B5BE2] opacity-25 blur-[100px]" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-[#1E3A8A] opacity-30 blur-[120px]" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] rounded-full bg-[#1D4ED8] opacity-10 blur-[80px]" />
-      </div>
+// ─── Left panel config ────────────────────────────────────────────────────────
+const LOGIN_HEADLINE = (
+  <>
+    Welcome back,
+    <br />
+    <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]">
+      let&apos;s build.
+    </span>
+  </>
+);
 
-      {/* Logo */}
-      <div className="relative z-10">
-        <Logo size="md" theme="dark" showTagline={false} />
-      </div>
+const LOGIN_SUBTEXT =
+  'Log in to your Klyro account and continue working on your projects, collaborate with your team, and turn your ideas into real solutions.';
 
-      {/* Hero copy */}
-      <div className="relative z-10 flex-1 flex flex-col justify-center py-12">
-        <h1 className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight">
-          Welcome back,{' '}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]">
-            let&apos;s build.
-          </span>
-        </h1>
-        <p className="mt-5 text-slate-300 text-base leading-relaxed max-w-sm">
-          Log in to your Klyro account and continue working on your projects,
-          collaborate with your team, and turn your ideas into real solutions.
-        </p>
-
-        {/* Feature cards */}
-        <div className="mt-10 space-y-3">
-          {FEATURES.map(({ icon: Icon, title, desc }) => (
-            <div
-              key={title}
-              className="flex items-center gap-4 bg-white/5 border border-white/10 rounded-2xl px-4 py-3.5 backdrop-blur-sm"
-            >
-              <div className="shrink-0 w-9 h-9 rounded-xl bg-[#2B5BE2]/60 flex items-center justify-center">
-                <Icon className="w-4.5 h-4.5 text-white" size={18} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">{title}</p>
-                <p className="text-xs text-slate-400 mt-0.5">{desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom tagline */}
-      <div className="relative z-10 flex items-center gap-2 text-xs text-slate-500 tracking-widest uppercase">
-        <span>IDEAS</span>
-        <ArrowRight className="w-3 h-3" />
-        <span>CODE</span>
-        <ArrowRight className="w-3 h-3" />
-        <span>IMPACT</span>
-      </div>
-    </div>
-  );
-}
+const LOGIN_FEATURES: AuthFeature[] = [
+  { icon: Zap,    title: 'Work faster',               desc: 'Build and deploy with powerful tools, in minutes.' },
+  { icon: Users,  title: 'Real-time collaboration',   desc: 'Work together, share progress, and get things done.' },
+  { icon: Shield, title: 'Enterprise-grade security', desc: 'Your code and data are always protected.' },
+];
 
 // ─── Login form ───────────────────────────────────────────────────────────────
 function LoginForm() {
@@ -142,7 +85,6 @@ function LoginForm() {
       setError('Please fill in both email and password.');
       return;
     }
-
     setLoading(true);
     setError(null);
 
@@ -152,13 +94,16 @@ function LoginForm() {
       setLoading(false);
       return;
     }
-
     router.push(res.redirectUrl || '/workspace');
   };
 
   return (
     <div className="min-h-screen flex font-sans">
-      <LeftPanel />
+      <AuthLeftPanel
+        headline={LOGIN_HEADLINE}
+        subtext={LOGIN_SUBTEXT}
+        features={LOGIN_FEATURES}
+      />
 
       {/* Right — form panel */}
       <div className="flex-1 flex flex-col justify-center items-center px-6 sm:px-10 py-12 bg-white">
@@ -246,11 +191,7 @@ function LoginForm() {
                   className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>

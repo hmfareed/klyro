@@ -3,8 +3,10 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
+import { AuthLeftPanel } from '@/components/auth/AuthLeftPanel';
+import type { AuthFeature } from '@/components/auth/AuthLeftPanel';
+import { Logo } from '@/components/Logo';
 import {
   ArrowRight,
   Eye,
@@ -18,25 +20,6 @@ import {
   Code2,
   Shield,
 } from 'lucide-react';
-
-// ─── Left panel feature list ──────────────────────────────────────────────────
-const FEATURES = [
-  {
-    icon: Zap,
-    title: 'Collaborate in real-time',
-    desc: 'Work together with your team, anywhere, anytime.',
-  },
-  {
-    icon: Code2,
-    title: 'Build with the best tools',
-    desc: 'Integrated development, deployment and more.',
-  },
-  {
-    icon: Shield,
-    title: 'Secure by design',
-    desc: 'Your code and data are always protected.',
-  },
-];
 
 // ─── Google SVG mark ─────────────────────────────────────────────────────────
 function GoogleIcon() {
@@ -62,65 +45,25 @@ function GoogleIcon() {
   );
 }
 
-// ─── Left branding panel ──────────────────────────────────────────────────────
-function LeftPanel() {
-  return (
-    <div className="hidden lg:flex lg:w-[46%] xl:w-[48%] flex-col justify-between relative overflow-hidden bg-[#080E27] px-10 xl:px-14 py-10">
-      {/* Glowing blob accents */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#2B5BE2] opacity-25 blur-[100px]" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-[#1E3A8A] opacity-30 blur-[120px]" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] rounded-full bg-[#1D4ED8] opacity-10 blur-[80px]" />
-      </div>
+// ─── Left panel config ────────────────────────────────────────────────────────
+const REGISTER_HEADLINE = (
+  <>
+    Build faster,
+    <br />
+    <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]">
+      together.
+    </span>
+  </>
+);
 
-      {/* Logo */}
-      <div className="relative z-10">
-        <Logo size="md" theme="dark" showTagline={false} />
-      </div>
+const REGISTER_SUBTEXT =
+  'Klyro is your workspace for building, collaborating and shipping great projects — all in one place.';
 
-      {/* Hero copy */}
-      <div className="relative z-10 flex-1 flex flex-col justify-center py-12">
-        <h1 className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight">
-          Build faster,{' '}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]">
-            together.
-          </span>
-        </h1>
-        <p className="mt-5 text-slate-300 text-base leading-relaxed max-w-sm">
-          Klyro is your workspace for building, collaborating and shipping great
-          projects — all in one place.
-        </p>
-
-        {/* Feature cards */}
-        <div className="mt-10 space-y-3">
-          {FEATURES.map(({ icon: Icon, title, desc }) => (
-            <div
-              key={title}
-              className="flex items-center gap-4 bg-white/5 border border-white/10 rounded-2xl px-4 py-3.5 backdrop-blur-sm"
-            >
-              <div className="shrink-0 w-9 h-9 rounded-xl bg-[#2B5BE2]/60 flex items-center justify-center">
-                <Icon className="w-4.5 h-4.5 text-white" size={18} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">{title}</p>
-                <p className="text-xs text-slate-400 mt-0.5">{desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Bottom tagline */}
-      <div className="relative z-10 flex items-center gap-2 text-xs text-slate-500 tracking-widest uppercase">
-        <span>IDEAS</span>
-        <ArrowRight className="w-3 h-3" />
-        <span>CODE</span>
-        <ArrowRight className="w-3 h-3" />
-        <span>IMPACT</span>
-      </div>
-    </div>
-  );
-}
+const REGISTER_FEATURES: AuthFeature[] = [
+  { icon: Zap,    title: 'Collaborate in real-time',  desc: 'Work together with your team, anywhere, anytime.' },
+  { icon: Code2,  title: 'Build with the best tools', desc: 'Integrated development, deployment and more.' },
+  { icon: Shield, title: 'Secure by design',          desc: 'Your code and data are always protected.' },
+];
 
 // ─── Register form ────────────────────────────────────────────────────────────
 export default function RegisterPage() {
@@ -146,26 +89,11 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!name.trim()) {
-      setError('Please enter your full name.');
-      return;
-    }
-    if (!email.trim()) {
-      setError('Please enter your email address.');
-      return;
-    }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
-    if (!agreedToTerms) {
-      setError('Please agree to the Terms of Use and Privacy Policy.');
-      return;
-    }
+    if (!name.trim()) { setError('Please enter your full name.'); return; }
+    if (!email.trim()) { setError('Please enter your email address.'); return; }
+    if (password.length < 8) { setError('Password must be at least 8 characters long.'); return; }
+    if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
+    if (!agreedToTerms) { setError('Please agree to the Terms of Use and Privacy Policy.'); return; }
 
     setLoading(true);
     setError(null);
@@ -176,13 +104,16 @@ export default function RegisterPage() {
       setLoading(false);
       return;
     }
-
     router.push(res.redirectUrl || '/onboarding');
   };
 
   return (
     <div className="min-h-screen flex font-sans">
-      <LeftPanel />
+      <AuthLeftPanel
+        headline={REGISTER_HEADLINE}
+        subtext={REGISTER_SUBTEXT}
+        features={REGISTER_FEATURES}
+      />
 
       {/* Right — form panel */}
       <div className="flex-1 flex flex-col justify-center items-center px-6 sm:px-10 py-12 bg-white overflow-y-auto">
@@ -280,11 +211,7 @@ export default function RegisterPage() {
                   className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
 
@@ -292,32 +219,14 @@ export default function RegisterPage() {
               {password.length > 0 && (
                 <div className="mt-2 space-y-1.5">
                   <div className="flex gap-1.5 h-1">
-                    <div
-                      className={`flex-1 rounded-full transition-all ${
-                        strengthScore >= 1 ? 'bg-amber-400' : 'bg-slate-200'
-                      }`}
-                    />
-                    <div
-                      className={`flex-1 rounded-full transition-all ${
-                        strengthScore >= 2 ? 'bg-emerald-500' : 'bg-slate-200'
-                      }`}
-                    />
-                    <div
-                      className={`flex-1 rounded-full transition-all ${
-                        strengthScore >= 3 ? 'bg-emerald-600' : 'bg-slate-200'
-                      }`}
-                    />
+                    <div className={`flex-1 rounded-full transition-all ${strengthScore >= 1 ? 'bg-amber-400' : 'bg-slate-200'}`} />
+                    <div className={`flex-1 rounded-full transition-all ${strengthScore >= 2 ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+                    <div className={`flex-1 rounded-full transition-all ${strengthScore >= 3 ? 'bg-emerald-600' : 'bg-slate-200'}`} />
                   </div>
                   <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                    <span className={hasMinLen ? 'text-emerald-600 font-medium' : ''}>
-                      ✓ 8+ chars
-                    </span>
-                    <span className={hasNumber ? 'text-emerald-600 font-medium' : ''}>
-                      ✓ 1 number
-                    </span>
-                    <span className={hasSpecial ? 'text-emerald-600 font-medium' : ''}>
-                      ✓ 1 symbol
-                    </span>
+                    <span className={hasMinLen ? 'text-emerald-600 font-medium' : ''}>✓ 8+ chars</span>
+                    <span className={hasNumber ? 'text-emerald-600 font-medium' : ''}>✓ 1 number</span>
+                    <span className={hasSpecial ? 'text-emerald-600 font-medium' : ''}>✓ 1 symbol</span>
                   </div>
                 </div>
               )}
@@ -344,11 +253,7 @@ export default function RegisterPage() {
                   className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
                   aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showConfirmPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
@@ -363,14 +268,9 @@ export default function RegisterPage() {
               />
               <span className="text-sm text-slate-600 leading-relaxed">
                 I agree to the{' '}
-                <Link href="#" className="text-[#2563EB] hover:underline font-medium">
-                  Terms of Use
-                </Link>{' '}
+                <Link href="#" className="text-[#2563EB] hover:underline font-medium">Terms of Use</Link>{' '}
                 and{' '}
-                <Link href="#" className="text-[#2563EB] hover:underline font-medium">
-                  Privacy Policy
-                </Link>
-                .
+                <Link href="#" className="text-[#2563EB] hover:underline font-medium">Privacy Policy</Link>.
               </span>
             </label>
 
@@ -397,14 +297,9 @@ export default function RegisterPage() {
           {/* Legal note */}
           <p className="mt-4 text-xs text-slate-400 text-center leading-relaxed">
             By creating an account you agree to Klyro&apos;s{' '}
-            <Link href="#" className="underline hover:text-slate-600">
-              Terms of Service
-            </Link>{' '}
+            <Link href="#" className="underline hover:text-slate-600">Terms of Service</Link>{' '}
             and{' '}
-            <Link href="#" className="underline hover:text-slate-600">
-              Privacy Policy
-            </Link>
-            .
+            <Link href="#" className="underline hover:text-slate-600">Privacy Policy</Link>.
           </p>
 
           {/* Divider */}
