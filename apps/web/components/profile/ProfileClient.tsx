@@ -23,7 +23,6 @@ import {
   Pencil,
   BellRing,
   ShieldCheck,
-  Mail,
   Phone,
   Globe,
   ArrowRight,
@@ -33,7 +32,6 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { Logo } from '@/components/Logo';
 import { KlyroAvatar } from './KlyroAvatar';
-import { EditProfileModal } from './EditProfileModal';
 import { SocialIconRow, SocialLinksManager } from './SocialLinks';
 import { FollowButton } from './FollowButton';
 import { FollowListModal } from './FollowListModal';
@@ -44,6 +42,9 @@ import { AddToTeamModal } from './AddToTeamModal';
 import { TeamsSection } from './TeamsSection';
 import { TeamInvitationsCard } from './TeamInvitationsCard';
 import { AchievementsCard, OtherAchievements } from './Achievements';
+import { SkillsSection } from './Skills';
+import { MessageButton } from './Messaging';
+import { ProfileSettingsModal } from './ProfileSettings';
 import {
   ProfileStats,
   RecentProjects,
@@ -86,13 +87,17 @@ export function ProfileClient({ username }: { username: string }) {
   const [error, setError] = useState('');
   const [status, setStatus] = useState(0);
   const [activeTab, setActiveTab] = useState('Overview');
-  const [showEdit, setShowEdit] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<string | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [socialLinks, setSocialLinks] = useState<any[]>([]);
   const [followRel, setFollowRel] = useState<{ isFollowing: boolean; status: string | null } | null>(null);
   const [followListTab, setFollowListTab] = useState<'followers' | 'following' | null>(null);
   const [showAddToTeam, setShowAddToTeam] = useState(false);
   const [teamsRefreshKey, setTeamsRefreshKey] = useState(0);
+
+  function openSettings(section: string) {
+    setSettingsSection(section);
+  }
 
   async function refreshSocialLinks(targetUsername: string) {
     try {
@@ -286,16 +291,14 @@ export function ProfileClient({ username }: { username: string }) {
                       <div className="flex items-center gap-2">
                         {isSelf ? (
                           <>
-                            <button type="button" onClick={() => setShowEdit(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold hover:border-[#2563EB]/50 transition">
+                            <button type="button" onClick={() => openSettings('profile')} className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold hover:border-[#2563EB]/50 transition">
                               <Pencil className="w-3.5 h-3.5" /> Edit Profile
                             </button>
                             <ProfileMenu username={profile.username} displayName={displayName} />
                           </>
                         ) : (
                           <>
-                            <button type="button" disabled title="Messaging arrives in a later step" className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold opacity-90 cursor-not-allowed">
-                              <MessageSquare className="w-3.5 h-3.5" /> Message
-                            </button>
+                            <MessageButton username={profile.username} displayName={displayName} variant="primary" />
                             {followRel && (
                               <FollowButton
                                 username={profile.username}
@@ -363,13 +366,8 @@ export function ProfileClient({ username }: { username: string }) {
                             viewerUsername={user?.username}
                           />
                         </div>
-                        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 lg:col-span-2">
-                          <h3 className="text-xs font-bold mb-3">Skills & Expertise</h3>
-                          {profile.skills?.length ? (
-                            <div className="flex flex-wrap gap-2">{profile.skills.map((s: string) => <span key={s} className="text-[11px] font-semibold bg-blue-50 text-[#2563EB] rounded-full px-2.5 py-1">{s}</span>)}</div>
-                          ) : (
-                            <EmptyState title="No skills added" hint="Use Edit Profile to add skills. Endorsements arrive in a later step." compact />
-                          )}
+                        <div className="lg:col-span-2">
+                          <SkillsSection username={profile.username} isSelf />
                         </div>
                       </div>
                     ) : (
@@ -378,14 +376,7 @@ export function ProfileClient({ username }: { username: string }) {
                           <h3 className="text-xs font-bold mb-2">About</h3>
                           <p className="text-xs text-slate-600 leading-relaxed">{profile.bio || 'No bio added yet.'}</p>
                         </div>
-                        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                          <h3 className="text-xs font-bold mb-3">Skills</h3>
-                          {profile.skills?.length ? (
-                            <div className="flex flex-wrap gap-2">{profile.skills.map((s: string) => <span key={s} className="text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full px-2.5 py-1">{s}</span>)}</div>
-                          ) : (
-                            <EmptyState title="No skills listed" hint="Skills will appear here once added." compact />
-                          )}
-                        </div>
+                        <SkillsSection username={profile.username} displayName={displayName} isSelf={false} />
                         <TeamsSection
                           key={`other-teams-${teamsRefreshKey}`}
                           username={profile.username}
@@ -434,13 +425,16 @@ export function ProfileClient({ username }: { username: string }) {
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Profile Settings</h3>
                       <div className="space-y-1 text-xs font-medium">
-                        <button type="button" onClick={() => setShowEdit(true)} className="w-full flex items-center justify-between px-2 py-2 rounded-xl hover:bg-slate-50"><span className="inline-flex items-center gap-2"><Pencil className="w-3.5 h-3.5 text-slate-400" />Edit Profile</span><ArrowRight className="w-3.5 h-3.5 text-slate-300" /></button>
                         {[
-                          { icon: ShieldCheck, label: 'Change Password' },
-                          { icon: BellRing, label: 'Notifications' },
-                          { icon: Settings, label: 'Privacy' },
+                          { icon: Pencil, label: 'Edit Profile', section: 'profile' },
+                          { icon: ShieldCheck, label: 'Change Password', section: 'security' },
+                          { icon: BellRing, label: 'Notifications', section: 'notifications' },
+                          { icon: Settings, label: 'Privacy', section: 'privacy' },
                         ].map((r) => (
-                          <span key={r.label} title="Arrives in a later step" className="w-full flex items-center justify-between px-2 py-2 rounded-xl text-slate-400 cursor-not-allowed"><span className="inline-flex items-center gap-2"><r.icon className="w-3.5 h-3.5" />{r.label}</span><ArrowRight className="w-3.5 h-3.5 text-slate-200" /></span>
+                          <button key={r.label} type="button" onClick={() => openSettings(r.section)} className="w-full flex items-center justify-between px-2 py-2 rounded-xl hover:bg-slate-50 transition text-left">
+                            <span className="inline-flex items-center gap-2"><r.icon className="w-3.5 h-3.5 text-slate-400" />{r.label}</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-slate-300" />
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -474,7 +468,7 @@ export function ProfileClient({ username }: { username: string }) {
                   <>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 space-y-2">
                       <button type="button" onClick={() => setShowAddToTeam(true)} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Add to Team</button>
-                      <button type="button" disabled title="Messaging arrives in a later step" className="w-full py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-400 cursor-not-allowed inline-flex items-center justify-center gap-1.5"><Mail className="w-4 h-4" /> Send Message</button>
+                      <MessageButton username={profile.username} displayName={displayName} variant="secondary" />
                     </div>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Contact Information</h3>
@@ -503,8 +497,13 @@ export function ProfileClient({ username }: { username: string }) {
         </main>
       </div>
 
-      {showEdit && profile && (
-        <EditProfileModal profile={profile} onClose={() => setShowEdit(false)} onSaved={(p) => setProfile((prev: any) => ({ ...prev, ...p }))} />
+      {settingsSection && profile && (
+        <ProfileSettingsModal
+          profile={profile}
+          initialSection={settingsSection}
+          onClose={() => setSettingsSection(null)}
+          onProfileChange={(p) => setProfile((prev: any) => ({ ...prev, ...p }))}
+        />
       )}
       {followListTab && profile && (
         <FollowListModal

@@ -11,6 +11,11 @@ export interface DevStore {
   teamMembers: Map<string, any>;
   teamInvitations: Map<string, any>;
   userAchievements: Map<string, any>;
+  userSkills: Map<string, any>;
+  conversations: Map<string, any>;
+  conversationMembers: Map<string, any>;
+  messages: Map<string, any>;
+  messageRequests: Map<string, any>;
   workspaces: Map<string, any>;
   workspaceMembers: Map<string, any>;
   projects: Map<string, any>;
@@ -119,6 +124,21 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).userAchievements)) {
       for (const [k, v] of (parsed as any).userAchievements) store.userAchievements.set(k, v);
     }
+    if (Array.isArray((parsed as any).userSkills)) {
+      for (const [k, v] of (parsed as any).userSkills) store.userSkills.set(k, v);
+    }
+    if (Array.isArray((parsed as any).conversations)) {
+      for (const [k, v] of (parsed as any).conversations) store.conversations.set(k, v);
+    }
+    if (Array.isArray((parsed as any).conversationMembers)) {
+      for (const [k, v] of (parsed as any).conversationMembers) store.conversationMembers.set(k, v);
+    }
+    if (Array.isArray((parsed as any).messages)) {
+      for (const [k, v] of (parsed as any).messages) store.messages.set(k, v);
+    }
+    if (Array.isArray((parsed as any).messageRequests)) {
+      for (const [k, v] of (parsed as any).messageRequests) store.messageRequests.set(k, v);
+    }
     if (Array.isArray(parsed.workspaces)) {
       for (const [k, v] of parsed.workspaces) store.workspaces.set(k, v);
     }
@@ -187,6 +207,11 @@ export function saveDevStore() {
       teamMembers: Array.from(store.teamMembers.entries()),
       teamInvitations: Array.from(store.teamInvitations.entries()),
       userAchievements: Array.from(store.userAchievements.entries()),
+      userSkills: Array.from(store.userSkills.entries()),
+      conversations: Array.from(store.conversations.entries()),
+      conversationMembers: Array.from(store.conversationMembers.entries()),
+      messages: Array.from(store.messages.entries()),
+      messageRequests: Array.from(store.messageRequests.entries()),
       workspaces: Array.from(store.workspaces.entries()),
       workspaceMembers: Array.from(store.workspaceMembers.entries()),
       projects: Array.from(store.projects.entries()),
@@ -257,6 +282,11 @@ if (!g.__klyro_dev_store) {
     teamMembers: autoPersistMap(new Map()),
     teamInvitations: autoPersistMap(new Map()),
     userAchievements: autoPersistMap(new Map()),
+    userSkills: autoPersistMap(new Map()),
+    conversations: autoPersistMap(new Map()),
+    conversationMembers: autoPersistMap(new Map()),
+    messages: autoPersistMap(new Map()),
+    messageRequests: autoPersistMap(new Map()),
     workspaces: autoPersistMap(new Map()),
     workspaceMembers: autoPersistMap(new Map()),
     projects: autoPersistMap(new Map()),
@@ -297,6 +327,21 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.userAchievements = autoPersistMap(
     (g.__klyro_dev_store as any).userAchievements ?? new Map()
+  );
+  g.__klyro_dev_store.userSkills = autoPersistMap(
+    (g.__klyro_dev_store as any).userSkills ?? new Map()
+  );
+  g.__klyro_dev_store.conversations = autoPersistMap(
+    (g.__klyro_dev_store as any).conversations ?? new Map()
+  );
+  g.__klyro_dev_store.conversationMembers = autoPersistMap(
+    (g.__klyro_dev_store as any).conversationMembers ?? new Map()
+  );
+  g.__klyro_dev_store.messages = autoPersistMap(
+    (g.__klyro_dev_store as any).messages ?? new Map()
+  );
+  g.__klyro_dev_store.messageRequests = autoPersistMap(
+    (g.__klyro_dev_store as any).messageRequests ?? new Map()
   );
   g.__klyro_dev_store.workspaces = autoPersistMap(g.__klyro_dev_store.workspaces);
   g.__klyro_dev_store.workspaceMembers = autoPersistMap(g.__klyro_dev_store.workspaceMembers);

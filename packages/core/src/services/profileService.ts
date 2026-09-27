@@ -84,6 +84,7 @@ function toPublicProfile(doc: any, viewerId?: string) {
       ? {
         activityVisibility: json.activityVisibility || 'workspace',
         showAchievements: json.showAchievements !== false,
+        messagePermission: json.messagePermission || 'workspace',
       }
       : {}),
   };
@@ -133,15 +134,18 @@ export async function updateMyProfile(userId: string, input: UpdateProfileInput)
     'timezone',
     'website',
     'phone',
-    'skills',
     'activityVisibility',
     'showAchievements',
+    'messagePermission',
   ] as const) {
     if (input[key] !== undefined) allowed[key] = input[key];
   }
   if (typeof allowed.name === 'string') allowed.name = allowed.name.trim();
-  if (Array.isArray(allowed.skills)) {
-    allowed.skills = allowed.skills
+
+  // Legacy string[] writes sync into the Skill manager (§34 bridge).
+  let legacySkills: string[] | undefined;
+  if (Array.isArray((input as any).skills)) {
+    legacySkills = (input as any).skills
       .map((s: string) => String(s).trim().slice(0, 40))
       .filter(Boolean)
       .slice(0, 30);
@@ -155,6 +159,10 @@ export async function updateMyProfile(userId: string, input: UpdateProfileInput)
       { new: true }
     ).lean();
     if (!updated) throw new Error('User not found.');
+    if (legacySkills !== undefined) {
+      const { syncLegacySkills } = await import('./skillService');
+      await syncLegacySkills(userId, legacySkills);
+    }
     return toPublicProfile(updated, userId);
   }
 
@@ -162,6 +170,10 @@ export async function updateMyProfile(userId: string, input: UpdateProfileInput)
   if (!existing) throw new Error('User not found.');
   Object.assign(existing, allowed, { lastActiveAt: new Date(), updatedAt: new Date() });
   devStore.users.set(userId, existing);
+  if (legacySkills !== undefined) {
+    const { syncLegacySkills } = await import('./skillService');
+    await syncLegacySkills(userId, legacySkills);
+  }
   return toPublicProfile(existing, userId);
 }
 

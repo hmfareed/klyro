@@ -111,8 +111,7 @@ async function fetchDoc(model: 'project' | 'task' | 'roadmap' | 'milestone', id:
   return stores[model].get(id) || null;
 }
 
-async function shareWorkspace(a: string, b: string): Promise<boolean> {
-  if (a === b) return true;
+export async function shareWorkspace(a: string, b: string): Promise<boolean> {  if (a === b) return true;
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -135,7 +134,7 @@ async function shareWorkspace(a: string, b: string): Promise<boolean> {
   return false;
 }
 
-async function shareTeam(a: string, b: string): Promise<boolean> {
+export async function shareTeam(a: string, b: string): Promise<boolean> {
   if (a === b) return true;
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {

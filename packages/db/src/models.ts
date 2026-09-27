@@ -34,6 +34,7 @@ export interface IUserDocument extends Document {
   activityVisibility?: 'everyone' | 'workspace' | 'team' | 'nobody';
   hiddenActivityEventIds?: string[];
   showAchievements?: boolean;
+  messagePermission?: 'everyone' | 'workspace' | 'team' | 'following' | 'nobody';
   counters: {
     followers: number;
     following: number;
@@ -93,6 +94,11 @@ const UserSchema = new Schema<IUserDocument>(
     },
     hiddenActivityEventIds: { type: [String], default: [] },
     showAchievements: { type: Boolean, default: true },
+    messagePermission: {
+      type: String,
+      enum: ['everyone', 'workspace', 'team', 'following', 'nobody'],
+      default: 'workspace',
+    },
     counters: {
       followers: { type: Number, default: 0 },
       following: { type: Number, default: 0 },
@@ -1428,6 +1434,148 @@ const UserAchievementSchema = new Schema<IUserAchievementDocument>(
 UserAchievementSchema.index({ userId: 1, key: 1 }, { unique: true });
 
 // -------------------------------------------------------------
+// UserSkill Model — Step 7 (§34)
+// Skill + proficiency + experience + description, added by the user.
+// Proficiency is self-declared, never inferred from task counts.
+// Endorsements arrive in a later step.
+// -------------------------------------------------------------
+export interface IUserSkillDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  name: string;
+  nameKey: string;
+  proficiency?: number | null;
+  experience: string;
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserSkillSchema = new Schema<IUserSkillDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 40 },
+    nameKey: { type: String, required: true, lowercase: true, trim: true, maxlength: 40 },
+    proficiency: { type: Number, min: 0, max: 100, default: null },
+    experience: { type: String, default: '', maxlength: 60 },
+    description: { type: String, default: '', maxlength: 300 },
+  },
+  { timestamps: true }
+);
+
+UserSkillSchema.index({ userId: 1, nameKey: 1 }, { unique: true });
+UserSkillSchema.index({ userId: 1, createdAt: 1 });
+
+// -------------------------------------------------------------
+// Conversation Model — Step 7 (§§36-39)
+// One shared conversation system for profile messaging. v1 covers
+// direct (1:1) conversations; group threads reuse the same tables.
+// -------------------------------------------------------------
+export interface IConversationDocument extends Document {
+  type: 'direct' | 'group';
+  createdBy: mongoose.Types.ObjectId;
+  lastMessageAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ConversationSchema = new Schema<IConversationDocument>(
+  {
+    type: { type: String, enum: ['direct', 'group'], default: 'direct' },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    lastMessageAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+ConversationSchema.index({ updatedAt: -1 });
+
+// -------------------------------------------------------------
+// ConversationMember Model — Step 7 (§39)
+// lastReadAt powers unread counts.
+// -------------------------------------------------------------
+export interface IConversationMemberDocument extends Document {
+  conversationId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: 'owner' | 'admin' | 'member';
+  lastReadAt?: Date;
+  joinedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ConversationMemberSchema = new Schema<IConversationMemberDocument>(
+  {
+    conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
+    lastReadAt: { type: Date },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+ConversationMemberSchema.index({ conversationId: 1, userId: 1 }, { unique: true });
+ConversationMemberSchema.index({ userId: 1, conversationId: 1 });
+
+// -------------------------------------------------------------
+// Message Model — Step 7 (§39)
+// Soft delete preserves thread shape. Attachments/reactions arrive
+// in a later step.
+// -------------------------------------------------------------
+export interface IMessageDocument extends Document {
+  conversationId: mongoose.Types.ObjectId;
+  senderId: mongoose.Types.ObjectId;
+  body: string;
+  editedAt?: Date;
+  deletedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const MessageSchema = new Schema<IMessageDocument>(
+  {
+    conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation', required: true, index: true },
+    senderId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    body: { type: String, required: true, trim: true, maxlength: 5000 },
+    editedAt: { type: Date },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+MessageSchema.index({ conversationId: 1, _id: -1 });
+
+// -------------------------------------------------------------
+// MessageRequest Model — Step 7 (§§37-38)
+// External users ask first; a conversation exists only after accept.
+// -------------------------------------------------------------
+export type MessageRequestStatus = 'pending' | 'accepted' | 'declined';
+
+export interface IMessageRequestDocument extends Document {
+  fromUserId: mongoose.Types.ObjectId;
+  toUserId: mongoose.Types.ObjectId;
+  body: string;
+  status: MessageRequestStatus;
+  conversationId?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const MessageRequestSchema = new Schema<IMessageRequestDocument>(
+  {
+    fromUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    toUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    body: { type: String, required: true, trim: true, maxlength: 2000 },
+    status: { type: String, enum: ['pending', 'accepted', 'declined'], default: 'pending' },
+    conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation' },
+  },
+  { timestamps: true }
+);
+
+MessageRequestSchema.index({ toUserId: 1, status: 1, createdAt: -1 });
+MessageRequestSchema.index({ fromUserId: 1, toUserId: 1, status: 1 });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1517,5 +1665,22 @@ export const TeamInvitation: Model<ITeamInvitationDocument> =
 export const UserAchievement: Model<IUserAchievementDocument> =
   mongoose.models.UserAchievement ||
   mongoose.model<IUserAchievementDocument>('UserAchievement', UserAchievementSchema);
+
+export const UserSkill: Model<IUserSkillDocument> =
+  mongoose.models.UserSkill || mongoose.model<IUserSkillDocument>('UserSkill', UserSkillSchema);
+
+export const Conversation: Model<IConversationDocument> =
+  mongoose.models.Conversation || mongoose.model<IConversationDocument>('Conversation', ConversationSchema);
+
+export const ConversationMember: Model<IConversationMemberDocument> =
+  mongoose.models.ConversationMember ||
+  mongoose.model<IConversationMemberDocument>('ConversationMember', ConversationMemberSchema);
+
+export const Message: Model<IMessageDocument> =
+  mongoose.models.Message || mongoose.model<IMessageDocument>('Message', MessageSchema);
+
+export const MessageRequest: Model<IMessageRequestDocument> =
+  mongoose.models.MessageRequest ||
+  mongoose.model<IMessageRequestDocument>('MessageRequest', MessageRequestSchema);
 
 

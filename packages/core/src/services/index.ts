@@ -6,6 +6,8 @@ export * from './teamService';
 export * from './profileContentService';
 export * from './activityService';
 export * from './achievementService';
+export * from './skillService';
+export * from './messageService';
 export * from './projectService';
 export * from './projectKey';
 export * from './projectSharingService';

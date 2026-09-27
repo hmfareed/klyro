@@ -167,6 +167,12 @@ export type SessionUser = z.infer<typeof SessionUserSchema>;
 export const OnlineStatusSchema = z.enum(['online', 'away', 'offline']);
 export type OnlineStatus = z.infer<typeof OnlineStatusSchema>;
 
+export const MessagePermissionSchema = z.enum(['everyone', 'workspace', 'team', 'following', 'nobody']);
+export type MessagePermission = z.infer<typeof MessagePermissionSchema>;
+
+export const MessageChannelSchema = z.enum(['direct', 'request', 'none']);
+export type MessageChannel = z.infer<typeof MessageChannelSchema>;
+
 export const UpdateProfileInputSchema = z.object({
   name: z.string().min(2, 'Display name must be at least 2 characters').max(50).trim().optional(),
   headline: z.string().max(120).optional(),
@@ -182,6 +188,7 @@ export const UpdateProfileInputSchema = z.object({
   skills: z.array(z.string().max(40)).max(30).optional(),
   activityVisibility: z.enum(['everyone', 'workspace', 'team', 'nobody']).optional(),
   showAchievements: z.boolean().optional(),
+  messagePermission: MessagePermissionSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 
@@ -380,6 +387,102 @@ export const UpdateAchievementVisibilitySchema = z.object({
   hidden: z.boolean(),
 });
 export type UpdateAchievementVisibility = z.infer<typeof UpdateAchievementVisibilitySchema>;
+
+// ==========================================
+// 2f. Skill + Messaging Schemas (Step 7: §§34-40)
+// Skills carry proficiency/experience/description — never inferred
+// from task counts. Messaging reuses one conversation system.
+// ==========================================
+export const SkillSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  proficiency: z.number().min(0).max(100).nullable().default(null),
+  experience: z.string().default(''),
+  description: z.string().default(''),
+  legacy: z.boolean().default(false),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Skill = z.infer<typeof SkillSchema>;
+
+export const CreateSkillInputSchema = z.object({
+  name: z.string().min(1, 'Skill name is required').max(40).trim(),
+  proficiency: z.number().min(0).max(100).nullable().optional(),
+  experience: z.string().max(60).default(''),
+  description: z.string().max(300).default(''),
+});
+export type CreateSkillInput = z.infer<typeof CreateSkillInputSchema>;
+
+export const UpdateSkillInputSchema = z.object({
+  name: z.string().min(1).max(40).trim().optional(),
+  proficiency: z.number().min(0).max(100).nullable().optional(),
+  experience: z.string().max(60).optional(),
+  description: z.string().max(300).optional(),
+});
+export type UpdateSkillInput = z.infer<typeof UpdateSkillInputSchema>;
+
+export const SendMessageInputSchema = z.object({
+  body: z.string().min(1, 'Message is required').max(5000).trim(),
+});
+export type SendMessageInput = z.infer<typeof SendMessageInputSchema>;
+
+export const CreateMessageRequestInputSchema = z.object({
+  username: z.string().min(1, 'Username is required').trim(),
+  body: z.string().min(1, 'Message is required').max(2000).trim(),
+});
+export type CreateMessageRequestInput = z.infer<typeof CreateMessageRequestInputSchema>;
+
+export const MessageSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  senderId: z.string(),
+  sender: z.object({
+    id: z.string(),
+    username: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+  }).optional(),
+  body: z.string(),
+  createdAt: z.date().optional(),
+});
+export type Message = z.infer<typeof MessageSchema>;
+
+export const ConversationSchema = z.object({
+  id: z.string(),
+  type: z.enum(['direct', 'group']).default('direct'),
+  otherUser: z.object({
+    id: z.string(),
+    username: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+    headline: z.string().optional(),
+  }).nullable().default(null),
+  lastMessage: z.object({
+    id: z.string(),
+    senderId: z.string(),
+    body: z.string(),
+    createdAt: z.date().optional(),
+  }).nullable().default(null),
+  unread: z.number().default(0),
+  lastMessageAt: z.date().optional().nullable(),
+  createdAt: z.date().optional(),
+});
+export type Conversation = z.infer<typeof ConversationSchema>;
+
+export const MessageRequestSchema = z.object({
+  id: z.string(),
+  fromUser: z.object({
+    id: z.string(),
+    username: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+  }),
+  body: z.string(),
+  status: z.enum(['pending', 'accepted', 'declined']),
+  createdAt: z.date().optional(),
+});
+export type MessageRequest = z.infer<typeof MessageRequestSchema>;
 
 // ==========================================
 // 2d. Team Schemas (Step 3: §§14-21)

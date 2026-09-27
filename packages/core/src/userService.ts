@@ -434,6 +434,14 @@ export async function completeOnboarding(
     await user.save();
   }
 
+  // Bridge legacy string[] into the Skill manager (§34).
+  try {
+    const { syncLegacySkills } = await import('./services/skillService');
+    await syncLegacySkills(userId, input.skills || []);
+  } catch {
+    // best-effort: rows can sync on next profile-skills read
+  }
+
   // Create Workspace if provided
   let createdWorkspace: any = null;
   const workspaceTitle = (input.workspaceName && input.workspaceName.trim()) || `${user.name}'s Workspace`;
