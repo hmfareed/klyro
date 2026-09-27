@@ -81,7 +81,10 @@ function toPublicProfile(doc: any, viewerId?: string) {
     counters: json.counters || { followers: 0, following: 0, posts: 0, publicProjects: 0 },
     onboardingCompleted: Boolean(json.onboardingCompleted),
     ...(viewerId && viewerId === id
-      ? { activityVisibility: json.activityVisibility || 'workspace' }
+      ? {
+        activityVisibility: json.activityVisibility || 'workspace',
+        showAchievements: json.showAchievements !== false,
+      }
       : {}),
   };
 }
@@ -132,6 +135,7 @@ export async function updateMyProfile(userId: string, input: UpdateProfileInput)
     'phone',
     'skills',
     'activityVisibility',
+    'showAchievements',
   ] as const) {
     if (input[key] !== undefined) allowed[key] = input[key];
   }

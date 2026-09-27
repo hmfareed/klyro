@@ -33,6 +33,7 @@ export interface IUserDocument extends Document {
   profileVisibility?: 'public' | 'workspace' | 'private';
   activityVisibility?: 'everyone' | 'workspace' | 'team' | 'nobody';
   hiddenActivityEventIds?: string[];
+  showAchievements?: boolean;
   counters: {
     followers: number;
     following: number;
@@ -91,6 +92,7 @@ const UserSchema = new Schema<IUserDocument>(
       default: 'workspace',
     },
     hiddenActivityEventIds: { type: [String], default: [] },
+    showAchievements: { type: Boolean, default: true },
     counters: {
       followers: { type: Number, default: 0 },
       following: { type: Number, default: 0 },
@@ -1395,6 +1397,37 @@ TeamInvitationSchema.index({ teamId: 1, invitedUserId: 1, status: 1 });
 TeamInvitationSchema.index({ invitedUserId: 1, status: 1, createdAt: -1 });
 
 // -------------------------------------------------------------
+// UserAchievement Model — Step 6 (§§31-33)
+// One row per user per achievement key. progress is recomputed
+// live from real data; completed flips once with earnedAt.
+// hidden implements per-achievement visibility (§33).
+// -------------------------------------------------------------
+export interface IUserAchievementDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  key: string;
+  progress: number;
+  completed: boolean;
+  earnedAt?: Date;
+  hidden: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserAchievementSchema = new Schema<IUserAchievementDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    key: { type: String, required: true, maxlength: 60 },
+    progress: { type: Number, default: 0 },
+    completed: { type: Boolean, default: false },
+    earnedAt: { type: Date },
+    hidden: { type: Boolean, default: false },
+  },
+  { timestamps: true }
+);
+
+UserAchievementSchema.index({ userId: 1, key: 1 }, { unique: true });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1480,5 +1513,9 @@ export const TeamMember: Model<ITeamMemberDocument> =
 export const TeamInvitation: Model<ITeamInvitationDocument> =
   mongoose.models.TeamInvitation ||
   mongoose.model<ITeamInvitationDocument>('TeamInvitation', TeamInvitationSchema);
+
+export const UserAchievement: Model<IUserAchievementDocument> =
+  mongoose.models.UserAchievement ||
+  mongoose.model<IUserAchievementDocument>('UserAchievement', UserAchievementSchema);
 
 

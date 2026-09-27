@@ -43,6 +43,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { AddToTeamModal } from './AddToTeamModal';
 import { TeamsSection } from './TeamsSection';
 import { TeamInvitationsCard } from './TeamInvitationsCard';
+import { AchievementsCard, OtherAchievements } from './Achievements';
 import {
   ProfileStats,
   RecentProjects,
@@ -392,6 +393,7 @@ export function ProfileClient({ username }: { username: string }) {
                           isSelf={false}
                           viewerUsername={user?.username}
                         />
+                        <OtherAchievements username={profile.username} />
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                           <RecentProjects username={profile.username} isSelf={false} onViewAll={() => setActiveTab('Projects')} />
                           <RecentActivity username={profile.username} isSelfViewer={false} displayName={displayName} onViewAll={() => setActiveTab('Activity')} />
@@ -461,14 +463,11 @@ export function ProfileClient({ username }: { username: string }) {
                       initial={profile.activityVisibility || 'workspace'}
                       onChanged={(v) => setProfile((prev: any) => (prev ? { ...prev, activityVisibility: v } : prev))}
                     />
+                    <AchievementsCard username={profile.username} />
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold">Member Since</h3>
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">{memberDuration(profile.memberSince)}</p>
-                    </div>
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                      <h3 className="text-xs font-bold mb-2">Achievements</h3>
-                      <EmptyState title="No achievements yet" hint="Earned from real activity in a later step." compact />
                     </div>
                   </>
                 ) : (

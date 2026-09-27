@@ -181,6 +181,7 @@ export const UpdateProfileInputSchema = z.object({
   phone: z.string().max(30).optional(),
   skills: z.array(z.string().max(40)).max(30).optional(),
   activityVisibility: z.enum(['everyone', 'workspace', 'team', 'nobody']).optional(),
+  showAchievements: z.boolean().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 
@@ -277,6 +278,108 @@ export const ConnectedAccountSchema = z.object({
   label: z.string(),
 });
 export type ConnectedAccount = z.infer<typeof ConnectedAccountSchema>;
+
+// ==========================================
+// 2e. Achievement Schemas (Step 6: §§30-33)
+// Earned from real activity only — never assigned manually.
+// Definitions are platform constants; progress is recomputed live.
+// ==========================================
+export const AchievementCategorySchema = z.enum([
+  'projects',
+  'tasks',
+  'collaboration',
+  'teams',
+  'roadmaps',
+  'development',
+]);
+export type AchievementCategory = z.infer<typeof AchievementCategorySchema>;
+
+export const AchievementDefinitionSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string(),
+  icon: z.string(),
+  category: AchievementCategorySchema,
+  target: z.number().int().positive(),
+  unit: z.string(),
+});
+export type AchievementDefinition = z.infer<typeof AchievementDefinitionSchema>;
+
+export const ACHIEVEMENT_DEFINITIONS: AchievementDefinition[] = [
+  {
+    key: 'project-builder',
+    name: 'Project Builder',
+    description: 'Created 5 projects',
+    icon: 'trophy',
+    category: 'projects',
+    target: 5,
+    unit: 'projects',
+  },
+  {
+    key: 'roadmap-creator',
+    name: 'Roadmap Creator',
+    description: 'Created 5 roadmaps',
+    icon: 'map',
+    category: 'roadmaps',
+    target: 5,
+    unit: 'roadmaps',
+  },
+  {
+    key: 'task-finisher',
+    name: 'Task Finisher',
+    description: 'Completed 50 tasks',
+    icon: 'check',
+    category: 'tasks',
+    target: 50,
+    unit: 'tasks',
+  },
+  {
+    key: 'team-player',
+    name: 'Team Player',
+    description: 'Joined 5 teams',
+    icon: 'users',
+    category: 'teams',
+    target: 5,
+    unit: 'teams',
+  },
+  {
+    key: 'launch-contributor',
+    name: 'Launch Contributor',
+    description: 'Contributed to a released project',
+    icon: 'rocket',
+    category: 'development',
+    target: 1,
+    unit: 'project',
+  },
+  {
+    key: 'collaborator',
+    name: 'Collaborator',
+    description: 'Participated in 100 project discussions',
+    icon: 'message',
+    category: 'collaboration',
+    target: 100,
+    unit: 'comments',
+  },
+];
+
+export const UserAchievementSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string(),
+  icon: z.string(),
+  category: AchievementCategorySchema,
+  target: z.number(),
+  progress: z.number(),
+  completed: z.boolean(),
+  earnedAt: z.date().optional().nullable(),
+  hidden: z.boolean().default(false),
+});
+export type UserAchievement = z.infer<typeof UserAchievementSchema>;
+
+export const UpdateAchievementVisibilitySchema = z.object({
+  hidden: z.boolean(),
+});
+export type UpdateAchievementVisibility = z.infer<typeof UpdateAchievementVisibilitySchema>;
 
 // ==========================================
 // 2d. Team Schemas (Step 3: §§14-21)
