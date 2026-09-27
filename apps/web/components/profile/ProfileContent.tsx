@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Folder, Rocket, Map as MapIcon, CircleCheck, BadgeCheck, ArrowRight } from 'lucide-react';
+import { Folder, Rocket, Map as MapIcon, CircleCheck, BadgeCheck, ArrowRight, EyeOff, Eye } from 'lucide-react';
+import { KlyroAvatar } from './KlyroAvatar';
 
 export function timeAgo(d?: string | Date | null) {
   if (!d) return '';
@@ -488,6 +489,286 @@ function PanelLoading({ label }: { label: string }) {
     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
       <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto" />
       <p className="text-[11px] text-slate-400 mt-2">{label}</p>
+    </div>
+  );
+}
+
+const VERB_ACTION: Record<string, string> = {
+  'project.created': 'created a new project',
+  'task.completed': 'completed a task',
+  'comment.created': 'commented on',
+  'roadmap.created': 'created a new roadmap',
+  'roadmap.updated': 'updated the roadmap',
+  'team.joined': 'joined the team',
+};
+
+function ActivityRow({
+  event,
+  isSelfViewer,
+  canHide,
+  onHidden,
+  onUnhidden,
+}: {
+  event: any;
+  isSelfViewer: boolean;
+  canHide: boolean;
+  onHidden?: (id: string) => void;
+  onUnhidden?: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const who = isSelfViewer && event.actor?.id ? 'You' : event.actor?.name || 'Someone';
+  const action = VERB_ACTION[event.verb] || event.verb;
+
+  async function hide() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/activity/${event.id}/hide`, { method: 'POST' });
+      if (res.ok) onHidden?.(event.id);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unhide() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/activity/${event.id}/hide`, { method: 'DELETE' });
+      if (res.ok) onUnhidden?.(event.id);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className={`py-2.5 first:pt-0 last:pb-0 flex items-start gap-3 group ${event.hidden ? 'opacity-60' : ''}`}>
+      <KlyroAvatar user={event.actor} size="sm" />
+      <div className="flex-1 min-w-0">
+        <p className="text-xs leading-snug">
+          <span className="font-semibold">{who}</span>{' '}
+          <span className="text-slate-600">{action}</span>
+          {event.hidden && <span className="ml-1.5 text-[10px] font-bold text-slate-400 bg-slate-100 rounded-full px-1.5 py-0.5">Hidden</span>}
+        </p>
+        {event.entityTitle && <p className="text-[11px] text-slate-400 truncate mt-0.5">{event.entityTitle}</p>}
+      </div>
+      <span className="flex items-center gap-1 flex-shrink-0">
+        <span className="text-[10px] text-slate-400 whitespace-nowrap">{timeAgo(event.createdAt)}</span>
+        {canHide && !event.hidden && (
+          <button type="button" onClick={hide} disabled={busy} title="Hide from your profile" className="p-1 rounded-lg text-slate-300 hover:text-slate-500 opacity-0 group-hover:opacity-100 transition">
+            <EyeOff className="w-3.5 h-3.5" />
+          </button>
+        )}
+        {canHide && event.hidden && (
+          <button type="button" onClick={unhide} disabled={busy} title="Show on your profile" className="p-1 rounded-lg text-slate-400 hover:text-[#2563EB] transition">
+            <Eye className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+async function fetchActivity(username: string, limit: number, cursor?: string, includeHidden = false) {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (cursor) qs.set('cursor', cursor);
+  if (includeHidden) qs.set('includeHidden', '1');
+  const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/activity?${qs.toString()}`);
+  const json = await res.json();
+  return { ok: res.ok, status: res.status, body: json };
+}
+
+/** Recent activity (§27): the actor's own live events. */
+export function RecentActivity({
+  username,
+  isSelfViewer,
+  displayName,
+  onViewAll,
+}: {
+  username: string;
+  isSelfViewer: boolean;
+  displayName: string;
+  onViewAll: () => void;
+}) {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isPrivate, setIsPrivate] = useState(false);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const { ok, status, body } = await fetchActivity(username, 5);
+        if (ok) setItems(body.data || []);
+        else if (status === 403) setIsPrivate(true);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [username]);
+
+  return (
+    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-xs font-bold">Recent Activity</h3>
+        {!isPrivate && items.length > 0 && (
+          <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1D4ED8]">View all →</button>
+        )}
+      </div>
+      {loading ? (
+        <p className="text-[11px] text-slate-400 py-6 text-center">Loading activity…</p>
+      ) : isPrivate ? (
+        <p className="text-[11px] text-slate-400 py-6 text-center">Activity is private.</p>
+      ) : items.length === 0 ? (
+        <div className="text-center py-8 px-4">
+          <p className="text-xs font-bold">No activity yet</p>
+          <p className="text-[11px] text-slate-400 mt-0.5 max-w-[240px] mx-auto">
+            {isSelfViewer
+              ? 'Complete tasks, create projects or roadmaps — it will show up here.'
+              : `Permitted activity by ${displayName} will appear here.`}
+          </p>
+        </div>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {items.map((e: any) => (
+            <ActivityRow key={e.id} event={e} isSelfViewer={isSelfViewer} canHide={false} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Full activity feed with cursor pagination + per-item hide (§§28, 68). */
+export function ActivityPanel({ username, isSelfViewer }: { username: string; isSelfViewer: boolean }) {
+  const [items, setItems] = useState<any[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(false);
+
+  async function load(cur?: string, append = false) {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+    try {
+      const { ok, status, body } = await fetchActivity(username, 15, cur, isSelfViewer);
+      if (ok) {
+        setItems((prev) => (append ? [...prev, ...(body.data || [])] : body.data || []));
+        setCursor(body.nextCursor || null);
+      } else if (status === 403) {
+        setIsPrivate(true);
+      }
+    } finally {
+      if (append) setLoadingMore(false);
+      else setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username]);
+
+  if (loading) return <PanelLoading label="Loading activity…" />;
+  if (isPrivate) {
+    return (
+      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+        <h3 className="text-sm font-bold">Activity</h3>
+        <p className="text-xs text-slate-500 mt-1">This activity is private.</p>
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+        <h3 className="text-sm font-bold">Activity</h3>
+        <p className="text-xs text-slate-500 mt-1">No activity yet — permitted actions will appear here.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+      <h3 className="text-xs font-bold mb-2">Activity</h3>
+      <ul className="divide-y divide-slate-100">
+        {items.map((e: any) => (
+          <ActivityRow
+            key={e.id}
+            event={e}
+            isSelfViewer={isSelfViewer}
+            canHide={isSelfViewer}
+            onHidden={(id) => setItems((prev) => prev.filter((x) => x.id !== id))}
+            onUnhidden={(id) => setItems((prev) => prev.map((x) => (x.id === id ? { ...x, hidden: false } : x)))}
+          />
+        ))}
+      </ul>
+      {cursor && (
+        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
+          {loadingMore ? 'Loading…' : 'Load more'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const ACTIVITY_VISIBILITY_OPTIONS = [
+  { id: 'everyone', label: 'Everyone', hint: 'Anyone signed in can see your activity.' },
+  { id: 'workspace', label: 'Workspace members', hint: 'Only people in your workspaces.' },
+  { id: 'team', label: 'Team members', hint: 'Only people in your teams.' },
+  { id: 'nobody', label: 'Nobody', hint: 'Only you can see your activity.' },
+] as const;
+
+/** Who-can-see selector (§28). Self only. */
+export function ActivityPrivacyCard({
+  initial,
+  onChanged,
+}: {
+  initial?: string;
+  onChanged?: (v: string) => void;
+}) {
+  const [value, setValue] = useState(initial || 'workspace');
+  const [saving, setSaving] = useState(false);
+
+  async function select(v: string) {
+    if (v === value) return;
+    const prev = value;
+    setValue(v);
+    setSaving(true);
+    try {
+      const res = await fetch('/api/v1/users/me/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activityVisibility: v }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      onChanged?.(v);
+    } catch {
+      setValue(prev);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+      <h3 className="text-xs font-bold">Activity Visibility</h3>
+      <p className="text-[11px] text-slate-400 mt-0.5 mb-3">Who can see your profile activity.</p>
+      <div className="space-y-1">
+        {ACTIVITY_VISIBILITY_OPTIONS.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => select(o.id)}
+            disabled={saving}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${value === o.id ? 'bg-blue-50/60' : 'hover:bg-slate-50'}`}
+          >
+            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-[#2563EB]' : 'border-slate-200'}`}>
+              {value === o.id && <span className="w-2 h-2 rounded-full bg-[#2563EB]" />}
+            </span>
+            <span>
+              <span className="block text-xs font-semibold">{o.label}</span>
+              <span className="block text-[11px] text-slate-400">{o.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

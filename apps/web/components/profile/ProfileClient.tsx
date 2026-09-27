@@ -51,6 +51,9 @@ import {
   TasksPanel,
   SharedProjectsCard,
   SharedRoadmapsCard,
+  RecentActivity,
+  ActivityPanel,
+  ActivityPrivacyCard,
 } from './ProfileContent';
 
 const TABS = ['Overview', 'Projects', 'Roadmaps', 'Tasks', 'Teams', 'Activity'];
@@ -349,13 +352,7 @@ export function ProfileClient({ username }: { username: string }) {
                     {isSelf ? (
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <RecentProjects username={profile.username} isSelf onViewAll={() => setActiveTab('Projects')} />
-                        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                          <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-xs font-bold">Recent Activity</h3>
-                            <span className="text-[11px] font-semibold text-slate-300 cursor-not-allowed">View all →</span>
-                          </div>
-                          <EmptyState title="No activity yet" hint="Task completions, roadmap updates and comments will show up here." />
-                        </div>
+                        <RecentActivity username={profile.username} isSelfViewer displayName={displayName} onViewAll={() => setActiveTab('Activity')} />
                         <div className="lg:col-span-2">
                           <TeamsSection
                             key={`self-teams-${teamsRefreshKey}`}
@@ -397,10 +394,7 @@ export function ProfileClient({ username }: { username: string }) {
                         />
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                           <RecentProjects username={profile.username} isSelf={false} onViewAll={() => setActiveTab('Projects')} />
-                          <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
-                            <h3 className="text-xs font-bold mb-3">Recent Activity</h3>
-                            <EmptyState title="No recent activity" hint="Permitted activity will appear here." />
-                          </div>
+                          <RecentActivity username={profile.username} isSelfViewer={false} displayName={displayName} onViewAll={() => setActiveTab('Activity')} />
                         </div>
                       </div>
                     )}
@@ -420,12 +414,7 @@ export function ProfileClient({ username }: { username: string }) {
                     viewerUsername={user?.username}
                   />
                 ) : (
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center space-y-2">
-                    <h3 className="text-sm font-bold">{activeTab}</h3>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      {activeTab} is wired to the live activity feed in an upcoming step (spec §§27–29). Nothing is seeded — items appear here once activity exists.
-                    </p>
-                  </div>
+                  <ActivityPanel username={profile.username} isSelfViewer={isSelf} />
                 )}
               </div>
 
@@ -467,6 +456,11 @@ export function ProfileClient({ username }: { username: string }) {
                       <SocialLinksManager onChanged={() => profile?.username && refreshSocialLinks(profile.username)} />
                     </div>
                     <ConnectedAccountsCard />
+                    <ActivityPrivacyCard
+                      key={`actpriv-${profile.username}-${profile.activityVisibility || 'workspace'}`}
+                      initial={profile.activityVisibility || 'workspace'}
+                      onChanged={(v) => setProfile((prev: any) => (prev ? { ...prev, activityVisibility: v } : prev))}
+                    />
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold">Member Since</h3>
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>

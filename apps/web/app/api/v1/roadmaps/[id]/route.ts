@@ -56,7 +56,7 @@ export async function PATCH(
       );
     }
 
-    const roadmap = await updateRoadmap(id, parsed.data);
+    const roadmap = await updateRoadmap(id, parsed.data, { actorId: session.sub });
     if (!roadmap) {
       return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
     }

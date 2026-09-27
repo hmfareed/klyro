@@ -545,6 +545,22 @@ export async function acceptTeamInvitation(userId: string, invitationId: string)
   }
 
   const team = mongoOk ? await Team.findById(tid).lean() : devStore.teams.get(tid);
+  if (team) {
+    // Profile-visible activity (§29) — the join itself is the event.
+    try {
+      const { emitActivity } = await import('./activityService');
+      await emitActivity({
+        workspaceId: toId(team.workspaceId),
+        actorId: userId,
+        verb: 'team.joined',
+        entityType: 'team',
+        entityId: tid,
+        entityTitle: team.name || 'a team',
+      });
+    } catch {
+      // best-effort
+    }
+  }
   return {
     ...invitationShape({ ...inv, status: 'accepted' }, team, team ? await workspaceName(toId(team.workspaceId)) : '', null, null),
     team: team ? { ...toJSON(team), workspaceId: toId(team.workspaceId) } : null,

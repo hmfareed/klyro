@@ -1,6 +1,26 @@
 import mongoose from 'mongoose';
 import { connectDB, Project, Task, TaskAccess, Workspace } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
+import { emitActivity } from './activityService';
+
+function toId(v: any): string {
+  return v?.toString?.() ?? String(v);
+}
+
+/** Emit task.completed only on a real transition into done (§29). */
+async function maybeEmitTaskCompleted(beforeStatus: string | undefined, task: any, actorId?: string) {
+  if (!actorId) return;
+  if (beforeStatus === 'done' || task.status !== 'done') return;
+  await emitActivity({
+    workspaceId: toId(task.workspaceId),
+    projectId: task.projectId ? toId(task.projectId) : undefined,
+    actorId,
+    verb: 'task.completed',
+    entityType: 'task',
+    entityId: toId(task._id || task.id),
+    entityTitle: task.title || 'a task',
+  });
+}
 
 function normalizePriority(p?: string): string {
   if (!p) return 'medium';
@@ -426,7 +446,7 @@ export async function getWorkspaceTasks(
   return { data: list.slice(0, limit).map(toJSON), total: list.length };
 }
 
-export async function updateTask(taskId: string, updates: Record<string, any>) {
+export async function updateTask(taskId: string, updates: Record<string, any>, opts?: { actorId?: string }) {
   const mongoOk = await isMongoAvailable();
   const { expectedVersion, ...rest } = updates;
   const normalized: Record<string, any> = { ...rest };
@@ -446,6 +466,11 @@ export async function updateTask(taskId: string, updates: Record<string, any>) {
 
   if (mongoOk) {
     await connectDB();
+    let beforeStatus: string | undefined;
+    if (normalized.status === 'done' && opts?.actorId) {
+      const before = await Task.findById(taskId).select('status').lean();
+      beforeStatus = (before as any)?.status;
+    }
     if (expectedVersion !== undefined) {
       const current = await Task.findById(taskId).select('version').lean();
       if (!current) return null;
@@ -486,7 +511,11 @@ export async function updateTask(taskId: string, updates: Record<string, any>) {
       new: true,
       runValidators: true,
     }).lean();
-    return task ? toJSON(task) : null;
+    if (task) {
+      await maybeEmitTaskCompleted(beforeStatus, task, opts?.actorId);
+      return toJSON(task);
+    }
+    return null;
   }
 
   const t = devStore.tasks.get(taskId);
@@ -504,10 +533,11 @@ export async function updateTask(taskId: string, updates: Record<string, any>) {
     updatedAt: new Date(),
   };
   devStore.tasks.set(taskId, updated);
+  await maybeEmitTaskCompleted(t.status, updated, opts?.actorId);
   return toJSON(updated);
 }
 
-export async function moveTask(taskId: string, status: string, boardOrder?: string) {
+export async function moveTask(taskId: string, status: string, boardOrder?: string, opts?: { actorId?: string }) {
   const mongoOk = await isMongoAvailable();
   const normalizedStatus = normalizeStatus(status);
   const updateFields: any = { status: normalizedStatus };
@@ -517,6 +547,11 @@ export async function moveTask(taskId: string, status: string, boardOrder?: stri
 
   if (mongoOk) {
     await connectDB();
+    let beforeStatus: string | undefined;
+    if (normalizedStatus === 'done' && opts?.actorId) {
+      const before = await Task.findById(taskId).select('status').lean();
+      beforeStatus = (before as any)?.status;
+    }
     const task = await Task.findByIdAndUpdate(
       taskId,
       { $set: updateFields, $inc: { version: 1 } },
@@ -525,6 +560,7 @@ export async function moveTask(taskId: string, status: string, boardOrder?: stri
     if (task && (task as any).projectId) {
       updateProjectProgress((task as any).projectId.toString()).catch(console.error);
     }
+    if (task) await maybeEmitTaskCompleted(beforeStatus, task, opts?.actorId);
     return task ? toJSON(task) : null;
   }
 
@@ -532,6 +568,7 @@ export async function moveTask(taskId: string, status: string, boardOrder?: stri
   if (!t) return null;
   const updated = { ...t, ...updateFields, version: (t.version || 1) + 1, updatedAt: new Date() };
   devStore.tasks.set(taskId, updated);
+  await maybeEmitTaskCompleted(t.status, updated, opts?.actorId);
 
   const p = devStore.projects.get(t.projectId);
   if (p?.progress?.counts) {

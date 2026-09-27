@@ -4,6 +4,7 @@ export * from './socialLinkService';
 export * from './followService';
 export * from './teamService';
 export * from './profileContentService';
+export * from './activityService';
 export * from './projectService';
 export * from './projectKey';
 export * from './projectSharingService';

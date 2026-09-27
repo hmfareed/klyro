@@ -11,6 +11,11 @@ import {
   CanvasBulkSaveInput,
 } from '@klyro/types';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
+import { emitActivity } from './activityService';
+
+function toId(v: any): string {
+  return v?.toString?.() ?? String(v);
+}
 
 const DEFAULT_LANES = [
   { id: 'core', name: 'Core Initiatives', color: '#6366f1', order: 0 },
@@ -92,6 +97,7 @@ export async function createRoadmap(projectId: string, input: CreateRoadmapInput
       viewDefaults: input.viewDefaults,
       lanes: input.lanes && input.lanes.length > 0 ? input.lanes : DEFAULT_LANES,
     });
+    await emitRoadmapCreated(rm.toObject(), opts?.ownerId);
     return toJSON(rm);
   }
 
@@ -118,7 +124,34 @@ export async function createRoadmap(projectId: string, input: CreateRoadmapInput
     updatedAt: new Date(),
   };
   devStore.roadmaps.set(id, rm);
+  await emitRoadmapCreated(rm, opts?.ownerId);
   return toJSON(rm);
+}
+
+/** Shared emit for both creation paths (§29). */
+async function emitRoadmapCreated(rm: any, ownerId?: string) {
+  if (!ownerId) return;
+  const project = await getRoadmapProject(rm.projectId);
+  if (!project?.workspaceId) return;
+  await emitActivity({
+    workspaceId: toId(project.workspaceId),
+    projectId: toId(rm.projectId),
+    actorId: ownerId,
+    verb: 'roadmap.created',
+    entityType: 'roadmap',
+    entityId: toId(rm._id || rm.id),
+    entityTitle: rm.name || 'a roadmap',
+  });
+}
+
+async function getRoadmapProject(projectId: any): Promise<any | null> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(toId(projectId))) return null;
+    return await Project.findById(toId(projectId)).select('workspaceId name').lean();
+  }
+  return devStore.projects.get(toId(projectId)) || null;
 }
 
 export async function getRoadmapById(roadmapId: string) {
@@ -132,7 +165,7 @@ export async function getRoadmapById(roadmapId: string) {
   return rm ? toJSON(rm) : null;
 }
 
-export async function updateRoadmap(roadmapId: string, input: UpdateRoadmapInput) {
+export async function updateRoadmap(roadmapId: string, input: UpdateRoadmapInput, opts?: { actorId?: string }) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -141,6 +174,9 @@ export async function updateRoadmap(roadmapId: string, input: UpdateRoadmapInput
       { $set: input, $inc: { version: 1 } },
       { new: true, runValidators: true }
     ).lean();
+    if (updated && opts?.actorId && (input.name !== undefined || input.description !== undefined || (input as any).status !== undefined)) {
+      await emitRoadmapUpdated(updated, opts.actorId);
+    }
     return updated ? toJSON(updated) : null;
   }
 
@@ -153,7 +189,25 @@ export async function updateRoadmap(roadmapId: string, input: UpdateRoadmapInput
     updatedAt: new Date(),
   };
   devStore.roadmaps.set(roadmapId, updated);
+  if (opts?.actorId && (input.name !== undefined || input.description !== undefined || (input as any).status !== undefined)) {
+    await emitRoadmapUpdated(updated, opts.actorId);
+  }
   return toJSON(updated);
+}
+
+/** Metadata updates only — canvas autosaves use the bulk endpoint (§58) and stay quiet. */
+async function emitRoadmapUpdated(rm: any, actorId: string) {
+  const project = await getRoadmapProject(rm.projectId);
+  if (!project?.workspaceId) return;
+  await emitActivity({
+    workspaceId: toId(project.workspaceId),
+    projectId: toId(rm.projectId),
+    actorId,
+    verb: 'roadmap.updated',
+    entityType: 'roadmap',
+    entityId: toId(rm._id || rm.id),
+    entityTitle: rm.name || 'a roadmap',
+  });
 }
 
 export async function deleteRoadmap(roadmapId: string) {
@@ -1061,14 +1115,14 @@ export function listRoadmapTemplates() {
   ];
 }
 
-export async function createRoadmapFromTemplate(projectId: string, templateKey: string, name?: string) {
+export async function createRoadmapFromTemplate(projectId: string, templateKey: string, name?: string, opts?: { ownerId?: string }) {
   const def = TEMPLATE_DEFS[templateKey];
   if (!def) throw new Error(`Unknown template: ${templateKey}`);
   const meta = listRoadmapTemplates().find((t) => t.key === templateKey);
   const roadmap = await createRoadmap(projectId, {
     name: name || meta?.name || 'New Roadmap',
     description: meta?.description || '',
-  } as CreateRoadmapInput);
+  } as CreateRoadmapInput, opts);
   const rmId = (roadmap as any).id;
   const createdIds: string[] = [];
   const now = Date.now();

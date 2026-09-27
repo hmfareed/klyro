@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message, details: parsed.error.issues } }, { status: 422 });
     }
     
-    const updated = await updateTask(id, parsed.data);
+    const updated = await updateTask(id, parsed.data, { actorId: session.sub });
     return NextResponse.json({ data: updated });
   } catch (err: any) {
     if (err.name === 'ForbiddenError') {

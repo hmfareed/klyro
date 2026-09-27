@@ -32,7 +32,7 @@ function isOid(id: string): boolean {
 // ------------------------------------------------------------------
 type ViewerAccess = { kind: 'owner' | 'member' | 'workspace' | 'none'; workspaceRole?: string };
 
-async function viewerProjectAccess(viewerId: string, project: any): Promise<ViewerAccess> {
+export async function viewerProjectAccess(viewerId: string, project: any): Promise<ViewerAccess> {
   const pid = toId(project._id || project.id);
   const wsid = toId(project.workspaceId);
   if (toId(project.ownerId) === viewerId) return { kind: 'owner' };
@@ -60,7 +60,7 @@ async function viewerProjectAccess(viewerId: string, project: any): Promise<View
   return { kind: 'none' };
 }
 
-function projectVisible(
+export function projectVisible(
   project: any,
   access: ViewerAccess,
   isSelf: boolean

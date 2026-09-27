@@ -180,6 +180,7 @@ export const UpdateProfileInputSchema = z.object({
   website: z.string().max(200).optional(),
   phone: z.string().max(30).optional(),
   skills: z.array(z.string().max(40)).max(30).optional(),
+  activityVisibility: z.enum(['everyone', 'workspace', 'team', 'nobody']).optional(),
 });
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 

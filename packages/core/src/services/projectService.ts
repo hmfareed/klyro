@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDB, Project, User } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { createPrimaryProjectLink } from './projectKey';
+import { emitActivity } from './activityService';
 
 function slugify(text: string): string {
   return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -93,6 +94,14 @@ export async function createProject(
       } catch (err) {
         console.error('[project] Failed to mint primary project key:', err);
       }
+      await emitActivity({
+        workspaceId,
+        actorId: userId,
+        verb: 'project.created',
+        entityType: 'project',
+        entityId: project._id.toString(),
+        entityTitle: project.name || 'a project',
+      });
       return { ...toJSON(project), joinKey };
     } finally {
       await session.endSession();
@@ -155,6 +164,14 @@ export async function createProject(
     console.error('[project] Failed to mint primary project key:', err);
   }
 
+  await emitActivity({
+    workspaceId,
+    actorId: userId,
+    verb: 'project.created',
+    entityType: 'project',
+    entityId: id,
+    entityTitle: proj.name || 'a project',
+  });
   return { ...toJSON(proj), joinKey };
 }
 

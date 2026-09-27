@@ -21,7 +21,7 @@ export async function POST(
         { status: 422 }
       );
     }
-    const roadmap = await createRoadmapFromTemplate(projectId, parsed.data.templateKey, parsed.data.name);
+    const roadmap = await createRoadmapFromTemplate(projectId, parsed.data.templateKey, parsed.data.name, { ownerId: session.sub });
     return NextResponse.json({ data: roadmap }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to create roadmap from template' }, { status: 400 });

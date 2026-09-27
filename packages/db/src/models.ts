@@ -31,6 +31,8 @@ export interface IUserDocument extends Document {
   status: 'active' | 'suspended' | 'banned' | 'deleted';
   isVerified?: boolean;
   profileVisibility?: 'public' | 'workspace' | 'private';
+  activityVisibility?: 'everyone' | 'workspace' | 'team' | 'nobody';
+  hiddenActivityEventIds?: string[];
   counters: {
     followers: number;
     following: number;
@@ -83,6 +85,12 @@ const UserSchema = new Schema<IUserDocument>(
       enum: ['public', 'workspace', 'private'],
       default: 'workspace',
     },
+    activityVisibility: {
+      type: String,
+      enum: ['everyone', 'workspace', 'team', 'nobody'],
+      default: 'workspace',
+    },
+    hiddenActivityEventIds: { type: [String], default: [] },
     counters: {
       followers: { type: Number, default: 0 },
       following: { type: Number, default: 0 },

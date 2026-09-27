@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: { code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message } }, { status: 422 });
     }
     
-    const moved = await moveTask(id, parsed.data.status, parsed.data.boardOrder);
+    const moved = await moveTask(id, parsed.data.status, parsed.data.boardOrder, { actorId: session.sub });
     return NextResponse.json({ data: moved });
   } catch (err: any) {
     if (err.name === 'ForbiddenError') {
