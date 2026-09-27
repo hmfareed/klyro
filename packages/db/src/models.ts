@@ -29,6 +29,11 @@ export interface IUserDocument extends Document {
   emailVerificationExpiresAt?: Date | null;
   platformRole: 'user' | 'moderator' | 'admin' | 'super_admin';
   status: 'active' | 'suspended' | 'banned' | 'deleted';
+  tokenVersion: number;
+  notificationSettings?: {
+    events: Record<string, boolean>;
+    channels: Record<string, boolean>;
+  };
   isVerified?: boolean;
   profileVisibility?: 'public' | 'workspace' | 'private';
   activityVisibility?: 'everyone' | 'workspace' | 'team' | 'nobody';
@@ -90,6 +95,25 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       enum: ['active', 'suspended', 'banned', 'deleted'],
       default: 'active',
+    },
+    tokenVersion: { type: Number, default: 0 },
+    notificationSettings: {
+      events: {
+        teamInvitations: { type: Boolean, default: true },
+        followRequests: { type: Boolean, default: true },
+        newFollowers: { type: Boolean, default: true },
+        messageRequests: { type: Boolean, default: true },
+        messages: { type: Boolean, default: true },
+        achievementUnlocked: { type: Boolean, default: true },
+        projectActivity: { type: Boolean, default: true },
+        roadmapActivity: { type: Boolean, default: true },
+        mentions: { type: Boolean, default: true },
+      },
+      channels: {
+        inApp: { type: Boolean, default: true },
+        email: { type: Boolean, default: false },
+        push: { type: Boolean, default: false },
+      },
     },
     isVerified: { type: Boolean, default: false },
     profileVisibility: {
@@ -1648,6 +1672,38 @@ const HiddenProfileProjectSchema = new Schema<IHiddenProfileProjectDocument>(
 HiddenProfileProjectSchema.index({ userId: 1, projectId: 1 }, { unique: true });
 
 // -------------------------------------------------------------
+// UserSession Model — Step 8b (§48)
+// Registry of issued session tokens for the Active Sessions list.
+// Revocation is enforced through User.tokenVersion: bumping it
+// kills every token issued before the bump (checked in getSession
+// with a short cache). Per-session rows carry revokedAt for display.
+// -------------------------------------------------------------
+export interface IUserSessionDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  jti: string;
+  userAgent: string;
+  ip: string;
+  revokedAt?: Date;
+  lastSeenAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserSessionSchema = new Schema<IUserSessionDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    jti: { type: String, required: true, unique: true },
+    userAgent: { type: String, default: '', maxlength: 300 },
+    ip: { type: String, default: '', maxlength: 60 },
+    revokedAt: { type: Date },
+    lastSeenAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+UserSessionSchema.index({ userId: 1, createdAt: -1 });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1762,5 +1818,8 @@ export const UsernameHistory: Model<IUsernameHistoryDocument> =
 export const HiddenProfileProject: Model<IHiddenProfileProjectDocument> =
   mongoose.models.HiddenProfileProject ||
   mongoose.model<IHiddenProfileProjectDocument>('HiddenProfileProject', HiddenProfileProjectSchema);
+
+export const UserSession: Model<IUserSessionDocument> =
+  mongoose.models.UserSession || mongoose.model<IUserSessionDocument>('UserSession', UserSessionSchema);
 
 

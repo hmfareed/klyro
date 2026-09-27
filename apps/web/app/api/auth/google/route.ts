@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleAuthInputSchema } from '@klyro/types';
 import { handleGoogleAuth } from '@klyro/core';
-import { setSessionCookie } from '@/lib/session';
+import { issueSessionCookie } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,8 +25,8 @@ export async function POST(req: NextRequest) {
 
     const user = await handleGoogleAuth(parsed.data);
 
-    // Set session cookie
-    await setSessionCookie({
+    // Set session cookie + registry row
+    await issueSessionCookie({
       sub: user.id,
       email: user.email,
       username: user.username,

@@ -8,6 +8,7 @@ export * from './activityService';
 export * from './achievementService';
 export * from './skillService';
 export * from './messageService';
+export * from './securityService';
 export * from './projectService';
 export * from './projectKey';
 export * from './projectSharingService';

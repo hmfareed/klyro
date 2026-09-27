@@ -1,7 +1,8 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import {
   verifySessionJWT,
   signSessionJWT,
+  generateCryptoToken,
   SESSION_COOKIE_NAME,
   SESSION_COOKIE_OPTIONS,
   getUserById,
@@ -11,18 +12,68 @@ import {
   sanitizeUser,
 } from '@klyro/core';
 
+// Short-lived version cache: revocation (password change / sign-out
+// others) takes effect within this window without a DB read per request.
+const VERSION_TTL_MS = 60 * 1000;
+const versionCache = new Map<string, { version: number; ts: number }>();
+
+async function currentTokenVersion(userId: string): Promise<number> {
+  const now = Date.now();
+  const cached = versionCache.get(userId);
+  if (cached && now - cached.ts < VERSION_TTL_MS) return cached.version;
+  const user = await getUserById(userId);
+  const version = (user as any)?.tokenVersion ?? 0;
+  versionCache.set(userId, { version, ts: now });
+  return version;
+}
+
+export function dropVersionCache(userId: string) {
+  versionCache.delete(userId);
+}
+
 /**
  * Reads and verifies the current session from incoming request cookies.
+ * Tokens issued before the latest password change / sign-out-others
+ * (tokenVersion bump) are rejected here (§48).
  */
 export async function getSession(): Promise<SessionTokenPayload | null> {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (!token) return null;
-    return await verifySessionJWT(token);
+    const payload = await verifySessionJWT(token);
+    if (!payload?.sub) return null;
+    const tokenVersion = payload.tokenVersion ?? 0;
+    const current = await currentTokenVersion(payload.sub);
+    if (current > tokenVersion) return null;
+    return payload;
   } catch {
     return null;
   }
+}
+
+/**
+ * Issues a fresh session: assigns a session id, records the device in
+ * the session registry, and sets the cookie.
+ */
+export async function issueSessionCookie(
+  base: Omit<SessionTokenPayload, 'jti' | 'tokenVersion'>
+): Promise<{ jti: string; tokenVersion: number }> {
+  const { getTokenVersion, createSessionRecord } = await import('@klyro/core');
+  const jti = generateCryptoToken(16);
+  const tokenVersion = await getTokenVersion(base.sub);
+  let userAgent = '';
+  let ip = '';
+  try {
+    const h = await headers();
+    userAgent = (h.get('user-agent') || '').slice(0, 300);
+    ip = (h.get('x-forwarded-for')?.split(',')[0]?.trim() || '').slice(0, 60);
+  } catch {
+    // headers unavailable (tests) — record without metadata
+  }
+  await createSessionRecord(base.sub, { jti, userAgent, ip });
+  await setSessionCookie({ ...base, jti, tokenVersion });
+  return { jti, tokenVersion };
 }
 
 /**

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OnboardingInputSchema } from '@klyro/types';
 import { completeOnboarding } from '@klyro/core';
-import { getSession, setSessionCookie } from '@/lib/session';
+import { getSession, issueSessionCookie } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const { user, workspace } = await completeOnboarding(session.sub, parsed.data);
 
     // Refresh session cookie with completed onboarding and new profile data
-    await setSessionCookie({
+    await issueSessionCookie({
       ...session,
       username: user.username,
       name: user.name,

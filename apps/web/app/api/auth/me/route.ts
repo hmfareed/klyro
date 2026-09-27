@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser, getSession } from '@/lib/session';
+import { touchSession } from '@klyro/core';
 
 export async function GET() {
   const session = await getSession();
@@ -12,5 +13,10 @@ export async function GET() {
     return NextResponse.json({ user: null }, { status: 401 });
   }
 
-  return NextResponse.json({ user });
+  // Throttled presence touch for the Active Sessions list (§48).
+  if (session.jti) {
+    void touchSession(session.jti, session.sub);
+  }
+
+  return NextResponse.json({ user, sessionId: session.jti || null });
 }

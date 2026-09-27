@@ -57,6 +57,10 @@ export interface SessionTokenPayload {
   onboardingCompleted: boolean;
   workspaceId?: string;
   workspaceRole?: 'owner' | 'admin' | 'member' | 'guest';
+  /** Session id — one row per login in the session registry (§48). */
+  jti?: string;
+  /** Bumped on password change / sign-out-others; stale tokens die (§48). */
+  tokenVersion?: number;
 }
 
 /**

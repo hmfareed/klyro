@@ -416,6 +416,73 @@ export const HideProfileProjectInputSchema = z.object({
 export type HideProfileProjectInput = z.infer<typeof HideProfileProjectInputSchema>;
 
 // ==========================================
+// 2g. Notification + Security Schemas (Step 8b: §§47-48)
+// Preferences persist here; in-app delivery honors them once the
+// notification center lands. Email/push channels stay off until
+// their transports exist.
+// ==========================================
+export const NOTIFICATION_EVENT_KEYS = [
+  'teamInvitations',
+  'followRequests',
+  'newFollowers',
+  'messageRequests',
+  'messages',
+  'achievementUnlocked',
+  'projectActivity',
+  'roadmapActivity',
+  'mentions',
+] as const;
+export type NotificationEventKey = (typeof NOTIFICATION_EVENT_KEYS)[number];
+
+export const NotificationSettingsSchema = z.object({
+  events: z.object({
+    teamInvitations: z.boolean(),
+    followRequests: z.boolean(),
+    newFollowers: z.boolean(),
+    messageRequests: z.boolean(),
+    messages: z.boolean(),
+    achievementUnlocked: z.boolean(),
+    projectActivity: z.boolean(),
+    roadmapActivity: z.boolean(),
+    mentions: z.boolean(),
+  }).partial().optional(),
+  channels: z.object({
+    inApp: z.boolean(),
+    email: z.boolean(),
+    push: z.boolean(),
+  }).partial().optional(),
+});
+export type NotificationSettingsInput = z.infer<typeof NotificationSettingsSchema>;
+
+export const DEFAULT_NOTIFICATION_SETTINGS = {
+  events: {
+    teamInvitations: true,
+    followRequests: true,
+    newFollowers: true,
+    messageRequests: true,
+    messages: true,
+    achievementUnlocked: true,
+    projectActivity: true,
+    roadmapActivity: true,
+    mentions: true,
+  },
+  channels: {
+    inApp: true,
+    email: false,
+    push: false,
+  },
+};
+
+export const ChangePasswordInputSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z
+    .string()
+    .min(8, 'New password must be at least 8 characters long')
+    .max(100, 'New password is too long'),
+});
+export type ChangePasswordInput = z.infer<typeof ChangePasswordInputSchema>;
+
+// ==========================================
 // 2f. Skill + Messaging Schemas (Step 7: §§34-40)
 // Skills carry proficiency/experience/description — never inferred
 // from task counts. Messaging reuses one conversation system.

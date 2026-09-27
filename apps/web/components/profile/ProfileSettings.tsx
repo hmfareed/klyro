@@ -13,6 +13,8 @@ import { ActivityPrivacyCard } from './ProfileContent';
 import { MessagePermissionCard } from './Messaging';
 import { ConnectedAccountsCard } from './ConnectedAccountsCard';
 import { ProfileVisibilityCard, ProfileSectionsCard, UsernameEditor } from './PrivacySettings';
+import { NotificationSettingsCard } from './NotificationSettings';
+import { SecuritySettingsCard } from './SecuritySettings';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -137,7 +139,16 @@ export function ProfileSettingsModal({
             </div>
           )}
 
-          {['appearance', 'notifications', 'security', 'sessions'].includes(section) && (
+          {section === 'notifications' && (
+            <div>
+              <h4 className="text-xs font-bold mb-3">Notifications</h4>
+              <NotificationSettingsCard />
+            </div>
+          )}
+
+          {section === 'security' && <SecuritySettingsCard />}
+
+          {['appearance', 'sessions'].includes(section) && (
             <div className="text-center py-10">
               <p className="text-xs font-bold capitalize">{section}</p>
               <p className="text-[11px] text-slate-400 mt-1">Arrives in a later settings step.</p>
