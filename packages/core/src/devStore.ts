@@ -21,6 +21,7 @@ export interface DevStore {
   userSessions: Map<string, any>;
   userBlocks: Map<string, any>;
   userReports: Map<string, any>;
+  notifications: Map<string, any>;
   workspaces: Map<string, any>;
   workspaceMembers: Map<string, any>;
   projects: Map<string, any>;
@@ -159,6 +160,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).userReports)) {
       for (const [k, v] of (parsed as any).userReports) store.userReports.set(k, v);
     }
+    if (Array.isArray((parsed as any).notifications)) {
+      for (const [k, v] of (parsed as any).notifications) store.notifications.set(k, v);
+    }
     if (Array.isArray(parsed.workspaces)) {
       for (const [k, v] of parsed.workspaces) store.workspaces.set(k, v);
     }
@@ -237,6 +241,7 @@ export function saveDevStore() {
       userSessions: Array.from(store.userSessions.entries()),
       userBlocks: Array.from(store.userBlocks.entries()),
       userReports: Array.from(store.userReports.entries()),
+      notifications: Array.from(store.notifications.entries()),
       workspaces: Array.from(store.workspaces.entries()),
       workspaceMembers: Array.from(store.workspaceMembers.entries()),
       projects: Array.from(store.projects.entries()),
@@ -317,6 +322,7 @@ if (!g.__klyro_dev_store) {
     userSessions: autoPersistMap(new Map()),
     userBlocks: autoPersistMap(new Map()),
     userReports: autoPersistMap(new Map()),
+    notifications: autoPersistMap(new Map()),
     workspaces: autoPersistMap(new Map()),
     workspaceMembers: autoPersistMap(new Map()),
     projects: autoPersistMap(new Map()),
@@ -387,6 +393,9 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.userReports = autoPersistMap(
     (g.__klyro_dev_store as any).userReports ?? new Map()
+  );
+  g.__klyro_dev_store.notifications = autoPersistMap(
+    (g.__klyro_dev_store as any).notifications ?? new Map()
   );
   g.__klyro_dev_store.workspaces = autoPersistMap(g.__klyro_dev_store.workspaces);
   g.__klyro_dev_store.workspaceMembers = autoPersistMap(g.__klyro_dev_store.workspaceMembers);

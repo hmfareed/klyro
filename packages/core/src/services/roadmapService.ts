@@ -12,6 +12,7 @@ import {
 } from '@klyro/types';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
+import { notifyRoadmap } from './notificationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -133,15 +134,25 @@ async function emitRoadmapCreated(rm: any, ownerId?: string) {
   if (!ownerId) return;
   const project = await getRoadmapProject(rm.projectId);
   if (!project?.workspaceId) return;
+  const rmId = toId(rm._id || rm.id);
   await emitActivity({
     workspaceId: toId(project.workspaceId),
     projectId: toId(rm.projectId),
     actorId: ownerId,
     verb: 'roadmap.created',
     entityType: 'roadmap',
-    entityId: toId(rm._id || rm.id),
+    entityId: rmId,
     entityTitle: rm.name || 'a roadmap',
   });
+  const projOwner = project.ownerId ? toId(project.ownerId) : null;
+  if (projOwner && projOwner !== ownerId) {
+    await notifyRoadmap(projOwner, ownerId, {
+      id: rmId,
+      name: rm.name || 'a roadmap',
+      projectId: toId(rm.projectId),
+      workspaceId: toId(project.workspaceId),
+    }, 'created');
+  }
 }
 
 async function getRoadmapProject(projectId: any): Promise<any | null> {
@@ -149,7 +160,7 @@ async function getRoadmapProject(projectId: any): Promise<any | null> {
   if (mongoOk) {
     await connectDB();
     if (!mongoose.Types.ObjectId.isValid(toId(projectId))) return null;
-    return await Project.findById(toId(projectId)).select('workspaceId name').lean();
+    return await Project.findById(toId(projectId)).select('workspaceId name ownerId').lean();
   }
   return devStore.projects.get(toId(projectId)) || null;
 }
@@ -199,15 +210,25 @@ export async function updateRoadmap(roadmapId: string, input: UpdateRoadmapInput
 async function emitRoadmapUpdated(rm: any, actorId: string) {
   const project = await getRoadmapProject(rm.projectId);
   if (!project?.workspaceId) return;
+  const rmId = toId(rm._id || rm.id);
   await emitActivity({
     workspaceId: toId(project.workspaceId),
     projectId: toId(rm.projectId),
     actorId,
     verb: 'roadmap.updated',
     entityType: 'roadmap',
-    entityId: toId(rm._id || rm.id),
+    entityId: rmId,
     entityTitle: rm.name || 'a roadmap',
   });
+  const projOwner = project.ownerId ? toId(project.ownerId) : null;
+  if (projOwner && projOwner !== actorId) {
+    await notifyRoadmap(projOwner, actorId, {
+      id: rmId,
+      name: rm.name || 'a roadmap',
+      projectId: toId(rm.projectId),
+      workspaceId: toId(project.workspaceId),
+    }, 'updated');
+  }
 }
 
 export async function deleteRoadmap(roadmapId: string) {

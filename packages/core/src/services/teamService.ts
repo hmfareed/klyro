@@ -3,6 +3,7 @@ import { connectDB, Team, TeamMember, TeamInvitation, Workspace, WorkspaceMember
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import type { CreateTeamInput, InviteToTeamInput } from '@klyro/types';
 import { resolveUserId } from './followService';
+import { notifyTeamInvite, notifyTeamAccepted, notifyTeamDeclined } from './notificationService';
 
 const INVITE_TTL_MS = 7 * 24 * 3600 * 1000; // 7 days (§15)
 
@@ -428,6 +429,7 @@ export async function inviteToTeam(inviterId: string, teamId: string, input: Inv
   }
 
   const wsName = await workspaceName(toId(team.workspaceId));
+  await notifyTeamInvite(targetId, inviterId, team.name || 'a team');
   return invitationShape(record, team, wsName, targetUsers.get(inviterId), target);
 }
 
@@ -567,6 +569,7 @@ export async function acceptTeamInvitation(userId: string, invitationId: string)
     } catch {
       // best-effort
     }
+    await notifyTeamAccepted(toId(inv.invitedByUserId), userId, team.name || 'a team');
   }
   return {
     ...invitationShape({ ...inv, status: 'accepted' }, team, team ? await workspaceName(toId(team.workspaceId)) : '', null, null),
@@ -579,6 +582,7 @@ export async function declineTeamInvitation(userId: string, invitationId: string
   const inv = await findInvitationById(invitationId);
   if (!inv || toId(inv.invitedUserId) !== userId) throw new Error('Invitation not found.');
   if (inv.status !== 'pending') throw new Error(`This invitation is already ${inv.status}.`);
+  const tid = toId(inv.teamId);
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -586,6 +590,8 @@ export async function declineTeamInvitation(userId: string, invitationId: string
       { _id: new mongoose.Types.ObjectId(toId(inv._id || inv.id)) },
       { $set: { status: 'declined', respondedAt: new Date() } }
     );
+    const team = await Team.findById(tid).select('name').lean();
+    await notifyTeamDeclined(toId(inv.invitedByUserId), userId, (team as any)?.name || 'a team');
   } else {
     for (const [k, r] of devStore.teamInvitations.entries()) {
       if (toId(r._id || r.id) === toId(inv._id || inv.id)) {
@@ -595,6 +601,8 @@ export async function declineTeamInvitation(userId: string, invitationId: string
         break;
       }
     }
+    const team = devStore.teams.get(tid);
+    await notifyTeamDeclined(toId(inv.invitedByUserId), userId, team?.name || 'a team');
   }
   return { success: true };
 }

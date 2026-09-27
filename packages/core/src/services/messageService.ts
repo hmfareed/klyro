@@ -3,6 +3,7 @@ import { connectDB, Conversation, ConversationMember, Message, MessageRequest, U
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { resolveUserId, getFollowRelationship } from './followService';
 import { shareWorkspace, shareTeam } from './activityService';
+import { notifyMessageRequest, notifyMessageAccepted, notifyMessage } from './notificationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -343,6 +344,10 @@ export async function sendMessage(conversationId: string, senderId: string, body
     }
   }
   const sender = await getUserLite(senderId);
+  const others = (await memberIds(conversationId)).filter((id) => id !== senderId);
+  for (const otherId of others) {
+    await notifyMessage(otherId, senderId, conversationId, text);
+  }
   return {
     id: toId(msg._id || msg.id),
     conversationId,
@@ -393,6 +398,7 @@ export async function createMessageRequest(fromId: string, targetUsername: strin
     const existing = await MessageRequest.findOne({ fromUserId: oid(fromId), toUserId: oid(targetId), status: 'pending' }).lean();
     if (existing) return { ...(toJSON(existing) as any), deduped: true };
     const created = await MessageRequest.create({ fromUserId: oid(fromId), toUserId: oid(targetId), body: body.trim().slice(0, 2000), status: 'pending' });
+    await notifyMessageRequest(targetId, fromId);
     return toJSON(created.toObject());
   }
   for (const r of devStore.messageRequests.values()) {
@@ -403,6 +409,7 @@ export async function createMessageRequest(fromId: string, targetUsername: strin
   const id = new mongoose.Types.ObjectId().toString();
   const record = { _id: id, id, fromUserId: fromId, toUserId: targetId, body: body.trim().slice(0, 2000), status: 'pending', createdAt: new Date(), updatedAt: new Date() };
   devStore.messageRequests.set(id, record);
+  await notifyMessageRequest(targetId, fromId);
   return toJSON(record);
 }
 
@@ -471,6 +478,7 @@ export async function acceptMessageRequest(userId: string, requestId: string) {
       }
     }
   }
+  await notifyMessageAccepted(fromId, userId, cid);
   return { success: true, conversationId: cid };
 }
 

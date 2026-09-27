@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Folder, Rocket, Map as MapIcon, CircleCheck, BadgeCheck, ArrowRight, EyeOff, Eye } from 'lucide-react';
 import { KlyroAvatar } from './KlyroAvatar';
+import { cachedGet } from '@/lib/cached-fetch';
 
 export function timeAgo(d?: string | Date | null) {
   if (!d) return '';
@@ -58,9 +59,8 @@ export function ProfileStats({
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/stats`);
-        const json = await res.json();
-        if (res.ok) setStats(json.data);
+        const json = await cachedGet(`/api/v1/users/${encodeURIComponent(username)}/stats`);
+        setStats(json.data);
       } catch {
         // stats are progressive enhancement
       }
@@ -131,9 +131,8 @@ export function RecentProjects({
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/projects?limit=4`);
-        const json = await res.json();
-        if (res.ok) setProjects(json.data || []);
+        const json = await cachedGet(`/api/v1/users/${encodeURIComponent(username)}/projects?limit=4`);
+        setProjects(json.data || []);
       } finally {
         setLoading(false);
       }
@@ -622,9 +621,11 @@ export function RecentActivity({
   useEffect(() => {
     async function load() {
       try {
-        const { ok, status, body } = await fetchActivity(username, 5);
-        if (ok) setItems(body.data || []);
-        else if (status === 403) setIsPrivate(true);
+        const url = `/api/v1/users/${encodeURIComponent(username)}/activity?limit=5`;
+        const body = await cachedGet(url);
+        setItems(body.data || []);
+      } catch (err: any) {
+        if (err.status === 403) setIsPrivate(true);
       } finally {
         setLoading(false);
       }

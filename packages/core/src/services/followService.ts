@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { connectDB, User, UserFollow } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
+import { notifyNewFollower, notifyFollowRequest, notifyFollowAccepted } from './notificationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -153,6 +154,9 @@ export async function followUser(viewerId: string, targetUsernameOrId: string) {
   if (status === 'active') {
     await adjustCounters(targetId, 'followers', 1);
     await adjustCounters(viewerId, 'following', 1);
+    await notifyNewFollower(targetId, viewerId);
+  } else {
+    await notifyFollowRequest(targetId, viewerId);
   }
   return { ...toJSON(record), followerId: viewerId, followingId: targetId };
 }
@@ -416,6 +420,7 @@ async function setRequestStatus(userId: string, requestId: string, accept: boole
       await req.save();
       await adjustCounters(userId, 'followers', 1);
       await adjustCounters(toId(req.followerId), 'following', 1);
+      await notifyFollowAccepted(toId(req.followerId), userId);
       return { ...toJSON(req.toObject()), accepted: true };
     }
     await req.deleteOne();
@@ -437,6 +442,7 @@ async function setRequestStatus(userId: string, requestId: string, accept: boole
     devStore.userFollows.set(foundKey, found);
     await adjustCounters(userId, 'followers', 1);
     await adjustCounters(toId(found.followerId), 'following', 1);
+    await notifyFollowAccepted(toId(found.followerId), userId);
     return { ...toJSON(found), accepted: true };
   }
   devStore.userFollows.delete(foundKey);

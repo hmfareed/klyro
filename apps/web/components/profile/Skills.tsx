@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, X, Check } from 'lucide-react';
+import { cachedGet, invalidateCached } from '@/lib/cached-fetch';
 
 const BAR_COLORS = ['#2563EB', '#7C3AED', '#0D9488', '#D97706', '#EC4899', '#0891B2'];
 
@@ -25,9 +26,10 @@ export function SkillsSection({
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/skills`);
-      const json = await res.json();
-      if (res.ok) setSkills(json.data || []);
+      const json = await cachedGet(`/api/v1/users/${encodeURIComponent(username)}/skills`);
+      setSkills(json.data || []);
+    } catch {
+      // skills are progressive enhancement
     } finally {
       setLoading(false);
     }
@@ -93,7 +95,13 @@ export function SkillsSection({
       )}
 
       {showManager && (
-        <SkillsManagerModal onClose={() => setShowManager(false)} onChanged={() => load()} />
+        <SkillsManagerModal
+          onClose={() => setShowManager(false)}
+          onChanged={() => {
+            invalidateCached(`/api/v1/users/${encodeURIComponent(username)}/skills`);
+            load();
+          }}
+        />
       )}
     </div>
   );

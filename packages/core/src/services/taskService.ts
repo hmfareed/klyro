@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDB, Project, Task, TaskAccess, Workspace } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
+import { notifyTaskCompleted } from './notificationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -11,15 +12,41 @@ function toId(v: any): string {
 async function maybeEmitTaskCompleted(beforeStatus: string | undefined, task: any, actorId?: string) {
   if (!actorId) return;
   if (beforeStatus === 'done' || task.status !== 'done') return;
+  const taskId = toId(task._id || task.id);
+  const projectId = task.projectId ? toId(task.projectId) : undefined;
+  const workspaceId = task.workspaceId ? toId(task.workspaceId) : undefined;
   await emitActivity({
-    workspaceId: toId(task.workspaceId),
-    projectId: task.projectId ? toId(task.projectId) : undefined,
+    workspaceId: workspaceId || '',
+    projectId,
     actorId,
     verb: 'task.completed',
     entityType: 'task',
-    entityId: toId(task._id || task.id),
+    entityId: taskId,
     entityTitle: task.title || 'a task',
   });
+  // Notify the task owner (and project owner) when someone else finishes it.
+  try {
+    const recipients = new Set<string>();
+    if (task.ownerId && toId(task.ownerId) !== actorId) recipients.add(toId(task.ownerId));
+    if (projectId) {
+      const mongoOk = await isMongoAvailable();
+      let ownerId: string | null = null;
+      if (mongoOk) {
+        await connectDB();
+        const p = await Project.findById(projectId).select('ownerId').lean();
+        ownerId = p ? toId((p as any).ownerId) : null;
+      } else {
+        const p = devStore.projects.get(projectId);
+        ownerId = p ? toId(p.ownerId) : null;
+      }
+      if (ownerId && ownerId !== actorId) recipients.add(ownerId);
+    }
+    for (const rid of recipients) {
+      await notifyTaskCompleted(rid, actorId, { id: taskId, title: task.title || 'a task', projectId, workspaceId });
+    }
+  } catch {
+    // best-effort
+  }
 }
 
 function normalizePriority(p?: string): string {

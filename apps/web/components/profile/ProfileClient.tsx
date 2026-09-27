@@ -12,7 +12,6 @@ import {
   MessageSquare,
   HardDrive,
   Search,
-  Bell,
   HelpCircle,
   Settings,
   ChevronDown,
@@ -45,6 +44,8 @@ import { AchievementsCard, OtherAchievements } from './Achievements';
 import { SkillsSection } from './Skills';
 import { MessageButton } from './Messaging';
 import { ProfileSettingsModal } from './ProfileSettings';
+import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { cachedGet, invalidateCached } from '@/lib/cached-fetch';
 import {
   ProfileStats,
   RecentProjects,
@@ -127,18 +128,18 @@ export function ProfileClient({ username }: { username: string }) {
       setLoading(true);
       setError('');
       try {
-        const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}`);
-        setStatus(res.status);
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Failed to load profile');
+        const json = await cachedGet(`/api/v1/users/${encodeURIComponent(username)}`);
+        setStatus(200);
         setProfile(json.data);
         const uname = json.data?.username || username;
         refreshSocialLinks(uname);
         if (!json.data?.isSelf) {
           try {
-            const fr = await fetch(`/api/v1/users/${encodeURIComponent(uname)}/follow-status`);
-            const fj = await fr.json();
-            if (fr.ok) setFollowRel({ isFollowing: fj.data.isFollowing, status: fj.data.status });
+            const fj = await cachedGet(
+              `/api/v1/users/${encodeURIComponent(uname)}/follow-status`,
+              15 * 1000
+            );
+            setFollowRel({ isFollowing: fj.data.isFollowing, status: fj.data.status });
           } catch {
             // follow state is progressive enhancement
           }
@@ -146,6 +147,7 @@ export function ProfileClient({ username }: { username: string }) {
           setFollowRel(null);
         }
       } catch (err: any) {
+        setStatus(err.status || 0);
         setError(err.message);
       } finally {
         setLoading(false);
@@ -256,7 +258,7 @@ export function ProfileClient({ username }: { username: string }) {
             <input disabled placeholder="Search anything… (⌘K)" className="w-full bg-[#F1F5F9] rounded-xl pl-10 pr-4 py-2 text-xs text-slate-500 cursor-not-allowed" />
           </div>
           <div className="flex items-center gap-2">
-            <span className="p-2 text-slate-300" title="Coming later"><Bell className="w-5 h-5" /></span>
+            <NotificationCenter />
             <span className="p-2 text-slate-300" title="Coming later"><HelpCircle className="w-5 h-5" /></span>
             <Link href="/u/me" className="pl-3 border-l border-slate-100">
               <KlyroAvatar user={{ name: user?.name, avatarUrl: user?.avatarUrl }} size="sm" />
@@ -531,7 +533,10 @@ export function ProfileClient({ username }: { username: string }) {
           profile={profile}
           initialSection={settingsSection}
           onClose={() => setSettingsSection(null)}
-          onProfileChange={(p) => setProfile((prev: any) => ({ ...prev, ...p }))}
+          onProfileChange={(p) => {
+            setProfile((prev: any) => ({ ...prev, ...p }));
+            invalidateCached(`/api/v1/users/${encodeURIComponent(username)}`);
+          }}
         />
       )}
       {followListTab && profile && (

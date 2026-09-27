@@ -3,6 +3,7 @@ import { connectDB, Project, ProjectMember, Task, Roadmap, TeamMember, Comment, 
 import { ACHIEVEMENT_DEFINITIONS } from '@klyro/types';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { resolveUserId } from './followService';
+import { notifyAchievement } from './notificationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -159,6 +160,7 @@ export async function getUserAchievements(targetUsernameOrId: string, viewerId: 
     let earnedAt = prev?.earnedAt || null;
     if (completed && !prev?.completed) {
       earnedAt = new Date();
+      await notifyAchievement(targetId, def.key, def.name, def.description);
       if (isSelf) {
         newlyUnlocked.push({ ...def, progress, completed: true, earnedAt });
       }

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, ArrowRight } from 'lucide-react';
 import { CreateTeamModal } from './CreateTeamModal';
 import { TeamMembersModal } from './TeamMembersModal';
+import { cachedGet, invalidateCached } from '@/lib/cached-fetch';
 
 /**
  * Teams shown on a profile (§21) — live membership data only,
@@ -28,9 +29,10 @@ export function TeamsSection({
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/teams`);
-      const json = await res.json();
-      if (res.ok) setTeams(json.data || []);
+      const json = await cachedGet(`/api/v1/users/${encodeURIComponent(username)}/teams`);
+      setTeams(json.data || []);
+    } catch {
+      // teams are progressive enhancement
     } finally {
       setLoading(false);
     }
@@ -100,9 +102,25 @@ export function TeamsSection({
         </ul>
       )}
 
-      {showCreate && <CreateTeamModal onClose={() => setShowCreate(false)} onCreated={() => load()} />}
+      {showCreate && (
+        <CreateTeamModal
+          onClose={() => setShowCreate(false)}
+          onCreated={() => {
+            invalidateCached(`/api/v1/users/${encodeURIComponent(username)}/teams`);
+            load();
+          }}
+        />
+      )}
       {openTeam && (
-        <TeamMembersModal team={openTeam} viewerUsername={viewerUsername} onClose={() => setOpenTeam(null)} onChanged={() => load()} />
+        <TeamMembersModal
+          team={openTeam}
+          viewerUsername={viewerUsername}
+          onClose={() => setOpenTeam(null)}
+          onChanged={() => {
+            invalidateCached(`/api/v1/users/${encodeURIComponent(username)}/teams`);
+            load();
+          }}
+        />
       )}
     </div>
   );

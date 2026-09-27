@@ -19,7 +19,6 @@ import {
   HelpCircle,
   Settings,
   Search,
-  Bell,
   ChevronDown,
   Plus,
   ArrowRight,
@@ -41,6 +40,7 @@ import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
 import { CalendarView } from '@/components/workspace/CalendarView';
+import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -59,7 +59,6 @@ export default function WorkspaceDashboard() {
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showNotifications, setShowNotifications] = useState(false);
   // Spec §46-47: My Tasks sections + Join Task + Share
   const [myTasksFilter, setMyTasksFilter] = useState('all');
   const [projectFilter, setProjectFilter] = useState<string>('all');
@@ -831,37 +830,7 @@ export default function WorkspaceDashboard() {
             >
               <HelpCircle className="w-5 h-5" />
             </button>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-                aria-label="Notifications"
-              >
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white" />
-              </button>
-
-              {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-4 z-50">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-900">Notifications</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowNotifications(false)}
-                      className="text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="space-y-3 pt-3 text-xs">
-                    <div className="p-2 rounded-lg bg-slate-50 text-slate-600">
-                      Welcome to Klyro, <span className="text-[#2563EB] font-semibold">{userDisplayName}</span>. Your workspace is ready!
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            <NotificationCenter />
             <button
               type="button"
               className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
