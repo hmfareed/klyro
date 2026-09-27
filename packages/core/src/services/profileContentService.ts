@@ -8,9 +8,11 @@ import {
   Roadmap,
   Milestone,
   WorkspaceMember,
+  HiddenProfileProject,
 } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { resolveUserId } from './followService';
+import { canViewerSeeSection } from './profileService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -120,8 +122,61 @@ function projectShape(p: any) {
   };
 }
 
-function paginate<T>(items: T[], limit: number, cursor?: string, cursorOf?: (t: T) => string) {
-  const lim = Math.min(Math.max(limit || 10, 1), 50);
+/** Hidden project ids for profile display (§45). */
+export async function getHiddenProfileProjectIds(userId: string): Promise<Set<string>> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const rows = await HiddenProfileProject.find({ userId: oid(userId) }).select('projectId').lean();
+    return new Set(rows.map((r) => toId(r.projectId)));
+  }
+  const out = new Set<string>();
+  for (const r of devStore.hiddenProfileProjects.values()) {
+    if (toId(r.userId) === userId) out.add(toId(r.projectId));
+  }
+  return out;
+}
+
+/** Hide one of my projects from my profile (others only; I still see it). */
+export async function hideProfileProject(userId: string, projectId: string) {
+  const candidates = await candidateProjects(userId);
+  const pid = projectId.trim();
+  if (!candidates.some((p) => toId(p._id || p.id) === pid)) {
+    throw new Error('Project not found.');
+  }
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(pid)) throw new Error('Project not found.');
+    await HiddenProfileProject.updateOne(
+      { userId: oid(userId), projectId: oid(pid) },
+      { $set: {} },
+      { upsert: true }
+    );
+    return { success: true };
+  }
+  const id = `${userId}:${pid}`;
+  devStore.hiddenProfileProjects.set(id, {
+    _id: id, id, userId, projectId: pid, createdAt: new Date(), updatedAt: new Date(),
+  });
+  return { success: true };
+}
+
+export async function unhideProfileProject(userId: string, projectId: string) {
+  const pid = projectId.trim();
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (isOid(pid)) {
+      await HiddenProfileProject.deleteOne({ userId: oid(userId), projectId: oid(pid) });
+    }
+    return { success: true };
+  }
+  devStore.hiddenProfileProjects.delete(`${userId}:${pid}`);
+  return { success: true };
+}
+
+function paginate<T>(items: T[], limit: number, cursor?: string, cursorOf?: (t: T) => string) {  const lim = Math.min(Math.max(limit || 10, 1), 50);
   let start = 0;
   if (cursor && cursorOf) {
     const idx = items.findIndex((t) => cursorOf(t) === cursor);
@@ -144,11 +199,23 @@ export async function listProfileProjects(
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
+  if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
+    return { data: [], nextCursor: null };
+  }
   const candidates = await candidateProjects(targetId);
+  const hiddenIds = await getHiddenProfileProjectIds(targetId);
   const visible: any[] = [];
   for (const p of candidates) {
+    const pid = toId(p._id || p.id);
     const access = await viewerProjectAccess(viewerId, p);
-    if (projectVisible(p, access, isSelf)) visible.push(projectShape(p));
+    if (!projectVisible(p, access, isSelf)) continue;
+    // §45: hidden projects vanish for viewers; owners still see them flagged.
+    if (hiddenIds.has(pid)) {
+      if (!isSelf) continue;
+      visible.push({ ...projectShape(p), hidden: true });
+      continue;
+    }
+    visible.push(projectShape(p));
   }
   return paginate(visible, limit, cursor, (t) => t.id);
 }
@@ -158,6 +225,9 @@ export async function listSharedProjects(viewerId: string, targetUsernameOrId: s
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) return { data: [], mutual: true as const };
+  if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
+    return { data: [] };
+  }
   const candidates = await candidateProjects(targetId);
   const shared: any[] = [];
   for (const p of candidates) {
@@ -194,6 +264,9 @@ export async function listProfileRoadmaps(
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
+  if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
+    return { data: [], nextCursor: null };
+  }
   const candidates = await candidateProjects(targetId);
   const projectMap = new Map<string, any>();
   const visibleProjectIds = new Set<string>();
@@ -241,6 +314,9 @@ export async function listSharedRoadmaps(viewerId: string, targetUsernameOrId: s
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) return { data: [] };
+  if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
+    return { data: [] };
+  }
   const { data: shared } = await listSharedProjects(viewerId, targetUsernameOrId, 20);
   const sharedIds = new Set(shared.map((p: any) => p.id));
   const mongoOk = await isMongoAvailable();
@@ -292,6 +368,9 @@ export async function listProfileTasks(
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
+  if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
+    return { data: [], nextCursor: null };
+  }
   const mongoOk = await isMongoAvailable();
 
   let candidates: any[] = [];

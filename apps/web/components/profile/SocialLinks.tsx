@@ -132,6 +132,24 @@ export function SocialLinksManager({ onChanged }: { onChanged?: () => void }) {
     }
   }
 
+  async function setVisibility(link: any, visibility: string) {
+    const prev = links;
+    setLinks((ls) => ls.map((l) => (l.id === link.id ? { ...l, visibility, isVisible: visibility !== 'only-me' } : l)));
+    try {
+      const res = await fetch(`/api/v1/users/me/social-links/${link.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visibility }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Update failed');
+      setLinks((ls) => ls.map((l) => (l.id === link.id ? json.data : l)));
+      onChanged?.();
+    } catch {
+      setLinks(prev);
+    }
+  }
+
   async function saveEdit(link: any) {
     try {
       const res = await fetch(`/api/v1/users/me/social-links/${link.id}`, {
@@ -180,6 +198,17 @@ export function SocialLinksManager({ onChanged }: { onChanged?: () => void }) {
                 </span>
               ) : (
                 <span className="flex items-center gap-1">
+                  <select
+                    value={l.visibility || (l.isVisible === false ? 'only-me' : 'everyone')}
+                    onChange={(e) => setVisibility(l, e.target.value)}
+                    title="Who can see this link"
+                    className="border border-slate-200 rounded-lg px-1 py-1 text-[10px] font-semibold text-slate-500 focus:outline-none focus:border-[#2563EB] bg-white"
+                  >
+                    <option value="everyone">Everyone</option>
+                    <option value="workspace">Workspace</option>
+                    <option value="team">Team</option>
+                    <option value="only-me">Only me</option>
+                  </select>
                   <button type="button" onClick={() => toggleVisibility(l)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400" title={l.isVisible ? 'Hide from profile' : 'Show on profile'}>
                     {l.isVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                   </button>

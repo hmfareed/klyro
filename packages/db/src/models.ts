@@ -35,6 +35,16 @@ export interface IUserDocument extends Document {
   hiddenActivityEventIds?: string[];
   showAchievements?: boolean;
   messagePermission?: 'everyone' | 'workspace' | 'team' | 'following' | 'nobody';
+  privacySections?: {
+    projects: boolean;
+    teams: boolean;
+    achievements: boolean;
+    activity: boolean;
+    skills: boolean;
+    socialLinks: boolean;
+    followers: boolean;
+    following: boolean;
+  };
   counters: {
     followers: number;
     following: number;
@@ -98,6 +108,16 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       enum: ['everyone', 'workspace', 'team', 'following', 'nobody'],
       default: 'workspace',
+    },
+    privacySections: {
+      projects: { type: Boolean, default: true },
+      teams: { type: Boolean, default: true },
+      achievements: { type: Boolean, default: true },
+      activity: { type: Boolean, default: true },
+      skills: { type: Boolean, default: true },
+      socialLinks: { type: Boolean, default: true },
+      followers: { type: Boolean, default: true },
+      following: { type: Boolean, default: true },
     },
     counters: {
       followers: { type: Number, default: 0 },
@@ -1273,6 +1293,7 @@ export interface IUserSocialLinkDocument extends Document {
   url: string;
   label?: string;
   isVisible: boolean;
+  visibility: 'everyone' | 'workspace' | 'team' | 'only-me';
   sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
@@ -1289,6 +1310,11 @@ const UserSocialLinkSchema = new Schema<IUserSocialLinkDocument>(
     url: { type: String, required: true, trim: true, maxlength: 500 },
     label: { type: String, default: '', maxlength: 80 },
     isVisible: { type: Boolean, default: true },
+    visibility: {
+      type: String,
+      enum: ['everyone', 'workspace', 'team', 'only-me'],
+      default: 'everyone',
+    },
     sortOrder: { type: Number, default: 0 },
   },
   { timestamps: true }
@@ -1576,6 +1602,52 @@ MessageRequestSchema.index({ toUserId: 1, status: 1, createdAt: -1 });
 MessageRequestSchema.index({ fromUserId: 1, toUserId: 1, status: 1 });
 
 // -------------------------------------------------------------
+// UsernameHistory Model — Step 8a (§43)
+// Old profile URLs keep resolving to the current account. Direct
+// username lookup always wins; history is only a fallback.
+// -------------------------------------------------------------
+export interface IUsernameHistoryDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  oldUsername: string;
+  changedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UsernameHistorySchema = new Schema<IUsernameHistoryDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    oldUsername: { type: String, required: true, lowercase: true, trim: true, index: true },
+    changedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+UsernameHistorySchema.index({ oldUsername: 1, changedAt: -1 });
+
+// -------------------------------------------------------------
+// HiddenProfileProject Model — Step 8a (§45)
+// Per-project profile visibility. Project permission always takes
+// precedence; this only further restricts profile display.
+// -------------------------------------------------------------
+export interface IHiddenProfileProjectDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  projectId: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const HiddenProfileProjectSchema = new Schema<IHiddenProfileProjectDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+  },
+  { timestamps: true }
+);
+
+HiddenProfileProjectSchema.index({ userId: 1, projectId: 1 }, { unique: true });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1682,5 +1754,13 @@ export const Message: Model<IMessageDocument> =
 export const MessageRequest: Model<IMessageRequestDocument> =
   mongoose.models.MessageRequest ||
   mongoose.model<IMessageRequestDocument>('MessageRequest', MessageRequestSchema);
+
+export const UsernameHistory: Model<IUsernameHistoryDocument> =
+  mongoose.models.UsernameHistory ||
+  mongoose.model<IUsernameHistoryDocument>('UsernameHistory', UsernameHistorySchema);
+
+export const HiddenProfileProject: Model<IHiddenProfileProjectDocument> =
+  mongoose.models.HiddenProfileProject ||
+  mongoose.model<IHiddenProfileProjectDocument>('HiddenProfileProject', HiddenProfileProjectSchema);
 
 

@@ -141,6 +141,12 @@ export async function getUserAchievements(targetUsernameOrId: string, viewerId: 
   if (!showAchievements && !isSelf) {
     return { data: [], newlyUnlocked: [], achievementsHidden: true as const };
   }
+  if (!isSelf) {
+    const { canViewerSeeSection } = await import('./profileService');
+    if (!(await canViewerSeeSection(targetId, viewerId, 'achievements'))) {
+      return { data: [], newlyUnlocked: [], achievementsHidden: true as const };
+    }
+  }
 
   const stored = await readStored(targetId);
   const newlyUnlocked: any[] = [];

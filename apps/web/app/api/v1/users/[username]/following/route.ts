@@ -19,6 +19,9 @@ export async function GET(
     const res = await listFollowing(decodeURIComponent(username), session.sub, limit, cursor);
     return NextResponse.json(res);
   } catch (err: any) {
+    if ((err as any).status === 403) {
+      return NextResponse.json({ error: err.message || 'Following list is private', private: true }, { status: 403 });
+    }
     return NextResponse.json({ error: err.message || 'Failed to load following' }, { status: 400 });
   }
 }

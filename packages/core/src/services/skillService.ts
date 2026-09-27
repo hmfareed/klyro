@@ -24,12 +24,17 @@ function shape(row: any, legacy = false) {
 }
 
 /**
- * Skills (§34): UserSkill rows first, then legacy User.skills strings
+ * Skills (§34 + §44): UserSkill rows first, then legacy User.skills strings
  * not present as rows (shown without proficiency). Never inferred.
+ * Hidden entirely for viewers when the skills section is off.
  */
-export async function listSkills(targetUsernameOrId: string) {
+export async function listSkills(targetUsernameOrId: string, viewerId?: string) {
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
+  if (viewerId && viewerId !== targetId) {
+    const { canViewerSeeSection } = await import('./profileService');
+    if (!(await canViewerSeeSection(targetId, viewerId, 'skills'))) return [];
+  }
   const mongoOk = await isMongoAvailable();
 
   let rows: any[] = [];

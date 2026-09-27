@@ -268,7 +268,7 @@ export async function listProfileActivity(
   const target = await getTargetUser(targetId);
   if (!target) throw new Error('User not found.');
 
-  // Privacy gate (§28)
+  // Privacy gates (§28 + §44 section toggle)
   const visibility: ActivityVisibility = (target as any).activityVisibility || 'workspace';
   let allowed = false;
   if (isSelf) allowed = true;
@@ -276,6 +276,10 @@ export async function listProfileActivity(
   else if (visibility === 'workspace') allowed = await shareWorkspace(targetId, viewerId);
   else if (visibility === 'team') allowed = await shareTeam(targetId, viewerId);
   else if (visibility === 'nobody') allowed = false;
+  if (allowed && !isSelf) {
+    const { canViewerSeeSection } = await import('./profileService');
+    allowed = await canViewerSeeSection(targetId, viewerId, 'activity');
+  }
   if (!allowed) {
     const err: any = new Error('Activity is private');
     err.status = 403;

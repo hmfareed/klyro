@@ -141,6 +141,14 @@ export function ProfileClient({ username }: { username: string }) {
     load();
   }, [username]);
 
+  useEffect(() => {
+    // Old username links keep resolving (§43) — canonicalize the URL.
+    if (profile?.username && username.toLowerCase() !== 'me' &&
+      username.toLowerCase().replace(/^@/, '') !== profile.username.toLowerCase()) {
+      window.history.replaceState(null, '', `/u/${profile.username}`);
+    }
+  }, [profile, username]);
+
   const isSelf = Boolean(profile?.isSelf);
   const displayName = profile?.name || 'User';
   const handle = profile?.username ? `@${profile.username}` : '@user';
@@ -393,7 +401,7 @@ export function ProfileClient({ username }: { username: string }) {
                     )}
                   </>
                 ) : activeTab === 'Projects' ? (
-                  <ProjectsPanel username={profile.username} />
+                  <ProjectsPanel username={profile.username} isSelf={isSelf} />
                 ) : activeTab === 'Roadmaps' ? (
                   <RoadmapsPanel username={profile.username} />
                 ) : activeTab === 'Tasks' ? (

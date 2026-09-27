@@ -189,6 +189,17 @@ export const UpdateProfileInputSchema = z.object({
   activityVisibility: z.enum(['everyone', 'workspace', 'team', 'nobody']).optional(),
   showAchievements: z.boolean().optional(),
   messagePermission: MessagePermissionSchema.optional(),
+  profileVisibility: z.enum(['public', 'workspace', 'private']).optional(),
+  privacySections: z.object({
+    projects: z.boolean(),
+    teams: z.boolean(),
+    achievements: z.boolean(),
+    activity: z.boolean(),
+    skills: z.boolean(),
+    socialLinks: z.boolean(),
+    followers: z.boolean(),
+    following: z.boolean(),
+  }).partial().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
 
@@ -252,6 +263,7 @@ export const UpdateSocialLinkInputSchema = z.object({
   url: SocialUrlSchema.optional(),
   label: z.string().max(80).optional(),
   isVisible: z.boolean().optional(),
+  visibility: z.enum(['everyone', 'workspace', 'team', 'only-me']).optional(),
   sortOrder: z.number().int().min(0).max(1000).optional(),
 });
 export type UpdateSocialLinkInput = z.infer<typeof UpdateSocialLinkInputSchema>;
@@ -263,6 +275,7 @@ export const SocialLinkSchema = z.object({
   url: z.string(),
   label: z.string().default(''),
   isVisible: z.boolean().default(true),
+  visibility: z.enum(['everyone', 'workspace', 'team', 'only-me']).default('everyone'),
   sortOrder: z.number().default(0),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
@@ -387,6 +400,20 @@ export const UpdateAchievementVisibilitySchema = z.object({
   hidden: z.boolean(),
 });
 export type UpdateAchievementVisibility = z.infer<typeof UpdateAchievementVisibilitySchema>;
+
+export const ChangeUsernameInputSchema = z.object({
+  username: z
+    .string()
+    .min(3, 'Username must be at least 3 characters')
+    .max(30, 'Username must be 30 characters or fewer')
+    .regex(USERNAME_REGEX, 'Username can only contain lowercase letters, numbers, underscores, and hyphens'),
+});
+export type ChangeUsernameInput = z.infer<typeof ChangeUsernameInputSchema>;
+
+export const HideProfileProjectInputSchema = z.object({
+  projectId: z.string().min(1, 'Project is required'),
+});
+export type HideProfileProjectInput = z.infer<typeof HideProfileProjectInputSchema>;
 
 // ==========================================
 // 2f. Skill + Messaging Schemas (Step 7: §§34-40)

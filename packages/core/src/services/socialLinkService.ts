@@ -28,24 +28,41 @@ async function nextSortOrder(userId: string): Promise<number> {
   return max + 1;
 }
 
-/** List links for a profile. Owners see all; viewers see only visible. */
+/** List links for a profile. Owners see all; viewers see only permitted (§44, §46). */
 export async function listSocialLinks(profileUserId: string, viewerId?: string) {
   const isOwner = viewerId === profileUserId;
+  if (!isOwner && viewerId) {
+    const { canViewerSeeSection } = await import('./profileService');
+    if (!(await canViewerSeeSection(profileUserId, viewerId, 'socialLinks'))) return [];
+  }
   const mongoOk = await isMongoAvailable();
+  let links: any[];
   if (mongoOk) {
     await connectDB();
-    const query: any = { userId: new mongoose.Types.ObjectId(profileUserId) };
-    if (!isOwner) query.isVisible = true;
-    const links = await UserSocialLink.find(query).sort({ sortOrder: 1, createdAt: 1 }).lean();
-    return links.map(toJSON);
+    links = await UserSocialLink.find({ userId: new mongoose.Types.ObjectId(profileUserId) })
+      .sort({ sortOrder: 1, createdAt: 1 })
+      .lean();
+  } else {
+    links = Array.from(devStore.socialLinks.values())
+      .filter((l) => toId(l.userId) === profileUserId)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   }
+  if (isOwner) return links.map(toJSON);
+  // Per-link visibility (§46): hidden and only-me stay private; workspace/
+  // team levels require a shared workspace/team with the viewer.
+  const { shareWorkspace, shareTeam } = await import('./activityService');
   const out: any[] = [];
-  for (const l of devStore.socialLinks.values()) {
-    if (toId(l.userId) !== profileUserId) continue;
-    if (!isOwner && !l.isVisible) continue;
-    out.push(l);
+  for (const l of links) {
+    const level = l.visibility || (l.isVisible === false ? 'only-me' : 'everyone');
+    if (level === 'only-me') continue;
+    if (level === 'everyone') {
+      out.push(l);
+      continue;
+    }
+    if (!viewerId) continue;
+    if (level === 'workspace' && (await shareWorkspace(profileUserId, viewerId))) out.push(l);
+    else if (level === 'team' && (await shareTeam(profileUserId, viewerId))) out.push(l);
   }
-  out.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   return out.map(toJSON);
 }
 
@@ -61,6 +78,7 @@ export async function createSocialLink(userId: string, input: CreateSocialLinkIn
     url: input.url.trim(),
     label: (input.label || '').trim().slice(0, 80),
     isVisible: input.isVisible ?? true,
+    visibility: (input.isVisible === false ? 'only-me' : 'everyone') as 'everyone' | 'only-me',
     sortOrder,
   };
 
@@ -83,17 +101,40 @@ export async function updateSocialLink(
   linkId: string,
   input: UpdateSocialLinkInput
 ) {
+  // Current row first: the eye toggle must stay consistent with the level.
+  const mongoOk = await isMongoAvailable();
+  let current: any = null;
+  if (mongoOk) {
+    await connectDB();
+    current = await UserSocialLink.findOne({
+      _id: new mongoose.Types.ObjectId(linkId),
+      userId: new mongoose.Types.ObjectId(userId),
+    }).lean();
+  } else {
+    const row = devStore.socialLinks.get(linkId);
+    if (row && toId(row.userId) === userId) current = row;
+  }
+  if (!current) throw new Error('Social link not found.');
+
   const patch: Record<string, any> = {};
   if (input.platform !== undefined) patch.platform = input.platform;
   if (input.url !== undefined) patch.url = input.url.trim();
   if (input.label !== undefined) patch.label = input.label.trim().slice(0, 80);
-  if (input.isVisible !== undefined) patch.isVisible = input.isVisible;
+  if (input.visibility !== undefined) {
+    patch.visibility = input.visibility;
+    // Keep the quick toggle in sync with the explicit level.
+    patch.isVisible = input.visibility !== 'only-me';
+  } else if (input.isVisible !== undefined) {
+    patch.isVisible = input.isVisible;
+    const currentLevel = current.visibility || (current.isVisible === false ? 'only-me' : 'everyone');
+    if (!input.isVisible) patch.visibility = 'only-me';
+    else if (currentLevel === 'only-me') patch.visibility = 'everyone';
+    else patch.visibility = currentLevel;
+  }
   if (input.sortOrder !== undefined) patch.sortOrder = input.sortOrder;
   if (Object.keys(patch).length === 0) throw new Error('Nothing to update.');
 
-  const mongoOk = await isMongoAvailable();
   if (mongoOk) {
-    await connectDB();
     const updated = await UserSocialLink.findOneAndUpdate(
       { _id: new mongoose.Types.ObjectId(linkId), userId: new mongoose.Types.ObjectId(userId) },
       { $set: patch },
@@ -102,11 +143,9 @@ export async function updateSocialLink(
     if (!updated) throw new Error('Social link not found.');
     return toJSON(updated);
   }
-  const existing = devStore.socialLinks.get(linkId);
-  if (!existing || toId(existing.userId) !== userId) throw new Error('Social link not found.');
-  Object.assign(existing, patch, { updatedAt: new Date() });
-  devStore.socialLinks.set(linkId, existing);
-  return toJSON(existing);
+  Object.assign(current, patch, { updatedAt: new Date() });
+  devStore.socialLinks.set(linkId, current);
+  return toJSON(current);
 }
 
 export async function deleteSocialLink(userId: string, linkId: string) {

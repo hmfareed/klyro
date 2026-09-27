@@ -12,6 +12,7 @@ import { AchievementsCard } from './Achievements';
 import { ActivityPrivacyCard } from './ProfileContent';
 import { MessagePermissionCard } from './Messaging';
 import { ConnectedAccountsCard } from './ConnectedAccountsCard';
+import { ProfileVisibilityCard, ProfileSectionsCard, UsernameEditor } from './PrivacySettings';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -76,7 +77,10 @@ export function ProfileSettingsModal({
           </div>
 
           {section === 'profile' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              <div className="border border-slate-100 rounded-2xl p-4">
+                <UsernameEditor current={profile.username} onChanged={(u) => onProfileChange?.({ ...profile, username: u })} />
+              </div>
               <div className="border border-slate-100 rounded-2xl p-4 text-xs space-y-2">
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Display name</span><span className="font-semibold text-right">{profile.name}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Username</span><span className="font-semibold text-right">@{profile.username}</span></div>
@@ -113,6 +117,8 @@ export function ProfileSettingsModal({
 
           {section === 'privacy' && (
             <div className="space-y-4">
+              <ProfileVisibilityCard initial={profile.profileVisibility || 'workspace'} onChanged={(v) => onProfileChange?.({ ...profile, profileVisibility: v })} />
+              <ProfileSectionsCard initial={profile.privacySections} onChanged={(s) => onProfileChange?.({ ...profile, privacySections: s })} />
               <ActivityPrivacyCard initial={profile.activityVisibility || 'workspace'} onChanged={(v) => onProfileChange?.({ ...profile, activityVisibility: v })} />
               <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                 <MessagePermissionCard initial={profile.messagePermission || 'workspace'} onChanged={(v) => onProfileChange?.({ ...profile, messagePermission: v })} />

@@ -20,14 +20,18 @@ async function resolveUserId(usernameOrId: string): Promise<string | null> {
       if (byId) return toId((byId as any)._id);
     }
     const byName = await User.findOne({ username: raw.toLowerCase() }).select('_id').lean();
-    return byName ? toId((byName as any)._id) : null;
+    if (byName) return toId((byName as any)._id);
+    // Old profile URLs keep resolving (§43) — current holder always wins above.
+    const { resolveUsernameHistory } = await import('./profileService');
+    return await resolveUsernameHistory(raw);
   }
   if (devStore.users.has(raw)) return raw;
   const lower = raw.toLowerCase();
   for (const [id, u] of devStore.users.entries()) {
     if ((u.username || '').toLowerCase() === lower) return id;
   }
-  return null;
+  const { resolveUsernameHistory } = await import('./profileService');
+  return await resolveUsernameHistory(raw);
 }
 
 async function adjustCounters(userId: string, field: 'followers' | 'following', delta: number) {
@@ -217,6 +221,14 @@ export async function listFollowers(
 ) {
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
+  if (targetId !== viewerId) {
+    const { canViewerSeeSection } = await import('./profileService');
+    if (!(await canViewerSeeSection(targetId, viewerId, 'followers'))) {
+      const err: any = new Error('Followers list is private');
+      err.status = 403;
+      throw err;
+    }
+  }
   const lim = Math.min(Math.max(limit, 1), 50);
   const mongoOk = await isMongoAvailable();
 
@@ -286,6 +298,14 @@ export async function listFollowing(
 ) {
   const targetId = await resolveUserId(targetUsernameOrId);
   if (!targetId) throw new Error('User not found.');
+  if (targetId !== viewerId) {
+    const { canViewerSeeSection } = await import('./profileService');
+    if (!(await canViewerSeeSection(targetId, viewerId, 'following'))) {
+      const err: any = new Error('Following list is private');
+      err.status = 403;
+      throw err;
+    }
+  }
   const lim = Math.min(Math.max(limit, 1), 50);
   const mongoOk = await isMongoAvailable();
 

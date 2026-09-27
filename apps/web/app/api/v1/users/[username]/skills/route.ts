@@ -13,7 +13,7 @@ export async function GET(
     if (!rl.allowed) return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
 
     const { username } = await params;
-    const skills = await listSkills(decodeURIComponent(username));
+    const skills = await listSkills(decodeURIComponent(username), session.sub);
     return NextResponse.json({ data: skills });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to load skills' }, { status: 400 });

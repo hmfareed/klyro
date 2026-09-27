@@ -193,8 +193,8 @@ export function RecentProjects({
   );
 }
 
-/** Full project list with cursor pagination (§69). */
-export function ProjectsPanel({ username }: { username: string }) {
+/** Full project list with cursor pagination (§69) + per-project visibility (§45). */
+export function ProjectsPanel({ username, isSelf = false }: { username: string; isSelf?: boolean }) {
   const [projects, setProjects] = useState<any[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -237,20 +237,47 @@ export function ProjectsPanel({ username }: { username: string }) {
       <h3 className="text-xs font-bold mb-3">Projects</h3>
       <ul className="divide-y divide-slate-100">
         {projects.map((p: any) => (
-          <li key={p.id} className="py-3 first:pt-0 flex items-center gap-3">
+          <li key={p.id} className={`py-3 first:pt-0 flex items-center gap-3 ${p.hidden ? 'opacity-70' : ''}`}>
             <ProjectIcon project={p} />
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold truncate">{p.name}</div>
+              <div className="text-xs font-semibold truncate">
+                {p.name}
+                {p.hidden && <span className="ml-1.5 text-[10px] font-bold text-slate-400 bg-slate-100 rounded-full px-1.5 py-0.5">Hidden</span>}
+              </div>
               <div className="text-[11px] text-slate-400 truncate">{p.category} · Updated {timeAgo(p.updatedAt)}</div>
               <div className="mt-1.5 h-[6px] rounded-full bg-slate-100 overflow-hidden max-w-[280px]">
                 <div className="h-full rounded-full" style={{ width: `${p.progress}%`, backgroundColor: p.color || '#2563EB' }} />
               </div>
             </div>
-            <span className="flex flex-col items-end gap-1">
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border capitalize ${PROJECT_STATUS_STYLE[p.status] || PROJECT_STATUS_STYLE.active}`}>
-                {p.status?.replace('_', ' ')}
+            <span className="flex items-center gap-1">
+              {isSelf && (
+                <button
+                  type="button"
+                  title={p.hidden ? 'Show on your profile' : 'Hide from your profile'}
+                  onClick={async () => {
+                    if (p.hidden) {
+                      setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, hidden: false } : x)));
+                      await fetch(`/api/v1/users/me/hidden-projects/${p.id}`, { method: 'DELETE' });
+                    } else {
+                      setProjects((prev) => prev.map((x) => (x.id === p.id ? { ...x, hidden: true } : x)));
+                      await fetch('/api/v1/users/me/hidden-projects', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ projectId: p.id }),
+                      });
+                    }
+                  }}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-slate-500 hover:bg-slate-100 transition"
+                >
+                  {p.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                </button>
+              )}
+              <span className="flex flex-col items-end gap-1">
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border capitalize ${PROJECT_STATUS_STYLE[p.status] || PROJECT_STATUS_STYLE.active}`}>
+                  {p.status?.replace('_', ' ')}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500 tabular-nums">{p.progress}%</span>
               </span>
-              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">{p.progress}%</span>
             </span>
           </li>
         ))}

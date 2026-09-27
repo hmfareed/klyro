@@ -284,9 +284,12 @@ export async function listInvitableTeams(userId: string) {
  * viewer only sees teams they share a workspace with (or their own).
  */
 export async function listProfileTeams(profileUserId: string, viewerId: string) {
+  if (profileUserId !== viewerId) {
+    const { canViewerSeeSection } = await import('./profileService');
+    if (!(await canViewerSeeSection(profileUserId, viewerId, 'teams'))) return [];
+  }
   const mongoOk = await isMongoAvailable();
-  let memberships: any[] = [];
-  if (mongoOk) {
+  let memberships: any[] = [];  if (mongoOk) {
     await connectDB();
     memberships = await TeamMember.find({ userId: new mongoose.Types.ObjectId(profileUserId) }).lean();
   } else {
