@@ -79,9 +79,10 @@ function LeftPanel() {
       </div>
 
       {/* Hero copy */}
-      <div className="relative z-10 flex-1 flex flex-col justify-center py-12">
+      <div className="relative z-10 flex-1 flex flex-col justify-start pt-10">
         <h1 className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight">
-          Build faster,{' '}
+          Build faster,
+          <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] to-[#3B82F6]">
             together.
           </span>
