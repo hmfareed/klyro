@@ -138,6 +138,121 @@ export const OnboardingInputSchema = z.object({
 });
 export type OnboardingInput = z.infer<typeof OnboardingInputSchema>;
 
+// ------------------------------------------
+// Stepwise onboarding schemas (production flow)
+// Steps: identity, specializations, tech-stack, profile, complete.
+// Every step is validated on the server; drafts persist per user.
+// ------------------------------------------
+export const ONBOARDING_STEPS = [
+  'identity',
+  'specializations',
+  'tech-stack',
+  'profile',
+  'complete',
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+export const ONBOARDING_SPECIALIZATIONS = [
+  'frontend-architecture',
+  'backend-systems',
+  'ai-llm-engineering',
+  'devops-cloud',
+  'mobile-development',
+  'system-design',
+  'open-source',
+  'cybersecurity-auth',
+  'developer-tooling',
+] as const;
+
+export const ONBOARDING_TECH_PRESETS = [
+  'TypeScript',
+  'JavaScript',
+  'Python',
+  'Rust',
+  'Go',
+  'C++',
+  'Java',
+  'C#',
+  'Swift',
+  'Kotlin',
+  'PHP',
+  'Ruby',
+  'SQL',
+  'React',
+  'Next.js',
+  'Node.js',
+  'Vue.js',
+  'Tailwind CSS',
+  'Docker',
+  'PostgreSQL',
+  'MongoDB',
+  'Redis',
+  'GraphQL',
+] as const;
+
+export const OnboardingIdentitySchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(2, 'Display name must be at least 2 characters')
+    .max(80, 'Display name must be 80 characters or fewer'),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Username must be at least 3 characters')
+    .max(30, 'Username must be 30 characters or fewer')
+    .regex(/^[a-z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens')
+    .refine((val) => !RESERVED_USERNAMES.includes(val.toLowerCase() as any), {
+      message: 'This username is reserved. Please pick another one.',
+    }),
+  avatarUrl: z.string().max(500).optional().default(''),
+});
+export type OnboardingIdentityInput = z.infer<typeof OnboardingIdentitySchema>;
+
+export const OnboardingSpecializationsSchema = z.object({
+  specializations: z
+    .array(z.string().trim().min(1).max(60))
+    .max(9, 'You can select up to 9 specializations')
+    .default([]),
+});
+export type OnboardingSpecializationsInput = z.infer<typeof OnboardingSpecializationsSchema>;
+
+export const OnboardingTechStackSchema = z.object({
+  technologies: z
+    .array(z.string().trim().min(1).max(40))
+    .max(50, 'You can select up to 50 technologies')
+    .default([]),
+});
+export type OnboardingTechStackInput = z.infer<typeof OnboardingTechStackSchema>;
+
+const WebsiteSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .optional()
+  .default('')
+  .refine(
+    (v) => {
+      if (!v) return true;
+      try {
+        const u = new URL(v);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Please enter a valid website URL (e.g. https://github.com/user).' }
+  );
+
+export const OnboardingProfileSchema = z.object({
+  headline: z.string().trim().max(120, 'Headline must be 120 characters or fewer').optional().default(''),
+  bio: z.string().trim().max(300, 'Bio must be 300 characters or fewer').optional().default(''),
+  location: z.string().trim().max(120, 'Location must be 120 characters or fewer').optional().default(''),
+  website: WebsiteSchema,
+});
+export type OnboardingProfileInput = z.infer<typeof OnboardingProfileSchema>;
+
 export const GoogleAuthInputSchema = z.object({
   email: z.string().email(),
   name: z.string(),

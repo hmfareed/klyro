@@ -5,6 +5,7 @@ import { connectDB } from '@klyro/db';
 
 export interface DevStore {
   users: Map<string, any>;
+  onboardingProgress: Map<string, any>;
   userFollows: Map<string, any>;
   socialLinks: Map<string, any>;
   teams: Map<string, any>;
@@ -111,6 +112,9 @@ function loadDevStoreFromDisk(store: DevStore) {
 
     if (Array.isArray(parsed.users)) {
       for (const [k, v] of parsed.users) store.users.set(k, v);
+    }
+    if (Array.isArray((parsed as any).onboardingProgress)) {
+      for (const [k, v] of (parsed as any).onboardingProgress) store.onboardingProgress.set(k, v);
     }
     if (Array.isArray((parsed as any).userFollows)) {
       for (const [k, v] of (parsed as any).userFollows) store.userFollows.set(k, v);
@@ -225,6 +229,7 @@ export function saveDevStore() {
     const filePath = getLocalStorePath();
     const payload = {
       users: Array.from(store.users.entries()),
+      onboardingProgress: Array.from(store.onboardingProgress.entries()),
       userFollows: Array.from(store.userFollows.entries()),
       socialLinks: Array.from(store.socialLinks.entries()),
       teams: Array.from(store.teams.entries()),
@@ -306,6 +311,7 @@ function autoPersistMap<K, V>(map?: Map<K, V>): Map<K, V> {
 if (!g.__klyro_dev_store) {
   const store: DevStore = {
     users: autoPersistMap(new Map()),
+    onboardingProgress: autoPersistMap(new Map()),
     userFollows: autoPersistMap(new Map()),
     socialLinks: autoPersistMap(new Map()),
     teams: autoPersistMap(new Map()),
@@ -346,6 +352,9 @@ if (!g.__klyro_dev_store) {
   g.__klyro_dev_store = store;
 } else {
   g.__klyro_dev_store.users = autoPersistMap(g.__klyro_dev_store.users);
+  g.__klyro_dev_store.onboardingProgress = autoPersistMap(
+    (g.__klyro_dev_store as any).onboardingProgress ?? new Map()
+  );
   g.__klyro_dev_store.userFollows = autoPersistMap(
     (g.__klyro_dev_store as any).userFollows ?? new Map()
   );

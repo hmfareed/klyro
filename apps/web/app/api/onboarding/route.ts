@@ -1,8 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OnboardingInputSchema } from '@klyro/types';
-import { completeOnboarding } from '@klyro/core';
+import { completeOnboarding, getOnboardingState } from '@klyro/core';
 import { getSession, issueSessionCookie } from '@/lib/session';
 
+/**
+ * GET /api/onboarding — current persisted state for the authenticated user.
+ * Powers refresh/navigation survival + resume-to-current-step.
+ */
+export async function GET() {
+  try {
+    const session = await getSession();
+    if (!session?.sub) {
+      return NextResponse.json({ error: 'You must be logged in.' }, { status: 401 });
+    }
+    const state = await getOnboardingState(session.sub);
+    return NextResponse.json({ success: true, ...state });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err.message || 'Failed to load onboarding state' },
+      { status: 400 }
+    );
+  }
+}
+
+/**
+ * POST /api/onboarding — legacy full-payload completion.
+ * Kept for backward compatibility; the stepwise flow uses
+ * PUT /api/onboarding/<step> + POST /api/onboarding/complete.
+ */
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession();

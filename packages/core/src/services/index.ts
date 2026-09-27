@@ -22,3 +22,4 @@ export * from './labelService';
 export * from './commentService';
 export * from './roadmapService';
 export * from './meetingService';
+export * from './onboardingService';

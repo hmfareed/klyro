@@ -1767,6 +1767,40 @@ UserReportSchema.index({ reportedUserId: 1, status: 1, createdAt: -1 });
 UserReportSchema.index({ reporterId: 1, reportedUserId: 1, reason: 1, status: 1 });
 
 // -------------------------------------------------------------
+// UserOnboarding Model — Profile Onboarding (§onboarding)
+// One row per user. Tracks current step + per-step completion so
+// progress survives refresh/navigation and resumes on return.
+// Step values: 1=identity, 2=specializations, 3=tech-stack,
+// 4=profile, 5=complete.
+// -------------------------------------------------------------
+export interface IUserOnboardingDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  currentStep: number;
+  identityCompleted: boolean;
+  specializationsCompleted: boolean;
+  techStackCompleted: boolean;
+  profileCompleted: boolean;
+  completed: boolean;
+  completedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserOnboardingSchema = new Schema<IUserOnboardingDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
+    currentStep: { type: Number, default: 1, min: 1, max: 5 },
+    identityCompleted: { type: Boolean, default: false },
+    specializationsCompleted: { type: Boolean, default: false },
+    techStackCompleted: { type: Boolean, default: false },
+    profileCompleted: { type: Boolean, default: false },
+    completed: { type: Boolean, default: false },
+    completedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1890,5 +1924,9 @@ export const UserBlock: Model<IUserBlockDocument> =
 
 export const UserReport: Model<IUserReportDocument> =
   mongoose.models.UserReport || mongoose.model<IUserReportDocument>('UserReport', UserReportSchema);
+
+export const UserOnboarding: Model<IUserOnboardingDocument> =
+  mongoose.models.UserOnboarding ||
+  mongoose.model<IUserOnboardingDocument>('UserOnboarding', UserOnboardingSchema);
 
 
