@@ -93,6 +93,11 @@ export async function followUser(viewerId: string, targetUsernameOrId: string) {
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) throw new Error('You cannot follow yourself.');
 
+  const { isBlockedEither } = await import('./blockService');
+  if (await isBlockedEither(viewerId, targetId)) {
+    throw new Error('You cannot follow this user.');
+  }
+
   const existing = await findFollow(viewerId, targetId);
   if (existing) {
     return {

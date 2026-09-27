@@ -16,10 +16,12 @@ export function FollowButton({
 }) {
   const [rel, setRel] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   async function handleClick() {
     if (busy) return;
     setBusy(true);
+    setError('');
     try {
       if (!rel.isFollowing && !rel.status) {
         const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/follow`, { method: 'POST' });
@@ -38,8 +40,9 @@ export function FollowButton({
         setRel(next);
         onChange?.(next, json.data?.wasActive ? { followers: -1, following: 0 } : { followers: 0, following: 0 });
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setError(err.message || 'Action failed');
+      setTimeout(() => setError(''), 3500);
     } finally {
       setBusy(false);
     }
@@ -49,8 +52,18 @@ export function FollowButton({
     ? 'px-2.5 py-1 text-[11px]'
     : 'px-3.5 py-2 text-xs';
 
-  if (rel.status === 'pending') {
+  function wrap(button: React.ReactNode) {
+    if (!error) return button;
     return (
+      <span className="inline-flex flex-col items-start gap-1">
+        {button}
+        <span className="text-[11px] text-rose-600">{error}</span>
+      </span>
+    );
+  }
+
+  if (rel.status === 'pending') {
+    return wrap(
       <button
         type="button"
         onClick={handleClick}
@@ -63,7 +76,7 @@ export function FollowButton({
     );
   }
   if (rel.isFollowing) {
-    return (
+    return wrap(
       <button
         type="button"
         onClick={handleClick}
@@ -75,7 +88,7 @@ export function FollowButton({
       </button>
     );
   }
-  return (
+  return wrap(
     <button
       type="button"
       onClick={handleClick}

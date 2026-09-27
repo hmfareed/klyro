@@ -1704,6 +1704,69 @@ const UserSessionSchema = new Schema<IUserSessionDocument>(
 UserSessionSchema.index({ userId: 1, createdAt: -1 });
 
 // -------------------------------------------------------------
+// UserBlock Model — Step 8c (§49)
+// One direction recorded; enforcement applies both ways. Creating a
+// block severs follows, requests and pending invitations between the
+// pair. Team/project memberships are never silently removed.
+// -------------------------------------------------------------
+export interface IUserBlockDocument extends Document {
+  blockerId: mongoose.Types.ObjectId;
+  blockedId: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserBlockSchema = new Schema<IUserBlockDocument>(
+  {
+    blockerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    blockedId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  },
+  { timestamps: true }
+);
+
+UserBlockSchema.index({ blockerId: 1, blockedId: 1 }, { unique: true });
+
+// -------------------------------------------------------------
+// UserReport Model — Step 8c (§50)
+// Queued for administrative review. Duplicate pending reports with
+// the same reason dedupe instead of multiplying.
+// -------------------------------------------------------------
+export type UserReportReason = 'spam' | 'harassment' | 'impersonation' | 'inappropriate' | 'other';
+export type UserReportStatus = 'pending' | 'reviewed' | 'actioned' | 'dismissed';
+
+export interface IUserReportDocument extends Document {
+  reporterId: mongoose.Types.ObjectId;
+  reportedUserId: mongoose.Types.ObjectId;
+  reason: UserReportReason;
+  details: string;
+  status: UserReportStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserReportSchema = new Schema<IUserReportDocument>(
+  {
+    reporterId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    reportedUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    reason: {
+      type: String,
+      enum: ['spam', 'harassment', 'impersonation', 'inappropriate', 'other'],
+      required: true,
+    },
+    details: { type: String, default: '', maxlength: 2000 },
+    status: {
+      type: String,
+      enum: ['pending', 'reviewed', 'actioned', 'dismissed'],
+      default: 'pending',
+    },
+  },
+  { timestamps: true }
+);
+
+UserReportSchema.index({ reportedUserId: 1, status: 1, createdAt: -1 });
+UserReportSchema.index({ reporterId: 1, reportedUserId: 1, reason: 1, status: 1 });
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1821,5 +1884,11 @@ export const HiddenProfileProject: Model<IHiddenProfileProjectDocument> =
 
 export const UserSession: Model<IUserSessionDocument> =
   mongoose.models.UserSession || mongoose.model<IUserSessionDocument>('UserSession', UserSessionSchema);
+
+export const UserBlock: Model<IUserBlockDocument> =
+  mongoose.models.UserBlock || mongoose.model<IUserBlockDocument>('UserBlock', UserBlockSchema);
+
+export const UserReport: Model<IUserReportDocument> =
+  mongoose.models.UserReport || mongoose.model<IUserReportDocument>('UserReport', UserReportSchema);
 
 

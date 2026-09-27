@@ -94,6 +94,19 @@ export function ProfileClient({ username }: { username: string }) {
   const [followListTab, setFollowListTab] = useState<'followers' | 'following' | null>(null);
   const [showAddToTeam, setShowAddToTeam] = useState(false);
   const [teamsRefreshKey, setTeamsRefreshKey] = useState(0);
+  const [relVersion, setRelVersion] = useState(0);
+
+  async function refreshRelationship(targetUsername: string) {
+    try {
+      const fr = await fetch(`/api/v1/users/${encodeURIComponent(targetUsername)}/follow-status`);
+      const fj = await fr.json();
+      if (fr.ok) setFollowRel({ isFollowing: fj.data.isFollowing, status: fj.data.status });
+      else setFollowRel({ isFollowing: false, status: null });
+    } catch {
+      // relationship state is progressive enhancement
+    }
+    setRelVersion((v) => v + 1);
+  }
 
   function openSettings(section: string) {
     setSettingsSection(section);
@@ -306,9 +319,10 @@ export function ProfileClient({ username }: { username: string }) {
                           </>
                         ) : (
                           <>
-                            <MessageButton username={profile.username} displayName={displayName} variant="primary" />
+                            <MessageButton key={`msg-${relVersion}`} username={profile.username} displayName={displayName} variant="primary" refreshKey={relVersion} />
                             {followRel && (
                               <FollowButton
+                                key={`follow-${followRel.status || 'none'}-${relVersion}`}
                                 username={profile.username}
                                 initial={followRel}
                                 onChange={(next, delta) => {
@@ -323,7 +337,7 @@ export function ProfileClient({ username }: { username: string }) {
                                 }}
                               />
                             )}
-                            <ProfileMenu username={profile.username} displayName={displayName} />
+                            <ProfileMenu username={profile.username} displayName={displayName} onChanged={() => refreshRelationship(profile.username)} />
                           </>
                         )}
                       </div>
@@ -476,7 +490,7 @@ export function ProfileClient({ username }: { username: string }) {
                   <>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 space-y-2">
                       <button type="button" onClick={() => setShowAddToTeam(true)} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Add to Team</button>
-                      <MessageButton username={profile.username} displayName={displayName} variant="secondary" />
+                      <MessageButton key={`msg-rail-${relVersion}`} username={profile.username} displayName={displayName} variant="secondary" refreshKey={relVersion} />
                     </div>
                     <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Contact Information</h3>

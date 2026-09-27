@@ -57,6 +57,12 @@ export async function messageChannel(
 
   const target = await getUserLite(targetId);
   if (!target) throw new Error('User not found.');
+
+  const { isBlockedEither } = await import('./blockService');
+  if (await isBlockedEither(viewerId, targetId)) {
+    return { channel: 'none' as const, reason: 'blocked', isSelf: false };
+  }
+
   const perm = target.messagePermission || 'workspace';
 
   if (perm === 'everyone') return { channel: 'direct', reason: 'everyone', isSelf: false };

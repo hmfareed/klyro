@@ -362,6 +362,10 @@ export async function inviteToTeam(inviterId: string, teamId: string, input: Inv
 
   const targetId = await resolveUserId(input.username);
   if (!targetId) throw new Error('User not found.');
+  const { isBlockedEither } = await import('./blockService');
+  if (await isBlockedEither(inviterId, targetId)) {
+    throw new Error('You cannot invite this user.');
+  }
   const targetUsers = await batchUserMap([targetId, inviterId]);
   const target = targetUsers.get(targetId);
   const teamName = team.name || 'this team';

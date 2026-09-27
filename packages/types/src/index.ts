@@ -483,6 +483,27 @@ export const ChangePasswordInputSchema = z.object({
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInputSchema>;
 
 // ==========================================
+// 2h. Safety Schemas (Step 8c: §§49-51)
+// Blocking severs follows/requests/invites between the pair and
+// disables future ones both ways. Existing team/project memberships
+// are never silently removed. Reports queue for admin review.
+// ==========================================
+export const ReportReasonSchema = z.enum(['spam', 'harassment', 'impersonation', 'inappropriate', 'other']);
+export type ReportReason = z.infer<typeof ReportReasonSchema>;
+
+export const CreateReportInputSchema = z.object({
+  reason: ReportReasonSchema,
+  details: z.string().max(2000).default(''),
+});
+export type CreateReportInput = z.infer<typeof CreateReportInputSchema>;
+
+export const BlockStatusSchema = z.object({
+  blockedByMe: z.boolean(),
+  blockedByThem: z.boolean(),
+});
+export type BlockStatus = z.infer<typeof BlockStatusSchema>;
+
+// ==========================================
 // 2f. Skill + Messaging Schemas (Step 7: §§34-40)
 // Skills carry proficiency/experience/description — never inferred
 // from task counts. Messaging reuses one conversation system.

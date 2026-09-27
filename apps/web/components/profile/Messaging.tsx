@@ -75,10 +75,12 @@ export function MessageButton({
   username,
   displayName,
   variant = 'primary',
+  refreshKey = 0,
 }: {
   username: string;
   displayName: string;
   variant?: 'primary' | 'secondary';
+  refreshKey?: number;
 }) {
   const router = useRouter();
   const [gate, setGate] = useState<{ channel: string; reason: string } | null>(null);
@@ -87,6 +89,7 @@ export function MessageButton({
 
   useEffect(() => {
     async function load() {
+      setGate(null);
       try {
         const res = await fetch(`/api/v1/users/${encodeURIComponent(username)}/message-permission`);
         const json = await res.json();
@@ -96,7 +99,7 @@ export function MessageButton({
       }
     }
     load();
-  }, [username]);
+  }, [username, refreshKey]);
 
   async function openDirect() {
     setBusy(true);
@@ -131,10 +134,11 @@ export function MessageButton({
     );
   }
   if (gate.channel === 'none') {
+    const blocked = gate.reason === 'blocked';
     return (
-      <button type="button" disabled title={`${displayName} is not accepting messages`} className={`inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed ${variant === 'primary' ? 'px-3.5 py-2 bg-slate-100 rounded-xl' : `${cls} opacity-60`}`}>
+      <button type="button" disabled title={blocked ? 'Messaging is unavailable between you' : `${displayName} is not accepting messages`} className={`inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-400 cursor-not-allowed ${variant === 'primary' ? 'px-3.5 py-2 bg-slate-100 rounded-xl' : `${cls} opacity-60`}`}>
         {variant === 'primary' ? <MessageSquare className="w-3.5 h-3.5" /> : <Mail className="w-4 h-4" />}
-        Message
+        {blocked ? 'Unavailable' : 'Message'}
       </button>
     );
   }
