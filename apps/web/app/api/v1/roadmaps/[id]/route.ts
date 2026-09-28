@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateRoadmapInputSchema } from '@klyro/types';
-import { checkRateLimit, getRoadmapById, updateRoadmap, deleteRoadmap } from '@klyro/core';
+import { checkRateLimit, getRoadmapById, updateRoadmap, deleteRoadmap, canReadRoadmap, canUpdateRoadmap, canDeleteRoadmap } from '@klyro/core';
 import { getSession } from '@/lib/session';
 
 export async function GET(
@@ -16,6 +16,11 @@ export async function GET(
     const { id } = await params;
     const roadmap = await getRoadmapById(id);
     if (!roadmap) {
+      return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
+    }
+
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canReadRoadmap(session.sub, roadmap))) {
       return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
     }
 
@@ -47,6 +52,16 @@ export async function PATCH(
       );
     }
 
+    const roadmap = await getRoadmapById(id);
+    if (!roadmap) {
+      return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
+    }
+
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canUpdateRoadmap(session.sub, roadmap))) {
+      return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
+    }
+
     const body = await req.json();
     const parsed = UpdateRoadmapInputSchema.safeParse(body);
     if (!parsed.success) {
@@ -56,12 +71,8 @@ export async function PATCH(
       );
     }
 
-    const roadmap = await updateRoadmap(id, parsed.data, { actorId: session.sub });
-    if (!roadmap) {
-      return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ data: roadmap });
+    const updated = await updateRoadmap(id, parsed.data, { actorId: session.sub });
+    return NextResponse.json({ data: updated });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || 'Failed to update roadmap' },
@@ -81,6 +92,16 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    const roadmap = await getRoadmapById(id);
+    if (!roadmap) {
+      return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
+    }
+
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canDeleteRoadmap(session.sub, roadmap))) {
+      return NextResponse.json({ error: 'Roadmap not found' }, { status: 404 });
+    }
+
     await deleteRoadmap(id);
     return NextResponse.json({ success: true });
   } catch (err: any) {
@@ -90,3 +111,4 @@ export async function DELETE(
     );
   }
 }
+

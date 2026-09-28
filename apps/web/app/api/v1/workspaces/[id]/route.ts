@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateWorkspaceInputSchema } from '@klyro/types';
-import { checkRateLimit } from '@klyro/core';
+import { checkRateLimit, canReadWorkspace, canUpdateWorkspace, canDeleteWorkspace } from '@klyro/core';
 import { getSession } from '@/lib/session';
-import { getWorkspaceById, updateWorkspace, deleteWorkspace, getWorkspaceMembership } from '@klyro/core';
+import { getWorkspaceById, updateWorkspace, deleteWorkspace } from '@klyro/core';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -17,9 +17,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
     }
     
-    // Check membership
-    const membership = await getWorkspaceMembership(id, session.sub);
-    if (!membership) {
+    // Check authorization via centralized service (§15, §17)
+    const allowed = await canReadWorkspace(session.sub, id);
+    if (!allowed) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
@@ -47,9 +47,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
     }
     
-    // Only owner/admin can update
-    const membership = await getWorkspaceMembership(id, session.sub);
-    if (!membership || !['owner', 'admin'].includes(membership.role)) {
+    // Only owner/admin can update (§17)
+    const allowed = await canUpdateWorkspace(session.sub, id);
+    if (!allowed) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
@@ -74,9 +74,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     
-    // Only owner can delete
-    const membership = await getWorkspaceMembership(id, session.sub);
-    if (!membership || membership.role !== 'owner') {
+    // Only owner can delete (§17)
+    const allowed = await canDeleteWorkspace(session.sub, id);
+    if (!allowed) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
@@ -86,3 +86,4 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ error: err.message || 'Failed to delete workspace' }, { status: 400 });
   }
 }
+

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateMeetingInputSchema } from '@klyro/types';
-import { checkRateLimit, getMeetingById, updateMeeting, deleteMeeting } from '@klyro/core';
+import { checkRateLimit, getMeetingById, updateMeeting, deleteMeeting, canReadMeeting, canManageMeeting } from '@klyro/core';
 import { getSession } from '@/lib/session';
 
 export async function GET(
@@ -16,6 +16,11 @@ export async function GET(
     const { id } = await params;
     const meeting = await getMeetingById(id);
     if (!meeting) {
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+    }
+
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canReadMeeting(session.sub, meeting))) {
       return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
     }
 
@@ -47,6 +52,16 @@ export async function PATCH(
       );
     }
 
+    const meeting = await getMeetingById(id);
+    if (!meeting) {
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+    }
+
+    // Check authorization: only host or workspace admin/owner can update (§17)
+    if (!(await canManageMeeting(session.sub, meeting))) {
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+    }
+
     const body = await req.json();
     const parsed = UpdateMeetingInputSchema.safeParse(body);
     if (!parsed.success) {
@@ -56,12 +71,8 @@ export async function PATCH(
       );
     }
 
-    const meeting = await updateMeeting(id, parsed.data);
-    if (!meeting) {
-      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ data: meeting });
+    const updated = await updateMeeting(id, parsed.data);
+    return NextResponse.json({ data: updated });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || 'Failed to update meeting' },
@@ -81,6 +92,16 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    const meeting = await getMeetingById(id);
+    if (!meeting) {
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+    }
+
+    // Check authorization: only host or workspace admin/owner can delete (§17)
+    if (!(await canManageMeeting(session.sub, meeting))) {
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+    }
+
     await deleteMeeting(id);
     return NextResponse.json({ success: true });
   } catch (err: any) {
@@ -90,3 +111,4 @@ export async function DELETE(
     );
   }
 }
+

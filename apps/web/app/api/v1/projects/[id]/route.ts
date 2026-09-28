@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateProjectInputSchema } from '@klyro/types';
-import { checkRateLimit, assertCan } from '@klyro/core';
+import { checkRateLimit, canReadProject, canUpdateProject, canDeleteProject, getProjectById, updateProject, deleteProject } from '@klyro/core';
 import { getSession } from '@/lib/session';
-import { getProjectById, updateProject, deleteProject, getProjectMembership, getWorkspaceMembership } from '@klyro/core';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -22,11 +21,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
-    // Check access: workspace member or project member or public
-    const projectMembership = await getProjectMembership(id, session.sub);
-    const wsMembership = await getWorkspaceMembership(project.workspaceId, session.sub);
-    
-    if (!projectMembership && !wsMembership && project.visibility !== 'public') {
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canReadProject(session.sub, project))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
@@ -54,21 +50,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
-    // Check authorization: need project.update permission
-    const projectMembership = await getProjectMembership(id, session.sub);
-    const wsMembership = await getWorkspaceMembership(project.workspaceId, session.sub);
-    
-    assertCan(
-      {
-        userId: session.sub,
-        workspaceId: project.workspaceId,
-        workspaceRole: (wsMembership?.role as any) || 'guest',
-        projectRole: (projectMembership?.role as any) || undefined,
-        status: session.status,
-      },
-      'project.update',
-      { projectId: id, workspaceId: project.workspaceId, visibility: project.visibility }
-    );
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canUpdateProject(session.sub, project))) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     
     const body = await req.json();
     const parsed = UpdateProjectInputSchema.safeParse(body);
@@ -79,7 +64,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const updated = await updateProject(id, parsed.data);
     return NextResponse.json({ data: updated });
   } catch (err: any) {
-    if (err.name === 'ForbiddenError') {
+    if (err.name === 'ForbiddenError' || err.name === 'AuthorizationError') {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     return NextResponse.json({ error: err.message }, { status: 400 });
@@ -99,28 +84,18 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
-    // Only project owner or workspace owner can delete
-    const projectMembership = await getProjectMembership(id, session.sub);
-    const wsMembership = await getWorkspaceMembership(project.workspaceId, session.sub);
-    
-    assertCan(
-      {
-        userId: session.sub,
-        workspaceId: project.workspaceId,
-        workspaceRole: (wsMembership?.role as any) || 'guest',
-        projectRole: (projectMembership?.role as any) || undefined,
-        status: session.status,
-      },
-      'project.delete',
-      { projectId: id, workspaceId: project.workspaceId }
-    );
+    // Check authorization via centralized service (§15, §17)
+    if (!(await canDeleteProject(session.sub, project))) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     
     await deleteProject(id, project.workspaceId);
     return NextResponse.json({ data: { success: true } });
   } catch (err: any) {
-    if (err.name === 'ForbiddenError') {
+    if (err.name === 'ForbiddenError' || err.name === 'AuthorizationError') {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     return NextResponse.json({ error: err.message }, { status: 400 });
   }
 }
+

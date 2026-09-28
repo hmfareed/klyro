@@ -1,25 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { UpdateTaskInputSchema, MoveTaskInputSchema } from '@klyro/types';
-import { checkRateLimit, assertCan } from '@klyro/core';
+import { UpdateTaskInputSchema } from '@klyro/types';
+import { checkRateLimit, canReadTask, canUpdateTask, canDeleteTask, getTaskById, updateTask, deleteTask } from '@klyro/core';
 import { getSession } from '@/lib/session';
-import { getTaskById, updateTask, deleteTask, moveTask, getProjectMembership, getWorkspaceMembership, resolveTaskAccess, taskRoleCan } from '@klyro/core';
-
-async function canViaTaskOrProject(task: any, userId: string, need: 'view' | 'comment' | 'edit' | 'manage'): Promise<boolean> {
-  const access = await resolveTaskAccess(task, userId);
-  if (taskRoleCan(access?.role, need)) return true;
-  // Project members share the whole project: contributor+ collaborates,
-  // viewers read. (Joined via project key → see all tasks & roadmaps.)
-  if (task.projectId) {
-    const pm = await getProjectMembership(task.projectId?.toString?.() || task.projectId, userId);
-    const role = (pm as any)?.role;
-    if (role && ['owner', 'maintainer', 'contributor'].includes(role)) return true;
-    if (role && need === 'view') return true;
-  }
-  const wsId = task.workspaceId?.toString?.() || task.workspaceId;
-  const wm = await getWorkspaceMembership(wsId, userId);
-  if (wm && ['owner', 'admin'].includes(wm.role)) return true;
-  return false;
-}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -39,8 +21,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    // Spec §52-53: private by default — need explicit access, never just the ID.
-    if (!(await canViaTaskOrProject(task, session.sub, 'view'))) {
+    // Spec §15, §52-53: private by default — centralized authorization check
+    if (!(await canReadTask(session.sub, task))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
@@ -68,8 +50,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    // Spec §13, §53: editors+ edit; commenters cannot PATCH properties.
-    if (!(await canViaTaskOrProject(task, session.sub, 'edit'))) {
+    // Spec §15, §17: Centralized task update authorization
+    if (!(await canUpdateTask(session.sub, task))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
@@ -82,7 +64,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const updated = await updateTask(id, parsed.data, { actorId: session.sub });
     return NextResponse.json({ data: updated });
   } catch (err: any) {
-    if (err.name === 'ForbiddenError') {
+    if (err.name === 'ForbiddenError' || err.name === 'AuthorizationError') {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     if (err.code === 'VERSION_CONFLICT') {
@@ -105,23 +87,18 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    // Spec §13: only owner deletes (project admins fall back via membership).
-    if (!(await canViaTaskOrProject(task, session.sub, 'manage'))) {
-      const pm = await getProjectMembership(
-        task.projectId?.toString?.() || task.projectId || '',
-        session.sub
-      ).catch(() => null);
-      if (!pm || !['owner'].includes((pm as any)?.role)) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      }
+    // Spec §15, §17: Centralized task delete authorization
+    if (!(await canDeleteTask(session.sub, task))) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     
     await deleteTask(id);
     return NextResponse.json({ data: { success: true } });
   } catch (err: any) {
-    if (err.name === 'ForbiddenError') {
+    if (err.name === 'ForbiddenError' || err.name === 'AuthorizationError') {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     return NextResponse.json({ error: err.message }, { status: 400 });
   }
 }
+
