@@ -1264,17 +1264,23 @@ export default function OnboardingFlow() {
 
                 {/* Centered Avatar Overlapping Banner */}
                 <div className="flex justify-center -mt-10 sm:-mt-11 relative z-10">
-                  <div className="relative w-20 h-20 rounded-full border-4 border-white bg-white overflow-hidden shadow-sm">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={avatarUrl}
-                      alt="Avatar preview"
-                      suppressHydrationWarning
-                      className={`w-full h-full object-cover transition-opacity duration-200 ${
-                        isShufflingAvatar ? 'opacity-30' : ''
-                      }`}
+                  <div className="relative inline-block">
+                    <div className="w-20 h-20 rounded-full border-4 border-white bg-white overflow-hidden shadow-sm">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={avatarUrl}
+                        alt="Avatar preview"
+                        suppressHydrationWarning
+                        className={`w-full h-full object-cover transition-opacity duration-200 ${
+                          isShufflingAvatar ? 'opacity-30' : ''
+                        }`}
+                      />
+                    </div>
+                    {/* Status dot displayed fully on the avatar perimeter */}
+                    <span
+                      aria-label="Online status"
+                      className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white shadow-xs z-20 pointer-events-none"
                     />
-                    <div className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" />
                   </div>
                 </div>
 
