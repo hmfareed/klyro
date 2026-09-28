@@ -17,7 +17,7 @@ import { Footer } from '@/components/landing/Footer';
  * 3. Section 2 — Built for Modern Teams: 6 Feature Cards on left + 3x3 Integration Showcase on right.
  * 4. Section 3 — Real Impact: Metrics (10K+, 1M+, 99.9%, 4.8/5) on left + 3 Testimonials with brand marks on right.
  * 5. Section 4 — Final CTA: Light blue banner card with diagonal ribbon graphics.
- * 6. Section 5 — Footer: Official Klyro logo, "Code • Collaborate • Build", 3 columns, socials, and copyright.
+ * 6. Section 5 — Footer: Official Klyro logo, "Plan • Collaborate • Build", 3 columns, socials, and copyright.
  */
 export default function LandingPage() {
   return (
