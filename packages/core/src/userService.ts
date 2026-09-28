@@ -18,6 +18,7 @@ import {
   sanitizeUser,
   SessionTokenPayload,
 } from './auth';
+import { recordAuditEvent } from './security/auditService';
 
 // -------------------------------------------------------------
 // Fallback in-memory store for offline development
@@ -332,6 +333,16 @@ export async function requestPasswordReset(email: string): Promise<{ success: bo
     user.passwordResetExpiresAt = expiresAt;
   }
 
+  await recordAuditEvent({
+    userId: String(user._id || user.id),
+    event: 'PASSWORD_RESET_REQUESTED',
+    actor: {
+      userId: String(user._id || user.id),
+      email: normalizedEmail,
+    },
+    status: 'success',
+  });
+
   // Send the reset email — raw token only ever travels through the email channel.
   try {
     const { sendPasswordResetEmail } = await import('./services/emailService');
@@ -388,12 +399,24 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
     user.passwordHash = newHash;
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
   } else {
     user.passwordHash = newHash;
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
   }
+
+  await recordAuditEvent({
+    userId: String(user._id || user.id),
+    event: 'PASSWORD_RESET_COMPLETED',
+    actor: {
+      userId: String(user._id || user.id),
+      email: user.email,
+    },
+    status: 'success',
+  });
 
   return sanitizeUser(user);
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { verifySessionJWT, SESSION_COOKIE_NAME } from '@klyro/core';
+import { verifySessionJWT, SESSION_COOKIE_NAME, recordAuditEvent } from '@klyro/core';
 import { UserSession } from '@klyro/db';
 import { clearSessionCookie } from '@/lib/session';
 import { isMongoAvailable, devStore } from '@klyro/core';
@@ -27,6 +27,15 @@ export async function POST() {
             devStore.userSessions.set(jti, row);
           }
         }
+
+        // Record logout audit event (§58)
+        void recordAuditEvent({
+          userId: payload?.sub,
+          event: 'LOGOUT',
+          actor: { userId: payload?.sub },
+          metadata: { jti },
+          status: 'success',
+        });
       }
     }
   } catch {

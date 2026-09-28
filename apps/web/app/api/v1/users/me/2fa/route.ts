@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
-import { getUserById, isMongoAvailable, devStore } from '@klyro/core';
-import { User } from '@klyro/db';
 import {
+  getUserById,
+  isMongoAvailable,
+  devStore,
   generateMFASetup,
   verifyEncryptedTOTP,
   verifyPassword,
+  recordAuditEvent,
 } from '@klyro/core';
+import { User } from '@klyro/db';
 
 /**
  * GET /api/v1/users/me/2fa
@@ -100,6 +103,18 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      await recordAuditEvent({
+        userId: session.sub,
+        event: 'MFA_ENABLED',
+        actor: {
+          userId: session.sub,
+          email: session.email,
+          ip: req.headers.get('x-forwarded-for') || undefined,
+          userAgent: req.headers.get('user-agent') || undefined,
+        },
+        status: 'success',
+      });
+
       return NextResponse.json({
         success: true,
         message: 'Two-Factor Authentication is now enabled on your account.',
@@ -130,6 +145,19 @@ export async function POST(req: NextRequest) {
 
       const passwordValid = await verifyPassword(password, userDoc.passwordHash);
       if (!passwordValid) {
+        await recordAuditEvent({
+          userId: session.sub,
+          event: 'MFA_DISABLED',
+          actor: {
+            userId: session.sub,
+            email: session.email,
+            ip: req.headers.get('x-forwarded-for') || undefined,
+            userAgent: req.headers.get('user-agent') || undefined,
+          },
+          status: 'failure',
+          metadata: { reason: 'Incorrect password re-authentication' },
+        });
+
         return NextResponse.json(
           { error: 'Incorrect password. Two-Factor Authentication could not be disabled.' },
           { status: 403 }
@@ -161,6 +189,18 @@ export async function POST(req: NextRequest) {
           devStore.users.set(session.sub, u);
         }
       }
+
+      await recordAuditEvent({
+        userId: session.sub,
+        event: 'MFA_DISABLED',
+        actor: {
+          userId: session.sub,
+          email: session.email,
+          ip: req.headers.get('x-forwarded-for') || undefined,
+          userAgent: req.headers.get('user-agent') || undefined,
+        },
+        status: 'success',
+      });
 
       return NextResponse.json({
         success: true,

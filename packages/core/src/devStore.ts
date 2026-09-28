@@ -38,6 +38,7 @@ export interface DevStore {
   roadmapConnections: Map<string, any>;
   roadmapSnapshots: Map<string, any>;
   meetings: Map<string, any>;
+  auditLogs: Map<string, any>;
   activityEvents: any[];
 }
 
@@ -344,6 +345,7 @@ if (!g.__klyro_dev_store) {
     roadmapConnections: autoPersistMap(new Map()),
     roadmapSnapshots: autoPersistMap(new Map()),
     meetings: autoPersistMap(new Map()),
+    auditLogs: autoPersistMap(new Map()),
     activityEvents: [],
   };
 
@@ -431,6 +433,9 @@ if (!g.__klyro_dev_store) {
     (g.__klyro_dev_store as any).roadmapSnapshots ?? new Map()
   );
   g.__klyro_dev_store.meetings = autoPersistMap(g.__klyro_dev_store.meetings);
+  g.__klyro_dev_store.auditLogs = autoPersistMap(
+    (g.__klyro_dev_store as any).auditLogs ?? new Map()
+  );
   if (!Array.isArray(g.__klyro_dev_store.activityEvents)) {
     g.__klyro_dev_store.activityEvents = [];
   }

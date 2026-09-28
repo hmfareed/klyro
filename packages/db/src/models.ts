@@ -1941,4 +1941,73 @@ export const UserOnboarding: Model<IUserOnboardingDocument> =
   mongoose.models.UserOnboarding ||
   mongoose.model<IUserOnboardingDocument>('UserOnboarding', UserOnboardingSchema);
 
+// ─── Security Audit Logging (§58, §59) ───────────────────────────────────────
+
+export type AuditEventType =
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILED'
+  | 'LOGOUT'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET_REQUESTED'
+  | 'PASSWORD_RESET_COMPLETED'
+  | 'GOOGLE_CONNECTED'
+  | 'SESSION_CREATED'
+  | 'SESSION_REVOKED'
+  | 'MFA_ENABLED'
+  | 'MFA_DISABLED'
+  | 'MEMBER_INVITED'
+  | 'MEMBER_REMOVED'
+  | 'ROLE_CHANGED'
+  | 'WORKSPACE_DELETED'
+  | 'ACCOUNT_DELETED'
+  | 'DATA_EXPORT_REQUESTED';
+
+export interface IAuditLogDocument extends Document {
+  userId?: mongoose.Types.ObjectId | null;
+  workspaceId?: mongoose.Types.ObjectId | null;
+  event: AuditEventType;
+  actor: {
+    userId?: string;
+    emailMasked?: string;
+    ipMasked?: string;
+    userAgent?: string;
+  };
+  target?: {
+    type?: string;
+    id?: string;
+    name?: string;
+  };
+  metadata?: Record<string, any>;
+  status: 'success' | 'failure';
+  createdAt: Date;
+}
+
+const AuditLogSchema = new Schema<IAuditLogDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
+    event: { type: String, required: true, index: true },
+    actor: {
+      userId: { type: String, default: null },
+      emailMasked: { type: String, default: null },
+      ipMasked: { type: String, default: null },
+      userAgent: { type: String, default: null },
+    },
+    target: {
+      type: { type: String, default: null },
+      id: { type: String, default: null },
+      name: { type: String, default: null },
+    },
+    metadata: { type: Schema.Types.Mixed, default: {} },
+    status: { type: String, enum: ['success', 'failure'], default: 'success' },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } } // Immutable: no updatedAt
+);
+
+AuditLogSchema.index({ userId: 1, createdAt: -1 });
+AuditLogSchema.index({ workspaceId: 1, createdAt: -1 });
+
+export const AuditLog: Model<IAuditLogDocument> =
+  mongoose.models.AuditLog || mongoose.model<IAuditLogDocument>('AuditLog', AuditLogSchema);
+
 
