@@ -7,7 +7,7 @@ interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
   isLoading: boolean;
-  login: (data: LoginInput) => Promise<{ success: boolean; redirectUrl?: string; error?: string }>;
+  login: (data: LoginInput) => Promise<{ success: boolean; redirectUrl?: string; error?: string; requiresTwoFactor?: boolean; email?: string }>;
   register: (data: RegisterInput) => Promise<{ success: boolean; redirectUrl?: string; error?: string }>;
   loginWithGoogle: (data?: any) => Promise<{ success: boolean; redirectUrl?: string; error?: string }>;
   logout: () => Promise<void>;
@@ -50,6 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const json = await res.json();
       if (!res.ok) {
         return { success: false, error: json.error || 'Login failed' };
+      }
+      if (json.requiresTwoFactor) {
+        return { success: false, requiresTwoFactor: true, email: json.email };
       }
       setUser(json.user);
       return { success: true, redirectUrl: json.redirectUrl || '/workspace' };

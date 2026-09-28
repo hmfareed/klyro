@@ -1,52 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleAuthInputSchema } from '@klyro/types';
-import { handleGoogleAuth } from '@klyro/core';
-import { issueSessionCookie } from '@/lib/session';
+import * as crypto from 'node:crypto';
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
+/**
+ * GET /api/auth/google
+ *
+ * Initiates the Google OAuth 2.0 / OpenID Connect authorization code flow (§12).
+ * 1. Checks that Google OAuth credentials are configured.
+ * 2. Generates cryptographically secure state and nonce parameters to prevent CSRF and replay attacks.
+ * 3. Stores the state in a secure, HttpOnly, short-lived cookie.
+ * 4. Redirects the user to Google's consent screen.
+ */
+export async function GET(req: NextRequest) {
+  const clientId = process.env.AUTH_GOOGLE_ID;
+  const clientSecret = process.env.AUTH_GOOGLE_SECRET;
 
-    // Default fallback mock data if user clicked "Continue with Google" in local development
-    const payload = {
-      email: body?.email || 'google.user@example.com',
-      name: body?.name || 'Google Developer',
-      googleId: body?.googleId || `g_${Date.now()}`,
-      avatarUrl: body?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-    };
-
-    const parsed = GoogleAuthInputSchema.safeParse(payload);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid Google authentication payload' },
-        { status: 422 }
-      );
-    }
-
-    const user = await handleGoogleAuth(parsed.data);
-
-    // Set session cookie + registry row
-    await issueSessionCookie({
-      sub: user.id,
-      email: user.email,
-      username: user.username,
-      name: user.name,
-      avatarUrl: user.avatarUrl,
-      platformRole: user.platformRole,
-      status: user.status,
-      onboardingCompleted: Boolean(user.onboardingCompleted),
-    });
-
-    const redirectUrl = user.onboardingCompleted ? '/workspace' : '/onboarding';
-
-    return NextResponse.json({
-      user,
-      redirectUrl,
-    });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Google authentication failed' },
-      { status: 500 }
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(
+      new URL('/auth/login?error=' + encodeURIComponent('Google sign-in is not configured yet. Please configure AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET.'), req.url)
     );
   }
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const redirectUri = `${appUrl}/api/auth/google/callback`;
+
+  // CSRF protection: state and replay protection: nonce
+  const state = crypto.randomBytes(32).toString('hex');
+  const nonce = crypto.randomBytes(16).toString('hex');
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    nonce,
+    access_type: 'offline',
+    prompt: 'select_account',
+  });
+
+  const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+
+  const response = NextResponse.redirect(googleAuthUrl);
+
+  // Store state and nonce in a secure, HttpOnly cookie (valid for 10 minutes)
+  response.cookies.set('klyro_oauth_state', `${state}:${nonce}`, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV !== 'development',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 10 * 60, // 10 minutes
+  });
+
+  return response;
 }

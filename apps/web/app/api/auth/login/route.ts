@@ -30,7 +30,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await loginWithEmailPassword(parsed.data);
+    const result = await loginWithEmailPassword(parsed.data);
+
+    // If 2FA is required, do NOT issue session cookie yet (§69)
+    if (result.requiresTwoFactor) {
+      return NextResponse.json({
+        requiresTwoFactor: true,
+        email: result.email,
+      });
+    }
+
+    const user = result;
 
     // Set session cookie + registry row
     await issueSessionCookie({

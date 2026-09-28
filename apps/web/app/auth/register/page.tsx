@@ -80,7 +80,7 @@ export default function RegisterPage() {
       setLoading(false);
       return;
     }
-    router.push(res.redirectUrl || '/onboarding');
+    router.push(res.redirectUrl || `/auth/verify-email?email=${encodeURIComponent(email)}`);
   };
 
   return (

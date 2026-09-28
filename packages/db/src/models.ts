@@ -56,6 +56,12 @@ export interface IUserDocument extends Document {
     posts: number;
     publicProjects: number;
   };
+  twoFactor?: {
+    enabled: boolean;
+    secretEncrypted?: string | null;
+    recoveryCodeHashes?: string[];
+    confirmedAt?: Date | null;
+  };
   lastActiveAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -148,6 +154,12 @@ const UserSchema = new Schema<IUserDocument>(
       following: { type: Number, default: 0 },
       posts: { type: Number, default: 0 },
       publicProjects: { type: Number, default: 0 },
+    },
+    twoFactor: {
+      enabled: { type: Boolean, default: false },
+      secretEncrypted: { type: String, default: null },
+      recoveryCodeHashes: { type: [String], default: [] },
+      confirmedAt: { type: Date, default: null },
     },
     lastActiveAt: { type: Date, default: Date.now },
   },

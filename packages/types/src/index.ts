@@ -99,6 +99,7 @@ export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 export const LoginInputSchema = z.object({
   email: z.string().email('Please enter a valid email address').toLowerCase().trim(),
   password: z.string().min(1, 'Password is required'),
+  twoFactorCode: z.string().optional(),
 });
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 

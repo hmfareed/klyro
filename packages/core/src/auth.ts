@@ -3,24 +3,33 @@ import * as crypto from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { SessionUser, User } from '@klyro/types';
 
-const AUTH_SECRET = process.env.AUTH_SECRET || 'klyro_super_secret_auth_token_at_least_32_characters_long_12345';
-const secretKey = new TextEncoder().encode(AUTH_SECRET);
+// ─── Environment validation ──────────────────────────────────────────────────
+// Fail fast: the app must never boot with a missing or too-short signing key.
+const _rawSecret = process.env.AUTH_SECRET;
+if (!_rawSecret || _rawSecret.length < 32) {
+  throw new Error(
+    '[klyro/core] AUTH_SECRET is required and must be at least 32 characters. ' +
+    'Set it in your environment before starting the application.'
+  );
+}
+const secretKey = new TextEncoder().encode(_rawSecret);
 
 export const SESSION_COOKIE_NAME = 'klyro_session';
 
 export const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  // Always require Secure in non-development environments
+  secure: process.env.NODE_ENV !== 'development',
   sameSite: 'lax' as const,
   path: '/',
   maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
 };
 
 /**
- * Hashes a plaintext password using bcrypt with cost factor 10.
+ * Hashes a plaintext password using bcrypt with cost factor 12.
  */
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 10);
+  return bcrypt.hash(password, 12);
 }
 
 /**

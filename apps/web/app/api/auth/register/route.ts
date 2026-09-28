@@ -5,7 +5,7 @@ import { issueSessionCookie } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
     const rateCheck = await checkRateLimit(`rl:signup:${ip}`, 'auth.signup');
     if (!rateCheck.allowed) {
       return NextResponse.json(
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         user,
-        redirectUrl: '/onboarding',
+        redirectUrl: '/auth/verify-email',
       },
       { status: 201 }
     );

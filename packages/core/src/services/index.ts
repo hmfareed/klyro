@@ -23,3 +23,4 @@ export * from './commentService';
 export * from './roadmapService';
 export * from './meetingService';
 export * from './onboardingService';
+export * from './emailService';

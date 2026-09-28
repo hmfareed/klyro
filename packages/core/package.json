@@ -12,7 +12,8 @@
     "@klyro/types": "workspace:*",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.12",
-    "mongoose": "^9.10.2"
+    "mongoose": "^9.10.2",
+    "resend": "^6.30.0"
   },
   "devDependencies": {
     "@klyro/config": "workspace:*",

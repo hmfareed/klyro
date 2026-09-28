@@ -87,7 +87,7 @@ export function SecuritySettingsCard() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <form onSubmit={change} className="space-y-2.5">
         <h4 className="text-xs font-bold">Change Password</h4>
         <label className="text-xs font-semibold text-slate-600 space-y-1 block">
@@ -110,6 +110,9 @@ export function SecuritySettingsCard() {
           {saving ? 'Changing…' : 'Change Password'}
         </button>
       </form>
+
+      {/* ── Two-Factor Authentication Section (§69) ────────────────────────── */}
+      <TwoFactorSettings />
 
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -148,3 +151,248 @@ export function SecuritySettingsCard() {
     </div>
   );
 }
+
+function TwoFactorSettings() {
+  const [enabled, setEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [setupData, setSetupData] = useState<any>(null);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [showDisableModal, setShowDisableModal] = useState(false);
+  const [disablePassword, setDisablePassword] = useState('');
+  const [disabling, setDisabling] = useState(false);
+
+  async function check2FA() {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/v1/users/me/2fa');
+      if (res.ok) {
+        const data = await res.json();
+        setEnabled(Boolean(data.enabled));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    check2FA();
+  }, []);
+
+  async function startSetup() {
+    setError('');
+    setSuccess('');
+    try {
+      const res = await fetch('/api/v1/users/me/2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'setup' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to start 2FA setup');
+      setSetupData(data);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  }
+
+  async function confirm2FA(e: React.FormEvent) {
+    e.preventDefault();
+    if (!verifyCode || verifyCode.length !== 6) {
+      setError('Please enter a valid 6-digit code.');
+      return;
+    }
+    setConfirming(true);
+    setError('');
+    try {
+      const res = await fetch('/api/v1/users/me/2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'confirm',
+          code: verifyCode,
+          secretEncrypted: setupData.secretEncrypted,
+          recoveryCodeHashes: setupData.recoveryCodeHashes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Verification failed');
+      setEnabled(true);
+      setSuccess('Two-Factor Authentication is now enabled!');
+      setSetupData(null);
+      setVerifyCode('');
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  async function disable2FA(e: React.FormEvent) {
+    e.preventDefault();
+    if (!disablePassword) {
+      setError('Password is required.');
+      return;
+    }
+    setDisabling(true);
+    setError('');
+    try {
+      const res = await fetch('/api/v1/users/me/2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'disable', password: disablePassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to disable 2FA');
+      setEnabled(false);
+      setShowDisableModal(false);
+      setDisablePassword('');
+      setSuccess('Two-Factor Authentication has been disabled.');
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setDisabling(false);
+    }
+  }
+
+  return (
+    <div className="border-t border-slate-100 pt-5 space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <h4 className="text-xs font-bold text-slate-900">Two-Factor Authentication (2FA)</h4>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            Add an extra layer of security using an authenticator app (Google Authenticator, 1Password, etc.).
+          </p>
+        </div>
+        {!loading && (
+          <div>
+            {enabled ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Enabled
+              </span>
+            ) : (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                Disabled
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>}
+      {success && <p className="text-[11px] text-emerald-600 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">{success}</p>}
+
+      {!loading && !enabled && !setupData && (
+        <button
+          type="button"
+          onClick={startSetup}
+          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition"
+        >
+          Enable 2FA
+        </button>
+      )}
+
+      {/* Setup In-Progress Card */}
+      {setupData && (
+        <form onSubmit={confirm2FA} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4 text-xs">
+          <h5 className="font-bold text-slate-900">Step 1: Add to your authenticator app</h5>
+          <p className="text-slate-600">
+            Open your authenticator app and enter this secret key manually:
+          </p>
+          <div className="bg-white border border-slate-200 rounded-xl p-3 font-mono font-bold text-slate-800 select-all tracking-wider text-center">
+            {setupData.secret}
+          </div>
+
+          <h5 className="font-bold text-slate-900 pt-2">Step 2: Save your emergency recovery codes</h5>
+          <p className="text-slate-600">
+            If you ever lose access to your authenticator device, you can use these one-time codes to sign in. Save them now in a safe place.
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white border border-slate-200 rounded-xl p-3 font-mono text-[11px] text-slate-700 text-center">
+            {setupData.recoveryCodes.map((c: string) => (
+              <span key={c} className="bg-slate-50 py-1 px-1.5 rounded font-semibold">{c}</span>
+            ))}
+          </div>
+
+          <h5 className="font-bold text-slate-900 pt-2">Step 3: Enter the 6-digit confirmation code</h5>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="000000"
+              value={verifyCode}
+              onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
+              className="border border-slate-200 rounded-xl px-3 py-2 text-center text-sm font-bold tracking-widest bg-white w-32 focus:outline-none focus:border-[#2563EB]"
+            />
+            <button
+              type="submit"
+              disabled={confirming || verifyCode.length !== 6}
+              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+            >
+              {confirming ? 'Activating…' : 'Confirm & Enable 2FA'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSetupData(null)}
+              className="px-3 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Disable 2FA Action */}
+      {!loading && enabled && !showDisableModal && (
+        <button
+          type="button"
+          onClick={() => {
+            setError('');
+            setShowDisableModal(true);
+          }}
+          className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition"
+        >
+          Disable 2FA
+        </button>
+      )}
+
+      {/* Disable Confirmation with Password Re-authentication (§70) */}
+      {showDisableModal && (
+        <form onSubmit={disable2FA} className="bg-rose-50/50 border border-rose-200 rounded-2xl p-4 space-y-3 text-xs">
+          <p className="font-bold text-rose-900">
+            Confirm your password to disable Two-Factor Authentication
+          </p>
+          <input
+            type="password"
+            placeholder="Enter your current password"
+            value={disablePassword}
+            onChange={(e) => setDisablePassword(e.target.value)}
+            className="w-full max-w-sm border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-rose-500"
+          />
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={disabling || !disablePassword}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+            >
+              {disabling ? 'Disabling…' : 'Disable Two-Factor Authentication'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDisableModal(false);
+                setDisablePassword('');
+              }}
+              className="px-3 py-2 text-slate-500 hover:text-slate-700 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
