@@ -1829,5 +1829,19 @@ export type CreateRoadmapItemFromTaskInput = z.infer<typeof CreateRoadmapItemFro
 
 export { z } from 'zod';
 
+/**
+ * Validates a redirect URL to prevent Open Redirect attacks (§54).
+ * Only internal relative paths (e.g. '/workspace') are allowed.
+ */
+export function sanitizeRedirectUrl(url?: string | null, fallback = '/workspace'): string {
+  if (!url) return fallback;
+  const trimmed = url.trim();
 
+  // Must begin with '/' and NOT '//' (which browsers treat as protocol-relative external URLs)
+  // Must NOT contain backslashes which can be used to bypass domain checks in certain browsers
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('\\')) {
+    return trimmed;
+  }
 
+  return fallback;
+}

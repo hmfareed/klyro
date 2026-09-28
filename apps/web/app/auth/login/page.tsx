@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { sanitizeRedirectUrl } from '@klyro/types';
 import { AuthLeftPanel } from '@/components/auth/AuthLeftPanel';
 import type { AuthFeature } from '@/components/auth/AuthLeftPanel';
 import { Logo } from '@/components/Logo';
@@ -114,7 +115,9 @@ function LoginForm() {
       setLoading(false);
       return;
     }
-    router.push(res.redirectUrl || '/workspace');
+    const redirectParam = searchParams.get('redirect');
+    const safeTarget = sanitizeRedirectUrl(redirectParam, res.redirectUrl || '/workspace');
+    router.push(safeTarget);
   };
 
   return (
