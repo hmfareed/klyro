@@ -483,8 +483,6 @@ TaskSchema.index({ projectId: 1, number: 1 }, { unique: true, sparse: true });
 TaskSchema.index({ workspaceId: 1, number: 1 });
 TaskSchema.index({ projectId: 1, status: 1, boardOrder: 1 });
 TaskSchema.index({ workspaceId: 1, archivedAt: 1, trashedAt: 1 });
-TaskSchema.index({ ownerId: 1 });
-TaskSchema.index({ sprintId: 1 });
 
 // -------------------------------------------------------------
 // TaskAccess Model (§54) — canonical task, many accessors (§74).
@@ -2637,7 +2635,6 @@ const ApiKeySchema = new Schema<IApiKeyDocument>(
 );
 
 ApiKeySchema.index({ organizationId: 1, revokedAt: 1 });
-ApiKeySchema.index({ keyHash: 1 });
 
 export const ApiKey: Model<IApiKeyDocument> =
   mongoose.models.ApiKey || mongoose.model<IApiKeyDocument>('ApiKey', ApiKeySchema);
@@ -2682,8 +2679,6 @@ const SsoConfigSchema = new Schema<ISsoConfigDocument>(
   },
   { timestamps: true }
 );
-
-SsoConfigSchema.index({ domain: 1 });
 
 export const SsoConfig: Model<ISsoConfigDocument> =
   mongoose.models.SsoConfig || mongoose.model<ISsoConfigDocument>('SsoConfig', SsoConfigSchema);
