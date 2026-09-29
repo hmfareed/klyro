@@ -8,9 +8,6 @@ import {
   CheckSquare,
   GitBranch,
   Calendar,
-  GitFork,
-  AlertCircle,
-  CloudUpload,
   Users,
   Building2,
   MessageSquare,
@@ -671,33 +668,6 @@ export default function WorkspaceDashboard() {
                 { name: 'Tasks', icon: CheckSquare },
                 { name: 'Roadmaps', icon: GitBranch },
                 { name: 'Calendar', icon: Calendar },
-              ].map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  onClick={() => setActiveNav(item.name)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
-                    activeNav === item.name
-                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  <item.icon className="w-4 h-4 text-slate-400" />
-                  <span>{item.name}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Group: DEVELOPMENT */}
-            <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Development
-              </div>
-              {[
-                { name: 'Repositories', icon: GitFork },
-                { name: 'Pull Requests', icon: GitBranch },
-                { name: 'Issues', icon: AlertCircle },
-                { name: 'Deployments', icon: CloudUpload },
               ].map((item) => (
                 <button
                   key={item.name}
@@ -1607,18 +1577,6 @@ export default function WorkspaceDashboard() {
                 </div>
               )}
 
-              {/* CREATE ORGANIZATION MODAL */}
-              {showCreateOrg && (
-                <CreateOrganizationDialog
-                  onClose={() => setShowCreateOrg(false)}
-                  onCreated={(org) => {
-                    setSelectedOrgId(org?.id ?? null);
-                    setSelectedTeamId(null);
-                    setActiveNav('Organization');
-                  }}
-                />
-              )}
-
               {/* CREATE PROJECT MODAL */}
               {activeModal === 'create-project' && (
                 <>
@@ -1847,6 +1805,18 @@ export default function WorkspaceDashboard() {
               setCurrentProject(null);
               setProjectFilter('all');
             }
+          }}
+        />
+      )}
+
+      {/* ---------------- CREATE ORGANIZATION MODAL ---------------- */}
+      {showCreateOrg && (
+        <CreateOrganizationDialog
+          onClose={() => setShowCreateOrg(false)}
+          onCreated={(org) => {
+            setSelectedOrgId(org?.id ?? null);
+            setSelectedTeamId(null);
+            setActiveNav('Organization');
           }}
         />
       )}

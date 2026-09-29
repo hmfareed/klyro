@@ -5,9 +5,6 @@ import {
   CheckSquare,
   GitPullRequest,
   Calendar,
-  Code2,
-  AlertCircle,
-  Rocket,
   Users,
   MessageSquare,
   Video,
@@ -25,8 +22,6 @@ import {
   Palette,
   Database,
   Megaphone,
-  Briefcase,
-  CheckCircle2,
   Clock,
   Compass,
 } from 'lucide-react';
@@ -327,27 +322,6 @@ export function ProductPreview() {
                   </div>
                 </div>
 
-                {/* DEVELOPMENT Group */}
-                <div>
-                  <div className="mb-1 px-2 text-[8.5px] font-bold tracking-[0.08em] text-[#94A3B8]">DEVELOPMENT</div>
-                  <div className="space-y-0.5">
-                    {[
-                      { name: 'Repositories', icon: Code2 },
-                      { name: 'Pull Requests', icon: GitPullRequest },
-                      { name: 'Issues', icon: AlertCircle },
-                      { name: 'Deployments', icon: Rocket },
-                    ].map((item) => (
-                      <div
-                        key={item.name}
-                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#26354D] cursor-pointer transition"
-                      >
-                        <item.icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
-                        <span>{item.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
                 {/* COLLABORATE Group */}
                 <div>
                   <div className="mb-1 px-2 text-[8.5px] font-bold tracking-[0.08em] text-[#94A3B8]">COLLABORATE</div>
@@ -436,53 +410,6 @@ export function ProductPreview() {
               <p className="mt-0.5 text-[11px] text-[#64748B]">
                 Here&apos;s what&apos;s happening across your workspace today.
               </p>
-            </div>
-
-            {/* 4 KPI Cards: compact so all 4 fit in preview row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              <div className="rounded-[10px] border border-[#E5EAF2] bg-white p-2.5 shadow-2xs min-w-0 overflow-hidden">
-                <div className="flex items-center gap-1 text-[9.5px] font-medium text-[#64748B] min-w-0">
-                  <div className="w-4 h-4 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] shrink-0">
-                    <Briefcase className="w-2 h-2" />
-                  </div>
-                  <span className="truncate">Active Projects</span>
-                </div>
-                <div className="mt-1 text-[20px] font-extrabold text-[#0B1730] leading-none">6</div>
-                <div className="mt-1 text-[8.5px] font-semibold text-[#10B981] truncate">↑ 2 this week</div>
-              </div>
-
-              <div className="rounded-[10px] border border-[#E5EAF2] bg-white p-2.5 shadow-2xs min-w-0 overflow-hidden">
-                <div className="flex items-center gap-1 text-[9.5px] font-medium text-[#64748B] min-w-0">
-                  <div className="w-4 h-4 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] shrink-0">
-                    <CheckCircle2 className="w-2 h-2" />
-                  </div>
-                  <span className="truncate">Open Tasks</span>
-                </div>
-                <div className="mt-1 text-[20px] font-extrabold text-[#0B1730] leading-none">23</div>
-                <div className="mt-1 text-[8.5px] font-semibold text-[#10B981] truncate">↓ 5 completed</div>
-              </div>
-
-              <div className="rounded-[10px] border border-[#E5EAF2] bg-white p-2.5 shadow-2xs min-w-0 overflow-hidden">
-                <div className="flex items-center gap-1 text-[9.5px] font-medium text-[#64748B] min-w-0">
-                  <div className="w-4 h-4 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] shrink-0">
-                    <Calendar className="w-2 h-2" />
-                  </div>
-                  <span className="truncate">Upcoming Meetings</span>
-                </div>
-                <div className="mt-1 text-[20px] font-extrabold text-[#0B1730] leading-none">3</div>
-                <div className="mt-1 text-[8.5px] font-medium text-[#64748B] truncate">Next: 2h 30m</div>
-              </div>
-
-              <div className="rounded-[10px] border border-[#E5EAF2] bg-white p-2.5 shadow-2xs min-w-0 overflow-hidden">
-                <div className="flex items-center gap-1 text-[9.5px] font-medium text-[#64748B] min-w-0">
-                  <div className="w-4 h-4 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#2563EB] shrink-0">
-                    <Users className="w-2 h-2" />
-                  </div>
-                  <span className="truncate">Team Members</span>
-                </div>
-                <div className="mt-1 text-[20px] font-extrabold text-[#0B1730] leading-none">8</div>
-                <div className="mt-1 text-[8.5px] font-semibold text-[#10B981] truncate">↑ 1 joined</div>
-              </div>
             </div>
 
             {/* Dashboard Sub-grid: Left Column (Project Overview & Meetings) & Right Column (Tasks & Activity) */}
