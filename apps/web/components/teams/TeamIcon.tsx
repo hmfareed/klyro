@@ -26,6 +26,9 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 
 export const TEAM_ICON_KEYS = Object.keys(ICONS);
 
+/** §66 palette, shared by the create-team dialogs. */
+export const TEAM_COLORS = ['#2563EB', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#0891B2'];
+
 export function TeamIcon({
   icon,
   color,

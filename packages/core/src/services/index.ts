@@ -3,6 +3,8 @@ export * from './profileService';
 export * from './socialLinkService';
 export * from './followService';
 export * from './teamService';
+export * from './organizationService';
+export * from './teamJoinLinkService';
 export * from './profileContentService';
 export * from './activityService';
 export * from './achievementService';

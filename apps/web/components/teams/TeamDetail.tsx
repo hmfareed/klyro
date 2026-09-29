@@ -22,6 +22,7 @@ import { TeamTasks } from './TeamTasks';
 import { TeamActivity } from './TeamActivity';
 import { TeamSettings } from './TeamSettings';
 import { InviteMembersDialog } from './InviteMembersDialog';
+import { TeamJoinRequests } from './TeamJoinLinks';
 
 /** §17 — MVP tabs. Roadmap/Meetings/Chat/Files arrive with §76 V2. */
 const TABS = [
@@ -198,7 +199,10 @@ export function TeamDetail({
       <div className="flex-1 overflow-y-auto p-8">
         {tab === 'Overview' && <TeamOverview team={team} onNavigate={setTab} />}
         {tab === 'Members' && (
-          <TeamMembers teamId={team.id} myRole={myRole} onChanged={() => setBump((b) => b + 1)} />
+          <div className="space-y-6">
+            {canManage && <TeamJoinRequests teamId={team.id} />}
+            <TeamMembers teamId={team.id} myRole={myRole} onChanged={() => setBump((b) => b + 1)} />
+          </div>
         )}
         {tab === 'Projects' && (
           <TeamProjects teamId={team.id} onOpenProject={onOpenProject} />

@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
 
     const sp = req.nextUrl.searchParams;
     const parsed = ListTeamsQuerySchema.safeParse({
+      organizationId: sp.get('organizationId') ?? undefined,
       workspaceId: sp.get('workspaceId') ?? undefined,
       q: sp.get('q') ?? undefined,
       filter: sp.get('filter') ?? undefined,

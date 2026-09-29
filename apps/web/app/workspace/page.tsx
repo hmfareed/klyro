@@ -12,6 +12,7 @@ import {
   AlertCircle,
   CloudUpload,
   Users,
+  Building2,
   MessageSquare,
   Video,
   HardDrive,
@@ -43,6 +44,9 @@ import { CalendarView } from '@/components/workspace/CalendarView';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { TeamsPage } from '@/components/teams/TeamsPage';
 import { TeamDetail } from '@/components/teams/TeamDetail';
+import { NoOrganization } from '@/components/teams/NoOrganization';
+import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
+import { OrganizationView } from '@/components/organizations/OrganizationView';
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -72,6 +76,9 @@ export default function WorkspaceDashboard() {
   const [createDefaultStatus, setCreateDefaultStatus] = useState('backlog');
   // Teams directory / detail drill-down
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  // §2/§62 — organization is the top-level scope; workspace stays personal.
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [showCreateOrg, setShowCreateOrg] = useState(false);
 
   // Data States
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -567,8 +574,20 @@ export default function WorkspaceDashboard() {
             </Link>
           </div>
 
+          {/* Organization Switcher — the company scope teams live in (§62) */}
+          <div className="px-3 pt-3">
+            <OrganizationSwitcher
+              selectedId={selectedOrgId}
+              onSelect={(id) => {
+                setSelectedOrgId(id);
+                setSelectedTeamId(null);
+              }}
+              onCreateRequested={() => setShowCreateOrg(true)}
+            />
+          </div>
+
           {/* Workspace Switcher */}
-          <div className="px-4 pt-4 relative">
+          <div className="px-4 pt-3 relative">
             <button
               type="button"
               onClick={() => setWorkspaceMenuOpen(!workspaceMenuOpen)}
@@ -702,6 +721,7 @@ export default function WorkspaceDashboard() {
                 Collaborate
               </div>
               {[
+                { name: 'Organization', icon: Building2 },
                 { name: 'Teams', icon: Users },
                 { name: 'Chat', icon: MessageSquare },
                 { name: 'Meetings', icon: Video },
@@ -710,7 +730,10 @@ export default function WorkspaceDashboard() {
                 <button
                   key={item.name}
                   type="button"
-                  onClick={() => setActiveNav(item.name)}
+                  onClick={() => {
+                    setSelectedTeamId(null);
+                    setActiveNav(item.name);
+                  }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
                       ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
@@ -1043,9 +1066,14 @@ export default function WorkspaceDashboard() {
             />
           )}
 
-          {/* TAB: TEAMS DIRECTORY + TEAM DETAIL */}
+          {/* TAB: TEAMS DIRECTORY + TEAM DETAIL (organization-scoped) */}
           {activeNav === 'Teams' && (
-            selectedTeamId ? (
+            !selectedOrgId ? (
+              <NoOrganization
+                onCreate={() => setShowCreateOrg(true)}
+                onUseWorkspace={() => setSelectedOrgId('__workspace__')}
+              />
+            ) : selectedTeamId ? (
               <TeamDetail
                 key={selectedTeamId}
                 teamId={selectedTeamId}
@@ -1057,11 +1085,29 @@ export default function WorkspaceDashboard() {
                   setActiveNav('Tasks');
                 }}
               />
-            ) : (
+            ) : selectedOrgId === '__workspace__' ? (
               <TeamsPage
                 workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+                organizationId={null}
                 onOpenTeam={(t) => setSelectedTeamId(t?.id || t?._id || null)}
               />
+            ) : (
+              <TeamsPage
+                organizationId={selectedOrgId}
+                onOpenTeam={(t) => setSelectedTeamId(t?.id || t?._id || null)}
+              />
+            )
+          )}
+
+          {/* TAB: ORGANIZATION PROFILE */}
+          {activeNav === 'Organization' && (
+            selectedOrgId && selectedOrgId !== '__workspace__' ? (
+              <OrganizationView
+                organizationId={selectedOrgId}
+                onOpenTeam={(tid) => setSelectedTeamId(tid)}
+              />
+            ) : (
+              <NoOrganization onCreate={() => setShowCreateOrg(true)} />
             )
           )}
 
@@ -1559,6 +1605,18 @@ export default function WorkspaceDashboard() {
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
+              )}
+
+              {/* CREATE ORGANIZATION MODAL */}
+              {showCreateOrg && (
+                <CreateOrganizationDialog
+                  onClose={() => setShowCreateOrg(false)}
+                  onCreated={(org) => {
+                    setSelectedOrgId(org?.id ?? null);
+                    setSelectedTeamId(null);
+                    setActiveNav('Organization');
+                  }}
+                />
               )}
 
               {/* CREATE PROJECT MODAL */}

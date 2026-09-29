@@ -16,7 +16,9 @@ export interface TeamsDirectoryData {
   data: any[];
   mine: any[];
   other: any[];
-  workspaceId: string | null;
+  organizationId?: string | null;
+  organizationName?: string;
+  workspaceId?: string | null;
   workspaceName?: string;
   nextCursor: string | null;
 }
@@ -27,9 +29,11 @@ export interface TeamsDirectoryData {
  */
 export function TeamsPage({
   workspaceId,
+  organizationId,
   onOpenTeam,
 }: {
-  workspaceId: string | null | undefined;
+  workspaceId?: string | null;
+  organizationId?: string | null;
   onOpenTeam: (team: any) => void;
 }) {
   const [result, setResult] = useState<TeamsDirectoryData | null>(null);
@@ -40,13 +44,16 @@ export function TeamsPage({
   const [debounced, setDebounced] = useState('');
   const [showCreate, setShowCreate] = useState(false);
 
+  // §40 — the organization is canonical; workspaceId is the legacy scope.
+  const scopeId = organizationId || workspaceId || null;
+
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
 
   const load = useCallback(async () => {
-    if (!workspaceId) {
+    if (!scopeId) {
       setResult(null);
       setLoading(false);
       return;
@@ -54,10 +61,14 @@ export function TeamsPage({
     setLoading(true);
     setError('');
     try {
+      // §46 — organization-scoped callers use the organization route.
+      const base = organizationId
+        ? `/api/v1/organizations/${organizationId}/teams`
+        : '/api/v1/teams';
       const params = new URLSearchParams({ filter });
-      if (workspaceId) params.set('workspaceId', workspaceId);
+      if (!organizationId && workspaceId) params.set('workspaceId', workspaceId);
       if (debounced.trim()) params.set('q', debounced.trim());
-      const res = await fetch(`/api/v1/teams?${params.toString()}`);
+      const res = await fetch(`${base}?${params.toString()}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error?.message || json.error || 'Could not load teams');
       setResult(json.data);
@@ -67,7 +78,7 @@ export function TeamsPage({
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, filter, debounced]);
+  }, [scopeId, workspaceId, organizationId, filter, debounced]);
 
   useEffect(() => {
     load();
@@ -95,7 +106,7 @@ export function TeamsPage({
             <h1 className="text-xl font-bold text-slate-900">Teams</h1>
             <p className="text-xs text-slate-500 mt-0.5">
               Organize people around the work they do.
-              {result?.workspaceName ? ` · ${result.workspaceName}` : ''}
+              {result?.organizationName ? ` · ${result.organizationName}` : result?.workspaceName ? ` · ${result.workspaceName}` : ''}
             </p>
           </div>
           <button

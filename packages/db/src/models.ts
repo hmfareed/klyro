@@ -819,7 +819,8 @@ JoinRequestSchema.index(
 // ActivityEvent Model
 // -------------------------------------------------------------
 export interface IActivityEventDocument extends Document {
-  workspaceId: mongoose.Types.ObjectId;
+  /** Optional: organization-scoped events are not tied to a personal workspace. */
+  workspaceId?: mongoose.Types.ObjectId | null;
   projectId?: mongoose.Types.ObjectId;
   actor: {
     type: 'user' | 'system' | 'integration' | 'automation';
@@ -841,7 +842,7 @@ export interface IActivityEventDocument extends Document {
 
 const ActivityEventSchema = new Schema<IActivityEventDocument>(
   {
-    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true },
     actor: {
       type: {
@@ -1362,14 +1363,162 @@ const UserSocialLinkSchema = new Schema<IUserSocialLinkDocument>(
 UserSocialLinkSchema.index({ userId: 1, sortOrder: 1 });
 
 // -------------------------------------------------------------
-// Team Model — Step 3 (§§14-21)
+// -------------------------------------------------------------
+// Organization Model — §39
+// The company / top-level security boundary. A Workspace is a
+// personal space; an Organization is shared. Organization is the
+// canonical parent of Teams (§40, §50).
+// -------------------------------------------------------------
+export interface IOrganizationDocument extends Document {
+  name: string;
+  slug: string;
+  description: string;
+  logoUrl: string;
+  createdBy: mongoose.Types.ObjectId;
+  settings: {
+    onlyAdminsCreateTeams: boolean;
+    allowMemberJoinRequests: boolean;
+    guestsCanJoinTeams: boolean;
+    allowExternalInvitations: boolean;
+    defaultTeamVisibility: 'workspace' | 'private';
+  };
+  counters: {
+    members: number;
+    teams: number;
+  };
+  deletedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OrganizationSchema = new Schema<IOrganizationDocument>(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    slug: { type: String, required: true, lowercase: true, trim: true },
+    description: { type: String, default: '', maxlength: 500 },
+    logoUrl: { type: String, default: '' },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    settings: {
+      // §59 — policies that teams inherit.
+      onlyAdminsCreateTeams: { type: Boolean, default: false },
+      allowMemberJoinRequests: { type: Boolean, default: true },
+      guestsCanJoinTeams: { type: Boolean, default: false },
+      allowExternalInvitations: { type: Boolean, default: true },
+      defaultTeamVisibility: {
+        type: String,
+        enum: ['workspace', 'private'],
+        default: 'workspace',
+      },
+    },
+    counters: {
+      members: { type: Number, default: 1 },
+      teams: { type: Number, default: 0 },
+    },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+OrganizationSchema.index({ slug: 1 }, { unique: true });
+OrganizationSchema.index({ deletedAt: 1, name: 1 });
+
+// -------------------------------------------------------------
+// OrganizationMember Model — §3, §39
+// Organization roles: owner | admin | member | guest.
+// Unique per (organization, user).
+// -------------------------------------------------------------
+export interface IOrganizationMemberDocument extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: 'owner' | 'admin' | 'member' | 'guest';
+  status: 'active' | 'suspended';
+  joinedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OrganizationMemberSchema = new Schema<IOrganizationMemberDocument>(
+  {
+    organizationId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Organization',
+      required: true,
+      index: true,
+    },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: {
+      type: String,
+      enum: ['owner', 'admin', 'member', 'guest'],
+      default: 'member',
+    },
+    status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+OrganizationMemberSchema.index({ organizationId: 1, userId: 1 }, { unique: true });
+OrganizationMemberSchema.index({ userId: 1, organizationId: 1 });
+
+// -------------------------------------------------------------
+// TeamJoinLink Model — §43, §49
+// A reusable, shareable join link, distinct from an individual
+// invitation: many people can use it. Only the SHA-256 hash of the
+// token is stored; the raw token exists solely in the create /
+// regenerate response.
+//
+// mode = DIRECT  -> an authenticated visitor joins immediately
+// mode = REQUEST -> the visitor creates a join request for approval
+// -------------------------------------------------------------
+export type TeamJoinMode = 'DIRECT' | 'REQUEST';
+
+export interface ITeamJoinLinkDocument extends Document {
+  teamId: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId | null;
+  tokenHash: string;
+  mode: TeamJoinMode;
+  role: 'admin' | 'member';
+  expiresAt?: Date | null;
+  disabledAt?: Date | null;
+  createdBy: mongoose.Types.ObjectId;
+  useCount: number;
+  lastUsedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TeamJoinLinkSchema = new Schema<ITeamJoinLinkDocument>(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    tokenHash: { type: String, required: true, unique: true },
+    mode: { type: String, enum: ['DIRECT', 'REQUEST'], default: 'DIRECT' },
+    role: { type: String, enum: ['admin', 'member'], default: 'member' },
+    expiresAt: { type: Date, default: null },
+    disabledAt: { type: Date, default: null },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    useCount: { type: Number, default: 0 },
+    lastUsedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+TeamJoinLinkSchema.index({ teamId: 1, disabledAt: 1 });
+TeamJoinLinkSchema.index({ expiresAt: 1 });
+
+// -------------------------------------------------------------
+// Team Model — §40
+// -------------------------------------------------------------
 // Teams are workspace-scoped collaboration groups. Adding someone
 // NEVER happens directly: always via TeamInvitation + accept.
 // -------------------------------------------------------------
 export type TeamRole = 'owner' | 'admin' | 'member';
 
 export interface ITeamDocument extends Document {
-  workspaceId: mongoose.Types.ObjectId;
+  /** Legacy personal-space owner. Retained so existing teams keep working. */
+  workspaceId?: mongoose.Types.ObjectId | null;
+  /** §40 — the owning organization. Null for legacy workspace-scoped teams. */
+  organizationId?: mongoose.Types.ObjectId | null;
   name: string;
   slug: string;
   normalizedName: string;
@@ -1390,7 +1539,8 @@ export interface ITeamDocument extends Document {
 
 const TeamSchema = new Schema<ITeamDocument>(
   {
-    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 80 },
     // §11 — uniqueness is enforced on the normalized form, not the raw name.
     normalizedName: { type: String, required: true, trim: true },
@@ -1415,13 +1565,27 @@ const TeamSchema = new Schema<ITeamDocument>(
   { timestamps: true }
 );
 
-TeamSchema.index({ workspaceId: 1, slug: 1 }, { unique: true });
-// §11 — one team per name per workspace among live teams.
+// §11 / §40 — uniqueness is per owning scope, among live teams. A team is
+// unique inside exactly one scope: its organization, or (for legacy teams)
+// its workspace. Partial filters keep the two index families from colliding.
+TeamSchema.index(
+  { workspaceId: 1, slug: 1 },
+  { unique: true, partialFilterExpression: { workspaceId: { $type: 'objectId' }, deletedAt: null } }
+);
+TeamSchema.index(
+  { organizationId: 1, slug: 1 },
+  { unique: true, partialFilterExpression: { organizationId: { $type: 'objectId' }, deletedAt: null } }
+);
 TeamSchema.index(
   { workspaceId: 1, normalizedName: 1 },
-  { unique: true, partialFilterExpression: { deletedAt: null } }
+  { unique: true, partialFilterExpression: { workspaceId: { $type: 'objectId' }, deletedAt: null } }
+);
+TeamSchema.index(
+  { organizationId: 1, normalizedName: 1 },
+  { unique: true, partialFilterExpression: { organizationId: { $type: 'objectId' }, deletedAt: null } }
 );
 TeamSchema.index({ workspaceId: 1, name: 1 });
+TeamSchema.index({ organizationId: 1, name: 1 });
 
 // -------------------------------------------------------------
 // TeamMember Model — Step 3 (§20)
@@ -1493,13 +1657,22 @@ export type TeamInvitationStatus = 'pending' | 'accepted' | 'declined' | 'cancel
 
 export interface ITeamInvitationDocument extends Document {
   teamId: mongoose.Types.ObjectId;
-  invitedUserId: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId | null;
+  invitedUserId?: mongoose.Types.ObjectId | null;
+  /** §25/§42 — set when the invitee is not yet an organization member. */
+  email?: string | null;
+  /** §48 — only ever the SHA-256 hash; the raw token is never stored. */
+  tokenHash?: string | null;
+  type?: 'DIRECT' | 'LINK' | 'REQUEST';
   invitedByUserId: mongoose.Types.ObjectId;
   role: TeamRole;
   message?: string;
   status: TeamInvitationStatus;
   expiresAt?: Date;
   respondedAt?: Date;
+  acceptedAt?: Date;
+  declinedAt?: Date;
+  revokedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -1507,7 +1680,11 @@ export interface ITeamInvitationDocument extends Document {
 const TeamInvitationSchema = new Schema<ITeamInvitationDocument>(
   {
     teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
-    invitedUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    invitedUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    email: { type: String, default: null, lowercase: true, trim: true, index: true },
+    tokenHash: { type: String, default: null, index: true },
+    type: { type: String, enum: ['DIRECT', 'LINK', 'REQUEST'], default: 'DIRECT' },
     invitedByUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
     message: { type: String, default: '', maxlength: 300 },
@@ -1518,11 +1695,15 @@ const TeamInvitationSchema = new Schema<ITeamInvitationDocument>(
     },
     expiresAt: { type: Date },
     respondedAt: { type: Date },
+    acceptedAt: { type: Date },
+    declinedAt: { type: Date },
+    revokedAt: { type: Date },
   },
   { timestamps: true }
 );
 
 TeamInvitationSchema.index({ teamId: 1, invitedUserId: 1, status: 1 });
+TeamInvitationSchema.index({ teamId: 1, email: 1, status: 1 });
 TeamInvitationSchema.index({ invitedUserId: 1, status: 1, createdAt: -1 });
 
 // -------------------------------------------------------------
@@ -1956,6 +2137,18 @@ export const Team: Model<ITeamDocument> =
 export const TeamMember: Model<ITeamMemberDocument> =
   mongoose.models.TeamMember || mongoose.model<ITeamMemberDocument>('TeamMember', TeamMemberSchema);
 
+export const Organization: Model<IOrganizationDocument> =
+  mongoose.models.Organization ||
+  mongoose.model<IOrganizationDocument>('Organization', OrganizationSchema);
+
+export const OrganizationMember: Model<IOrganizationMemberDocument> =
+  mongoose.models.OrganizationMember ||
+  mongoose.model<IOrganizationMemberDocument>('OrganizationMember', OrganizationMemberSchema);
+
+export const TeamJoinLink: Model<ITeamJoinLinkDocument> =
+  mongoose.models.TeamJoinLink ||
+  mongoose.model<ITeamJoinLinkDocument>('TeamJoinLink', TeamJoinLinkSchema);
+
 export const TeamInvitation: Model<ITeamInvitationDocument> =
   mongoose.models.TeamInvitation ||
   mongoose.model<ITeamInvitationDocument>('TeamInvitation', TeamInvitationSchema);
@@ -2033,6 +2226,19 @@ export type AuditEventType =
   | 'TEAM_OWNERSHIP_TRANSFERRED'
   | 'TEAM_PROJECT_ADDED'
   | 'TEAM_PROJECT_REMOVED'
+  | 'TEAM_JOIN_LINK_CREATED'
+  | 'TEAM_JOIN_LINK_DISABLED'
+  | 'TEAM_JOIN_LINK_REGENERATED'
+  | 'TEAM_JOIN_REQUEST_CREATED'
+  | 'TEAM_JOIN_REQUEST_APPROVED'
+  | 'TEAM_JOIN_REQUEST_REJECTED'
+  | 'ORGANIZATION_CREATED'
+  | 'ORGANIZATION_UPDATED'
+  | 'ORGANIZATION_DELETED'
+  | 'ORGANIZATION_MEMBER_ADDED'
+  | 'ORGANIZATION_MEMBER_REMOVED'
+  | 'ORGANIZATION_MEMBER_ROLE_CHANGED'
+  | 'ORGANIZATION_OWNERSHIP_TRANSFERRED'
   | 'WORKSPACE_DELETED'
   | 'ACCOUNT_DELETED'
   | 'DATA_EXPORT_REQUESTED';

@@ -27,6 +27,7 @@ import {
 } from './notificationService';
 import { recordAuditEvent } from '../security/auditService';
 import { emitActivity } from './activityService';
+import { getOrganizationMembership } from './organizationService';
 
 const INVITE_TTL_MS = 7 * 24 * 3600 * 1000; // 7 days (§15)
 
@@ -87,41 +88,61 @@ async function requireTeamRole(
   return { team, membership };
 }
 
-/** §11 — one team per normalized name per workspace among live teams. */
-async function assertTeamNameAvailable(workspaceId: string, normalizedName: string, excludeTeamId?: string) {
+/** §11 — one team per normalized name per owning scope among live teams. */
+async function assertTeamNameAvailable(
+  organizationId: string,
+  workspaceId: string,
+  normalizedName: string,
+  excludeTeamId?: string
+) {
   const mongoOk = await isMongoAvailable();
+  const scope: any = organizationId
+    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+    : { workspaceId: workspaceId && isOid(workspaceId) ? oid(workspaceId) : null };
+
   if (mongoOk) {
     await connectDB();
     const clash = await Team.findOne({
-      workspaceId: oid(workspaceId),
+      ...scope,
       normalizedName,
       deletedAt: null,
       ...(excludeTeamId ? { _id: { $ne: oid(excludeTeamId) } } : {}),
     })
       .select('_id name')
       .lean();
-    if (clash) throw new Error(`A team named "${clash.name}" already exists in this workspace.`);
+    if (clash) throw new Error(`A team named "${clash.name}" already exists in this scope.`);
     return;
   }
   for (const t of devStore.teams.values()) {
     if (t.deletedAt) continue;
-    if (toId(t.workspaceId) !== workspaceId) continue;
+    const tOrg = toId(t.organizationId);
+    const tWs = toId(t.workspaceId);
+    if (organizationId ? tOrg !== organizationId : tWs !== workspaceId || tOrg) continue;
     if (excludeTeamId && toId(t._id || t.id) === excludeTeamId) continue;
     if (String(t.normalizedName || normalizeTeamName(t.name || '')) === normalizedName) {
-      throw new Error(`A team named "${t.name}" already exists in this workspace.`);
+      throw new Error(`A team named "${t.name}" already exists in this scope.`);
     }
   }
 }
 
-/** Builds a unique slug inside the workspace. */
-async function buildUniqueSlug(workspaceId: string, name: string, excludeTeamId?: string): Promise<string> {
+/** Builds a unique slug inside the owning scope. */
+async function buildUniqueSlug(
+  organizationId: string,
+  workspaceId: string,
+  name: string,
+  excludeTeamId?: string
+): Promise<string> {
   const base = slugify(name);
   const mongoOk = await isMongoAvailable();
+  const scope: any = organizationId
+    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+    : { workspaceId: workspaceId && isOid(workspaceId) ? oid(workspaceId) : null };
   const taken = new Set<string>();
+
   if (mongoOk) {
     await connectDB();
     const rows = await Team.find({
-      workspaceId: oid(workspaceId),
+      ...scope,
       deletedAt: null,
       ...(excludeTeamId ? { _id: { $ne: oid(excludeTeamId) } } : {}),
     })
@@ -131,7 +152,9 @@ async function buildUniqueSlug(workspaceId: string, name: string, excludeTeamId?
   } else {
     for (const t of devStore.teams.values()) {
       if (t.deletedAt) continue;
-      if (toId(t.workspaceId) !== workspaceId) continue;
+      const tOrg = toId(t.organizationId);
+      const tWs = toId(t.workspaceId);
+      if (organizationId ? tOrg !== organizationId : tWs !== workspaceId || tOrg) continue;
       if (excludeTeamId && toId(t._id || t.id) === excludeTeamId) continue;
       taken.add(String(t.slug || slugify(t.name || '')));
     }
@@ -308,30 +331,80 @@ function invitationShape(inv: any, team: any, teamWsName: string, byUser: any, f
   };
 }
 
-/** Create a team inside a workspace the creator belongs to. Creator becomes owner. */
+/** §40 — the scope a team lives in. Organizations are canonical (§47). */
+function teamScope(team: any): { organizationId: string | null; workspaceId: string | null } {
+  return {
+    organizationId: toId(team?.organizationId) || null,
+    workspaceId: toId(team?.workspaceId) || null,
+  };
+}
+
+async function organizationName(organizationId: string): Promise<string> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(organizationId)) return '';
+    const { Organization } = await import('@klyro/db');
+    const org = await Organization.findById(organizationId).select('name').lean();
+    return (org as any)?.name || '';
+  }
+  return devStore.organizations.get(organizationId)?.name || '';
+}
+
+/** Create a team inside an organization or workspace. Creator becomes owner. */
 export async function createTeam(userId: string, input: CreateTeamInput) {
-  const membership = await workspaceMembership(userId, input.workspaceId);
-  if (!membership) throw new Error('You are not a member of this workspace.');
+  const organizationId = input.organizationId || '';
+  const workspaceId = input.workspaceId || '';
+
+  // §47 — organization membership is the top-level access boundary.
+  let effectiveWorkspaceId = workspaceId;
+  let orgSettings: any = null;
+  if (organizationId) {
+    const orgMem = await getOrganizationMembership(organizationId, userId);
+    if (!orgMem) throw new Error('You are not a member of this organization.');
+    // §59 — the organization may require elevated roles to create teams.
+    const { organizationPolicy } = await import('./organizationService');
+    if (
+      (await organizationPolicy(organizationId, 'onlyAdminsCreateTeams')) &&
+      orgMem.role !== 'owner' &&
+      orgMem.role !== 'admin'
+    ) {
+      throw new Error('Only organization admins can create teams.');
+    }
+    orgSettings = await loadOrganizationSettings(organizationId);
+    // Keep a legacy personal-space link so existing consumers (profile pages,
+    // activity feeds) that read team.workspaceId keep working.
+    if (!effectiveWorkspaceId) {
+      effectiveWorkspaceId = (await resolveDefaultWorkspaceId(userId)) || '';
+    }
+  } else {
+    const membership = await workspaceMembership(userId, workspaceId);
+    if (!membership) throw new Error('You are not a member of this workspace.');
+  }
 
   const normalizedName = normalizeTeamName(input.name);
   if (normalizedName.length < 2) throw new Error('Team name must be at least 2 characters.');
-  await assertTeamNameAvailable(input.workspaceId, normalizedName);
-  const slug = await buildUniqueSlug(input.workspaceId, normalizedName);
+  await assertTeamNameAvailable(organizationId, effectiveWorkspaceId, normalizedName);
+  const slug = await buildUniqueSlug(organizationId, effectiveWorkspaceId, normalizedName);
 
   const description = (input.description || '').trim().slice(0, 500);
   const color = input.color || '#2563EB';
   const icon = input.icon || 'code';
-  const visibility: TeamVisibility = input.visibility || 'workspace';
+  // §59 — teams inherit the organization's default visibility.
+  const visibility: TeamVisibility =
+    input.visibility || orgSettings?.defaultTeamVisibility || 'workspace';
 
   const mongoOk = await isMongoAvailable();
-  const wsName = await workspaceName(input.workspaceId);
+  const wsName = effectiveWorkspaceId ? await workspaceName(effectiveWorkspaceId) : '';
+  const orgName = organizationId ? await organizationName(organizationId) : '';
 
   if (mongoOk) {
     await connectDB();
     let team: any;
     try {
       team = await Team.create({
-        workspaceId: oid(input.workspaceId),
+        workspaceId: effectiveWorkspaceId && isOid(effectiveWorkspaceId) ? oid(effectiveWorkspaceId) : null,
+        organizationId: organizationId && isOid(organizationId) ? oid(organizationId) : null,
         name: normalizedName,
         normalizedName,
         slug,
@@ -344,7 +417,7 @@ export async function createTeam(userId: string, input: CreateTeamInput) {
       });
     } catch (err: any) {
       if (err?.code === 11000) {
-        throw new Error(`A team named "${normalizedName}" already exists in this workspace.`);
+        throw new Error(`A team named "${normalizedName}" already exists in this scope.`);
       }
       throw err;
     }
@@ -360,27 +433,30 @@ export async function createTeam(userId: string, input: CreateTeamInput) {
     }
 
     const tid = toId(team._id);
+    if (organizationId) await adjustOrganizationTeamCount(organizationId, 1);
     await recordAuditEvent({
       userId,
-      workspaceId: input.workspaceId,
+      workspaceId: effectiveWorkspaceId || null,
       event: 'TEAM_CREATED',
       target: { type: 'team', id: tid, name: normalizedName },
-      metadata: { visibility, icon },
+      metadata: { visibility, icon, organizationId: organizationId || undefined },
     });
     await emitActivity({
-      workspaceId: input.workspaceId,
+      workspaceId: effectiveWorkspaceId || undefined,
       actorId: userId,
       verb: 'team.created',
       entityType: 'team',
       entityId: tid,
       entityTitle: normalizedName,
-      meta: { visibility },
+      meta: { visibility, organizationId: organizationId || undefined },
     });
 
     return {
       ...toJSON(team.toObject()),
-      workspaceId: input.workspaceId,
+      organizationId: organizationId || null,
+      workspaceId: effectiveWorkspaceId || null,
       workspaceName: wsName,
+      organizationName: orgName,
       myRole: 'owner' as const,
     };
   }
@@ -389,7 +465,8 @@ export async function createTeam(userId: string, input: CreateTeamInput) {
   const team = {
     _id: id,
     id,
-    workspaceId: input.workspaceId,
+    organizationId: organizationId || null,
+    workspaceId: effectiveWorkspaceId || null,
     name: normalizedName,
     normalizedName,
     slug,
@@ -417,24 +494,62 @@ export async function createTeam(userId: string, input: CreateTeamInput) {
     updatedAt: new Date(),
   });
 
+  if (organizationId) await adjustOrganizationTeamCount(organizationId, 1);
   await recordAuditEvent({
     userId,
-    workspaceId: input.workspaceId,
+    workspaceId: effectiveWorkspaceId || null,
     event: 'TEAM_CREATED',
     target: { type: 'team', id, name: normalizedName },
-    metadata: { visibility, icon },
+    metadata: { visibility, icon, organizationId: organizationId || undefined },
   });
   await emitActivity({
-    workspaceId: input.workspaceId,
+    workspaceId: effectiveWorkspaceId || undefined,
     actorId: userId,
     verb: 'team.created',
     entityType: 'team',
     entityId: id,
     entityTitle: normalizedName,
-    meta: { visibility },
+    meta: { visibility, organizationId: organizationId || undefined },
   });
 
-  return { ...toJSON(team), workspaceName: wsName, myRole: 'owner' as const };
+  return {
+    ...toJSON(team),
+    workspaceName: wsName,
+    organizationName: orgName,
+    myRole: 'owner' as const,
+  };
+}
+
+async function loadOrganizationSettings(organizationId: string): Promise<any | null> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(organizationId)) return null;
+    const { Organization } = await import('@klyro/db');
+    const org = await Organization.findById(organizationId).select('settings').lean();
+    return (org as any)?.settings || null;
+  }
+  return devStore.organizations.get(organizationId)?.settings || null;
+}
+
+async function adjustOrganizationTeamCount(organizationId: string, delta: number) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(organizationId)) return;
+    const { Organization } = await import('@klyro/db');
+    await Organization.updateOne({ _id: oid(organizationId) }, { $inc: { 'counters.teams': delta } });
+    await Organization.updateOne(
+      { _id: oid(organizationId), 'counters.teams': { $lt: 0 } },
+      { $set: { 'counters.teams': 0 } }
+    );
+    return;
+  }
+  const org = devStore.organizations.get(organizationId);
+  if (!org) return;
+  org.counters = org.counters || { members: 0, teams: 0 };
+  org.counters.teams = Math.max(0, (org.counters.teams || 0) + delta);
+  devStore.organizations.set(organizationId, org);
 }
 
 /**
@@ -444,16 +559,18 @@ export async function createTeam(userId: string, input: CreateTeamInput) {
 export async function updateTeam(userId: string, teamId: string, input: UpdateTeamInput) {
   const { team } = await requireTeamRole(teamId, userId, ['owner', 'admin']);
   const tid = toId(team._id || team.id);
-  const workspaceId = toId(team.workspaceId);
+  const { organizationId, workspaceId } = teamScope(team);
+  const orgScope = organizationId ?? '';
+  const wsScope = workspaceId ?? '';
 
   const set: Record<string, any> = {};
   if (input.name !== undefined) {
     const normalizedName = normalizeTeamName(input.name);
     if (normalizedName.length < 2) throw new Error('Team name must be at least 2 characters.');
-    await assertTeamNameAvailable(workspaceId, normalizedName, tid);
+    await assertTeamNameAvailable(orgScope, wsScope, normalizedName, tid);
     set.name = normalizedName;
     set.normalizedName = normalizedName;
-    set.slug = await buildUniqueSlug(workspaceId, normalizedName, tid);
+    set.slug = await buildUniqueSlug(orgScope, wsScope, normalizedName, tid);
   }
   if (input.description !== undefined) set.description = input.description.trim().slice(0, 500);
   if (input.color !== undefined) set.color = input.color;
@@ -468,7 +585,7 @@ export async function updateTeam(userId: string, teamId: string, input: UpdateTe
     try {
       await Team.updateOne({ _id: oid(tid), deletedAt: null }, { $set: set });
     } catch (err: any) {
-      if (err?.code === 11000) throw new Error(`A team named "${set.name}" already exists in this workspace.`);
+      if (err?.code === 11000) throw new Error(`A team named "${set.name}" already exists in this scope.`);
       throw err;
     }
   } else {
@@ -480,13 +597,13 @@ export async function updateTeam(userId: string, teamId: string, input: UpdateTe
 
   await recordAuditEvent({
     userId,
-    workspaceId,
+    workspaceId: workspaceId || null,
     event: 'TEAM_UPDATED',
     target: { type: 'team', id: tid, name: set.name || team.name },
     metadata: { changed: Object.keys(set) },
   });
   await emitActivity({
-    workspaceId,
+    workspaceId: workspaceId || undefined,
     actorId: userId,
     verb: 'team.updated',
     entityType: 'team',
@@ -496,11 +613,14 @@ export async function updateTeam(userId: string, teamId: string, input: UpdateTe
   });
 
   const updated = await loadTeam(tid);
+  const role = (await teamMembership(tid, userId))?.role;
   return {
     ...toJSON(updated || { ...team, ...set }),
+    organizationId,
     workspaceId,
-    workspaceName: await workspaceName(workspaceId),
-    myRole: 'owner' as TeamRole | undefined,
+    workspaceName: workspaceId ? await workspaceName(workspaceId) : '',
+    organizationName: organizationId ? await organizationName(organizationId) : '',
+    myRole: role as TeamRole | undefined,
   };
 }
 
@@ -512,7 +632,7 @@ export async function updateTeam(userId: string, teamId: string, input: UpdateTe
 export async function deleteTeam(userId: string, teamId: string) {
   const { team } = await requireTeamRole(teamId, userId, ['owner']);
   const tid = toId(team._id || team.id);
-  const workspaceId = toId(team.workspaceId);
+  const { organizationId, workspaceId } = teamScope(team);
 
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
@@ -522,13 +642,15 @@ export async function deleteTeam(userId: string, teamId: string) {
     await TeamMember.deleteMany({ teamId: oid(tid) });
     await TeamInvitation.updateMany(
       { teamId: oid(tid), status: 'pending' },
-      { $set: { status: 'cancelled', respondedAt: now } }
+      { $set: { status: 'cancelled', respondedAt: now, revokedAt: now } }
     );
+    // §38 — join links are disabled, not resurrected if a slug is reused.
+    const { TeamJoinLink } = await import('@klyro/db');
+    await TeamJoinLink.updateMany({ teamId: oid(tid) }, { $set: { disabledAt: now } });
     await ProjectTeam.deleteMany({ teamId: oid(tid) });
     // §45 — projects survive; they simply lose the primary-team pointer.
     await Project.updateMany({ teamId: oid(tid) }, { $set: { teamId: null } });
   } else {
-    devStore.teamMembers.delete(`${tid}:${userId}`);
     for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
       if (toId(v.teamId) === tid) devStore.teamMembers.delete(k);
     }
@@ -536,7 +658,14 @@ export async function deleteTeam(userId: string, teamId: string) {
       if (toId(v.teamId) === tid && v.status === 'pending') {
         v.status = 'cancelled';
         v.respondedAt = new Date();
+        v.revokedAt = new Date();
         devStore.teamInvitations.set(k, v);
+      }
+    }
+    for (const [k, v] of Array.from(devStore.teamJoinLinks.entries())) {
+      if (toId(v.teamId) === tid && !v.disabledAt) {
+        v.disabledAt = new Date();
+        devStore.teamJoinLinks.set(k, v);
       }
     }
     for (const [k, v] of Array.from(devStore.projectTeams.entries())) {
@@ -555,9 +684,10 @@ export async function deleteTeam(userId: string, teamId: string) {
     }
   }
 
+  if (organizationId) await adjustOrganizationTeamCount(organizationId, -1);
   await recordAuditEvent({
     userId,
-    workspaceId,
+    workspaceId: workspaceId || null,
     event: 'TEAM_DELETED',
     target: { type: 'team', id: tid, name: team.name },
   });
@@ -570,30 +700,27 @@ export async function getTeam(teamId: string, viewerId: string) {
   if (!team) return null;
 
   const tid = toId(team._id || team.id);
-  const workspaceId = toId(team.workspaceId);
-  const mem = await teamMembership(tid, viewerId);
+  const { organizationId, workspaceId } = teamScope(team);
 
-  // §13 — a private team is hidden from non-members; workspace admins keep
-  // administrative access. Cross-workspace viewers never get in.
-  if (!mem) {
-    if (team.visibility === 'private') {
-      const wsMem = await workspaceMembership(viewerId, workspaceId);
-      if (!wsMem || (wsMem.role !== 'owner' && wsMem.role !== 'admin')) {
-        return { forbidden: true as const };
-      }
-    } else {
-      const wsMem = await workspaceMembership(viewerId, workspaceId);
-      if (!wsMem) return { forbidden: true as const };
-    }
+  // §13/§50 — a single authorization source of truth. Organization
+  // membership is the top-level boundary; legacy teams fall back to the
+  // personal workspace. Private teams stay hidden from non-members.
+  const { canReadTeam } = await import('../security/authorization');
+  if (!(await canReadTeam(viewerId, { ...team, _id: tid, id: tid }))) {
+    return { forbidden: true as const };
   }
 
-  const wsName = await workspaceName(workspaceId);
+  const mem = await teamMembership(tid, viewerId);
+  const wsName = workspaceId ? await workspaceName(workspaceId) : '';
+  const orgName = organizationId ? await organizationName(organizationId) : '';
   const projects = await countTeamProjects(tid);
   return {
     ...toJSON(team),
     id: tid,
+    organizationId,
     workspaceId,
     workspaceName: wsName,
+    organizationName: orgName,
     myRole: mem?.role || null,
     counters: { members: team.counters?.members ?? 0, projects },
     forbidden: false as const,
@@ -1358,13 +1485,29 @@ function teamMatchesQuery(team: any, membershipsByTeam: Map<string, any>, q: str
  * Private teams are filtered out for non-members, non-admins (§13).
  */
 export async function listTeams(viewerId: string, query: ListTeamsQuery) {
-  const workspaceId = query.workspaceId || (await resolveDefaultWorkspaceId(viewerId));
-  if (!workspaceId) return { data: [], mine: [], other: [], workspaceId: null, nextCursor: null };
+  // §40/§47 — an organization scope takes precedence over a workspace.
+  const organizationId = (query.organizationId || '') as string;
+  const workspaceId = (organizationId
+    ? ''
+    : query.workspaceId || (await resolveDefaultWorkspaceId(viewerId)) || '') as string;
+  if (!organizationId && !workspaceId) {
+    return { data: [], mine: [], other: [], organizationId: null, workspaceId: null, nextCursor: null };
+  }
 
-  const wsMem = await workspaceMembership(viewerId, workspaceId);
-  if (!wsMem) throw new Error('Workspace not found.');
-
-  const isWsAdmin = wsMem.role === 'owner' || wsMem.role === 'admin';
+  // §47 — membership in the owning scope is required.
+  let isScopeAdmin = false;
+  let scopeName = '';
+  if (organizationId) {
+    const orgMem = await getOrganizationMembership(organizationId, viewerId);
+    if (!orgMem) throw new Error('Organization not found.');
+    isScopeAdmin = orgMem.role === 'owner' || orgMem.role === 'admin';
+    scopeName = await organizationName(organizationId);
+  } else {
+    const wsMem = await workspaceMembership(viewerId, workspaceId);
+    if (!wsMem) throw new Error('Workspace not found.');
+    isScopeAdmin = wsMem.role === 'owner' || wsMem.role === 'admin';
+    scopeName = await workspaceName(workspaceId);
+  }
 
   // Viewer memberships, with denormalized member names for search (§6).
   const mongoOk = await isMongoAvailable();
@@ -1406,12 +1549,20 @@ export async function listTeams(viewerId: string, query: ListTeamsQuery) {
   }
 
   let teams: any[] = [];
+  const scopeFilter: any = organizationId
+    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+    : { workspaceId: isOid(workspaceId) ? oid(workspaceId) : null, organizationId: null };
   if (mongoOk) {
     await connectDB();
-    teams = await Team.find({ workspaceId: oid(workspaceId), deletedAt: null }).sort({ name: 1 }).lean();
+    teams = await Team.find({ ...scopeFilter, deletedAt: null }).sort({ name: 1 }).lean();
   } else {
     teams = Array.from(devStore.teams.values())
-      .filter((t) => toId(t.workspaceId) === workspaceId && !t.deletedAt)
+      .filter((t) => {
+        if (t.deletedAt) return false;
+        return organizationId
+          ? toId(t.organizationId) === organizationId
+          : toId(t.workspaceId) === workspaceId && !toId(t.organizationId);
+      })
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }
 
@@ -1419,7 +1570,7 @@ export async function listTeams(viewerId: string, query: ListTeamsQuery) {
   const visible = teams.filter((t: any) => {
     const tid = toId(t._id || t.id);
     if (myTeamIds.has(tid)) return true;
-    if (t.visibility === 'private') return isWsAdmin;
+    if (t.visibility === 'private') return isScopeAdmin;
     return true;
   });
 
@@ -1444,15 +1595,17 @@ export async function listTeams(viewerId: string, query: ListTeamsQuery) {
     shaped.push({
       ...toJSON(t),
       id: tid,
-      workspaceId,
-      workspaceName: await workspaceName(workspaceId),
+      organizationId: organizationId || toId(t.organizationId) || null,
+      workspaceId: toId(t.workspaceId) || null,
+      organizationName: organizationId ? scopeName : undefined,
+      workspaceName: workspaceId ? scopeName : undefined,
       myRole: membershipsByTeam.get(tid)?.role || null,
       previewAvatars: await teamPreviewAvatars(tid),
       counters: { members: t.counters?.members ?? 0, projects: await countTeamProjects(tid) },
     });
   }
 
-  // §4 -- the directory splits into "my teams" and "other workspace teams".
+  // §4 -- the directory splits into "my teams" and "other teams".
   const mine = shaped.filter((t) => t.myRole);
   const other = shaped.filter((t) => !t.myRole);
 
@@ -1460,20 +1613,30 @@ export async function listTeams(viewerId: string, query: ListTeamsQuery) {
     data: shaped,
     mine,
     other,
-    workspaceId,
-    workspaceName: await workspaceName(workspaceId),
+    organizationId: organizationId || null,
+    organizationName: organizationId ? scopeName : undefined,
+    workspaceId: workspaceId || null,
+    workspaceName: workspaceId ? scopeName : undefined,
     nextCursor: start + query.limit < filtered.length ? shaped[shaped.length - 1]?.id ?? null : null,
   };
 }
 
 /** §6 -- permission-aware search returning both teams and people (§58). */
-export async function searchTeams(viewerId: string, workspaceId: string | undefined, q: string, limit = 20) {
-  const wsId = workspaceId || (await resolveDefaultWorkspaceId(viewerId));
-  if (!wsId) return { teams: [], people: [] };
+export async function searchTeams(
+  viewerId: string,
+  workspaceId: string | undefined,
+  q: string,
+  limit = 20,
+  organizationId?: string
+) {
+  const orgId = organizationId || '';
+  const wsId: string = orgId ? '' : workspaceId || (await resolveDefaultWorkspaceId(viewerId)) || '';
+  if (!orgId && !wsId) return { teams: [], people: [] };
 
   const needle = q.trim().toLowerCase();
   const dir = await listTeams(viewerId, {
     workspaceId: wsId,
+    organizationId: orgId || undefined,
     q: needle,
     filter: 'all',
     limit,

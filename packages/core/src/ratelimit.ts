@@ -13,9 +13,30 @@ export const RATE_LIMIT_POLICIES: Record<string, RateLimitPolicy> = {
   'auth.signup': { limit: 10, windowMs: 60 * 60 * 1000 }, // 10 signups per 1 hour
   'auth.passwordReset': { limit: 5, windowMs: 60 * 60 * 1000 }, // 5 resets per 1 hour
   'auth.checkUsername': { limit: 60, windowMs: 60 * 1000 }, // 60 checks per minute
+  'auth.emailVerify': { limit: 10, windowMs: 15 * 60 * 1000 },
   'api.read': { limit: 300, windowMs: 60 * 1000 },
   'api.write': { limit: 120, windowMs: 60 * 1000 },
+  // §49 — join links are unauthenticated, so preview/join/request are
+  // throttled tightly by IP as well as by user.
+  teamJoinLink: { limit: 20, windowMs: 60 * 1000 },
+  'teamJoinLink.preview': { limit: 60, windowMs: 60 * 1000 },
+  'teamJoinLink.join': { limit: 10, windowMs: 60 * 1000 },
+  'teamJoinLink.request': { limit: 5, windowMs: 60 * 60 * 1000 },
 };
+
+/** Fails loudly instead of silently defaulting an unknown policy. */
+export function resolveRateLimitPolicy(policyName: string): RateLimitPolicy {
+  const policy = RATE_LIMIT_POLICIES[policyName];
+  if (!policy) {
+    // Previously this fell through to 100/min, which let a typo'd policy
+    // name bypass the intended limit entirely.
+    console.error(
+      `[ratelimit] unknown policy "${policyName}" — falling back to the strictest default (10/min).`
+    );
+    return { limit: 10, windowMs: 60 * 1000 };
+  }
+  return policy;
+}
 
 const globalRateLimitStore = globalThis as unknown as {
   __klyro_sliding_windows?: Map<string, number[]>;
@@ -27,9 +48,9 @@ const memorySlidingWindows = globalRateLimitStore.__klyro_sliding_windows;
 
 export async function checkRateLimit(
   key: string,
-  policyName: keyof typeof RATE_LIMIT_POLICIES
+  policyName: string
 ): Promise<{ allowed: boolean; limit: number; remaining: number; resetMs: number }> {
-  const policy = RATE_LIMIT_POLICIES[policyName] || { limit: 100, windowMs: 60 * 1000 };
+  const policy = resolveRateLimitPolicy(policyName);
   const now = Date.now();
   const windowStart = now - policy.windowMs;
 

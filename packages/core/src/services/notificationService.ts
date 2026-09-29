@@ -338,6 +338,43 @@ export async function notifyTeamOwnershipTransferred(prevOwnerId: string, newOwn
   });
 }
 
+/** §23/§52 — someone asked to join via a request-to-join link. */
+export async function notifyTeamJoinRequest(adminId: string, requesterId: string, teamName: string) {
+  const a = await actorName(requesterId);
+  await notify({
+    userId: adminId,
+    event: 'teamInvitations',
+    type: 'TEAM_JOIN_REQUEST',
+    actorId: requesterId,
+    entityType: 'team',
+    title: `${a.name} requested to join ${teamName}`,
+    body: 'Approve or reject this request.',
+    url: '/workspace?view=Teams',
+  });
+}
+
+/** §52 — outcome of a join request. */
+export async function notifyTeamJoinRequestResolved(
+  requesterId: string,
+  actorId: string,
+  teamName: string,
+  approved: boolean
+) {
+  const a = await actorName(actorId);
+  await notify({
+    userId: requesterId,
+    event: 'teamInvitations',
+    type: approved ? 'TEAM_JOIN_REQUEST_APPROVED' : 'TEAM_JOIN_REQUEST_REJECTED',
+    actorId,
+    entityType: 'team',
+    title: approved
+      ? `${a.name} approved your request to join ${teamName}`
+      : `${a.name} declined your request to join ${teamName}`,
+    body: approved ? `You are now a member of ${teamName}.` : '',
+    url: '/workspace?view=Teams',
+  });
+}
+
 // ---- Achievements (§32, §63) ----
 export async function notifyAchievement(userId: string, key: string, name: string, description: string) {
   await notify({

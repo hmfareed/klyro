@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
 
     const sp = req.nextUrl.searchParams;
     const parsed = TeamSearchQuerySchema.safeParse({
+      organizationId: sp.get('organizationId') ?? undefined,
       workspaceId: sp.get('workspaceId') ?? undefined,
       q: sp.get('q') ?? undefined,
       limit: sp.get('limit') ?? undefined,
@@ -31,7 +32,8 @@ export async function GET(req: NextRequest) {
       session.sub,
       parsed.data.workspaceId,
       parsed.data.q,
-      parsed.data.limit
+      parsed.data.limit,
+      parsed.data.organizationId
     );
     return NextResponse.json({ data: result });
   } catch (err: any) {

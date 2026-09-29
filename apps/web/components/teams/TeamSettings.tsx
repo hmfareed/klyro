@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Modal, ConfirmDialog } from './ConfirmDialog';
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
+import { TeamJoinLinkPanel } from './TeamJoinLinks';
 
 /** §22 — transfer ownership. Requires password re-authentication. */
 export function TransferOwnershipDialog({
@@ -288,6 +289,12 @@ export function TeamSettings({
           {saved && <span className="text-[11px] font-semibold text-emerald-600">Saved</span>}
         </div>
       </form>
+
+      {canEdit && (
+        <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-3">
+          <TeamJoinLinkPanel teamId={team.id} teamName={team.name} />
+        </section>
+      )}
 
       {isOwner && (
         <section className="bg-white border border-rose-100 rounded-2xl p-5 space-y-3">
