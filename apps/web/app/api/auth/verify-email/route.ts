@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyEmailOtp, resendEmailVerificationOtp, checkRateLimit, getUserById } from '@klyro/core';
+import {
+  verifyEmailOtp,
+  resendEmailVerificationOtp,
+  checkRateLimit,
+  getUserById,
+  getUserByEmail,
+  getDevVerificationOtp,
+} from '@klyro/core';
 import { getSession, issueSessionCookie, setSessionCookie } from '@/lib/session';
 
 const VerifySchema = z.object({
@@ -15,20 +22,27 @@ const ResendSchema = z.object({
 
 /**
  * GET /api/auth/verify-email
- * Returns the current authenticated user's email and verification status.
+ * Returns the current user's email, verification status, and development OTP if applicable.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getSession();
-  if (!session?.sub) {
-    return NextResponse.json({ authenticated: false, email: null, isVerified: false });
+  const { searchParams } = new URL(req.url);
+  const emailParam = searchParams.get('email');
+
+  let user = session?.sub ? await getUserById(session.sub) : null;
+  if (!user && emailParam) {
+    user = await getUserByEmail(emailParam);
   }
 
-  const user = await getUserById(session.sub);
+  const email = session?.email || user?.email || emailParam || null;
+  const devOtp = (session?.sub || email) ? await getDevVerificationOtp(session?.sub || email!) : null;
+
   return NextResponse.json({
-    authenticated: true,
-    email: session.email || user?.email || null,
+    authenticated: Boolean(session?.sub),
+    email,
     isVerified: Boolean((user as any)?.emailVerifiedAt),
     onboardingCompleted: Boolean((user as any)?.onboardingCompleted),
+    devOtp,
   });
 }
 
@@ -66,7 +80,12 @@ export async function POST(req: NextRequest) {
       }
 
       await resendEmailVerificationOtp(target);
-      return NextResponse.json({ success: true, message: 'A new 6-digit verification code has been sent to your email.' });
+      const devOtp = await getDevVerificationOtp(target);
+      return NextResponse.json({
+        success: true,
+        message: 'A new 6-digit verification code has been sent.',
+        devOtp,
+      });
     }
 
     // ── Verify path ──────────────────────────────────────────────────────────

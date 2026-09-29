@@ -13,12 +13,14 @@
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.12",
     "mongoose": "^9.10.2",
+    "nodemailer": "^10.0.12",
     "resend": "^6.30.0"
   },
   "devDependencies": {
     "@klyro/config": "workspace:*",
     "@types/bcryptjs": "^3.0.0",
     "@types/node": "^26.6.2",
+    "@types/nodemailer": "^8.0.2",
     "typescript": "^5.8.2"
   }
 }

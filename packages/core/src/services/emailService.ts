@@ -1,22 +1,46 @@
 import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 
-// ─── Resend client (lazy, validates key on first use) ────────────────────────
+// ─── Transports (Gmail SMTP or Resend) ───────────────────────────────────────
 let _resend: Resend | null = null;
+let _transporter: Transporter | null = null;
+
+function getEmailTransporter(): Transporter | null {
+  if (_transporter) return _transporter;
+  const gmailUser =
+    process.env.GMAIL_USER ||
+    (process.env.EMAIL_FROM?.includes('@gmail.com')
+      ? process.env.EMAIL_FROM.match(/<([^>]+)>/)?.[1] || process.env.EMAIL_FROM
+      : null);
+  const gmailPass = process.env.GMAIL_APP_PASSWORD;
+
+  if (gmailUser && gmailPass) {
+    _transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: gmailUser,
+        pass: gmailPass.replace(/\s+/g, ''),
+      },
+    });
+    return _transporter;
+  }
+  return null;
+}
 
 function getResend(): Resend {
   if (_resend) return _resend;
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     throw new Error(
-      '[emailService] RESEND_API_KEY is not set. ' +
-        'Configure it in your environment to send emails.'
+      '[emailService] Neither GMAIL_APP_PASSWORD nor RESEND_API_KEY is configured.'
     );
   }
   _resend = new Resend(key);
   return _resend;
 }
 
-const FROM_ADDRESS = process.env.EMAIL_FROM || 'Klyro <no-reply@klyro.dev>';
+const FROM_ADDRESS = process.env.EMAIL_FROM || 'Klyro <klyrodev2026@gmail.com>';
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 // ─── Email verification OTP ───────────────────────────────────────────────────
@@ -30,10 +54,26 @@ export async function sendEmailVerificationCode(
   name: string,
   code: string
 ): Promise<void> {
+  const transporter = getEmailTransporter();
+  if (transporter) {
+    const from = process.env.EMAIL_FROM || `Klyro <${process.env.GMAIL_USER}>`;
+    await transporter.sendMail({
+      from,
+      to,
+      subject: `${code} — Your Klyro verification code`,
+      html: buildVerificationEmailHtml(name, code),
+      text: buildVerificationEmailText(name, code),
+    });
+    return;
+  }
+
   const resend = getResend();
+  const from = FROM_ADDRESS.includes('@gmail.com')
+    ? 'onboarding@resend.dev'
+    : FROM_ADDRESS;
 
   const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+    from,
     to,
     subject: `${code} — Your Klyro verification code`,
     html: buildVerificationEmailHtml(name, code),
@@ -59,11 +99,27 @@ export async function sendPasswordResetEmail(
   name: string,
   rawToken: string
 ): Promise<void> {
-  const resend = getResend();
   const resetUrl = `${APP_URL}/auth/reset-password?token=${rawToken}`;
+  const transporter = getEmailTransporter();
+  if (transporter) {
+    const from = process.env.EMAIL_FROM || `Klyro <${process.env.GMAIL_USER}>`;
+    await transporter.sendMail({
+      from,
+      to,
+      subject: 'Reset your Klyro password',
+      html: buildPasswordResetEmailHtml(name, resetUrl),
+      text: buildPasswordResetEmailText(name, resetUrl),
+    });
+    return;
+  }
+
+  const resend = getResend();
+  const from = FROM_ADDRESS.includes('@gmail.com')
+    ? 'onboarding@resend.dev'
+    : FROM_ADDRESS;
 
   const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+    from,
     to,
     subject: 'Reset your Klyro password',
     html: buildPasswordResetEmailHtml(name, resetUrl),

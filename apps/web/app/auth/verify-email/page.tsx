@@ -64,6 +64,7 @@ function VerifyEmailForm() {
   const [error, setError] = useState<string | null>(null);
   const [resendSuccess, setResendSuccess] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(60);
+  const [devOtp, setDevOtp] = useState<string | null>(null);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -81,13 +82,19 @@ function VerifyEmailForm() {
   useEffect(() => {
     async function checkStatus() {
       try {
-        const res = await fetch('/api/auth/verify-email');
+        const query = email ? `?email=${encodeURIComponent(email)}` : '';
+        const res = await fetch(`/api/auth/verify-email${query}`);
         if (res.ok) {
           const data = await res.json();
           if (data.isVerified) {
             router.push(data.onboardingCompleted ? '/workspace' : '/onboarding');
-          } else if (data.email && !email) {
-            setEmail(data.email);
+          } else {
+            if (data.email && !email) {
+              setEmail(data.email);
+            }
+            if (data.devOtp) {
+              setDevOtp(data.devOtp);
+            }
           }
         }
       } catch {
@@ -232,6 +239,9 @@ function VerifyEmailForm() {
         return;
       }
 
+      if (data.devOtp) {
+        setDevOtp(data.devOtp);
+      }
       setResendSuccess('A new 6-digit verification code has been sent to your email.');
       setCooldown(60);
       setDigits(['', '', '', '', '', '']);
@@ -241,6 +251,18 @@ function VerifyEmailForm() {
     } finally {
       setResending(false);
     }
+  };
+
+  const handleAutoFill = (code: string) => {
+    const chars = code.split('').slice(0, 6);
+    const next = [...digits];
+    for (let i = 0; i < 6; i++) {
+      next[i] = chars[i] || '';
+    }
+    setDigits(next);
+    setError(null);
+    inputRefs.current[5]?.focus();
+    void submitCode(code);
   };
 
   return (
@@ -275,6 +297,25 @@ function VerifyEmailForm() {
           <span className="font-semibold text-slate-800">your email address</span>
         )}
       </p>
+
+      {/* Development OTP Banner */}
+      {devOtp && (
+        <div className="mt-5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between text-xs text-amber-900 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              Development code: <strong className="font-mono text-sm tracking-wider font-bold text-amber-950">{devOtp}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleAutoFill(devOtp)}
+            className="text-xs font-semibold text-amber-700 hover:text-amber-900 underline ml-2 cursor-pointer"
+          >
+            Auto-fill
+          </button>
+        </div>
+      )}
 
       {/* Error alert */}
       {error && (

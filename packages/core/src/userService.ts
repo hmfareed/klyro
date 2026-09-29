@@ -31,6 +31,7 @@ interface DevUserStore {
   emailVerifiedAt?: Date | null;
   emailVerificationTokenHash?: string | null;
   emailVerificationExpiresAt?: Date | null;
+  devOtp?: string | null;
   username: string;
   name: string;
   headline?: string;
@@ -182,6 +183,7 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       emailVerifiedAt: null,
       emailVerificationTokenHash: otpHash,
       emailVerificationExpiresAt: otpExpiresAt,
+      devOtp: process.env.NODE_ENV !== 'production' ? otp : null,
       skills: [],
       interests: [],
       onboardingCompleted: false,
@@ -476,11 +478,17 @@ export async function verifyEmailOtp(userIdOrEmail: string, code: string): Promi
     user.emailVerifiedAt = now;
     user.emailVerificationTokenHash = null;
     user.emailVerificationExpiresAt = null;
+    if (process.env.NODE_ENV !== 'production') {
+      (user as any).devOtp = null;
+    }
     await user.save();
   } else {
     user.emailVerifiedAt = now;
     user.emailVerificationTokenHash = null;
     user.emailVerificationExpiresAt = null;
+    if (process.env.NODE_ENV !== 'production') {
+      user.devOtp = null;
+    }
     memoryUsers.set(user._id, user);
   }
 
@@ -518,10 +526,16 @@ export async function resendEmailVerificationOtp(userIdOrEmail: string): Promise
   if (mongoOk && user.save) {
     user.emailVerificationTokenHash = otpHash;
     user.emailVerificationExpiresAt = otpExpiresAt;
+    if (process.env.NODE_ENV !== 'production') {
+      (user as any).devOtp = otp;
+    }
     await user.save();
   } else {
     user.emailVerificationTokenHash = otpHash;
     user.emailVerificationExpiresAt = otpExpiresAt;
+    if (process.env.NODE_ENV !== 'production') {
+      user.devOtp = otp;
+    }
     memoryUsers.set(user._id, user);
   }
 
@@ -741,6 +755,51 @@ export async function getUserById(userId: string): Promise<any> {
     const user = await User.findById(userId);
     return user ? sanitizeUser(user) : null;
   }
+  syncDevStoreFromDisk();
   const u = memoryUsers.get(userId);
   return u ? sanitizeUser(u) : null;
+}
+
+/**
+ * Retrieves a user by their email address.
+ */
+export async function getUserByEmail(email: string): Promise<any> {
+  const normalized = email.toLowerCase().trim();
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    const user = await User.findOne({ email: normalized });
+    return user ? sanitizeUser(user) : null;
+  }
+  syncDevStoreFromDisk();
+  for (const u of memoryUsers.values()) {
+    if (u.email?.toLowerCase() === normalized) {
+      return sanitizeUser(u);
+    }
+  }
+  return null;
+}
+
+/**
+ * In development, returns the active 6-digit OTP code for testing/development.
+ * Returns null in production or if no OTP is active.
+ */
+export async function getDevVerificationOtp(userIdOrEmail: string): Promise<string | null> {
+  if (process.env.NODE_ENV === 'production') return null;
+  const normalized = userIdOrEmail.trim().toLowerCase();
+  const mongoOk = await isMongoAvailable();
+  let user: any = null;
+  if (mongoOk) {
+    const isId = mongoose.Types.ObjectId.isValid(userIdOrEmail.trim());
+    user = isId ? await User.findById(userIdOrEmail.trim()) : await User.findOne({ email: normalized });
+  } else {
+    syncDevStoreFromDisk();
+    for (const u of memoryUsers.values()) {
+      if (u._id === userIdOrEmail.trim() || u.email?.toLowerCase() === normalized) {
+        user = u;
+        break;
+      }
+    }
+  }
+  if (!user || user.emailVerifiedAt) return null;
+  return user.devOtp || null;
 }
