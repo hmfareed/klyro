@@ -86,12 +86,14 @@ export function OrganizationSwitcher({
         {loading ? (
           <Loader2 className="w-3.5 h-3.5 text-slate-400 animate-spin flex-shrink-0" />
         ) : (
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          />
         )}
       </button>
 
       {open && !loading && (
-        <div className="absolute left-0 right-0 bottom-full mb-1 z-50 bg-white border border-[#E5EAF2] rounded-xl shadow-lg py-1 max-h-72 overflow-y-auto">
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-[#E5EAF2] rounded-xl shadow-xl py-1 max-h-72 overflow-y-auto">
           {organizations.length === 0 ? (
             <p className="px-3 py-3 text-[11px] text-slate-400">
               You are not part of an organization yet.
