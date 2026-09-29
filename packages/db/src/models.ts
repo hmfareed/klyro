@@ -346,6 +346,8 @@ export interface ITaskDocument extends Document {
   reporterId: mongoose.Types.ObjectId;
   labelIds: mongoose.Types.ObjectId[];
   milestoneId?: mongoose.Types.ObjectId;
+  sprintId?: mongoose.Types.ObjectId | null;
+  storyPoints?: number;
   roadmapItemId?: mongoose.Types.ObjectId;
   parentId?: mongoose.Types.ObjectId;
   blockedBy: mongoose.Types.ObjectId[];
@@ -359,6 +361,25 @@ export interface ITaskDocument extends Document {
   completedAt?: Date;
   archivedAt?: Date | null;
   trashedAt?: Date | null;
+  vcsBranches?: Array<{ name: string; url?: string; createdAt: Date }>;
+  vcsPullRequests?: Array<{
+    id: string;
+    number: number;
+    title: string;
+    url: string;
+    state: 'open' | 'closed' | 'merged';
+    checksStatus: 'pending' | 'success' | 'failure';
+    branch: string;
+    createdAt: Date;
+    mergedAt?: Date;
+  }>;
+  vcsCommits?: Array<{
+    sha: string;
+    message: string;
+    author: string;
+    url: string;
+    timestamp: Date;
+  }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -404,6 +425,8 @@ const TaskSchema = new Schema<ITaskDocument>(
     reporterId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     labelIds: [{ type: Schema.Types.ObjectId }],
     milestoneId: { type: Schema.Types.ObjectId },
+    sprintId: { type: Schema.Types.ObjectId, ref: 'Sprint', default: null, index: true },
+    storyPoints: { type: Number, default: null },
     roadmapItemId: { type: Schema.Types.ObjectId },
     parentId: { type: Schema.Types.ObjectId, ref: 'Task' },
     blockedBy: [{ type: Schema.Types.ObjectId, ref: 'Task' }],
@@ -423,6 +446,35 @@ const TaskSchema = new Schema<ITaskDocument>(
     completedAt: { type: Date },
     archivedAt: { type: Date, default: null },
     trashedAt: { type: Date, default: null },
+    vcsBranches: [
+      {
+        name: { type: String, required: true },
+        url: { type: String },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    vcsPullRequests: [
+      {
+        id: { type: String, required: true },
+        number: { type: Number, required: true },
+        title: { type: String, required: true },
+        url: { type: String, required: true },
+        state: { type: String, enum: ['open', 'closed', 'merged'], default: 'open' },
+        checksStatus: { type: String, enum: ['pending', 'success', 'failure'], default: 'pending' },
+        branch: { type: String, required: true },
+        createdAt: { type: Date, default: Date.now },
+        mergedAt: { type: Date },
+      },
+    ],
+    vcsCommits: [
+      {
+        sha: { type: String, required: true },
+        message: { type: String, required: true },
+        author: { type: String, required: true },
+        url: { type: String, required: true },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );
@@ -432,6 +484,7 @@ TaskSchema.index({ workspaceId: 1, number: 1 });
 TaskSchema.index({ projectId: 1, status: 1, boardOrder: 1 });
 TaskSchema.index({ workspaceId: 1, archivedAt: 1, trashedAt: 1 });
 TaskSchema.index({ ownerId: 1 });
+TaskSchema.index({ sprintId: 1 });
 
 // -------------------------------------------------------------
 // TaskAccess Model (§54) — canonical task, many accessors (§74).
@@ -465,6 +518,72 @@ const TaskAccessSchema = new Schema<ITaskAccessDocument>(
 );
 
 TaskAccessSchema.index({ taskId: 1, userId: 1 }, { unique: true });
+
+// -------------------------------------------------------------
+// Sprint Model (Agile Scrum / Sprints & Burndown)
+// -------------------------------------------------------------
+export type SprintStatus = 'planned' | 'active' | 'completed' | 'cancelled';
+
+export interface ISprintSnapshot {
+  date: Date;
+  remainingPoints: number;
+  remainingTasks: number;
+  completedPoints: number;
+}
+
+export interface ISprintDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  projectId: mongoose.Types.ObjectId;
+  name: string;
+  goal?: string;
+  status: SprintStatus;
+  startDate: Date;
+  endDate: Date;
+  completedAt?: Date | null;
+  totalPoints?: number;
+  completedPoints?: number;
+  snapshots?: ISprintSnapshot[];
+  createdBy: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const SprintSchema = new Schema<ISprintDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    goal: { type: String, default: '', maxlength: 500 },
+    status: {
+      type: String,
+      enum: ['planned', 'active', 'completed', 'cancelled'],
+      default: 'planned',
+      index: true,
+    },
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    completedAt: { type: Date, default: null },
+    totalPoints: { type: Number, default: 0 },
+    completedPoints: { type: Number, default: 0 },
+    snapshots: [
+      {
+        date: { type: Date, required: true },
+        remainingPoints: { type: Number, required: true },
+        remainingTasks: { type: Number, required: true },
+        completedPoints: { type: Number, required: true },
+      },
+    ],
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true }
+);
+
+SprintSchema.index({ projectId: 1, status: 1 });
+SprintSchema.index({ projectId: 1, startDate: 1 });
+
+export const Sprint: Model<ISprintDocument> =
+  mongoose.models.Sprint || mongoose.model<ISprintDocument>('Sprint', SprintSchema);
+
 
 // -------------------------------------------------------------
 // TaskShareLink Model (§55) — store ONLY tokenHash, never raw.
@@ -756,9 +875,10 @@ export interface IInvitationDocument extends Document {
   maxUses: number;
   usedCount: number;
   expiresAt: Date;
-  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  status: 'pending' | 'accepted' | 'revoked' | 'expired' | 'declined';
   invitedBy: mongoose.Types.ObjectId;
   acceptedBy?: mongoose.Types.ObjectId;
+  declinedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -781,11 +901,12 @@ const InvitationSchema = new Schema<IInvitationDocument>(
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
     status: {
       type: String,
-      enum: ['pending', 'accepted', 'revoked', 'expired'],
+      enum: ['pending', 'accepted', 'revoked', 'expired', 'declined'],
       default: 'pending',
     },
     invitedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     acceptedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    declinedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );
@@ -902,6 +1023,7 @@ export interface INotificationDocument extends Document {
   readAt?: Date | null;
   seenAt?: Date | null;
   groupKey?: string;
+  status?: 'pending' | 'accepted' | 'declined' | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -921,6 +1043,11 @@ const NotificationSchema = new Schema<INotificationDocument>(
     readAt: { type: Date, default: null },
     seenAt: { type: Date, default: null },
     groupKey: { type: String },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'declined'],
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -1859,32 +1986,147 @@ ConversationMemberSchema.index({ conversationId: 1, userId: 1 }, { unique: true 
 ConversationMemberSchema.index({ userId: 1, conversationId: 1 });
 
 // -------------------------------------------------------------
-// Message Model — Step 7 (§39)
-// Soft delete preserves thread shape. Attachments/reactions arrive
-// in a later step.
+// Channel Model — Enterprise Slack-style Channels
 // -------------------------------------------------------------
+export type ChannelType = 'workspace' | 'project' | 'team' | 'group' | 'dm';
+
+export interface IChannelDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId | null;
+  teamId?: mongoose.Types.ObjectId | null;
+  name: string;
+  slug: string;
+  topic?: string;
+  description?: string;
+  type: ChannelType;
+  isPrivate: boolean;
+  createdBy: mongoose.Types.ObjectId;
+  lastMessageAt?: Date | null;
+  messageCount?: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ChannelSchema = new Schema<IChannelDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null, index: true },
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    slug: { type: String, required: true, trim: true, lowercase: true, maxlength: 80 },
+    topic: { type: String, default: '', maxlength: 250 },
+    description: { type: String, default: '', maxlength: 1000 },
+    type: { type: String, enum: ['workspace', 'project', 'team', 'group', 'dm'], default: 'workspace', index: true },
+    isPrivate: { type: Boolean, default: false },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    lastMessageAt: { type: Date, default: null },
+    messageCount: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+ChannelSchema.index({ workspaceId: 1, slug: 1 }, { unique: true });
+ChannelSchema.index({ workspaceId: 1, type: 1, updatedAt: -1 });
+
+// -------------------------------------------------------------
+// ChannelMember Model
+// -------------------------------------------------------------
+export interface IChannelMemberDocument extends Document {
+  channelId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: 'owner' | 'admin' | 'member';
+  lastReadMessageId?: mongoose.Types.ObjectId | null;
+  lastReadAt?: Date | null;
+  notifyLevel: 'all' | 'mentions' | 'none';
+  isMuted: boolean;
+  joinedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ChannelMemberSchema = new Schema<IChannelMemberDocument>(
+  {
+    channelId: { type: Schema.Types.ObjectId, ref: 'Channel', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
+    lastReadMessageId: { type: Schema.Types.ObjectId, ref: 'Message', default: null },
+    lastReadAt: { type: Date, default: null },
+    notifyLevel: { type: String, enum: ['all', 'mentions', 'none'], default: 'all' },
+    isMuted: { type: Boolean, default: false },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+ChannelMemberSchema.index({ channelId: 1, userId: 1 }, { unique: true });
+ChannelMemberSchema.index({ userId: 1, channelId: 1 });
+
+// -------------------------------------------------------------
+// Message Model — Step 7 & Channel Chat (§39, 15-chat-and-group-chats)
+// Threads, reactions, mentions, and file attachments support.
+// -------------------------------------------------------------
+export interface IMessageReaction {
+  emoji: string;
+  userIds: mongoose.Types.ObjectId[];
+}
+
+export interface IMessageAttachment {
+  url: string;
+  name: string;
+  size: number;
+  type: string;
+}
+
 export interface IMessageDocument extends Document {
-  conversationId: mongoose.Types.ObjectId;
+  channelId?: mongoose.Types.ObjectId | null;
+  conversationId?: mongoose.Types.ObjectId | null;
   senderId: mongoose.Types.ObjectId;
   body: string;
-  editedAt?: Date;
-  deletedAt?: Date;
+  attachments?: IMessageAttachment[];
+  threadRootId?: mongoose.Types.ObjectId | null;
+  replyCount?: number;
+  lastReplyAt?: Date | null;
+  reactions?: IMessageReaction[];
+  mentions?: mongoose.Types.ObjectId[];
+  editedAt?: Date | null;
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const MessageSchema = new Schema<IMessageDocument>(
   {
-    conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation', required: true, index: true },
+    channelId: { type: Schema.Types.ObjectId, ref: 'Channel', default: null, index: true },
+    conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation', default: null, index: true },
     senderId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     body: { type: String, required: true, trim: true, maxlength: 5000 },
-    editedAt: { type: Date },
-    deletedAt: { type: Date },
+    attachments: [
+      {
+        url: { type: String, required: true },
+        name: { type: String, required: true },
+        size: { type: Number, required: true },
+        type: { type: String, required: true },
+      },
+    ],
+    threadRootId: { type: Schema.Types.ObjectId, ref: 'Message', default: null, index: true },
+    replyCount: { type: Number, default: 0 },
+    lastReplyAt: { type: Date, default: null },
+    reactions: [
+      {
+        emoji: { type: String, required: true },
+        userIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      },
+    ],
+    mentions: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    editedAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
+MessageSchema.index({ channelId: 1, createdAt: -1 });
 MessageSchema.index({ conversationId: 1, _id: -1 });
+MessageSchema.index({ threadRootId: 1, createdAt: 1 });
 
 // -------------------------------------------------------------
 // MessageRequest Model — Step 7 (§§37-38)
@@ -2208,6 +2450,13 @@ export const ConversationMember: Model<IConversationMemberDocument> =
   mongoose.models.ConversationMember ||
   mongoose.model<IConversationMemberDocument>('ConversationMember', ConversationMemberSchema);
 
+export const Channel: Model<IChannelDocument> =
+  mongoose.models.Channel || mongoose.model<IChannelDocument>('Channel', ChannelSchema);
+
+export const ChannelMember: Model<IChannelMemberDocument> =
+  mongoose.models.ChannelMember ||
+  mongoose.model<IChannelMemberDocument>('ChannelMember', ChannelMemberSchema);
+
 export const Message: Model<IMessageDocument> =
   mongoose.models.Message || mongoose.model<IMessageDocument>('Message', MessageSchema);
 
@@ -2276,11 +2525,15 @@ export type AuditEventType =
   | 'ORGANIZATION_MEMBER_REMOVED'
   | 'ORGANIZATION_MEMBER_ROLE_CHANGED'
   | 'ORGANIZATION_OWNERSHIP_TRANSFERRED'
+  | 'ORGANIZATION_INVITATION_CREATED'
+  | 'ORGANIZATION_INVITATION_ACCEPTED'
+  | 'ORGANIZATION_INVITATION_DECLINED'
   | 'WORKSPACE_DELETED'
   | 'ACCOUNT_DELETED'
   | 'DATA_EXPORT_REQUESTED';
 
 export interface IAuditLogDocument extends Document {
+  organizationId?: mongoose.Types.ObjectId | null;
   userId?: mongoose.Types.ObjectId | null;
   workspaceId?: mongoose.Types.ObjectId | null;
   event: AuditEventType;
@@ -2302,6 +2555,7 @@ export interface IAuditLogDocument extends Document {
 
 const AuditLogSchema = new Schema<IAuditLogDocument>(
   {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
     event: { type: String, required: true, index: true },
@@ -2322,10 +2576,205 @@ const AuditLogSchema = new Schema<IAuditLogDocument>(
   { timestamps: { createdAt: true, updatedAt: false } } // Immutable: no updatedAt
 );
 
+AuditLogSchema.index({ organizationId: 1, createdAt: -1 });
 AuditLogSchema.index({ userId: 1, createdAt: -1 });
 AuditLogSchema.index({ workspaceId: 1, createdAt: -1 });
 
 export const AuditLog: Model<IAuditLogDocument> =
   mongoose.models.AuditLog || mongoose.model<IAuditLogDocument>('AuditLog', AuditLogSchema);
+
+// ─── ApiKey Model ─────────────────────────────────────────────────────────────
+// Public REST API keys for programmatic/integration access.
+// Raw key is shown ONCE at creation and never stored — only the SHA-256 hash.
+// Key format: kly_live_<48 hex chars>   (prefix stored for display, hash for lookup)
+
+export const API_KEY_SCOPES = [
+  'tasks:read',
+  'tasks:write',
+  'projects:read',
+  'projects:write',
+  'roadmaps:read',
+  'roadmaps:write',
+  'members:read',
+  'teams:read',
+  'organizations:read',
+  'webhooks:manage',
+] as const;
+
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
+
+export interface IApiKeyDocument extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  createdBy: mongoose.Types.ObjectId;
+  name: string;
+  /** First 16 chars of the raw key — shown in UI, safe to store (no secret value) */
+  prefix: string;
+  /** SHA-256(rawKey) — used for constant-time lookup */
+  keyHash: string;
+  scopes: ApiKeyScope[];
+  /** null = never expires */
+  expiresAt: Date | null;
+  /** null = never used */
+  lastUsedAt: Date | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ApiKeySchema = new Schema<IApiKeyDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    createdBy:      { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    name:           { type: String, required: true, trim: true, maxlength: 100 },
+    prefix:         { type: String, required: true },          // e.g. "kly_live_a3f8c2d1"
+    keyHash:        { type: String, required: true, unique: true, index: true },
+    scopes:         [{ type: String, enum: API_KEY_SCOPES }],
+    expiresAt:      { type: Date, default: null },
+    lastUsedAt:     { type: Date, default: null },
+    revokedAt:      { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+ApiKeySchema.index({ organizationId: 1, revokedAt: 1 });
+ApiKeySchema.index({ keyHash: 1 });
+
+export const ApiKey: Model<IApiKeyDocument> =
+  mongoose.models.ApiKey || mongoose.model<IApiKeyDocument>('ApiKey', ApiKeySchema);
+
+// ─── SsoConfig Model (Enterprise SAML 2.0 & SSO) ──────────────────────────────
+
+export type IdpProviderType = 'okta' | 'azure_ad' | 'google_workspace' | 'generic_saml' | 'oidc';
+
+export interface ISsoConfigDocument extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  domain: string; // e.g. "acme.corp"
+  idpType: IdpProviderType;
+  entryPoint: string; // IdP SSO endpoint URL
+  issuer: string; // IdP Entity ID
+  cert: string; // X.509 Certificate in PEM format
+  enforceSso: boolean; // Require members with matching domain to authenticate via SSO
+  allowIdpInitiated: boolean;
+  jitProvisioning: boolean; // Just-in-time account creation
+  defaultRole: 'member' | 'guest';
+  status: 'active' | 'inactive' | 'testing';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const SsoConfigSchema = new Schema<ISsoConfigDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, unique: true, index: true },
+    domain: { type: String, required: true, lowercase: true, trim: true, index: true },
+    idpType: {
+      type: String,
+      enum: ['okta', 'azure_ad', 'google_workspace', 'generic_saml', 'oidc'],
+      default: 'generic_saml',
+    },
+    entryPoint: { type: String, required: true, trim: true },
+    issuer: { type: String, required: true, trim: true },
+    cert: { type: String, required: true, trim: true },
+    enforceSso: { type: Boolean, default: false },
+    allowIdpInitiated: { type: Boolean, default: true },
+    jitProvisioning: { type: Boolean, default: true },
+    defaultRole: { type: String, enum: ['member', 'guest'], default: 'member' },
+    status: { type: String, enum: ['active', 'inactive', 'testing'], default: 'testing' },
+  },
+  { timestamps: true }
+);
+
+SsoConfigSchema.index({ domain: 1 });
+
+export const SsoConfig: Model<ISsoConfigDocument> =
+  mongoose.models.SsoConfig || mongoose.model<ISsoConfigDocument>('SsoConfig', SsoConfigSchema);
+
+// ─── Webhook Subscription & Delivery Models ───────────────────────────────────
+
+export type WebhookStatus = 'active' | 'inactive' | 'failing';
+
+export interface IWebhookSubscriptionDocument extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  workspaceId?: mongoose.Types.ObjectId | null;
+  name: string;
+  url: string;
+  secret: string; // HMAC secret for signing payloads
+  events: string[]; // e.g. ['*'] or ['task.created', 'task.completed', ...]
+  status: WebhookStatus;
+  consecutiveFailures: number;
+  lastDeliveredAt?: Date | null;
+  createdBy: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const WebhookSubscriptionSchema = new Schema<IWebhookSubscriptionDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    url: { type: String, required: true, trim: true },
+    secret: { type: String, required: true },
+    events: [{ type: String, required: true }],
+    status: { type: String, enum: ['active', 'inactive', 'failing'], default: 'active', index: true },
+    consecutiveFailures: { type: Number, default: 0 },
+    lastDeliveredAt: { type: Date, default: null },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true }
+);
+
+WebhookSubscriptionSchema.index({ organizationId: 1, status: 1 });
+
+export const WebhookSubscription: Model<IWebhookSubscriptionDocument> =
+  mongoose.models.WebhookSubscription ||
+  mongoose.model<IWebhookSubscriptionDocument>('WebhookSubscription', WebhookSubscriptionSchema);
+
+export type WebhookDeliveryStatus = 'pending' | 'success' | 'failed' | 'retrying';
+
+export interface IWebhookDeliveryDocument extends Document {
+  subscriptionId: mongoose.Types.ObjectId;
+  organizationId: mongoose.Types.ObjectId;
+  event: string;
+  payload: any;
+  statusCode?: number | null;
+  durationMs?: number | null;
+  attempt: number;
+  maxAttempts: number;
+  status: WebhookDeliveryStatus;
+  responseBody?: string | null;
+  error?: string | null;
+  nextRetryAt?: Date | null;
+  createdAt: Date;
+}
+
+const WebhookDeliverySchema = new Schema<IWebhookDeliveryDocument>(
+  {
+    subscriptionId: { type: Schema.Types.ObjectId, ref: 'WebhookSubscription', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    event: { type: String, required: true, index: true },
+    payload: { type: Schema.Types.Mixed, required: true },
+    statusCode: { type: Number, default: null },
+    durationMs: { type: Number, default: null },
+    attempt: { type: Number, default: 1 },
+    maxAttempts: { type: Number, default: 5 },
+    status: {
+      type: String,
+      enum: ['pending', 'success', 'failed', 'retrying'],
+      default: 'pending',
+      index: true,
+    },
+    responseBody: { type: String, default: null },
+    error: { type: String, default: null },
+    nextRetryAt: { type: Date, default: null, index: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+WebhookDeliverySchema.index({ subscriptionId: 1, createdAt: -1 });
+WebhookDeliverySchema.index({ status: 1, nextRetryAt: 1 });
+
+export const WebhookDelivery: Model<IWebhookDeliveryDocument> =
+  mongoose.models.WebhookDelivery ||
+  mongoose.model<IWebhookDeliveryDocument>('WebhookDelivery', WebhookDeliverySchema);
 
 

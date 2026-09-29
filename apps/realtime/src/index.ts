@@ -10,6 +10,12 @@ import {
   getProjectById,
   getTaskById,
   getMeetingById,
+  getChannelById,
+  sendChannelMessage,
+  editChannelMessage,
+  deleteChannelMessage,
+  toggleChannelReaction,
+  markChannelRead,
 } from '@klyro/core';
 
 const PORT = process.env.PORT || 4000;
@@ -178,6 +184,13 @@ io.on('connection', (socket) => {
         } else if (type === 'meeting') {
           const meeting = await getMeetingById(id);
           isAuthorized = meeting ? await canReadMeeting(userId, meeting) : false;
+        } else if (type === 'channel') {
+          try {
+            const channel = await getChannelById(userId, id);
+            isAuthorized = Boolean(channel);
+          } catch {
+            isAuthorized = false;
+          }
         }
 
         if (!isAuthorized) {
@@ -200,6 +213,141 @@ io.on('connection', (socket) => {
   socket.on('room:leave', (data: { type: string; id: string }) => {
     if (data?.type && data?.id) {
       socket.leave(`${data.type}:${data.id}`);
+    }
+  });
+
+  // ── Channel Chat: Typing Indicator ─────────────────────────────────────────
+  socket.on('channel:typing', (data: { channelId: string }) => {
+    if (data?.channelId) {
+      socket.to(`channel:${data.channelId}`).emit('channel:typing', {
+        channelId: data.channelId,
+        userId,
+      });
+    }
+  });
+
+  // ── Channel Chat: Send Message ─────────────────────────────────────────────
+  socket.on(
+    'message:send',
+    async (
+      payload: {
+        channelId: string;
+        body: string;
+        attachments?: any[];
+        threadRootId?: string | null;
+        mentions?: string[];
+        clientId?: string;
+      },
+      callback?: (res: { success: boolean; data?: any; error?: string }) => void
+    ) => {
+      try {
+        if (isRateLimited()) {
+          callback?.({ success: false, error: 'Rate limit exceeded.' });
+          return;
+        }
+        const { channelId, body, attachments, threadRootId, mentions, clientId } = payload || {};
+        if (!channelId || !body?.trim()) {
+          callback?.({ success: false, error: 'channelId and body are required.' });
+          return;
+        }
+
+        const msg = await sendChannelMessage(userId, channelId, {
+          body,
+          attachments,
+          threadRootId,
+          mentions,
+          clientId,
+        });
+
+        // Broadcast to channel room
+        io.to(`channel:${channelId}`).emit('message:new', {
+          ...msg,
+          clientId,
+        });
+
+        callback?.({ success: true, data: msg });
+      } catch (err: any) {
+        console.error('[realtime:message:send] Error:', err);
+        callback?.({ success: false, error: err.message || 'Failed to send message.' });
+      }
+    }
+  );
+
+  // ── Channel Chat: Edit Message ─────────────────────────────────────────────
+  socket.on(
+    'message:edit',
+    async (
+      payload: { channelId: string; messageId: string; body: string },
+      callback?: (res: { success: boolean; data?: any; error?: string }) => void
+    ) => {
+      try {
+        if (isRateLimited()) return;
+        const { channelId, messageId, body } = payload || {};
+        if (!channelId || !messageId || !body?.trim()) return;
+
+        const updated = await editChannelMessage(userId, channelId, messageId, body);
+        io.to(`channel:${channelId}`).emit('message:updated', updated);
+        callback?.({ success: true, data: updated });
+      } catch (err: any) {
+        callback?.({ success: false, error: err.message || 'Failed to edit message.' });
+      }
+    }
+  );
+
+  // ── Channel Chat: Delete Message ───────────────────────────────────────────
+  socket.on(
+    'message:delete',
+    async (
+      payload: { channelId: string; messageId: string },
+      callback?: (res: { success: boolean; error?: string }) => void
+    ) => {
+      try {
+        if (isRateLimited()) return;
+        const { channelId, messageId } = payload || {};
+        if (!channelId || !messageId) return;
+
+        await deleteChannelMessage(userId, channelId, messageId);
+        io.to(`channel:${channelId}`).emit('message:deleted', { channelId, messageId });
+        callback?.({ success: true });
+      } catch (err: any) {
+        callback?.({ success: false, error: err.message || 'Failed to delete message.' });
+      }
+    }
+  );
+
+  // ── Channel Chat: Toggle Reaction ──────────────────────────────────────────
+  socket.on(
+    'reaction:toggle',
+    async (
+      payload: { channelId: string; messageId: string; emoji: string },
+      callback?: (res: { success: boolean; data?: any; error?: string }) => void
+    ) => {
+      try {
+        if (isRateLimited()) return;
+        const { channelId, messageId, emoji } = payload || {};
+        if (!channelId || !messageId || !emoji) return;
+
+        const updated = await toggleChannelReaction(userId, channelId, messageId, emoji);
+        io.to(`channel:${channelId}`).emit('reaction:updated', {
+          channelId,
+          messageId,
+          reactions: updated.reactions,
+        });
+        callback?.({ success: true, data: updated });
+      } catch (err: any) {
+        callback?.({ success: false, error: err.message || 'Failed to toggle reaction.' });
+      }
+    }
+  );
+
+  // ── Channel Chat: Mark Read ────────────────────────────────────────────────
+  socket.on('channel:read', async (payload: { channelId: string; lastReadMessageId?: string }) => {
+    try {
+      if (payload?.channelId) {
+        await markChannelRead(userId, payload.channelId, payload.lastReadMessageId);
+      }
+    } catch (err) {
+      console.error('[realtime:channel:read] Error:', err);
     }
   });
 

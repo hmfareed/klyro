@@ -38,6 +38,11 @@ export const EnvSchema = z.object({
   LIVEKIT_API_SECRET: z.string().optional(),
   LIVEKIT_URL: z.string().optional(),
 
+  // AI Assistant Integrations (§12)
+  OPENAI_API_KEY: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+
   // URLs
   NEXT_PUBLIC_APP_URL: z.string().default('http://localhost:3000'),
   NEXT_PUBLIC_REALTIME_URL: z.string().default('http://localhost:3001'),

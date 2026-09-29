@@ -1145,10 +1145,10 @@ export async function getOrganizationInvitationByToken(rawToken: string) {
   let inv: any = null;
   if (mongoOk) {
     await connectDB();
-    inv = await Invitation.findOne({ tokenHash, status: 'pending' }).lean();
+    inv = await Invitation.findOne({ tokenHash }).lean();
   } else {
     for (const i of devStore.invitations.values()) {
-      if (i.tokenHash === tokenHash && i.status === 'pending') {
+      if (i.tokenHash === tokenHash) {
         inv = i;
         break;
       }
@@ -1156,6 +1156,9 @@ export async function getOrganizationInvitationByToken(rawToken: string) {
   }
 
   if (!inv) throw new Error('This invitation link is invalid or has expired.');
+  if (inv.status === 'revoked') {
+    throw new Error('This invitation has been revoked.');
+  }
   if (new Date(inv.expiresAt).getTime() < Date.now()) {
     throw new Error('This invitation has expired.');
   }
@@ -1177,7 +1180,21 @@ export async function getOrganizationInvitationByToken(rawToken: string) {
     }
   }
 
+  // Resolve inviter info
+  let inviter: any = null;
+  if (inv.invitedBy) {
+    const inviterId = toId(inv.invitedBy);
+    if (mongoOk) {
+      const u = await User.findById(inviterId).select('name username avatarUrl').lean();
+      if (u) inviter = toJSON(u);
+    } else {
+      const u = devStore.users.get(inviterId);
+      if (u) inviter = { id: inviterId, name: u.name, username: u.username, avatarUrl: u.avatarUrl };
+    }
+  }
+
   return {
+    status: inv.status || 'pending',
     organization: {
       id: orgId,
       name: org.name,
@@ -1188,6 +1205,7 @@ export async function getOrganizationInvitationByToken(rawToken: string) {
     role: inv.role,
     kind: inv.kind,
     teams,
+    invitedBy: inviter,
   };
 }
 
@@ -1367,6 +1385,17 @@ export async function acceptOrganizationInvitation(userId: string, rawToken: str
     }
   }
 
+  // Update in-app notification status for this token to accepted and notify the inviter
+  try {
+    const { updateNotificationStatusByInviteToken, notifyOrganizationAccepted } = await import('./notificationService');
+    await updateNotificationStatusByInviteToken(rawToken, 'accepted', `You accepted the invitation to join ${org.name}.`);
+    if (inv.invitedBy) {
+      await notifyOrganizationAccepted(toId(inv.invitedBy), userId, org.name, orgId);
+    }
+  } catch (err: any) {
+    console.error('[acceptOrganizationInvitation] notification dispatch error:', err);
+  }
+
   await recordAuditEvent({
     userId,
     event: 'ORGANIZATION_MEMBER_ADDED',
@@ -1375,6 +1404,80 @@ export async function acceptOrganizationInvitation(userId: string, rawToken: str
   });
 
   return { success: true, organizationId: orgId, teamIds };
+}
+
+/** §8.4 — Decline organization invitation and notify inviter. */
+export async function declineOrganizationInvitation(userId: string, rawToken: string) {
+  const tokenHash = hashToken(rawToken);
+  const mongoOk = await isMongoAvailable();
+  let inv: any = null;
+  if (mongoOk) {
+    await connectDB();
+    inv = await Invitation.findOne({ tokenHash }).lean();
+  } else {
+    for (const i of devStore.invitations.values()) {
+      if (i.tokenHash === tokenHash) {
+        inv = i;
+        break;
+      }
+    }
+  }
+
+  if (!inv) throw new Error('This invitation link is invalid or has expired.');
+  if (inv.status === 'revoked') {
+    throw new Error('This invitation has been revoked.');
+  }
+  if (new Date(inv.expiresAt).getTime() < Date.now()) {
+    throw new Error('This invitation has expired.');
+  }
+  if (inv.status === 'declined') {
+    return { success: true, alreadyDeclined: true };
+  }
+
+  const orgId = toId(inv.organizationId);
+  const org = await loadOrganization(orgId);
+  const orgName = org?.name || 'Organization';
+
+  // Mark invitation as declined
+  if (mongoOk) {
+    await connectDB();
+    await Invitation.updateOne(
+      { _id: oid(toId(inv._id)) },
+      {
+        $set: {
+          status: 'declined',
+          declinedBy: oid(userId),
+        },
+      }
+    );
+  } else {
+    const stored = devStore.invitations.get(toId(inv._id || inv.id));
+    if (stored) {
+      stored.status = 'declined';
+      stored.declinedBy = userId;
+      devStore.invitations.set(toId(inv._id || inv.id), stored);
+    }
+  }
+
+  // Update in-app notification status for this token to declined and notify inviter
+  try {
+    const { updateNotificationStatusByInviteToken, notifyOrganizationDeclined } = await import('./notificationService');
+    await updateNotificationStatusByInviteToken(rawToken, 'declined', `You declined the invitation to join ${orgName}.`);
+    if (inv.invitedBy) {
+      await notifyOrganizationDeclined(toId(inv.invitedBy), userId, orgName, orgId);
+    }
+  } catch (err: any) {
+    console.error('[declineOrganizationInvitation] notification dispatch error:', err);
+  }
+
+  await recordAuditEvent({
+    userId,
+    event: 'ORGANIZATION_INVITATION_DECLINED',
+    target: { type: 'organization', id: orgId, name: orgName },
+    metadata: { invitationId: toId(inv._id || inv.id) },
+  });
+
+  return { success: true, organizationId: orgId, organizationName: orgName };
 }
 
 /** §9.5 — Member removal summary for cascading deletion dialog. */

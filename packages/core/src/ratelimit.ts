@@ -22,6 +22,16 @@ export const RATE_LIMIT_POLICIES: Record<string, RateLimitPolicy> = {
   'teamJoinLink.preview': { limit: 60, windowMs: 60 * 1000 },
   'teamJoinLink.join': { limit: 10, windowMs: 60 * 1000 },
   'teamJoinLink.request': { limit: 5, windowMs: 60 * 60 * 1000 },
+  // ── Public REST API (API key auth) ──────────────────────────────────────────
+  // Separate policy from session auth so org key limits don't interfere with
+  // user session limits. Limits are per key-id, not per org.
+  'publicApi.read':   { limit: 500, windowMs: 60 * 1000 }, // 500 reads/min per key
+  'publicApi.write':  { limit: 200, windowMs: 60 * 1000 }, // 200 writes/min per key
+  // API key management (creating/revoking keys) — write path, strict limit
+  'apiKey.manage':    { limit: 20, windowMs: 60 * 1000 },
+  // ── AI Suite (§12, 05-ai-direction) ─────────────────────────────────────────
+  'ai.generate':      { limit: 30, windowMs: 60 * 1000 }, // 30 AI generations/min per user
+  'ai.chat':          { limit: 40, windowMs: 60 * 1000 }, // 40 AI chat calls/min per user
 };
 
 /** Fails loudly instead of silently defaulting an unknown policy. */

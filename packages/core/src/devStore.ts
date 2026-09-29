@@ -15,10 +15,13 @@ export interface DevStore {
   projectTeams: Map<string, any>;
   organizations: Map<string, any>;
   organizationMembers: Map<string, any>;
+  ssoConfigs: Map<string, any>;
   userAchievements: Map<string, any>;
   userSkills: Map<string, any>;
   conversations: Map<string, any>;
   conversationMembers: Map<string, any>;
+  channels: Map<string, any>;
+  channelMembers: Map<string, any>;
   messages: Map<string, any>;
   messageRequests: Map<string, any>;
   usernameHistory: Map<string, any>;
@@ -42,6 +45,9 @@ export interface DevStore {
   roadmapConnections: Map<string, any>;
   roadmapSnapshots: Map<string, any>;
   meetings: Map<string, any>;
+  sprints: Map<string, any>;
+  webhooks: Map<string, any>;
+  webhookDeliveries: Map<string, any>;
   auditLogs: Map<string, any>;
   activityEvents: any[];
 }
@@ -175,6 +181,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).organizationMembers)) {
       for (const [k, v] of (parsed as any).organizationMembers) store.organizationMembers.set(k, v);
     }
+    if (Array.isArray((parsed as any).ssoConfigs)) {
+      for (const [k, v] of (parsed as any).ssoConfigs) store.ssoConfigs.set(k, v);
+    }
     if (Array.isArray((parsed as any).userAchievements)) {
       for (const [k, v] of (parsed as any).userAchievements) store.userAchievements.set(k, v);
     }
@@ -186,6 +195,12 @@ function loadDevStoreFromDisk(store: DevStore) {
     }
     if (Array.isArray((parsed as any).conversationMembers)) {
       for (const [k, v] of (parsed as any).conversationMembers) store.conversationMembers.set(k, v);
+    }
+    if (Array.isArray((parsed as any).channels)) {
+      for (const [k, v] of (parsed as any).channels) store.channels.set(k, v);
+    }
+    if (Array.isArray((parsed as any).channelMembers)) {
+      for (const [k, v] of (parsed as any).channelMembers) store.channelMembers.set(k, v);
     }
     if (Array.isArray((parsed as any).messages)) {
       for (const [k, v] of (parsed as any).messages) store.messages.set(k, v);
@@ -256,6 +271,15 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray(parsed.meetings)) {
       for (const [k, v] of parsed.meetings) store.meetings.set(k, v);
     }
+    if (Array.isArray((parsed as any).sprints)) {
+      for (const [k, v] of (parsed as any).sprints) store.sprints.set(k, v);
+    }
+    if (Array.isArray((parsed as any).webhooks)) {
+      for (const [k, v] of (parsed as any).webhooks) store.webhooks.set(k, v);
+    }
+    if (Array.isArray((parsed as any).webhookDeliveries)) {
+      for (const [k, v] of (parsed as any).webhookDeliveries) store.webhookDeliveries.set(k, v);
+    }
     if (Array.isArray(parsed.activityEvents)) {
       store.activityEvents = parsed.activityEvents;
     }
@@ -283,10 +307,13 @@ export function saveDevStore() {
       teamJoinLinks: Array.from(store.teamJoinLinks.entries()),
       organizations: Array.from(store.organizations.entries()),
       organizationMembers: Array.from(store.organizationMembers.entries()),
+      ssoConfigs: Array.from(store.ssoConfigs.entries()),
       userAchievements: Array.from(store.userAchievements.entries()),
       userSkills: Array.from(store.userSkills.entries()),
       conversations: Array.from(store.conversations.entries()),
       conversationMembers: Array.from(store.conversationMembers.entries()),
+      channels: Array.from(store.channels.entries()),
+      channelMembers: Array.from(store.channelMembers.entries()),
       messages: Array.from(store.messages.entries()),
       messageRequests: Array.from(store.messageRequests.entries()),
       usernameHistory: Array.from(store.usernameHistory.entries()),
@@ -310,6 +337,9 @@ export function saveDevStore() {
       roadmapConnections: Array.from(store.roadmapConnections.entries()),
       roadmapSnapshots: Array.from(store.roadmapSnapshots.entries()),
       meetings: Array.from(store.meetings.entries()),
+      sprints: Array.from(store.sprints.entries()),
+      webhooks: Array.from(store.webhooks.entries()),
+      webhookDeliveries: Array.from(store.webhookDeliveries.entries()),
       activityEvents: store.activityEvents,
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
@@ -369,10 +399,13 @@ if (!g.__klyro_dev_store) {
     teamJoinLinks: autoPersistMap(new Map()),
     organizations: autoPersistMap(new Map()),
     organizationMembers: autoPersistMap(new Map()),
+    ssoConfigs: autoPersistMap(new Map()),
     userAchievements: autoPersistMap(new Map()),
     userSkills: autoPersistMap(new Map()),
     conversations: autoPersistMap(new Map()),
     conversationMembers: autoPersistMap(new Map()),
+    channels: autoPersistMap(new Map()),
+    channelMembers: autoPersistMap(new Map()),
     messages: autoPersistMap(new Map()),
     messageRequests: autoPersistMap(new Map()),
     usernameHistory: autoPersistMap(new Map()),
@@ -396,6 +429,9 @@ if (!g.__klyro_dev_store) {
     roadmapConnections: autoPersistMap(new Map()),
     roadmapSnapshots: autoPersistMap(new Map()),
     meetings: autoPersistMap(new Map()),
+    sprints: autoPersistMap(new Map()),
+    webhooks: autoPersistMap(new Map()),
+    webhookDeliveries: autoPersistMap(new Map()),
     auditLogs: autoPersistMap(new Map()),
     activityEvents: [],
   };
@@ -496,6 +532,15 @@ if (!g.__klyro_dev_store) {
     (g.__klyro_dev_store as any).roadmapSnapshots ?? new Map()
   );
   g.__klyro_dev_store.meetings = autoPersistMap(g.__klyro_dev_store.meetings);
+  g.__klyro_dev_store.sprints = autoPersistMap(
+    (g.__klyro_dev_store as any).sprints ?? new Map()
+  );
+  g.__klyro_dev_store.webhooks = autoPersistMap(
+    (g.__klyro_dev_store as any).webhooks ?? new Map()
+  );
+  g.__klyro_dev_store.webhookDeliveries = autoPersistMap(
+    (g.__klyro_dev_store as any).webhookDeliveries ?? new Map()
+  );
   g.__klyro_dev_store.auditLogs = autoPersistMap(
     (g.__klyro_dev_store as any).auditLogs ?? new Map()
   );

@@ -4,6 +4,7 @@ import { isMongoAvailable, devStore, toJSON, scheduleSaveDevStore } from '../dev
 import { resolveUserId } from './followService';
 import { viewerProjectAccess, projectVisible } from './profileContentService';
 import { getTeam } from './teamService';
+import { dispatchWebhookEvent } from './webhookService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -30,6 +31,9 @@ export interface EmitActivityInput {
     | 'comment.created'
     | 'roadmap.created'
     | 'roadmap.updated'
+    | 'sprint.created'
+    | 'sprint.started'
+    | 'sprint.completed'
     | 'team.created'
     | 'team.updated'
     | 'team.joined'
@@ -82,28 +86,46 @@ export async function emitActivity(input: EmitActivityInput): Promise<void> {
         meta: { ...input.meta, entityIdRaw: input.entityId },
         source: 'klyro',
       });
-      return;
+    } else {
+      const id = new mongoose.Types.ObjectId().toString();
+      devStore.activityEvents.push({
+        _id: id,
+        id,
+        workspaceId: input.workspaceId || null,
+        projectId: input.projectId,
+        actor: { type: 'user', id: actor.id, name: actor.name, avatarUrl: actor.avatarUrl },
+        verb: input.verb,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        entityTitle: (input.entityTitle || '').slice(0, 200),
+        meta: { ...input.meta, entityIdRaw: input.entityId },
+        source: 'klyro',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      if (devStore.activityEvents.length > 5000) {
+        devStore.activityEvents.splice(0, devStore.activityEvents.length - 5000);
+      }
+      scheduleSaveDevStore();
     }
-    const id = new mongoose.Types.ObjectId().toString();
-    devStore.activityEvents.push({
-      _id: id,
-      id,
-      workspaceId: input.workspaceId || null,
-      projectId: input.projectId,
-      actor: { type: 'user', id: actor.id, name: actor.name, avatarUrl: actor.avatarUrl },
-      verb: input.verb,
-      entityType: input.entityType,
-      entityId: input.entityId,
-      entityTitle: (input.entityTitle || '').slice(0, 200),
-      meta: { ...input.meta, entityIdRaw: input.entityId },
-      source: 'klyro',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    if (devStore.activityEvents.length > 5000) {
-      devStore.activityEvents.splice(0, devStore.activityEvents.length - 5000);
-    }
-    scheduleSaveDevStore();
+
+    // Fire webhook dispatch asynchronously (§Webhooks engine)
+    dispatchWebhookEvent(
+      input.verb,
+      {
+        event: input.verb,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        entityTitle: input.entityTitle,
+        workspaceId: input.workspaceId,
+        projectId: input.projectId,
+        actor: { id: actor.id, name: actor.name },
+        meta: input.meta,
+        timestamp: new Date().toISOString(),
+      },
+      undefined,
+      input.workspaceId
+    ).catch(() => {});
   } catch (err) {
     console.error('[activity] emit failed:', err);
   }
