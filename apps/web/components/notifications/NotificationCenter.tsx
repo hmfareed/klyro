@@ -10,7 +10,7 @@ import {
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
 
 function iconFor(type: string) {
-  if (type === 'ORGANIZATION_INVITATION' || type.startsWith('ORG_')) return Building2;
+  if (type.startsWith('ORGANIZATION_') || type.startsWith('ORG_')) return Building2;
   if (type.startsWith('TEAM_')) return Users;
   if (type.startsWith('FOLLOW_') || type === 'NEW_FOLLOWER') return UserPlus;
   if (type.startsWith('MESSAGE_') || type === 'NEW_MESSAGE') return MessageSquare;
@@ -104,6 +104,9 @@ export function NotificationCenter() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  const [loadingAction, setLoadingAction] = useState<{ id: string; action: 'accept' | 'decline' } | null>(null);
+  const [actionStates, setActionStates] = useState<Record<string, 'accepted' | 'declined'>>({});
+
   async function openItem(n: any) {
     if (!n.read) {
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
@@ -111,11 +114,11 @@ export function NotificationCenter() {
       fetch(`/api/v1/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
     }
     setOpen(false);
+    if (n.status === 'declined' || actionStates[n.id] === 'declined') {
+      return;
+    }
     if (n.url) router.push(n.url);
   }
-
-  const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const [acceptedIds, setAcceptedIds] = useState<Set<string>>(new Set());
 
   async function handleAcceptOrgInvite(e: React.MouseEvent, n: any) {
     e.stopPropagation();
@@ -124,21 +127,29 @@ export function NotificationCenter() {
       openItem(n);
       return;
     }
-    setAcceptingId(n.id);
+    setLoadingAction({ id: n.id, action: 'accept' });
     try {
       const res = await fetch(`/api/v1/organizations/invitations/${token}`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'accept' }),
       });
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json.error || 'Failed to accept invitation');
       }
-      setAcceptedIds((prev) => new Set(prev).add(n.id));
+      setActionStates((prev) => ({ ...prev, [n.id]: 'accepted' }));
       if (json.data?.organizationId) {
         localStorage.setItem('klyro:selectedOrgId', json.data.organizationId);
       }
       fetch(`/api/v1/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
-      setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+      setItems((prev) =>
+        prev.map((x) =>
+          x.id === n.id
+            ? { ...x, read: true, status: 'accepted', body: 'You joined the organization.' }
+            : x
+        )
+      );
       setUnread((u) => Math.max(0, u - 1));
       setTimeout(() => {
         setOpen(false);
@@ -147,7 +158,42 @@ export function NotificationCenter() {
     } catch {
       openItem(n);
     } finally {
-      setAcceptingId(null);
+      setLoadingAction(null);
+    }
+  }
+
+  async function handleDeclineOrgInvite(e: React.MouseEvent, n: any) {
+    e.stopPropagation();
+    const token = n.url?.split('/invite/')[1];
+    if (!token) {
+      openItem(n);
+      return;
+    }
+    setLoadingAction({ id: n.id, action: 'decline' });
+    try {
+      const res = await fetch(`/api/v1/organizations/invitations/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'decline' }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to decline invitation');
+      }
+      setActionStates((prev) => ({ ...prev, [n.id]: 'declined' }));
+      fetch(`/api/v1/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
+      setItems((prev) =>
+        prev.map((x) =>
+          x.id === n.id
+            ? { ...x, read: true, status: 'declined', body: 'You declined the invitation.' }
+            : x
+        )
+      );
+      setUnread((u) => Math.max(0, u - 1));
+    } catch (err: any) {
+      console.error('Failed to decline invitation:', err);
+    } finally {
+      setLoadingAction(null);
     }
   }
 
@@ -225,23 +271,52 @@ export function NotificationCenter() {
                             <span className={n.read ? 'font-medium' : 'font-bold'}>{n.title}</span>
                           </span>
                           {n.body && <span className="block text-[11px] text-slate-400 truncate mt-0.5">{n.body}</span>}
-                          {n.type === 'ORGANIZATION_INVITATION' && n.url?.includes('/invite/') && (
-                            <div className="mt-2 flex items-center gap-2">
-                              <span
-                                role="button"
-                                tabIndex={0}
-                                onClick={(e) => handleAcceptOrgInvite(e, n)}
-                                className={`px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 shadow-sm ${
-                                  acceptingId === n.id || acceptedIds.has(n.id) ? 'pointer-events-none opacity-80' : ''
-                                }`}
-                              >
-                                {acceptingId === n.id ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <Check className="w-3 h-3" />
-                                )}
-                                <span>{acceptedIds.has(n.id) ? 'Joined!' : 'Accept & Join'}</span>
-                              </span>
+                          {n.type === 'ORGANIZATION_INVITATION' && (
+                            <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                              {actionStates[n.id] === 'accepted' || n.status === 'accepted' ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-sm">
+                                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                                  <span>Accepted</span>
+                                </span>
+                              ) : actionStates[n.id] === 'declined' || n.status === 'declined' ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shadow-sm">
+                                  <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                                  <span>Declined</span>
+                                </span>
+                              ) : n.url?.includes('/invite/') ? (
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => handleAcceptOrgInvite(e, n)}
+                                    className={`px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 shadow-sm cursor-pointer ${
+                                      loadingAction?.id === n.id ? 'pointer-events-none opacity-80' : ''
+                                    }`}
+                                  >
+                                    {loadingAction?.id === n.id && loadingAction?.action === 'accept' ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <Check className="w-3 h-3" />
+                                    )}
+                                    <span>Accept & Join</span>
+                                  </span>
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => handleDeclineOrgInvite(e, n)}
+                                    className={`px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition inline-flex items-center gap-1 shadow-sm cursor-pointer ${
+                                      loadingAction?.id === n.id ? 'pointer-events-none opacity-80' : ''
+                                    }`}
+                                  >
+                                    {loadingAction?.id === n.id && loadingAction?.action === 'decline' ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <X className="w-3 h-3 text-slate-400" />
+                                    )}
+                                    <span>Decline</span>
+                                  </span>
+                                </div>
+                              ) : null}
                             </div>
                           )}
                           <span className="block text-[10px] text-slate-400 mt-1">{timeAgo(n.createdAt)}</span>

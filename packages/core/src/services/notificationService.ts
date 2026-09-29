@@ -39,6 +39,7 @@ export interface NotifyInput {
   body?: string;
   url?: string;
   groupKey?: string;
+  status?: 'pending' | 'accepted' | 'declined' | null;
 }
 
 /**
@@ -54,6 +55,13 @@ export async function notify(input: NotifyInput): Promise<string | null> {
     if (prefs.events[input.event] === false) return null;
     if (prefs.channels.inApp === false) return null;
 
+    const notifStatus =
+      input.status !== undefined
+        ? input.status
+        : input.type === 'ORGANIZATION_INVITATION'
+          ? 'pending'
+          : null;
+
     const doc = {
       userId: input.userId,
       type: input.type,
@@ -66,6 +74,7 @@ export async function notify(input: NotifyInput): Promise<string | null> {
       body: (input.body || '').slice(0, 300),
       url: (input.url || '').slice(0, 300),
       groupKey: input.groupKey,
+      status: notifStatus,
     };
 
     const mongoOk = await isMongoAvailable();
@@ -285,7 +294,79 @@ export async function notifyOrganizationInvite(
     body: `Invited as ${role}${teamText}. Click to accept and auto-join.`,
     url: `/invite/${token}`,
     groupKey: `ORGANIZATION_INVITATION:${orgId}:${inviteeId}`,
+    status: 'pending',
   });
+}
+
+/** Organization invitation accepted notification back to inviter/sender. */
+export async function notifyOrganizationAccepted(
+  inviterId: string,
+  inviteeId: string,
+  orgName: string,
+  orgId: string
+) {
+  const a = await actorName(inviteeId);
+  await notify({
+    userId: inviterId,
+    event: 'teamInvitations',
+    type: 'ORGANIZATION_INVITATION_ACCEPTED',
+    actorId: inviteeId,
+    entityType: 'organization',
+    entityId: orgId,
+    title: `${a.name} accepted your invitation to join ${orgName}`,
+    body: `${a.name} is now a member of ${orgName}.`,
+    url: `/workspace?view=Organizations&org=${orgId}`,
+    groupKey: `ORGANIZATION_INVITATION_ACCEPTED:${orgId}:${inviteeId}`,
+  });
+}
+
+/** Organization invitation declined notification back to inviter/sender. */
+export async function notifyOrganizationDeclined(
+  inviterId: string,
+  inviteeId: string,
+  orgName: string,
+  orgId: string
+) {
+  const a = await actorName(inviteeId);
+  await notify({
+    userId: inviterId,
+    event: 'teamInvitations',
+    type: 'ORGANIZATION_INVITATION_DECLINED',
+    actorId: inviteeId,
+    entityType: 'organization',
+    entityId: orgId,
+    title: `${a.name} declined your invitation to join ${orgName}`,
+    body: `${a.name} declined the invitation to join ${orgName}.`,
+    url: `/workspace?view=Organizations&org=${orgId}`,
+    groupKey: `ORGANIZATION_INVITATION_DECLINED:${orgId}:${inviteeId}`,
+  });
+}
+
+/** Update status of invitation notification(s) matching a token when accepted or declined. */
+export async function updateNotificationStatusByInviteToken(
+  token: string,
+  status: 'accepted' | 'declined',
+  bodyText?: string
+) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const updateDoc: any = { status, readAt: new Date() };
+    if (bodyText) updateDoc.body = bodyText;
+    await Notification.updateMany(
+      { url: { $regex: token } },
+      { $set: updateDoc }
+    );
+  } else {
+    for (const [id, n] of devStore.notifications.entries()) {
+      if (n.url && n.url.includes(token)) {
+        n.status = status;
+        n.readAt = new Date();
+        if (bodyText) n.body = bodyText;
+        devStore.notifications.set(id, n);
+      }
+    }
+  }
 }
 
 /** §25 — workspace members added directly (not via invitation). */
@@ -517,6 +598,7 @@ function shapeNotification(n: any, actorMap: Map<string, any>) {
     entityType: n.entityType,
     read: Boolean(n.readAt),
     seen: Boolean(n.seenAt),
+    status: n.status || null,
     actor: actor
       ? { id: actor.id, name: actor.name, username: actor.username, avatarUrl: actor.avatarUrl }
       : actorId

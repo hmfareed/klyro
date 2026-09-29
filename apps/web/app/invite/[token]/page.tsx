@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Loader2, Building2, Users, Check, ShieldAlert, ArrowRight } from 'lucide-react';
+import { Loader2, Building2, Users, Check, ShieldAlert, ArrowRight, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
 export default function AcceptOrgInvitePage() {
@@ -15,6 +15,8 @@ export default function AcceptOrgInvitePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [accepting, setAccepting] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [declined, setDeclined] = useState(false);
   const [success, setSuccess] = useState(false);
 
   const token = params?.token;
@@ -48,6 +50,8 @@ export default function AcceptOrgInvitePage() {
     try {
       const res = await fetch(`/api/v1/organizations/invitations/${token}`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'accept' }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -55,7 +59,7 @@ export default function AcceptOrgInvitePage() {
       }
 
       setSuccess(true);
-      const orgId = json.data?.organizationId || preview?.organizationId;
+      const orgId = json.data?.organizationId || preview?.organization?.id;
       if (orgId) {
         localStorage.setItem('klyro:selectedOrgId', orgId);
       }
@@ -66,6 +70,31 @@ export default function AcceptOrgInvitePage() {
       setError(err.message);
     } finally {
       setAccepting(false);
+    }
+  };
+
+  const handleDecline = async () => {
+    setDeclining(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/v1/organizations/invitations/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'decline' }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to decline invitation');
+      }
+
+      setDeclined(true);
+      setTimeout(() => {
+        router.push('/workspace');
+      }, 1400);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setDeclining(false);
     }
   };
 
@@ -152,12 +181,40 @@ export default function AcceptOrgInvitePage() {
             <Check className="w-4 h-4 stroke-[3]" />
             <span>Welcome! Taking you to {orgName}…</span>
           </div>
+        ) : declined || preview?.status === 'declined' ? (
+          <div className="p-4 bg-slate-50 border border-slate-200 text-slate-700 rounded-2xl text-xs space-y-2.5">
+            <div className="flex items-center justify-center gap-1.5 font-bold text-slate-900">
+              <X className="w-4 h-4 text-slate-500 stroke-[3]" />
+              <span>Invitation Declined</span>
+            </div>
+            <p className="text-[11px] text-slate-500">You declined the invitation to join {orgName}.</p>
+            <Link
+              href="/workspace"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-semibold hover:bg-slate-900 transition mt-1"
+            >
+              Go to Workspace
+            </Link>
+          </div>
+        ) : preview?.status === 'accepted' ? (
+          <div className="p-4 bg-emerald-50 border border-emerald-100 text-emerald-800 rounded-2xl text-xs space-y-2.5">
+            <div className="flex items-center justify-center gap-1.5 font-bold text-emerald-900">
+              <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
+              <span>Invitation Already Accepted</span>
+            </div>
+            <p className="text-[11px] text-emerald-600">You are a member of {orgName}.</p>
+            <Link
+              href="/workspace"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold hover:bg-[#1D4ED8] transition mt-1"
+            >
+              Go to Workspace
+            </Link>
+          </div>
         ) : user ? (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <button
               type="button"
               onClick={handleAccept}
-              disabled={accepting}
+              disabled={accepting || declining}
               className="w-full py-3 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
             >
               {accepting ? (
@@ -170,7 +227,23 @@ export default function AcceptOrgInvitePage() {
                 </>
               )}
             </button>
-            <p className="text-[11px] text-slate-400">
+            <button
+              type="button"
+              onClick={handleDecline}
+              disabled={accepting || declining}
+              className="w-full py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              {declining ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Declining…
+                </>
+              ) : (
+                <>
+                  <X className="w-3.5 h-3.5 text-slate-400" /> Decline Invitation
+                </>
+              )}
+            </button>
+            <p className="text-[11px] text-slate-400 pt-1">
               Signed in as <strong>{user.email || user.name}</strong>
             </p>
           </div>

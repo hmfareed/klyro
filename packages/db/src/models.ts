@@ -756,9 +756,10 @@ export interface IInvitationDocument extends Document {
   maxUses: number;
   usedCount: number;
   expiresAt: Date;
-  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  status: 'pending' | 'accepted' | 'revoked' | 'expired' | 'declined';
   invitedBy: mongoose.Types.ObjectId;
   acceptedBy?: mongoose.Types.ObjectId;
+  declinedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -781,11 +782,12 @@ const InvitationSchema = new Schema<IInvitationDocument>(
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
     status: {
       type: String,
-      enum: ['pending', 'accepted', 'revoked', 'expired'],
+      enum: ['pending', 'accepted', 'revoked', 'expired', 'declined'],
       default: 'pending',
     },
     invitedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     acceptedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    declinedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );
@@ -902,6 +904,7 @@ export interface INotificationDocument extends Document {
   readAt?: Date | null;
   seenAt?: Date | null;
   groupKey?: string;
+  status?: 'pending' | 'accepted' | 'declined' | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -921,6 +924,11 @@ const NotificationSchema = new Schema<INotificationDocument>(
     readAt: { type: Date, default: null },
     seenAt: { type: Date, default: null },
     groupKey: { type: String },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'declined'],
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -2276,6 +2284,9 @@ export type AuditEventType =
   | 'ORGANIZATION_MEMBER_REMOVED'
   | 'ORGANIZATION_MEMBER_ROLE_CHANGED'
   | 'ORGANIZATION_OWNERSHIP_TRANSFERRED'
+  | 'ORGANIZATION_INVITATION_CREATED'
+  | 'ORGANIZATION_INVITATION_ACCEPTED'
+  | 'ORGANIZATION_INVITATION_DECLINED'
   | 'WORKSPACE_DELETED'
   | 'ACCOUNT_DELETED'
   | 'DATA_EXPORT_REQUESTED';

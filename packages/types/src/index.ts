@@ -1597,19 +1597,21 @@ export type Comment = z.infer<typeof CommentSchema>;
 
 export const InvitationSchema = z.object({
   id: z.string(),
-  scope: z.enum(['workspace', 'project']),
-  workspaceId: z.string(),
+  scope: z.enum(['workspace', 'project', 'organization']),
+  workspaceId: z.string().optional(),
+  organizationId: z.string().optional(),
   projectId: z.string().optional(),
   email: z.string().email().optional(),
   role: z.string(),
-  kind: z.enum(['email', 'link']),
+  kind: z.enum(['email', 'link', 'user']),
   isPrimary: z.boolean().default(false),
   maxUses: z.number().default(1),
   usedCount: z.number().default(0),
   expiresAt: z.date(),
-  status: z.enum(['pending', 'accepted', 'revoked', 'expired']).default('pending'),
+  status: z.enum(['pending', 'accepted', 'revoked', 'expired', 'declined']).default('pending'),
   invitedBy: z.string(),
   acceptedBy: z.string().optional(),
+  declinedBy: z.string().optional(),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
@@ -1630,6 +1632,7 @@ export const NotificationSchema = z.object({
   readAt: z.date().nullable().optional(),
   seenAt: z.date().nullable().optional(),
   groupKey: z.string().optional(),
+  status: z.enum(['pending', 'accepted', 'declined']).nullable().optional(),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
