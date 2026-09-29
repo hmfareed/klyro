@@ -11,8 +11,11 @@ function followKey(followerId: string, followingId: string): string {
   return `${followerId}:${followingId}`;
 }
 
-async function resolveUserId(usernameOrId: string): Promise<string | null> {
+async function resolveUserId(usernameOrId: string, viewerId?: string): Promise<string | null> {
   const raw = usernameOrId.trim().replace(/^@/, '');
+  if (viewerId && raw.toLowerCase() === 'me') {
+    return viewerId;
+  }
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -72,7 +75,7 @@ async function findFollow(followerId: string, followingId: string): Promise<any 
 
 /** Relationship of viewer -> target. */
 export async function getFollowRelationship(viewerId: string, targetUsernameOrId: string) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) return null;
   if (targetId === viewerId) return { isFollowing: false, status: null, isSelf: true };
   const rel = await findFollow(viewerId, targetId);

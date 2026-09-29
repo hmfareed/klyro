@@ -13,7 +13,7 @@ export async function GET(
     if (!rl.allowed) return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
 
     const { username } = await params;
-    const targetId = await resolveUserId(decodeURIComponent(username));
+    const targetId = await resolveUserId(decodeURIComponent(username), session.sub);
     if (!targetId) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
     const links = await listSocialLinks(targetId, session.sub);

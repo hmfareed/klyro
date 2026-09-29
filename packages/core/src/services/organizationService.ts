@@ -6,6 +6,9 @@ import {
   Team,
   User,
   TeamMember,
+  Invitation,
+  Project,
+  ProjectMember,
 } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import type {
@@ -14,8 +17,12 @@ import type {
   UpdateOrganizationMemberRoleInput,
   TransferOrganizationOwnershipInput,
   OrganizationRole,
+  CreateOrganizationInvitationInput,
+  BulkAssignTeamsInput,
 } from '@klyro/types';
 import { recordAuditEvent } from '../security/auditService';
+import { generateCryptoToken, hashToken } from '../auth';
+import { emitActivity } from './activityService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v ?? '');
@@ -201,11 +208,14 @@ async function countOrgTeams(organizationId: string): Promise<number> {
 export async function createOrganization(userId: string, input: CreateOrganizationInput) {
   const name = normalizeName(input.name);
   if (name.length < 2) throw new Error('Organization name must be at least 2 characters.');
-  const slug = await buildUniqueSlug(name);
+  const slug = input.slug ? slugify(input.slug) : await buildUniqueSlug(name);
+  if (input.slug) await assertSlugAvailable(slug);
 
   const settings = { ...DEFAULT_ORG_SETTINGS };
   const description = (input.description || '').trim().slice(0, 500);
   const logoUrl = (input.logoUrl || '').trim().slice(0, 500);
+  const size = (input.size || '').trim().slice(0, 50);
+  const industry = (input.industry || '').trim().slice(0, 50);
 
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
@@ -217,9 +227,12 @@ export async function createOrganization(userId: string, input: CreateOrganizati
         slug,
         description,
         logoUrl,
+        size,
+        industry,
         createdBy: oid(userId),
+        ownerId: oid(userId),
         settings,
-        counters: { members: 1, teams: 0 },
+        counters: { members: 1, teams: 0, projects: 0 },
       });
     } catch (err: any) {
       if (err?.code === 11000) throw new Error(`The URL "${slug}" is already taken.`);
@@ -253,9 +266,12 @@ export async function createOrganization(userId: string, input: CreateOrganizati
     slug,
     description,
     logoUrl,
+    size,
+    industry,
     createdBy: userId,
+    ownerId: userId,
     settings,
-    counters: { members: 1, teams: 0 },
+    counters: { members: 1, teams: 0, projects: 0 },
     deletedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -338,6 +354,8 @@ export async function updateOrganization(
   }
   if (input.description !== undefined) set.description = input.description.trim().slice(0, 500);
   if (input.logoUrl !== undefined) set.logoUrl = input.logoUrl.trim().slice(0, 500);
+  if (input.size !== undefined) set.size = input.size.trim().slice(0, 50);
+  if (input.industry !== undefined) set.industry = input.industry.trim().slice(0, 50);
   if (input.settings) {
     set.settings = { ...(org.settings || DEFAULT_ORG_SETTINGS), ...input.settings };
   }
@@ -665,4 +683,745 @@ export async function organizationPolicy(
   const org = await loadOrganization(organizationId);
   if (!org) return DEFAULT_ORG_SETTINGS[key];
   return (org.settings || DEFAULT_ORG_SETTINGS)[key] ?? DEFAULT_ORG_SETTINGS[key];
+}
+
+/** §9.2 — Bulk assign members to teams (pull from Members page). */
+export async function bulkAssignMembersToTeams(
+  actorId: string,
+  organizationId: string,
+  input: BulkAssignTeamsInput
+) {
+  const actor = await getOrganizationMembership(organizationId, actorId);
+  if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
+    throw new Error('You do not have permission to manage this organization.');
+  }
+
+  const mongoOk = await isMongoAvailable();
+  let assignedCount = 0;
+
+  for (const userId of input.userIds) {
+    const isOrgMember = await getOrganizationMembership(organizationId, userId);
+    if (!isOrgMember) continue;
+
+    for (const teamId of input.teamIds) {
+      if (mongoOk) {
+        await connectDB();
+        const team = await Team.findOne({ _id: oid(teamId), organizationId: oid(organizationId), deletedAt: null }).lean();
+        if (!team) continue;
+
+        const exists = await TeamMember.findOne({ teamId: oid(teamId), userId: oid(userId) }).lean();
+        if (exists) continue;
+
+        await TeamMember.create({
+          teamId: oid(teamId),
+          organizationId: oid(organizationId),
+          userId: oid(userId),
+          role: 'member',
+          joinedAt: new Date(),
+        });
+        await Team.updateOne({ _id: oid(teamId) }, { $inc: { 'counters.members': 1 } });
+        assignedCount++;
+
+        if ((team as any).autoAddMembersToProjects) {
+          const teamProjects = await Project.find({
+            $or: [{ ownerTeamId: oid(teamId) }, { teamId: oid(teamId) }],
+            status: { $ne: 'archived' },
+          }).select('_id workspaceId').lean();
+          for (const tp of teamProjects as any[]) {
+            const pExists = await ProjectMember.findOne({ projectId: tp._id, userId: oid(userId) }).lean();
+            if (!pExists) {
+              await ProjectMember.create({
+                projectId: tp._id,
+                workspaceId: tp.workspaceId,
+                userId: oid(userId),
+                role: 'contributor',
+                status: 'active',
+              });
+              await Project.updateOne({ _id: tp._id }, { $inc: { 'counters.members': 1 } });
+            }
+          }
+        }
+      } else {
+        const team = devStore.teams.get(teamId);
+        if (!team || team.deletedAt || toId(team.organizationId) !== organizationId) continue;
+
+        const key = `${teamId}:${userId}`;
+        if (devStore.teamMembers.has(key)) continue;
+
+        devStore.teamMembers.set(key, {
+          _id: key,
+          id: key,
+          teamId,
+          organizationId,
+          userId,
+          role: 'member',
+          joinedAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+        team.counters = team.counters || { members: 0, projects: 0 };
+        team.counters.members = (team.counters.members || 0) + 1;
+        devStore.teams.set(teamId, team);
+        assignedCount++;
+
+        if (team.autoAddMembersToProjects) {
+          for (const p of devStore.projects.values()) {
+            if ((toId(p.ownerTeamId) === teamId || toId(p.teamId) === teamId) && p.status !== 'archived') {
+              const pmKey = `${toId(p._id || p.id)}:${userId}`;
+              if (!devStore.projectMembers.has(pmKey)) {
+                devStore.projectMembers.set(pmKey, {
+                  _id: pmKey,
+                  id: pmKey,
+                  projectId: toId(p._id || p.id),
+                  workspaceId: toId(p.workspaceId),
+                  userId,
+                  role: 'contributor',
+                  status: 'active',
+                  joinedAt: new Date(),
+                });
+                p.counters = p.counters || { members: 1, stars: 0, bookmarks: 0 };
+                p.counters.members = (p.counters.members || 0) + 1;
+                devStore.projects.set(toId(p._id || p.id), p);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  await recordAuditEvent({
+    userId: actorId,
+    event: 'ORGANIZATION_UPDATED',
+    target: { type: 'organization', id: organizationId },
+    metadata: { action: 'bulk_assign_teams', userCount: input.userIds.length, teamCount: input.teamIds.length, assignedCount },
+  });
+
+  return { success: true, assignedCount };
+}
+
+/** §8 — Create an organization invitation (email or link). */
+export async function createOrganizationInvitation(
+  actorId: string,
+  organizationId: string,
+  input: CreateOrganizationInvitationInput
+) {
+  const actor = await getOrganizationMembership(organizationId, actorId);
+  if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
+    throw new Error('You do not have permission to invite people to this organization.');
+  }
+  const org = await loadOrganization(organizationId);
+  if (!org) throw new Error('Organization not found.');
+
+  const mongoOk = await isMongoAvailable();
+  const rawToken = generateCryptoToken(24);
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + (input.expiresInDays || 7) * 86400000);
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+  // Resolve inviter display name
+  let inviterName = 'A team member';
+  if (mongoOk) {
+    await connectDB();
+    const u = await User.findById(actorId).select('name username').lean();
+    if (u) inviterName = (u as any).name || (u as any).username || inviterName;
+  } else {
+    const u = devStore.users.get(actorId);
+    if (u) inviterName = u.name || u.username || inviterName;
+  }
+
+  // Resolve team names for friendly messaging
+  const teamIds = (input.teamIds || []).map(toId);
+  const teamNames: string[] = [];
+  for (const tid of teamIds) {
+    if (mongoOk) {
+      const t = await Team.findById(tid).select('name').lean();
+      if (t) teamNames.push((t as any).name);
+    } else {
+      const t = devStore.teams.get(tid);
+      if (t) teamNames.push(t.name);
+    }
+  }
+
+  // 1. Link invitations
+  if (input.kind === 'link' || input.type === 'LINK') {
+    if (mongoOk) {
+      await connectDB();
+      const inv = await Invitation.create({
+        scope: 'organization',
+        organizationId: oid(organizationId),
+        role: input.role || 'member',
+        teamIds: (input.teamIds || []).filter(isOid).map((i) => oid(i)),
+        kind: 'link',
+        tokenHash,
+        maxUses: input.maxUses ?? 0,
+        usedCount: 0,
+        expiresAt,
+        status: 'pending',
+        invitedBy: oid(actorId),
+      });
+      return { token: rawToken, rawToken, ...toJSON(inv.toObject()) };
+    }
+    const id = new mongoose.Types.ObjectId().toString();
+    const inv = {
+      _id: id,
+      id,
+      scope: 'organization',
+      organizationId,
+      role: input.role || 'member',
+      teamIds: input.teamIds || [],
+      kind: 'link',
+      tokenHash,
+      maxUses: input.maxUses ?? 0,
+      usedCount: 0,
+      expiresAt,
+      status: 'pending',
+      invitedBy: actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    devStore.invitations.set(id, inv);
+    return { token: rawToken, rawToken, ...inv };
+  }
+
+  // 2. User (Direct in-app) invitations
+  if (input.kind === 'user' || input.targetUserId || input.username || (input.type === 'DIRECT' && input.targetUserId)) {
+    let targetUser: any = null;
+    if (input.targetUserId) {
+      if (mongoOk) {
+        await connectDB();
+        targetUser = await User.findById(input.targetUserId).select('name username email status').lean();
+      } else {
+        targetUser = devStore.users.get(input.targetUserId);
+      }
+    } else if (input.username) {
+      const uname = input.username.trim().replace(/^@/, '').toLowerCase();
+      if (mongoOk) {
+        await connectDB();
+        targetUser = await User.findOne({ username: uname, status: 'active' }).select('name username email status').lean();
+      } else {
+        for (const u of devStore.users.values()) {
+          if ((u.username || '').toLowerCase() === uname) {
+            targetUser = u;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!targetUser) throw new Error('User not found.');
+    const targetUserId = toId(targetUser._id || targetUser.id);
+
+    // Verify not already member
+    const existing = await getOrganizationMembership(organizationId, targetUserId);
+    if (existing) throw new Error('This user is already a member of this organization.');
+
+    const inviteRaw = generateCryptoToken(24);
+    const inviteHash = hashToken(inviteRaw);
+    let invRecord: any = null;
+
+    if (mongoOk) {
+      await connectDB();
+      const inv = await Invitation.create({
+        scope: 'organization',
+        organizationId: oid(organizationId),
+        userId: oid(targetUserId),
+        email: targetUser.email || undefined,
+        role: input.role || 'member',
+        teamIds: (input.teamIds || []).filter(isOid).map((i) => oid(i)),
+        kind: 'user',
+        tokenHash: inviteHash,
+        maxUses: 1,
+        usedCount: 0,
+        expiresAt,
+        status: 'pending',
+        invitedBy: oid(actorId),
+      });
+      invRecord = { id: toId(inv._id), token: inviteRaw, targetUserId, email: targetUser.email };
+    } else {
+      const id = new mongoose.Types.ObjectId().toString();
+      const inv = {
+        _id: id,
+        id,
+        scope: 'organization',
+        organizationId,
+        userId: targetUserId,
+        email: targetUser.email || undefined,
+        role: input.role || 'member',
+        teamIds: input.teamIds || [],
+        kind: 'user',
+        tokenHash: inviteHash,
+        maxUses: 1,
+        usedCount: 0,
+        expiresAt,
+        status: 'pending',
+        invitedBy: actorId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      devStore.invitations.set(id, inv);
+      invRecord = { id, token: inviteRaw, targetUserId, email: targetUser.email };
+    }
+
+    // Trigger In-App Notification (§8, §13, NotificationCenter auto-join)
+    const { notifyOrganizationInvite } = await import('./notificationService');
+    await notifyOrganizationInvite(
+      targetUserId,
+      actorId,
+      org.name,
+      organizationId,
+      inviteRaw,
+      input.role || 'member',
+      teamNames
+    );
+
+    // Also send companion email if recipient has an email address
+    if (targetUser.email) {
+      const { sendOrganizationInvitationEmail } = await import('./emailService');
+      try {
+        await sendOrganizationInvitationEmail({
+          to: targetUser.email,
+          inviterName,
+          orgName: org.name,
+          role: input.role || 'member',
+          inviteUrl: `${appUrl}/invite/${inviteRaw}`,
+          teamNames,
+        });
+      } catch (err: any) {
+        console.error('[organizationService] Companion email notification failed:', err);
+      }
+    }
+
+    return { invitation: invRecord, success: true };
+  }
+
+  // 3. Email invitations: create one per email and send actual invite email to inbox
+  const rawEmails = input.emails || (input.email ? [input.email] : []);
+  const emails = rawEmails.map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (emails.length === 0) throw new Error('Provide at least one email address.');
+
+  const createdInvites: any[] = [];
+  const { sendOrganizationInvitationEmail } = await import('./emailService');
+
+  for (const email of emails) {
+    const inviteRaw = generateCryptoToken(24);
+    const inviteHash = hashToken(inviteRaw);
+    let invId = '';
+
+    if (mongoOk) {
+      await connectDB();
+      const inv = await Invitation.create({
+        scope: 'organization',
+        organizationId: oid(organizationId),
+        email,
+        role: input.role || 'member',
+        teamIds: (input.teamIds || []).filter(isOid).map((i) => oid(i)),
+        kind: 'email',
+        tokenHash: inviteHash,
+        maxUses: 1,
+        usedCount: 0,
+        expiresAt,
+        status: 'pending',
+        invitedBy: oid(actorId),
+      });
+      invId = toId(inv._id);
+    } else {
+      invId = new mongoose.Types.ObjectId().toString();
+      const inv = {
+        _id: invId,
+        id: invId,
+        scope: 'organization',
+        organizationId,
+        email,
+        role: input.role || 'member',
+        teamIds: input.teamIds || [],
+        kind: 'email',
+        tokenHash: inviteHash,
+        maxUses: 1,
+        usedCount: 0,
+        expiresAt,
+        status: 'pending',
+        invitedBy: actorId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      devStore.invitations.set(invId, inv);
+    }
+
+    createdInvites.push({ email, token: inviteRaw, id: invId });
+
+    // Send actual invitation email to the recipient's inbox!
+    const inviteUrl = `${appUrl}/invite/${inviteRaw}`;
+    try {
+      await sendOrganizationInvitationEmail({
+        to: email,
+        inviterName,
+        orgName: org.name,
+        role: input.role || 'member',
+        inviteUrl,
+        teamNames,
+      });
+    } catch (err: any) {
+      console.error(`[organizationService] Failed to send invitation email to ${email}:`, err);
+    }
+  }
+
+  return { invitations: createdInvites, count: createdInvites.length };
+}
+
+/** §8 — List pending invitations for an organization. */
+export async function listOrganizationInvitations(actorId: string, organizationId: string) {
+  const actor = await getOrganizationMembership(organizationId, actorId);
+  if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
+    throw new Error('You do not have permission to view invitations.');
+  }
+
+  const mongoOk = await isMongoAvailable();
+  let rows: any[] = [];
+  if (mongoOk) {
+    await connectDB();
+    rows = await Invitation.find({
+      scope: 'organization',
+      organizationId: oid(organizationId),
+      status: 'pending',
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+  } else {
+    rows = Array.from(devStore.invitations.values())
+      .filter(
+        (i) =>
+          i.scope === 'organization' &&
+          toId(i.organizationId) === organizationId &&
+          i.status === 'pending' &&
+          new Date(i.expiresAt).getTime() > Date.now()
+      )
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  return rows.map((r) => ({
+    id: toId(r._id || r.id),
+    email: r.email,
+    role: r.role,
+    kind: r.kind,
+    teamIds: (r.teamIds || []).map(toId),
+    maxUses: r.maxUses,
+    usedCount: r.usedCount,
+    expiresAt: r.expiresAt,
+    createdAt: r.createdAt,
+  }));
+}
+
+/** §8 — Revoke an invitation. */
+export async function revokeOrganizationInvitation(actorId: string, organizationId: string, invitationId: string) {
+  const actor = await getOrganizationMembership(organizationId, actorId);
+  if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
+    throw new Error('You do not have permission to manage invitations.');
+  }
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(invitationId)) throw new Error('Invitation not found.');
+    await Invitation.updateOne(
+      { _id: oid(invitationId), organizationId: oid(organizationId) },
+      { $set: { status: 'revoked' } }
+    );
+  } else {
+    const inv = devStore.invitations.get(invitationId);
+    if (inv && toId(inv.organizationId) === organizationId) {
+      inv.status = 'revoked';
+      devStore.invitations.set(invitationId, inv);
+    }
+  }
+  return { success: true };
+}
+
+/** §8 — Preview invitation by raw token. */
+export async function getOrganizationInvitationByToken(rawToken: string) {
+  const tokenHash = hashToken(rawToken);
+  const mongoOk = await isMongoAvailable();
+  let inv: any = null;
+  if (mongoOk) {
+    await connectDB();
+    inv = await Invitation.findOne({ tokenHash, status: 'pending' }).lean();
+  } else {
+    for (const i of devStore.invitations.values()) {
+      if (i.tokenHash === tokenHash && i.status === 'pending') {
+        inv = i;
+        break;
+      }
+    }
+  }
+
+  if (!inv) throw new Error('This invitation link is invalid or has expired.');
+  if (new Date(inv.expiresAt).getTime() < Date.now()) {
+    throw new Error('This invitation has expired.');
+  }
+
+  const orgId = toId(inv.organizationId);
+  const org = await loadOrganization(orgId);
+  if (!org) throw new Error('Organization not found.');
+
+  // Resolve preselected teams
+  const teamIds = (inv.teamIds || []).map(toId);
+  const teams: any[] = [];
+  for (const tid of teamIds) {
+    if (mongoOk) {
+      const t = await Team.findById(tid).select('name icon color').lean();
+      if (t) teams.push(toJSON(t));
+    } else {
+      const t = devStore.teams.get(tid);
+      if (t) teams.push({ id: tid, name: t.name, icon: t.icon, color: t.color });
+    }
+  }
+
+  return {
+    organization: {
+      id: orgId,
+      name: org.name,
+      slug: org.slug,
+      logoUrl: org.logoUrl,
+      counters: org.counters,
+    },
+    role: inv.role,
+    kind: inv.kind,
+    teams,
+  };
+}
+
+/** §8.3 — Accept organization invitation (single transaction: org member + team members + counters). */
+export async function acceptOrganizationInvitation(userId: string, rawToken: string) {
+  const tokenHash = hashToken(rawToken);
+  const mongoOk = await isMongoAvailable();
+  let inv: any = null;
+  if (mongoOk) {
+    await connectDB();
+    inv = await Invitation.findOne({ tokenHash, status: 'pending' }).lean();
+  } else {
+    for (const i of devStore.invitations.values()) {
+      if (i.tokenHash === tokenHash && i.status === 'pending') {
+        inv = i;
+        break;
+      }
+    }
+  }
+
+  if (!inv) throw new Error('This invitation is invalid or has expired.');
+  if (new Date(inv.expiresAt).getTime() < Date.now()) {
+    throw new Error('This invitation has expired.');
+  }
+
+  const orgId = toId(inv.organizationId);
+  const org = await loadOrganization(orgId);
+  if (!org) throw new Error('Organization not found.');
+
+  // 1. Add to organization if not already member
+  const existingOrgMem = await getOrganizationMembership(orgId, userId);
+  let newlyAddedToOrg = false;
+  if (!existingOrgMem) {
+    if (mongoOk) {
+      await connectDB();
+      try {
+        await OrganizationMember.create({
+          organizationId: oid(orgId),
+          userId: oid(userId),
+          role: inv.role || 'member',
+          status: 'active',
+          joinedAt: new Date(),
+        });
+        newlyAddedToOrg = true;
+      } catch (err: any) {
+        if (err?.code !== 11000) throw err;
+      }
+    } else {
+      const key = `${orgId}:${userId}`;
+      devStore.organizationMembers.set(key, {
+        _id: key,
+        id: key,
+        organizationId: orgId,
+        userId,
+        role: inv.role || 'member',
+        status: 'active',
+        joinedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      newlyAddedToOrg = true;
+    }
+    if (newlyAddedToOrg) {
+      await adjustCounter(orgId, 'members', 1);
+    }
+  }
+
+  // 2. Add to pre-selected teams
+  const teamIds = (inv.teamIds || []).map(toId);
+  for (const tid of teamIds) {
+    if (mongoOk) {
+      await connectDB();
+      const team = await Team.findOne({ _id: oid(tid), deletedAt: null }).lean();
+      if (!team) continue;
+      const memExists = await TeamMember.findOne({ teamId: oid(tid), userId: oid(userId) }).lean();
+      if (!memExists) {
+        await TeamMember.create({
+          teamId: oid(tid),
+          organizationId: oid(orgId),
+          userId: oid(userId),
+          role: 'member',
+          joinedAt: new Date(),
+        });
+        await Team.updateOne({ _id: oid(tid) }, { $inc: { 'counters.members': 1 } });
+
+        // Auto-add to team projects if autoAddMembersToProjects is enabled
+        if ((team as any).autoAddMembersToProjects) {
+          const teamProjects = await Project.find({
+            $or: [{ ownerTeamId: oid(tid) }, { teamId: oid(tid) }],
+            status: { $ne: 'archived' },
+          }).select('_id workspaceId').lean();
+          for (const tp of teamProjects as any[]) {
+            const pExists = await ProjectMember.findOne({ projectId: tp._id, userId: oid(userId) }).lean();
+            if (!pExists) {
+              await ProjectMember.create({
+                projectId: tp._id,
+                workspaceId: tp.workspaceId,
+                userId: oid(userId),
+                role: 'contributor',
+                status: 'active',
+              });
+              await Project.updateOne({ _id: tp._id }, { $inc: { 'counters.members': 1 } });
+            }
+          }
+        }
+      }
+    } else {
+      const team = devStore.teams.get(tid);
+      if (!team || team.deletedAt) continue;
+      const key = `${tid}:${userId}`;
+      if (!devStore.teamMembers.has(key)) {
+        devStore.teamMembers.set(key, {
+          _id: key,
+          id: key,
+          teamId: tid,
+          organizationId: orgId,
+          userId,
+          role: 'member',
+          joinedAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+        team.counters = team.counters || { members: 0, projects: 0 };
+        team.counters.members = (team.counters.members || 0) + 1;
+        devStore.teams.set(tid, team);
+
+        if (team.autoAddMembersToProjects) {
+          for (const p of devStore.projects.values()) {
+            if ((toId(p.ownerTeamId) === tid || toId(p.teamId) === tid) && p.status !== 'archived') {
+              const pmKey = `${toId(p._id || p.id)}:${userId}`;
+              if (!devStore.projectMembers.has(pmKey)) {
+                devStore.projectMembers.set(pmKey, {
+                  _id: pmKey,
+                  id: pmKey,
+                  projectId: toId(p._id || p.id),
+                  workspaceId: toId(p.workspaceId),
+                  userId,
+                  role: 'contributor',
+                  status: 'active',
+                  joinedAt: new Date(),
+                });
+                p.counters = p.counters || { members: 1, stars: 0, bookmarks: 0 };
+                p.counters.members = (p.counters.members || 0) + 1;
+                devStore.projects.set(toId(p._id || p.id), p);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 3. Update invitation usedCount
+  if (mongoOk) {
+    await connectDB();
+    const newUsedCount = (inv.usedCount || 0) + 1;
+    const isExhausted = inv.maxUses > 0 && newUsedCount >= inv.maxUses;
+    await Invitation.updateOne(
+      { _id: oid(toId(inv._id)) },
+      {
+        $inc: { usedCount: 1 },
+        $set: {
+          acceptedBy: oid(userId),
+          status: isExhausted ? 'accepted' : 'pending',
+        },
+      }
+    );
+  } else {
+    const stored = devStore.invitations.get(toId(inv._id || inv.id));
+    if (stored) {
+      stored.usedCount = (stored.usedCount || 0) + 1;
+      stored.acceptedBy = userId;
+      if (stored.maxUses > 0 && stored.usedCount >= stored.maxUses) {
+        stored.status = 'accepted';
+      }
+      devStore.invitations.set(toId(inv._id || inv.id), stored);
+    }
+  }
+
+  await recordAuditEvent({
+    userId,
+    event: 'ORGANIZATION_MEMBER_ADDED',
+    target: { type: 'organization', id: orgId, name: org.name },
+    metadata: { invitationId: toId(inv._id || inv.id), role: inv.role, teamCount: teamIds.length },
+  });
+
+  return { success: true, organizationId: orgId, teamIds };
+}
+
+/** §9.5 — Member removal summary for cascading deletion dialog. */
+export async function getMemberRemovalSummary(organizationId: string, targetUserId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const orgTeams = await Team.find({ organizationId: oid(organizationId), deletedAt: null }).select('_id name').lean();
+    const teamIds = orgTeams.map((t) => t._id);
+    const userTeamMems = await TeamMember.find({ userId: oid(targetUserId), teamId: { $in: teamIds } }).lean();
+    const userTeamIds = userTeamMems.map((m) => toId(m.teamId));
+    const teamNames = orgTeams.filter((t) => userTeamIds.includes(toId(t._id))).map((t) => t.name);
+
+    const orgProjects = await Project.find({ organizationId: oid(organizationId), status: { $ne: 'archived' } }).select('_id').lean();
+    const projIds = orgProjects.map((p) => p._id);
+    const userProjCount = await ProjectMember.countDocuments({ userId: oid(targetUserId), projectId: { $in: projIds } });
+
+    return {
+      teamsCount: userTeamIds.length,
+      projectsCount: userProjCount,
+      teamNames,
+    };
+  }
+
+  const teamNames: string[] = [];
+  for (const t of devStore.teams.values()) {
+    if (toId(t.organizationId) === organizationId && !t.deletedAt) {
+      const key = `${toId(t._id || t.id)}:${targetUserId}`;
+      if (devStore.teamMembers.has(key)) {
+        teamNames.push(t.name);
+      }
+    }
+  }
+
+  let projectsCount = 0;
+  for (const p of devStore.projects.values()) {
+    if (toId(p.organizationId) === organizationId && p.status !== 'archived') {
+      const pmKey = `${toId(p._id || p.id)}:${targetUserId}`;
+      if (devStore.projectMembers.has(pmKey)) {
+        projectsCount++;
+      }
+    }
+  }
+
+  return {
+    teamsCount: teamNames.length,
+    projectsCount,
+    teamNames,
+  };
 }

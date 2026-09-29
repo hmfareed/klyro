@@ -1,6 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession, clearSessionCookie } from '@/lib/session';
-import { deleteUserAccount } from '@klyro/core';
+import { deleteUserAccount, checkRateLimit, getProfileByUsername, touchLastActive } from '@klyro/core';
+
+/**
+ * GET /api/v1/users/me
+ * Returns the authenticated user's profile.
+ */
+export async function GET(_req: NextRequest) {
+  try {
+    const session = await getSession();
+    if (!session?.sub) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rl = await checkRateLimit(`rl:api.read:${session.sub}`, 'api.read');
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+    }
+
+    const profile = await getProfileByUsername(session.sub, 'me');
+    if (!profile) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Best-effort presence touch for viewer
+    void touchLastActive(session.sub);
+
+    return NextResponse.json({ data: profile });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Failed to load profile' }, { status: 500 });
+  }
+}
+
 
 /**
  * DELETE /api/v1/users/me

@@ -53,7 +53,7 @@ export async function isBlockedEither(a: string, b: string): Promise<boolean> {
 }
 
 export async function getBlockStatus(viewerId: string, targetUsernameOrId: string) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) return { blockedByMe: false, blockedByThem: false, isSelf: true };
   const [byMe, byThem] = await Promise.all([

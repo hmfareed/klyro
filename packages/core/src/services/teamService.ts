@@ -634,9 +634,19 @@ export async function deleteTeam(userId: string, teamId: string) {
   const tid = toId(team._id || team.id);
   const { organizationId, workspaceId } = teamScope(team);
 
+  // §6.2 / §12 — blocked if the team owns active projects; must reassign or archive first.
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
+    const activeProjects = await Project.find({
+      $or: [{ ownerTeamId: oid(tid) }, { teamId: oid(tid) }],
+      status: { $ne: 'archived' },
+    }).select('_id name').lean();
+    if (activeProjects.length > 0) {
+      throw new Error(
+        `Cannot delete team because it owns ${activeProjects.length} active project(s). Please reassign or archive those projects first.`
+      );
+    }
     const now = new Date();
     await Team.updateOne({ _id: oid(tid), deletedAt: null }, { $set: { deletedAt: now } });
     await TeamMember.deleteMany({ teamId: oid(tid) });
@@ -649,8 +659,19 @@ export async function deleteTeam(userId: string, teamId: string) {
     await TeamJoinLink.updateMany({ teamId: oid(tid) }, { $set: { disabledAt: now } });
     await ProjectTeam.deleteMany({ teamId: oid(tid) });
     // §45 — projects survive; they simply lose the primary-team pointer.
-    await Project.updateMany({ teamId: oid(tid) }, { $set: { teamId: null } });
+    await Project.updateMany({ $or: [{ teamId: oid(tid) }, { ownerTeamId: oid(tid) }] }, { $set: { teamId: null, ownerTeamId: null } });
   } else {
+    const activeProjects = [];
+    for (const p of devStore.projects.values()) {
+      if ((toId(p.ownerTeamId) === tid || toId(p.teamId) === tid) && p.status !== 'archived') {
+        activeProjects.push(p);
+      }
+    }
+    if (activeProjects.length > 0) {
+      throw new Error(
+        `Cannot delete team because it owns ${activeProjects.length} active project(s). Please reassign or archive those projects first.`
+      );
+    }
     for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
       if (toId(v.teamId) === tid) devStore.teamMembers.delete(k);
     }
@@ -1203,10 +1224,19 @@ export async function addTeamMembers(actorId: string, teamId: string, input: Add
   const skipped: { userId: string; reason: string }[] = [];
 
   for (const targetId of [...new Set(input.userIds)]) {
-    const wsMem = await workspaceMembership(targetId, workspaceId);
-    if (!wsMem) {
-      skipped.push({ userId: targetId, reason: 'Not a member of this workspace — send an invitation instead.' });
-      continue;
+    const orgId = toId(team.organizationId);
+    if (orgId) {
+      const orgMem = await getOrganizationMembership(orgId, targetId);
+      if (!orgMem) {
+        skipped.push({ userId: targetId, reason: 'Not a member of this organization — send an invitation instead.' });
+        continue;
+      }
+    } else {
+      const wsMem = await workspaceMembership(targetId, workspaceId);
+      if (!wsMem) {
+        skipped.push({ userId: targetId, reason: 'Not a member of this workspace — send an invitation instead.' });
+        continue;
+      }
     }
     if (await teamMembership(tid, targetId)) {
       skipped.push({ userId: targetId, reason: 'Already a member of this team.' });
@@ -1218,6 +1248,7 @@ export async function addTeamMembers(actorId: string, teamId: string, input: Add
         await TeamMember.create({
           teamId: oid(tid),
           userId: oid(targetId),
+          organizationId: orgId && isOid(orgId) ? oid(orgId) : undefined,
           role: input.role || 'member',
           joinedAt: new Date(),
         });
@@ -1234,6 +1265,7 @@ export async function addTeamMembers(actorId: string, teamId: string, input: Add
         _id: mid,
         id: mid,
         teamId: tid,
+        organizationId: orgId || null,
         userId: targetId,
         role: input.role || 'member',
         joinedAt: new Date(),
@@ -1243,6 +1275,52 @@ export async function addTeamMembers(actorId: string, teamId: string, input: Add
     }
     await adjustMemberCount(tid, 1);
     added.push({ userId: targetId, role: input.role || 'member' });
+
+    // §7 — Auto-add rule: if autoAddMembersToProjects is on, auto-add as contributor on team's projects!
+    if ((team as any).autoAddMembersToProjects) {
+      if (mongoOk) {
+        const teamProjects = await Project.find({
+          $or: [{ ownerTeamId: oid(tid) }, { teamId: oid(tid) }],
+          status: { $ne: 'archived' },
+        }).select('_id workspaceId').lean();
+        const { ProjectMember } = await import('@klyro/db');
+        for (const tp of teamProjects as any[]) {
+          const pExists = await ProjectMember.findOne({ projectId: tp._id, userId: oid(targetId) }).lean();
+          if (!pExists) {
+            await ProjectMember.create({
+              projectId: tp._id,
+              workspaceId: tp.workspaceId,
+              userId: oid(targetId),
+              role: 'contributor',
+              status: 'active',
+            });
+            await Project.updateOne({ _id: tp._id }, { $inc: { 'counters.members': 1 } });
+          }
+        }
+      } else {
+        for (const p of devStore.projects.values()) {
+          if ((toId(p.ownerTeamId) === tid || toId(p.teamId) === tid) && p.status !== 'archived') {
+            const pmKey = `${toId(p._id || p.id)}:${targetId}`;
+            if (!devStore.projectMembers.has(pmKey)) {
+              devStore.projectMembers.set(pmKey, {
+                _id: pmKey,
+                id: pmKey,
+                projectId: toId(p._id || p.id),
+                workspaceId: toId(p.workspaceId),
+                userId: targetId,
+                role: 'contributor',
+                status: 'active',
+                joinedAt: new Date(),
+              });
+              p.counters = p.counters || { members: 1, stars: 0, bookmarks: 0 };
+              p.counters.members = (p.counters.members || 0) + 1;
+              devStore.projects.set(toId(p._id || p.id), p);
+            }
+          }
+        }
+      }
+    }
+
     await notifyTeamMemberAdded(targetId, actorId, teamName, tid, input.role || 'member');
     await recordAuditEvent({
       userId: actorId,

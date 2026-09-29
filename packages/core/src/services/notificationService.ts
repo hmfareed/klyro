@@ -262,6 +262,32 @@ export async function notifyTeamDeclined(inviterId: string, inviteeId: string, t
   });
 }
 
+/** Organization invitation notification (§8 & in-app flow). */
+export async function notifyOrganizationInvite(
+  inviteeId: string,
+  inviterId: string,
+  orgName: string,
+  orgId: string,
+  token: string,
+  role = 'member',
+  teamNames?: string[]
+) {
+  const a = await actorName(inviterId);
+  const teamText = teamNames && teamNames.length > 0 ? ` with pre-assignment to ${teamNames.join(', ')}` : '';
+  await notify({
+    userId: inviteeId,
+    event: 'teamInvitations',
+    type: 'ORGANIZATION_INVITATION',
+    actorId: inviterId,
+    entityType: 'organization',
+    entityId: orgId,
+    title: `${a.name} invited you to join ${orgName}`,
+    body: `Invited as ${role}${teamText}. Click to accept and auto-join.`,
+    url: `/invite/${token}`,
+    groupKey: `ORGANIZATION_INVITATION:${orgId}:${inviteeId}`,
+  });
+}
+
 /** §25 — workspace members added directly (not via invitation). */
 export async function notifyTeamMemberAdded(targetId: string, actorId: string, teamName: string, teamId: string, role: string) {
   const a = await actorName(actorId);

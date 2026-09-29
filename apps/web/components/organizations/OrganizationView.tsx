@@ -1,9 +1,26 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Loader2, Users, FolderKanban, MoreHorizontal, Check } from 'lucide-react';
+import {
+  Building2,
+  Loader2,
+  Users,
+  FolderKanban,
+  MoreHorizontal,
+  Check,
+  Plus,
+  Mail,
+  Link as LinkIcon,
+  Search,
+  UserPlus,
+  Copy,
+  AlertTriangle,
+  Layers,
+  ArrowRight,
+} from 'lucide-react';
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
 import { ConfirmDialog, Modal } from '@/components/teams/ConfirmDialog';
+import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
   owner: 'bg-amber-50 text-amber-700 border-amber-100',
@@ -12,9 +29,11 @@ const ORG_ROLE_BADGE: Record<string, string> = {
   guest: 'bg-slate-50 text-slate-400 border-slate-200',
 };
 
-type Tab = 'Overview' | 'Members' | 'Settings';
+type Tab = 'Overview' | 'Members' | 'Teams' | 'Settings';
 
-/** §2/§3 — organization profile, members and inherited policies (§59). */
+/**
+ * Doc 23 §8, §9, §11: Organization profile, members management, team placement, and settings.
+ */
 export function OrganizationView({
   organizationId,
   onOpenTeam,
@@ -28,6 +47,12 @@ export function OrganizationView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('Overview');
+
+  // Modals state
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showCreateTeam, setShowCreateTeam] = useState(false);
+  const [showBulkAssign, setShowBulkAssign] = useState(false);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [showTransfer, setShowTransfer] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
 
@@ -57,9 +82,22 @@ export function OrganizationView({
   }, [organizationId]);
 
   useEffect(() => {
-    setTab('Overview');
     refresh();
   }, [refresh]);
+
+  const toggleSelectMember = (userId: string) => {
+    setSelectedMemberIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
+  const toggleSelectAllMembers = () => {
+    if (selectedMemberIds.length === members.length) {
+      setSelectedMemberIds([]);
+    } else {
+      setSelectedMemberIds(members.map((m) => m.user?.id || m.userId).filter(Boolean));
+    }
+  };
 
   if (loading) {
     return (
@@ -85,34 +123,58 @@ export function OrganizationView({
 
   return (
     <div className="flex-1 min-w-0 flex flex-col">
+      {/* Organization Header */}
       <div className="px-8 pt-6 pb-0 border-b border-[#EDF1F7] bg-white">
-        <div className="flex items-start gap-3">
-          <span
-            className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
-            style={{ backgroundColor: '#2563EB' }}
-          >
-            {org.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={org.logoUrl} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <Building2 className="w-5 h-5 text-white" />
-            )}
-          </span>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-xl font-bold text-slate-900 truncate">{org.name}</h1>
-            <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
-              {org.description || 'No description yet.'}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">
-              {members.length} {members.length === 1 ? 'member' : 'members'} · {teams.length}{' '}
-              {teams.length === 1 ? 'team' : 'teams'}
-              {org.myRole ? ` · you are ${org.myRole}` : ''}
-            </p>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span
+              className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden text-white font-bold text-base"
+              style={{ backgroundColor: '#2563EB' }}
+            >
+              {org.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={org.logoUrl} alt="" className="w-full h-full object-cover" />
+              ) : (
+                (org.name || 'O').slice(0, 1).toUpperCase()
+              )}
+            </span>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold text-slate-900 truncate">{org.name}</h1>
+                {org.slug && (
+                  <span className="text-[11px] font-mono text-slate-400 bg-slate-100 rounded-md px-2 py-0.5">
+                    /o/{org.slug}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                {org.description || 'Company organization workspace.'}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                {members.length} {members.length === 1 ? 'member' : 'members'} · {teams.length}{' '}
+                {teams.length === 1 ? 'team' : 'teams'}
+                {org.myRole ? ` · you are ${org.myRole}` : ''}
+              </p>
+            </div>
           </div>
+
+          {canManage && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(true)}
+                className="flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Invite people</span>
+              </button>
+            </div>
+          )}
         </div>
 
+        {/* Tab Navigation */}
         <div className="mt-4 flex items-center gap-1 overflow-x-auto">
-          {(['Overview', 'Members', 'Settings'] as Tab[]).map((t) => (
+          {(['Overview', 'Members', 'Teams', 'Settings'] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -130,9 +192,11 @@ export function OrganizationView({
         </div>
       </div>
 
+      {/* Tab Body */}
       <div className="flex-1 overflow-y-auto p-8">
+        {/* OVERVIEW TAB */}
         {tab === 'Overview' && (
-          <div className="space-y-4 max-w-4xl">
+          <div className="space-y-6 max-w-4xl">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="bg-white border border-[#E5EAF2] rounded-2xl p-4">
                 <div className="flex items-center gap-1.5 text-slate-400">
@@ -140,6 +204,7 @@ export function OrganizationView({
                   <span className="text-[10px] font-bold uppercase tracking-wider">Members</span>
                 </div>
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">{members.length}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">Active organization members</p>
               </div>
               <div className="bg-white border border-[#E5EAF2] rounded-2xl p-4">
                 <div className="flex items-center gap-1.5 text-slate-400">
@@ -147,66 +212,230 @@ export function OrganizationView({
                   <span className="text-[10px] font-bold uppercase tracking-wider">Teams</span>
                 </div>
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">{teams.length}</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">Functional sub-teams</p>
               </div>
             </div>
 
+            {/* Teams Quick Section */}
             <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5">
-              <h3 className="text-xs font-bold text-slate-900 mb-3">Teams</h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Teams</h3>
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateTeam(true)}
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> New team
+                  </button>
+                )}
+              </div>
               {teams.length === 0 ? (
-                <p className="text-[11px] text-slate-400">No teams in this organization yet.</p>
+                <div className="py-8 text-center space-y-2">
+                  <p className="text-xs text-slate-500 font-medium">No teams created yet.</p>
+                  <p className="text-[11px] text-slate-400">
+                    Create Frontend, Backend, or custom teams to organize members and projects.
+                  </p>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateTeam(true)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EFF6FF] text-[#2563EB] rounded-lg text-xs font-semibold hover:bg-blue-100 transition"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Create a team
+                    </button>
+                  )}
+                </div>
               ) : (
-                <ul className="space-y-1.5">
+                <div className="grid sm:grid-cols-2 gap-2">
                   {teams.map((t) => (
-                    <li key={t.id}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenTeam?.(t.id)}
-                        className="w-full flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-slate-50 transition text-left"
+                    <div
+                      key={t.id}
+                      onClick={() => onOpenTeam?.(t.id)}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50 transition cursor-pointer"
+                    >
+                      <span
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+                        style={{ backgroundColor: t.color || '#2563EB' }}
                       >
-                        <span
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
-                          style={{ backgroundColor: t.color || '#2563EB' }}
-                        >
-                          {(t.name || 'T').slice(0, 1).toUpperCase()}
+                        {(t.name || 'T').slice(0, 1).toUpperCase()}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-xs font-bold text-slate-800 truncate">{t.name}</span>
+                        <span className="block text-[10px] text-slate-400">
+                          {t.counters?.members ?? 0} members · {t.counters?.projects ?? 0} projects
                         </span>
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-xs font-semibold text-slate-800 truncate">
-                            {t.name}
-                          </span>
-                          <span className="block text-[10px] text-slate-400">
-                            {t.counters?.members ?? 0} members · {t.counters?.projects ?? 0} projects
-                          </span>
-                        </span>
-                        {t.visibility === 'private' && (
-                          <span className="text-[10px] font-bold text-slate-400 bg-slate-100 rounded-full px-2 py-0.5">
-                            Private
-                          </span>
-                        )}
-                      </button>
-                    </li>
+                      </div>
+                      <span
+                        className={`text-[9px] font-bold px-2 py-0.5 rounded-full capitalize ${
+                          t.visibility === 'open' || t.visibility === 'workspace'
+                            ? 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                            : 'bg-slate-100 text-slate-500 border border-slate-200'
+                        }`}
+                      >
+                        {t.visibility === 'open' || t.visibility === 'workspace' ? 'Open' : 'Invite-only'}
+                      </span>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </section>
           </div>
         )}
 
+        {/* MEMBERS TAB */}
         {tab === 'Members' && (
-          <div className="max-w-3xl">
-            <ul className="bg-white border border-[#E5EAF2] rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
-              {members.map((m) => (
-                <MemberRow
-                  key={m.id}
-                  member={m}
-                  viewerRole={org.myRole}
-                  organizationId={organizationId}
-                  onChanged={refresh}
+          <div className="max-w-4xl space-y-4">
+            {/* Header & Bulk Actions */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E5EAF2] rounded-2xl p-4">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={members.length > 0 && selectedMemberIds.length === members.length}
+                  onChange={toggleSelectAllMembers}
+                  className="rounded accent-[#2563EB]"
+                  title="Select all members"
                 />
-              ))}
+                <span className="text-xs font-semibold text-slate-700">
+                  {selectedMemberIds.length > 0
+                    ? `${selectedMemberIds.length} member${selectedMemberIds.length === 1 ? '' : 's'} selected`
+                    : `All members (${members.length})`}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {selectedMemberIds.length > 0 && canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkAssign(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] hover:bg-blue-100 rounded-xl text-xs font-semibold transition"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Assign to team(s)</span>
+                  </button>
+                )}
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setShowInviteModal(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold transition shadow-sm"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Invite</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Members List */}
+            <ul className="bg-white border border-[#E5EAF2] rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
+              {members.map((m) => {
+                const uid = m.user?.id || m.userId;
+                return (
+                  <MemberRow
+                    key={m.id}
+                    member={m}
+                    selected={selectedMemberIds.includes(uid)}
+                    onToggleSelect={() => toggleSelectMember(uid)}
+                    viewerRole={org.myRole}
+                    organizationId={organizationId}
+                    onChanged={refresh}
+                  />
+                );
+              })}
             </ul>
           </div>
         )}
 
+        {/* TEAMS TAB */}
+        {tab === 'Teams' && (
+          <div className="max-w-4xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Organization Teams</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Teams group members and own projects inside {org.name}.
+                </p>
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateTeam(true)}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Create Team</span>
+                </button>
+              )}
+            </div>
+
+            {teams.length === 0 ? (
+              <div className="py-16 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
+                <Users className="w-10 h-10 text-slate-300 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-800">No teams yet</h4>
+                <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                  Create teams like Frontend, Backend, or Product to structure work and project ownership.
+                </p>
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateTeam(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" /> Create team
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {teams.map((t) => (
+                  <div
+                    key={t.id}
+                    onClick={() => onOpenTeam?.(t.id)}
+                    className="bg-white border border-[#E5EAF2] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition flex flex-col justify-between space-y-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
+                        style={{ backgroundColor: t.color || '#2563EB' }}
+                      >
+                        {(t.name || 'T').slice(0, 1).toUpperCase()}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-xs font-bold text-slate-900 truncate">{t.name}</h4>
+                          <span
+                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full capitalize ${
+                              t.visibility === 'open' || t.visibility === 'workspace'
+                                ? 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                                : 'bg-slate-100 text-slate-500 border border-slate-200'
+                            }`}
+                          >
+                            {t.visibility === 'open' || t.visibility === 'workspace' ? 'Open' : 'Invite-only'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
+                          {t.description || 'No description.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+                      <span>{t.counters?.members ?? 0} members · {t.counters?.projects ?? 0} projects</span>
+                      {t.autoAddMembersToProjects && (
+                        <span className="text-[10px] font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full">
+                          Auto-adds to projects
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SETTINGS TAB */}
         {tab === 'Settings' && (
           <OrganizationSettings
             org={org}
@@ -217,13 +446,59 @@ export function OrganizationView({
         )}
       </div>
 
-      {showTransfer && (
-        <TransferOwnershipDialog org={org} members={members} onClose={() => setShowTransfer(false)} onDone={refresh} />
+      {/* CREATE TEAM MODAL */}
+      {showCreateTeam && (
+        <CreateOrgTeamDialog
+          organizationId={organizationId}
+          onClose={() => setShowCreateTeam(false)}
+          onCreated={() => {
+            setShowCreateTeam(false);
+            refresh();
+          }}
+        />
       )}
+
+      {/* INVITE MODAL (3 Tabs: Email, Link, @Username) */}
+      {showInviteModal && (
+        <OrgInviteModal
+          organizationId={organizationId}
+          orgName={org.name}
+          teams={teams}
+          onClose={() => setShowInviteModal(false)}
+          onInvited={refresh}
+        />
+      )}
+
+      {/* BULK ASSIGN TEAMS MODAL */}
+      {showBulkAssign && (
+        <BulkAssignTeamsDialog
+          organizationId={organizationId}
+          memberIds={selectedMemberIds}
+          teams={teams}
+          onClose={() => setShowBulkAssign(false)}
+          onDone={() => {
+            setShowBulkAssign(false);
+            setSelectedMemberIds([]);
+            refresh();
+          }}
+        />
+      )}
+
+      {/* TRANSFER OWNERSHIP MODAL */}
+      {showTransfer && (
+        <TransferOwnershipDialog
+          org={org}
+          members={members}
+          onClose={() => setShowTransfer(false)}
+          onDone={refresh}
+        />
+      )}
+
+      {/* DELETE ORGANIZATION MODAL */}
       {showDelete && (
         <ConfirmDialog
           title={`Delete ${org.name}?`}
-          body="This removes the organization and its teams. People are not deleted, and their personal workspaces are untouched."
+          body="This permanently removes the organization and all its teams. People's personal accounts and solo projects are untouched."
           confirmLabel="Delete organization"
           confirmPhrase={`DELETE ${org.name}`.toUpperCase()}
           passwordRequired
@@ -237,6 +512,7 @@ export function OrganizationView({
             });
             const json = await res.json();
             if (!res.ok) throw new Error(json.error || 'Could not delete organization');
+            window.location.reload();
           }}
         />
       )}
@@ -246,23 +522,27 @@ export function OrganizationView({
 
 function MemberRow({
   member,
+  selected,
+  onToggleSelect,
   viewerRole,
   organizationId,
   onChanged,
 }: {
   member: any;
+  selected: boolean;
+  onToggleSelect: () => void;
   viewerRole: string | null;
   organizationId: string;
   onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removalSummary, setRemovalSummary] = useState<{ affectedTeamsCount: number; affectedProjectsCount: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const canManage = viewerRole === 'owner' || viewerRole === 'admin';
   const isOwner = member.role === 'owner';
-  // §3 — an admin cannot change or remove another admin.
   const locked = !canManage || isOwner || (viewerRole === 'admin' && member.role === 'admin');
 
   async function changeRole(role: 'admin' | 'member' | 'guest') {
@@ -285,15 +565,38 @@ function MemberRow({
     }
   }
 
+  // Doc 23 §9.5: Pre-fetch removal cascade summary
+  const prepareRemoval = async () => {
+    setOpen(false);
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/members/${member.user?.id}/summary`);
+      if (res.ok) {
+        const json = await res.json();
+        setRemovalSummary(json.data);
+      }
+    } catch {
+      // fallback
+    }
+    setConfirmRemove(true);
+  };
+
   return (
     <li className="px-4 py-3 flex items-center gap-3 hover:bg-slate-50/60 transition">
+      <input
+        type="checkbox"
+        checked={selected}
+        onChange={onToggleSelect}
+        className="rounded accent-[#2563EB]"
+      />
       <KlyroAvatar user={member.user} size="sm" />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-semibold text-slate-800 truncate">{member.user?.name || 'Unknown'}</p>
         <p className="text-[10px] text-slate-400 truncate">@{member.user?.username}</p>
       </div>
       <span
-        className={`inline-block text-[10px] font-bold border rounded-full px-2 py-0.5 capitalize ${ORG_ROLE_BADGE[member.role] || ORG_ROLE_BADGE.member}`}
+        className={`inline-block text-[10px] font-bold border rounded-full px-2 py-0.5 capitalize ${
+          ORG_ROLE_BADGE[member.role] || ORG_ROLE_BADGE.member
+        }`}
       >
         {member.role}
       </span>
@@ -326,10 +629,7 @@ function MemberRow({
               <button
                 type="button"
                 disabled={locked}
-                onClick={() => {
-                  setOpen(false);
-                  setConfirmRemove(true);
-                }}
+                onClick={prepareRemoval}
                 className="w-full px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition text-left"
               >
                 Remove from organization
@@ -342,9 +642,13 @@ function MemberRow({
 
       {confirmRemove && (
         <ConfirmDialog
-          title={`Remove ${member.user?.name} from ${''}this organization?`}
-          body="Their account, personal workspace, projects, tasks and comments are not deleted. Their team memberships in this organization are removed."
-          confirmLabel="Remove"
+          title={`Remove ${member.user?.name} from organization?`}
+          body={
+            removalSummary
+              ? `This will remove them from ${removalSummary.affectedTeamsCount} team(s) and ${removalSummary.affectedProjectsCount} project(s) across this organization. Their personal account and solo workspace are untouched.`
+              : `Their account and personal workspace are not deleted. Their team memberships in this organization are removed.`
+          }
+          confirmLabel="Remove member"
           destructive
           onCancel={() => setConfirmRemove(false)}
           onConfirm={async () => {
@@ -359,6 +663,597 @@ function MemberRow({
         />
       )}
     </li>
+  );
+}
+
+/**
+ * Doc 23 §8: Organization invite modal with 3 tabs:
+ * 1. Email invite (with team preselection)
+ * 2. Invite link
+ * 3. Search @username
+ */
+function OrgInviteModal({
+  organizationId,
+  orgName,
+  teams,
+  onClose,
+  onInvited,
+}: {
+  organizationId: string;
+  orgName: string;
+  teams: any[];
+  onClose: () => void;
+  onInvited: () => void;
+}) {
+  const [inviteTab, setInviteTab] = useState<'email' | 'link' | 'user'>('email');
+
+  // Email tab state
+  const [emailsText, setEmailsText] = useState('');
+  const [role, setRole] = useState<'admin' | 'member' | 'guest'>('member');
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
+
+  // Link tab state
+  const [generatedLink, setGeneratedLink] = useState('');
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  // User search tab state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const toggleTeam = (tId: string) => {
+    setSelectedTeamIds((prev) =>
+      prev.includes(tId) ? prev.filter((id) => id !== tId) : [...prev, tId]
+    );
+  };
+
+  // Search users by query
+  useEffect(() => {
+    if (inviteTab !== 'user' || searchQuery.trim().length < 1) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(searchQuery.trim())}`);
+        if (res.ok) {
+          const json = await res.json();
+          setSearchResults(json.data || []);
+        }
+      } catch {
+        // search failure
+      } finally {
+        setSearching(false);
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchQuery, inviteTab]);
+
+  const handleSendEmailInvites = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const emails = emailsText
+      .split(/[\n,]+/)
+      .map((e) => e.trim())
+      .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+
+    if (emails.length === 0) {
+      setError('Please enter at least one valid email address.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    setSuccessMsg('');
+
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emails,
+          role,
+          teamIds: selectedTeamIds,
+          kind: 'email',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Failed to send invite');
+      setSuccessMsg(`Sent invitation link to ${emails.length} email inbox${emails.length === 1 ? '' : 'es'}!`);
+      setEmailsText('');
+      onInvited();
+      setTimeout(() => onClose(), 1500);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleGenerateLink = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role,
+          teamIds: selectedTeamIds,
+          type: 'LINK',
+          expiresInDays: 7,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Failed to generate link');
+      const token = json.data?.rawToken || json.data?.id;
+      const fullUrl = `${window.location.origin}/invite/${token}`;
+      setGeneratedLink(fullUrl);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSendUserInvite = async () => {
+    let target = selectedUser;
+    // Auto-resolve user if typed into search without clicking dropdown
+    if (!target && searchQuery.trim()) {
+      const rawQuery = searchQuery.trim().replace(/^@/, '');
+      target = searchResults.find(
+        (u) =>
+          u.username?.toLowerCase() === rawQuery.toLowerCase() ||
+          u.email?.toLowerCase() === rawQuery.toLowerCase()
+      ) || searchResults[0];
+
+      if (!target) {
+        try {
+          const res = await fetch(`/api/v1/users/search?q=${encodeURIComponent(rawQuery)}`);
+          if (res.ok) {
+            const json = await res.json();
+            target = (json.data || []).find(
+              (u: any) =>
+                u.username?.toLowerCase() === rawQuery.toLowerCase() ||
+                u.email?.toLowerCase() === rawQuery.toLowerCase()
+            ) || (json.data || [])[0];
+          }
+        } catch {
+          // fallback
+        }
+      }
+    }
+
+    if (!target && !searchQuery.trim()) {
+      setError('Please search and select a Klyro user to invite.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetUserId: target?.id || target?._id,
+          username: target?.username || searchQuery.trim().replace(/^@/, ''),
+          role,
+          teamIds: selectedTeamIds,
+          kind: 'user',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Failed to invite user');
+      const targetLabel = target?.username ? `@${target.username}` : searchQuery.trim();
+      setSuccessMsg(`In-app invitation sent to ${targetLabel}! They will receive a notification to accept.`);
+      setSelectedUser(null);
+      setSearchQuery('');
+      onInvited();
+      setTimeout(() => onClose(), 1500);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] overflow-y-auto">
+        <div className="p-6 space-y-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Invite to {orgName}</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Add people to this organization and optionally place them into teams on acceptance.
+            </p>
+          </div>
+
+          {/* 3 Tabs */}
+          <div className="flex border-b border-slate-100 text-xs font-semibold">
+            {[
+              { id: 'email', label: 'Email Invite', icon: Mail },
+              { id: 'link', label: 'Invite Link', icon: LinkIcon },
+              { id: 'user', label: 'Search @username', icon: Search },
+            ].map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setInviteTab(t.id as any);
+                    setError('');
+                    setSuccessMsg('');
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-2 border-b-2 transition ${
+                    inviteTab === t.id
+                      ? 'border-[#2563EB] text-[#2563EB]'
+                      : 'border-transparent text-slate-400 hover:text-slate-700'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Role selector shared across tabs */}
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-700">Organization Role</span>
+            <div className="grid grid-cols-3 gap-2">
+              {(['member', 'admin', 'guest'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRole(r)}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold capitalize transition ${
+                    role === r
+                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                      : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Team Placement Multi-select (Doc 23 §8.1) */}
+          {teams.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-slate-700">
+                Pre-assign to Team(s) on acceptance
+              </span>
+              <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-1 border border-slate-100 rounded-xl">
+                {teams.map((t) => {
+                  const isChecked = selectedTeamIds.includes(t.id);
+                  return (
+                    <label
+                      key={t.id}
+                      onClick={() => toggleTeam(t.id)}
+                      className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
+                        isChecked
+                          ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => {}}
+                        className="rounded accent-[#2563EB]"
+                      />
+                      <span className="truncate">{t.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 1: EMAIL INVITE */}
+          {inviteTab === 'email' && (
+            <form onSubmit={handleSendEmailInvites} className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-700 space-y-1">
+                <span>Email addresses</span>
+                <textarea
+                  value={emailsText}
+                  onChange={(e) => setEmailsText(e.target.value)}
+                  rows={3}
+                  placeholder="alice@company.com, bob@company.com"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+                />
+                <span className="block text-[10px] text-slate-400 font-normal">
+                  Separate multiple emails with commas or newlines.
+                </span>
+              </label>
+
+              {error && <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-xl">{error}</p>}
+              {successMsg && <p className="text-[11px] text-emerald-600 bg-emerald-50 p-2 rounded-xl">{successMsg}</p>}
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !emailsText.trim()}
+                  className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+                >
+                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send Invitations'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* TAB 2: INVITE LINK */}
+          {inviteTab === 'link' && (
+            <div className="space-y-3">
+              <p className="text-xs text-slate-500">
+                Anyone with this link will be added to <strong>{orgName}</strong> with the <strong>{role}</strong> role{selectedTeamIds.length > 0 ? ` and placed into ${selectedTeamIds.length} team(s)` : ''}.
+              </p>
+
+              {generatedLink ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-2 bg-slate-50">
+                    <input
+                      readOnly
+                      value={generatedLink}
+                      className="flex-1 bg-transparent text-xs font-mono text-slate-800 focus:outline-none truncate"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(generatedLink);
+                        setLinkCopied(true);
+                        setTimeout(() => setLinkCopied(false), 2000);
+                      }}
+                      className="px-2.5 py-1 bg-white border border-slate-200 hover:border-slate-300 rounded-lg text-xs font-semibold text-slate-700 flex items-center gap-1 shadow-sm"
+                    >
+                      {linkCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                      <span>{linkCopied ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Link expires in 7 days.</p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleGenerateLink}
+                  disabled={saving}
+                  className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Generate Invite Link'}
+                </button>
+              )}
+
+              {error && <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-xl">{error}</p>}
+            </div>
+          )}
+
+          {/* TAB 3: SEARCH @USERNAME */}
+          {inviteTab === 'user' && (
+            <div className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-700 space-y-1">
+                <span>Search Klyro user by username or email</span>
+                <div className="relative">
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search @username or name..."
+                    className="w-full border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                  />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                </div>
+              </label>
+
+              {searching && (
+                <div className="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching...
+                </div>
+              )}
+
+              {searchResults.length > 0 && !selectedUser && (
+                <div className="border border-slate-100 rounded-xl max-h-48 overflow-y-auto divide-y divide-slate-100">
+                  {searchResults.map((u) => (
+                    <div
+                      key={u.id || u._id}
+                      onClick={() => setSelectedUser(u)}
+                      className="p-2.5 hover:bg-slate-50 transition cursor-pointer flex items-center gap-2.5"
+                    >
+                      <KlyroAvatar user={u} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-xs font-bold text-slate-800 truncate">{u.name}</span>
+                        <span className="block text-[10px] text-slate-400 truncate">@{u.username}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 bg-blue-50 text-[#2563EB] rounded-lg text-xs font-semibold"
+                      >
+                        Select
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedUser && (
+                <div className="p-3 border border-[#2563EB] bg-[#EFF6FF] rounded-xl flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <KlyroAvatar user={selectedUser} size="sm" />
+                    <div>
+                      <span className="block text-xs font-bold text-slate-900">{selectedUser.name}</span>
+                      <span className="block text-[10px] text-slate-500">@{selectedUser.username}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUser(null)}
+                    className="text-xs text-slate-400 hover:text-slate-600"
+                  >
+                    Change
+                  </button>
+                </div>
+              )}
+
+              {error && <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-xl">{error}</p>}
+              {successMsg && <p className="text-[11px] text-emerald-600 bg-emerald-50 p-2 rounded-xl">{successMsg}</p>}
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendUserInvite}
+                  disabled={saving || (!selectedUser && !searchQuery.trim())}
+                  className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+                >
+                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send In-App Invite'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Doc 23 §9.2: Bulk assign members to teams from the Members page.
+ */
+function BulkAssignTeamsDialog({
+  organizationId,
+  memberIds,
+  teams,
+  onClose,
+  onDone,
+}: {
+  organizationId: string;
+  memberIds: string[];
+  teams: any[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const toggleTeam = (id: string) => {
+    setSelectedTeamIds((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    );
+  };
+
+  const handleAssign = async () => {
+    if (selectedTeamIds.length === 0) return;
+    setSaving(true);
+    setError('');
+
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/members/assign-teams`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          memberIds,
+          teamIds: selectedTeamIds,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Failed to bulk assign teams');
+      onDone();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Assign to Team(s)</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Add <strong>{memberIds.length}</strong> selected member{memberIds.length === 1 ? '' : 's'} to one or more teams.
+          </p>
+        </div>
+
+        {teams.length === 0 ? (
+          <p className="text-xs text-slate-400 py-4 text-center">No teams available in this organization.</p>
+        ) : (
+          <div className="space-y-1.5 max-h-56 overflow-y-auto">
+            {teams.map((t) => {
+              const isChecked = selectedTeamIds.includes(t.id);
+              return (
+                <label
+                  key={t.id}
+                  onClick={() => toggleTeam(t.id)}
+                  className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition ${
+                    isChecked
+                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                      : 'border-slate-200 text-slate-700 hover:border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => {}}
+                    className="rounded accent-[#2563EB]"
+                  />
+                  <span
+                    className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
+                    style={{ backgroundColor: t.color || '#2563EB' }}
+                  >
+                    {(t.name || 'T').slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="flex-1 text-xs font-semibold truncate">{t.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+
+        {error && <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-xl">{error}</p>}
+
+        <div className="flex gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleAssign}
+            disabled={saving || selectedTeamIds.length === 0}
+            className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+          >
+            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : `Assign to ${selectedTeamIds.length} Team(s)`}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -377,11 +1272,11 @@ function OrganizationSettings({
   const [name, setName] = useState(org.name || '');
   const [description, setDescription] = useState(org.description || '');
   const [settings, setSettings] = useState<any>({
-    onlyAdminsCreateTeams: false,
+    whoCanCreateTeams: 'owner_admin',
+    whoCanCreateProjects: 'all_members',
     allowMemberJoinRequests: true,
     guestsCanJoinTeams: false,
-    allowExternalInvitations: true,
-    defaultTeamVisibility: 'workspace',
+    defaultTeamVisibility: 'open',
     ...(org.settings || {}),
   });
   const [saving, setSaving] = useState(false);
@@ -413,19 +1308,12 @@ function OrganizationSettings({
     }
   }
 
-  const toggles = [
-    { key: 'onlyAdminsCreateTeams', label: 'Only admins can create teams', hint: 'Members cannot create arbitrary teams.' },
-    { key: 'allowMemberJoinRequests', label: 'Allow team join requests', hint: 'People can request to join via a team link.' },
-    { key: 'guestsCanJoinTeams', label: 'Guests can join teams', hint: 'Otherwise guests are organization-only.' },
-    { key: 'allowExternalInvitations', label: 'Allow external invitations', hint: 'Invite people who are not members yet.' },
-  ];
-
   return (
     <form onSubmit={save} className="max-w-2xl space-y-6">
       <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-4">
         <h3 className="text-sm font-bold text-slate-900">General</h3>
         <label className="block text-xs font-semibold text-slate-600 space-y-1">
-          <span>Name</span>
+          <span>Organization Name</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -443,38 +1331,39 @@ function OrganizationSettings({
             className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
           />
         </label>
-        <label className="block text-xs font-semibold text-slate-600 space-y-1">
-          <span>Default team visibility</span>
-          <select
-            value={settings.defaultTeamVisibility}
-            onChange={(e) => setSettings({ ...settings, defaultTeamVisibility: e.target.value })}
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
-          >
-            <option value="workspace">Organization — all members can discover</option>
-            <option value="private">Private — members and admins only</option>
-          </select>
-        </label>
       </section>
 
       <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Policies</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">Teams inherit these settings.</p>
+          <h3 className="text-sm font-bold text-slate-900">Creation & Team Policies</h3>
+          <p className="text-[11px] text-slate-400 mt-0.5">Control who can create teams and projects in this org.</p>
         </div>
-        {toggles.map((t) => (
-          <label key={t.key} className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={Boolean(settings[t.key])}
-              onChange={(e) => setSettings({ ...settings, [t.key]: e.target.checked })}
-              className="mt-0.5 accent-[#2563EB]"
-            />
-            <span>
-              <span className="block text-xs font-semibold text-slate-700">{t.label}</span>
-              <span className="block text-[10px] text-slate-400">{t.hint}</span>
-            </span>
+
+        <div className="space-y-3 pt-1">
+          <label className="block text-xs font-semibold text-slate-700 space-y-1">
+            <span>Who can create teams</span>
+            <select
+              value={settings.whoCanCreateTeams || 'owner_admin'}
+              onChange={(e) => setSettings({ ...settings, whoCanCreateTeams: e.target.value })}
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="owner_admin">Owners & Admins only (structured)</option>
+              <option value="any_member">Any member (self-serve, Slack-style)</option>
+            </select>
           </label>
-        ))}
+
+          <label className="block text-xs font-semibold text-slate-700 space-y-1">
+            <span>Who can create projects</span>
+            <select
+              value={settings.whoCanCreateProjects || 'all_members'}
+              onChange={(e) => setSettings({ ...settings, whoCanCreateProjects: e.target.value })}
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="all_members">All organization members</option>
+              <option value="owner_admin">Owners & Admins only</option>
+            </select>
+          </label>
+        </div>
       </section>
 
       {error && (

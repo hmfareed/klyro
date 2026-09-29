@@ -230,6 +230,9 @@ export interface IProjectDocument extends Document {
   tags: string[];
   // §32 — the project's primary owning team. Participating teams live in ProjectTeam.
   teamId?: mongoose.Types.ObjectId;
+  ownerTeamId?: mongoose.Types.ObjectId | null;
+  organizationId?: mongoose.Types.ObjectId | null;
+  contributingTeamIds?: mongoose.Types.ObjectId[];
   visibility: 'private' | 'workspace' | 'public';
   status: 'planning' | 'active' | 'paused' | 'completed' | 'archived';
   startDate?: Date;
@@ -258,6 +261,7 @@ export interface IProjectDocument extends Document {
 const ProjectSchema = new Schema<IProjectDocument>(
   {
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, lowercase: true, trim: true },
@@ -268,6 +272,8 @@ const ProjectSchema = new Schema<IProjectDocument>(
     coverUrl: { type: String },
     tags: { type: [String], default: [] },
     teamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
+    ownerTeamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
+    contributingTeamIds: [{ type: Schema.Types.ObjectId, ref: 'Team' }],
     visibility: {
       type: String,
       enum: ['private', 'workspace', 'public'],
@@ -736,13 +742,16 @@ CommentSchema.index({ parentId: 1 });
 // Invitation Model
 // -------------------------------------------------------------
 export interface IInvitationDocument extends Document {
-  scope: 'workspace' | 'project';
-  workspaceId: mongoose.Types.ObjectId;
+  scope: 'workspace' | 'project' | 'organization';
+  workspaceId?: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId;
   projectId?: mongoose.Types.ObjectId;
+  teamIds?: mongoose.Types.ObjectId[];
   email?: string;
+  userId?: mongoose.Types.ObjectId;
   role: string;
   tokenHash: string;
-  kind: 'email' | 'link';
+  kind: 'email' | 'link' | 'user';
   isPrimary: boolean;
   maxUses: number;
   usedCount: number;
@@ -756,13 +765,16 @@ export interface IInvitationDocument extends Document {
 
 const InvitationSchema = new Schema<IInvitationDocument>(
   {
-    scope: { type: String, enum: ['workspace', 'project'], required: true },
-    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
-    projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
+    scope: { type: String, enum: ['workspace', 'project', 'organization'], required: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: false, default: null },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null },
+    teamIds: [{ type: Schema.Types.ObjectId, ref: 'Team' }],
     email: { type: String, lowercase: true, trim: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     role: { type: String, required: true },
     tokenHash: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ['email', 'link'], default: 'link' },
+    kind: { type: String, enum: ['email', 'link', 'user'], default: 'link' },
     isPrimary: { type: Boolean, default: false },
     maxUses: { type: Number, default: 1 },
     usedCount: { type: Number, default: 0 },
@@ -1375,16 +1387,25 @@ export interface IOrganizationDocument extends Document {
   description: string;
   logoUrl: string;
   createdBy: mongoose.Types.ObjectId;
+  ownerId?: mongoose.Types.ObjectId;
+  size?: string;
+  industry?: string;
   settings: {
     onlyAdminsCreateTeams: boolean;
     allowMemberJoinRequests: boolean;
     guestsCanJoinTeams: boolean;
     allowExternalInvitations: boolean;
-    defaultTeamVisibility: 'workspace' | 'private';
+    defaultTeamVisibility: 'workspace' | 'private' | 'open' | 'invite_only';
+    whoCanCreateTeams?: 'owner_admin' | 'any_member';
+    whoCanCreateProjects?: 'owner_admin' | 'any_member';
+    allowedEmailDomains?: string[];
+    autoJoinByDomain?: boolean;
+    defaultProjectVisibility?: string;
   };
   counters: {
     members: number;
     teams: number;
+    projects?: number;
   };
   deletedAt?: Date | null;
   createdAt: Date;
@@ -1398,6 +1419,9 @@ const OrganizationSchema = new Schema<IOrganizationDocument>(
     description: { type: String, default: '', maxlength: 500 },
     logoUrl: { type: String, default: '' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
+    size: { type: String, default: '' },
+    industry: { type: String, default: '' },
     settings: {
       // §59 — policies that teams inherit.
       onlyAdminsCreateTeams: { type: Boolean, default: false },
@@ -1406,13 +1430,18 @@ const OrganizationSchema = new Schema<IOrganizationDocument>(
       allowExternalInvitations: { type: Boolean, default: true },
       defaultTeamVisibility: {
         type: String,
-        enum: ['workspace', 'private'],
         default: 'workspace',
       },
+      whoCanCreateTeams: { type: String, enum: ['owner_admin', 'any_member'], default: 'owner_admin' },
+      whoCanCreateProjects: { type: String, enum: ['owner_admin', 'any_member'], default: 'any_member' },
+      allowedEmailDomains: { type: [String], default: [] },
+      autoJoinByDomain: { type: Boolean, default: false },
+      defaultProjectVisibility: { type: String, default: 'workspace' },
     },
     counters: {
       members: { type: Number, default: 1 },
       teams: { type: Number, default: 0 },
+      projects: { type: Number, default: 0 },
     },
     deletedAt: { type: Date, default: null },
   },
@@ -1525,8 +1554,11 @@ export interface ITeamDocument extends Document {
   description: string;
   color: string;
   icon: string;
-  visibility: 'workspace' | 'private';
+  visibility: 'workspace' | 'private' | 'open' | 'invite_only';
   avatarUrl?: string;
+  leadIds?: mongoose.Types.ObjectId[];
+  autoAddMembersToProjects?: boolean;
+  defaultProjectVisibility?: string;
   createdBy: mongoose.Types.ObjectId;
   counters: {
     members: number;
@@ -1550,11 +1582,13 @@ const TeamSchema = new Schema<ITeamDocument>(
     icon: { type: String, default: 'code' },
     visibility: {
       type: String,
-      enum: ['workspace', 'private'],
       default: 'workspace',
       index: true,
     },
     avatarUrl: { type: String, default: '' },
+    leadIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    autoAddMembersToProjects: { type: Boolean, default: false },
+    defaultProjectVisibility: { type: String, default: 'workspace' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     counters: {
       members: { type: Number, default: 1 },
@@ -1594,6 +1628,7 @@ TeamSchema.index({ organizationId: 1, name: 1 });
 // -------------------------------------------------------------
 export interface ITeamMemberDocument extends Document {
   teamId: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId | null;
   userId: mongoose.Types.ObjectId;
   role: TeamRole;
   joinedAt: Date;
@@ -1604,6 +1639,7 @@ export interface ITeamMemberDocument extends Document {
 const TeamMemberSchema = new Schema<ITeamMemberDocument>(
   {
     teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
     joinedAt: { type: Date, default: Date.now },
@@ -1613,6 +1649,7 @@ const TeamMemberSchema = new Schema<ITeamMemberDocument>(
 
 TeamMemberSchema.index({ teamId: 1, userId: 1 }, { unique: true });
 TeamMemberSchema.index({ userId: 1, teamId: 1 });
+TeamMemberSchema.index({ organizationId: 1, userId: 1 });
 
 // -------------------------------------------------------------
 // ProjectTeam Model — §33

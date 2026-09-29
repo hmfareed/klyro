@@ -75,6 +75,8 @@ export default function WorkspaceDashboard() {
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   // §2/§62 — organization is the top-level scope; workspace stays personal.
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [selectedOrg, setSelectedOrg] = useState<any | null>(null);
+  const [orgTeams, setOrgTeams] = useState<any[]>([]);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
 
   // Data States
@@ -94,6 +96,7 @@ export default function WorkspaceDashboard() {
     description: '',
     color: '#2563EB',
     visibility: 'workspace',
+    ownerTeamId: '',
     title: '',
     priority: 'medium',
     status: 'todo',
@@ -105,6 +108,39 @@ export default function WorkspaceDashboard() {
     role: 'member',
   });
   const [modalSubmitting, setModalSubmitting] = useState(false);
+
+  // Fetch selected organization details & teams
+  useEffect(() => {
+    if (!selectedOrgId) {
+      setSelectedOrg(null);
+      setOrgTeams([]);
+      return;
+    }
+    async function loadOrgData() {
+      try {
+        const [oRes, tRes, mRes] = await Promise.all([
+          fetch(`/api/v1/organizations/${selectedOrgId}`),
+          fetch(`/api/v1/organizations/${selectedOrgId}/teams`),
+          fetch(`/api/v1/organizations/${selectedOrgId}/members`),
+        ]);
+        if (oRes.ok) {
+          const json = await oRes.json();
+          setSelectedOrg(json.data);
+        }
+        if (tRes.ok) {
+          const json = await tRes.json();
+          setOrgTeams(json.data?.data || json.data || []);
+        }
+        if (mRes.ok) {
+          const json = await mRes.json();
+          setMembers(json.data || []);
+        }
+      } catch (err) {
+        console.error('Failed to load organization data:', err);
+      }
+    }
+    loadOrgData();
+  }, [selectedOrgId]);
 
   // 1. Fetch initial workspaces
   useEffect(() => {
@@ -446,6 +482,8 @@ export default function WorkspaceDashboard() {
             description: modalForm.description.trim(),
             color: modalForm.color,
             visibility: modalForm.visibility,
+            organizationId: selectedOrgId || undefined,
+            ownerTeamId: modalForm.ownerTeamId || undefined,
           }),
         });
         if (res.ok) {
@@ -510,6 +548,7 @@ export default function WorkspaceDashboard() {
         description: '',
         color: '#2563EB',
         visibility: 'workspace',
+        ownerTeamId: '',
         title: '',
         priority: 'medium',
         status: 'todo',
@@ -538,10 +577,22 @@ export default function WorkspaceDashboard() {
   const workspaceDisplayName =
     currentWorkspace?.name || (user?.name ? `${user.name}'s Workspace` : 'Workspace');
 
-  // Derived KPI metrics
-  const activeProjectsCount = projects.filter((p) => p.status !== 'archived').length;
-  const openTasksCount = tasks.filter((t) => t.status !== 'done').length;
-  const teamMembersCount = members.length > 0 ? members.length : 1;
+  // Derived KPI metrics scoped to Personal vs Org (Doc 23 §3.2)
+  const displayProjects = selectedOrgId
+    ? projects.filter((p) => p.organizationId === selectedOrgId)
+    : projects.filter((p) => !p.organizationId);
+
+  const activeProjectsCount = displayProjects.filter((p) => p.status !== 'archived').length;
+
+  const displayTasks = selectedOrgId
+    ? tasks.filter((t) => !t.projectId || displayProjects.some((p) => (p.id || p._id) === (t.projectId?.id || t.projectId)))
+    : tasks;
+
+  const openTasksCount = displayTasks.filter((t) => t.status !== 'done').length;
+
+  const teamMembersCount = selectedOrgId
+    ? (selectedOrg?.counters?.members || members.length)
+    : 1;
 
   // Project Health Calculation
   const totalTasks = tasks.length;
@@ -583,58 +634,52 @@ export default function WorkspaceDashboard() {
             />
           </div>
 
-          {/* Workspace Switcher */}
-          <div className="px-4 pt-3 relative">
+          {/* Account Context Row (§3.3 — distinct from org switcher) */}
+          <div className="px-3 pt-2 relative">
             <button
               type="button"
-              onClick={() => setWorkspaceMenuOpen(!workspaceMenuOpen)}
+              onClick={() => setUserMenuOpen(!userMenuOpen)}
               className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-300 transition"
             >
               <span className="flex items-center gap-2 truncate">
-                <span className="w-5 h-5 rounded-md bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center flex-shrink-0">
-                  <Users className="w-3 h-3 text-[#2563EB]" />
-                </span>
-                <span className="truncate">{workspaceDisplayName}</span>
+                {user?.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.avatarUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
+                ) : (
+                  <span className="w-5 h-5 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[9px] font-bold">
+                    {userInitials}
+                  </span>
+                )}
+                <span className="truncate">{userDisplayName}</span>
               </span>
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${workspaceMenuOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {workspaceMenuOpen && (
-              <div className="absolute left-4 right-4 mt-1 bg-white border border-[#EDF1F7] rounded-xl shadow-lg z-30 py-1 text-xs">
-                <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Workspaces
+            {userMenuOpen && (
+              <div className="absolute left-3 right-3 mt-1 bg-white border border-[#EDF1F7] rounded-xl shadow-lg z-30 py-1 text-xs">
+                <div className="px-3 py-1.5 border-b border-slate-100">
+                  <div className="font-bold text-slate-800 truncate">{userDisplayName}</div>
+                  <div className="text-[10px] text-slate-400 truncate">{userHandle}</div>
                 </div>
-                {workspaces.map((ws) => {
-                  const wsKey = ws.id || ws._id;
-                  const isCurrent = wsKey === (currentWorkspace?.id || currentWorkspace?._id);
-                  return (
-                    <button
-                      key={wsKey}
-                      type="button"
-                      onClick={() => {
-                        setCurrentWorkspace(ws);
-                        setWorkspaceMenuOpen(false);
-                      }}
-                      className={`w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 ${
-                        isCurrent ? 'font-semibold text-[#2563EB]' : 'text-slate-700'
-                      }`}
-                    >
-                      <span className="truncate">{ws.name}</span>
-                      {isCurrent && <Check className="w-3.5 h-3.5 text-[#2563EB]" />}
-                    </button>
-                  );
-                })}
+                <Link
+                  href="/profile"
+                  onClick={() => setUserMenuOpen(false)}
+                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 transition"
+                >
+                  <User className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Profile & Settings</span>
+                </Link>
                 <div className="border-t border-slate-100 my-1" />
                 <button
                   type="button"
                   onClick={() => {
-                    setWorkspaceMenuOpen(false);
-                    setActiveModal('create-workspace');
+                    setUserMenuOpen(false);
+                    logout();
                   }}
-                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-[#2563EB] hover:bg-blue-50 font-semibold"
+                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-semibold transition"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>New Workspace</span>
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
                 </button>
               </div>
             )}
@@ -1090,7 +1135,9 @@ export default function WorkspaceDashboard() {
                   Good morning, {user?.name ? user.name.split(' ')[0] : 'there'} <span>👋</span>
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Here&apos;s what&apos;s happening across your workspace today.
+                  {selectedOrgId
+                    ? `Here's what's happening across ${selectedOrg?.name || 'your organization'} today.`
+                    : "Here's what's happening across your personal workspace today."}
                 </p>
               </div>
 
@@ -1109,7 +1156,7 @@ export default function WorkspaceDashboard() {
                     {activeProjectsCount}
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
-                    <span>{activeProjectsCount} total</span>
+                    <span>{displayProjects.length} total</span>
                   </div>
                 </div>
 
@@ -1126,7 +1173,7 @@ export default function WorkspaceDashboard() {
                     {openTasksCount}
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
-                    <span>{tasks.filter((t) => t.status === 'done').length} completed</span>
+                    <span>{displayTasks.filter((t) => t.status === 'done').length} completed</span>
                   </div>
                 </div>
 
@@ -1150,10 +1197,97 @@ export default function WorkspaceDashboard() {
                     {teamMembersCount}
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
-                    <span>Active team</span>
+                    <span>{selectedOrgId ? 'Organization members' : 'Personal (Solo)'}</span>
                   </div>
                 </div>
               </div>
+
+              {/* Org Setup Checklist (Doc 23 §4) */}
+              {selectedOrgId && (
+                <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white border border-[#BFDBFE]/60 rounded-2xl p-5 shadow-sm">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <span>Setup checklist for {selectedOrg?.name || 'organization'}</span>
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Complete these steps to set up your team workflow.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-3 gap-2.5">
+                    {/* Item 1: First Team */}
+                    <div className="flex items-center gap-2.5 p-2.5 bg-white/80 border border-slate-200/70 rounded-xl">
+                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
+                        orgTeams.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                      }`}>
+                        {orgTeams.length > 0 ? <Check className="w-3 h-3 stroke-[3]" /> : '1'}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-xs font-semibold text-slate-800 truncate">Create first team</span>
+                        <span className="block text-[10px] text-slate-400">{orgTeams.length > 0 ? `${orgTeams.length} created` : 'Pending'}</span>
+                      </div>
+                      {orgTeams.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveNav('Organization');
+                          }}
+                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                        >
+                          Create
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Item 2: Invite Teammates */}
+                    <div className="flex items-center gap-2.5 p-2.5 bg-white/80 border border-slate-200/70 rounded-xl">
+                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
+                        members.length > 1 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                      }`}>
+                        {members.length > 1 ? <Check className="w-3 h-3 stroke-[3]" /> : '2'}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-xs font-semibold text-slate-800 truncate">Invite teammates</span>
+                        <span className="block text-[10px] text-slate-400">{members.length > 1 ? `${members.length} members` : '1 member'}</span>
+                      </div>
+                      {members.length <= 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveNav('Organization');
+                          }}
+                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                        >
+                          Invite
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Item 3: Create Project */}
+                    <div className="flex items-center gap-2.5 p-2.5 bg-white/80 border border-slate-200/70 rounded-xl">
+                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
+                        displayProjects.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                      }`}>
+                        {displayProjects.length > 0 ? <Check className="w-3 h-3 stroke-[3]" /> : '3'}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-xs font-semibold text-slate-800 truncate">Create project</span>
+                        <span className="block text-[10px] text-slate-400">{displayProjects.length > 0 ? `${displayProjects.length} projects` : 'None yet'}</span>
+                      </div>
+                      {displayProjects.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal('create-project')}
+                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                        >
+                          Create
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* 3. Main Dashboard Content Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1174,9 +1308,9 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     {/* Projects Table */}
-                    {projects.length > 0 ? (
+                    {displayProjects.length > 0 ? (
                       <div className="divide-y divide-slate-100">
-                        {projects.slice(0, 6).map((project) => {
+                        {displayProjects.slice(0, 6).map((project) => {
                           const progress = project.progress?.percent ?? 0;
                           const color = project.color || '#2563EB';
 
@@ -1637,6 +1771,30 @@ export default function WorkspaceDashboard() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
+
+                  {/* Doc 23 §10: Owning Team selection */}
+                  {selectedOrgId && orgTeams.length > 0 && (
+                    <div>
+                      <label className="block text-slate-700 font-semibold mb-1">Owning Team</label>
+                      <select
+                        value={modalForm.ownerTeamId}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, ownerTeamId: e.target.value }))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      >
+                        <option value="">No team (org-wide)</option>
+                        {orgTeams.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                      {modalForm.ownerTeamId && orgTeams.find((t) => t.id === modalForm.ownerTeamId)?.autoAddMembersToProjects && (
+                        <p className="text-[10px] text-[#2563EB] font-medium mt-1">
+                          ℹ️ Members of this team will be automatically added as project contributors.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
 

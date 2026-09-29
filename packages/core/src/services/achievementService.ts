@@ -125,7 +125,7 @@ async function upsertStored(userId: string, key: string, patch: Record<string, a
  * non-hidden achievements (and nothing when the master switch is off).
  */
 export async function getUserAchievements(targetUsernameOrId: string, viewerId: string) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
 

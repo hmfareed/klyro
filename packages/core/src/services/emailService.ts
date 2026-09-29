@@ -132,7 +132,168 @@ export async function sendPasswordResetEmail(
   }
 }
 
+// ─── Organization Invitation ──────────────────────────────────────────────────
+
+export interface SendOrgInviteEmailParams {
+  to: string;
+  inviterName: string;
+  orgName: string;
+  role: string;
+  inviteUrl: string;
+  teamNames?: string[];
+}
+
+/**
+ * Sends an organization invitation email with the secure direct acceptance link.
+ */
+export async function sendOrganizationInvitationEmail(
+  params: SendOrgInviteEmailParams
+): Promise<void> {
+  const { to, inviterName, orgName, role, inviteUrl, teamNames } = params;
+  const subject = `${inviterName} invited you to join ${orgName} on Klyro`;
+
+  const transporter = getEmailTransporter();
+  if (transporter) {
+    const from = process.env.EMAIL_FROM || `Klyro <${process.env.GMAIL_USER}>`;
+    await transporter.sendMail({
+      from,
+      to,
+      subject,
+      html: buildOrgInviteEmailHtml(inviterName, orgName, role, inviteUrl, teamNames),
+      text: buildOrgInviteEmailText(inviterName, orgName, role, inviteUrl, teamNames),
+    });
+    return;
+  }
+
+  const resend = getResend();
+  const from = FROM_ADDRESS.includes('@gmail.com')
+    ? 'onboarding@resend.dev'
+    : FROM_ADDRESS;
+
+  const { error } = await resend.emails.send({
+    from,
+    to,
+    subject,
+    html: buildOrgInviteEmailHtml(inviterName, orgName, role, inviteUrl, teamNames),
+    text: buildOrgInviteEmailText(inviterName, orgName, role, inviteUrl, teamNames),
+  });
+
+  if (error) {
+    console.error('[emailService] Failed to send organization invitation email:', error);
+    throw new Error('Failed to send invitation email. Please check the recipient email address.');
+  }
+}
+
 // ─── HTML templates ───────────────────────────────────────────────────────────
+
+function buildOrgInviteEmailHtml(
+  inviterName: string,
+  orgName: string,
+  role: string,
+  inviteUrl: string,
+  teamNames?: string[]
+): string {
+  const teamsBlock =
+    teamNames && teamNames.length > 0
+      ? `<div style="background:#0f0f11;border:1px solid #2a2a32;border-radius:10px;padding:16px 20px;margin:20px 0 28px;">
+          <p style="margin:0 0 6px;color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;font-weight:600;">Pre-assigned Teams</p>
+          <p style="margin:0;color:#e2e8f0;font-size:14px;font-weight:600;">${teamNames.join(', ')}</p>
+        </div>`
+      : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invitation to join ${orgName}</title>
+</head>
+<body style="margin:0;padding:0;background:#0f0f11;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f11;padding:40px 0;">
+    <tr>
+      <td align="center">
+        <table width="480" cellpadding="0" cellspacing="0" style="background:#1a1a1f;border-radius:16px;overflow:hidden;border:1px solid #2a2a32;">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#2563EB,#4f46e5);padding:32px 40px;text-align:center;">
+              <h1 style="margin:0;color:#fff;font-size:24px;font-weight:700;letter-spacing:-0.5px;">Klyro</h1>
+              <p style="margin:8px 0 0;color:rgba(255,255,255,0.85);font-size:14px;">Organization Invitation</p>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding:40px;">
+              <p style="margin:0 0 8px;color:#e2e8f0;font-size:16px;font-weight:600;">You've been invited!</p>
+              <p style="margin:0 0 24px;color:#94a3b8;font-size:14px;line-height:1.6;">
+                <strong style="color:#e2e8f0;">${inviterName}</strong> has invited you to join
+                <strong style="color:#e2e8f0;">${orgName}</strong> on Klyro as a
+                <strong style="color:#60a5fa;text-transform:capitalize;">${role}</strong>.
+              </p>
+
+              ${teamsBlock}
+
+              <!-- CTA button -->
+              <div style="text-align:center;margin:32px 0;">
+                <a href="${inviteUrl}"
+                   style="display:inline-block;background:linear-gradient(135deg,#2563EB,#1D4ED8);color:#fff;text-decoration:none;padding:14px 36px;border-radius:10px;font-size:15px;font-weight:700;letter-spacing:0.2px;box-shadow:0 4px 14px rgba(37,99,235,0.4);">
+                  Accept Invitation
+                </a>
+              </div>
+
+              <p style="margin:0 0 8px;color:#64748b;font-size:12px;line-height:1.6;">
+                Or copy and paste this link into your browser:
+              </p>
+              <p style="margin:0 0 28px;word-break:break-all;">
+                <a href="${inviteUrl}" style="color:#60a5fa;font-size:12px;">${inviteUrl}</a>
+              </p>
+
+              <p style="margin:0;color:#64748b;font-size:12px;line-height:1.6;">
+                This invitation expires in 7 days. If you were not expecting this invitation, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding:20px 40px;border-top:1px solid #2a2a32;">
+              <p style="margin:0;color:#475569;font-size:12px;text-align:center;">
+                &copy; ${new Date().getFullYear()} Klyro. All rights reserved.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function buildOrgInviteEmailText(
+  inviterName: string,
+  orgName: string,
+  role: string,
+  inviteUrl: string,
+  teamNames?: string[]
+): string {
+  const teamsPart =
+    teamNames && teamNames.length > 0
+      ? `\nPre-assigned teams: ${teamNames.join(', ')}\n`
+      : '';
+
+  return [
+    `You've been invited to join ${orgName} on Klyro!`,
+    '',
+    `${inviterName} has invited you to join ${orgName} as a ${role}.${teamsPart}`,
+    '',
+    `Accept your invitation by visiting the link below (expires in 7 days):`,
+    inviteUrl,
+    '',
+    'If you were not expecting this invitation, you can safely ignore this email.',
+    '',
+    '— The Klyro Team',
+  ].join('\n');
+}
+
 
 function buildVerificationEmailHtml(name: string, code: string): string {
   const firstName = name.split(' ')[0] || name;

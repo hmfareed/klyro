@@ -126,19 +126,22 @@ export function TeamSettings({
   const [description, setDescription] = useState(team.description || '');
   const [color, setColor] = useState(team.color || '#2563EB');
   const [icon, setIcon] = useState(team.icon || 'code');
-  const [visibility, setVisibility] = useState<'workspace' | 'private'>(team.visibility || 'workspace');
+  const [visibility, setVisibility] = useState<'workspace' | 'private' | 'open' | 'invite_only'>(team.visibility || 'open');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [showTransfer, setShowTransfer] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
 
+  const [autoAddMembersToProjects, setAutoAddMembersToProjects] = useState(false);
+
   useEffect(() => {
     setName(team.name || '');
     setDescription(team.description || '');
     setColor(team.color || '#2563EB');
     setIcon(team.icon || 'code');
-    setVisibility(team.visibility || 'workspace');
+    setVisibility(team.visibility || 'open');
+    setAutoAddMembersToProjects(Boolean(team.autoAddMembersToProjects));
   }, [team]);
 
   const canEdit = myRole === 'owner' || myRole === 'admin';
@@ -154,7 +157,14 @@ export function TeamSettings({
       const res = await fetch(`/api/v1/teams/${team.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), description: description.trim(), color, icon, visibility }),
+        body: JSON.stringify({
+          name: name.trim(),
+          description: description.trim(),
+          color,
+          icon,
+          visibility,
+          autoAddMembersToProjects,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error?.message || json.error || 'Could not save');
@@ -173,7 +183,7 @@ export function TeamSettings({
       <form onSubmit={save} className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-4">
         <div>
           <h3 className="text-sm font-bold text-slate-900">General</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">§42 — only authorized users can modify these.</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Team settings, visibility and member project policies.</p>
         </div>
 
         <label className="block text-xs font-semibold text-slate-600 space-y-1">
@@ -242,20 +252,20 @@ export function TeamSettings({
           <legend className="text-xs font-semibold text-slate-600">Visibility</legend>
           {(
             [
-              { v: 'workspace', label: 'Workspace', hint: 'All workspace members can discover this team.' },
-              { v: 'private', label: 'Private', hint: 'Only members and workspace admins can see it.' },
+              { v: 'open', label: 'Open', hint: 'Any organization member can discover and self-join this team.' },
+              { v: 'invite_only', label: 'Invite-only', hint: 'Only team members and organization admins can see or add members.' },
             ] as const
           ).map((opt) => (
             <label
               key={opt.v}
               className={`flex items-start gap-2.5 border rounded-xl px-3 py-2.5 transition ${
                 canEdit ? 'cursor-pointer' : 'opacity-60'
-              } ${visibility === opt.v ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-slate-200'}`}
+              } ${visibility === opt.v || (visibility === 'workspace' && opt.v === 'open') || (visibility === 'private' && opt.v === 'invite_only') ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-slate-200'}`}
             >
               <input
                 type="radio"
                 name="settings-visibility"
-                checked={visibility === opt.v}
+                checked={visibility === opt.v || (visibility === 'workspace' && opt.v === 'open') || (visibility === 'private' && opt.v === 'invite_only')}
                 disabled={!canEdit}
                 onChange={() => setVisibility(opt.v)}
                 className="mt-0.5 accent-[#2563EB]"
@@ -267,6 +277,25 @@ export function TeamSettings({
             </label>
           ))}
         </fieldset>
+
+        {/* Doc 23 §7: autoAddMembersToProjects toggle */}
+        <label className={`flex items-start gap-3 p-3 border rounded-xl transition ${canEdit ? 'cursor-pointer hover:bg-slate-50' : 'opacity-60'} border-slate-200`}>
+          <input
+            type="checkbox"
+            checked={autoAddMembersToProjects}
+            disabled={!canEdit}
+            onChange={(e) => setAutoAddMembersToProjects(e.target.checked)}
+            className="mt-0.5 rounded accent-[#2563EB]"
+          />
+          <div className="min-w-0">
+            <span className="block text-xs font-semibold text-slate-800">
+              Auto-add members to projects
+            </span>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              When enabled, adding someone to this team automatically adds them as a contributor to all projects owned by this team.
+            </span>
+          </div>
+        </label>
 
         {error && (
           <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>

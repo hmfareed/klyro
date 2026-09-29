@@ -277,7 +277,7 @@ export async function listProfileActivity(
   viewerId: string,
   query: ActivityQuery = {}
 ) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
   const target = await getTargetUser(targetId);

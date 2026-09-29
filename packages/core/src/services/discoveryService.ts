@@ -253,6 +253,60 @@ export async function searchPeople(viewerId: string, query: string, limit = 10) 
   return { data: out };
 }
 
+/**
+ * Global user search for invitations and mentions (§8, §13).
+ * Searches by username, email, or name across the entire platform.
+ */
+export async function searchGlobalUsers(query: string, limit = 10, viewerId?: string) {
+  const raw = query.trim().replace(/^@/, '');
+  if (raw.length < 1) return { data: [] };
+  const lim = Math.min(Math.max(limit, 1), 20);
+
+  const mongoOk = await isMongoAvailable();
+  let users: any[] = [];
+  if (mongoOk) {
+    await connectDB();
+    const rx = new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    users = await User.find({
+      status: 'active',
+      $or: [{ username: rx }, { name: rx }, { email: rx }],
+    })
+      .select('username name email avatarUrl jobTitle headline isVerified')
+      .limit(lim)
+      .lean();
+  } else {
+    const qLower = raw.toLowerCase();
+    for (const u of devStore.users.values()) {
+      if ((u.status || 'active') !== 'active') continue;
+      const match =
+        (u.username || '').toLowerCase().includes(qLower) ||
+        (u.name || '').toLowerCase().includes(qLower) ||
+        (u.email || '').toLowerCase().includes(qLower);
+      if (match) {
+        users.push(u);
+        if (users.length >= lim) break;
+      }
+    }
+  }
+
+  return {
+    data: users
+      .filter((u) => !viewerId || toId(u._id || u.id) !== viewerId)
+      .map((u) => {
+        const j = toJSON(u);
+        return {
+          id: j.id,
+          name: j.name || 'User',
+          username: j.username || '',
+          email: j.email || '',
+          avatarUrl: j.avatarUrl || '',
+          jobTitle: j.jobTitle || j.headline || '',
+          isVerified: Boolean(j.isVerified),
+        };
+      }),
+  };
+}
+
 export interface DirectoryFilters {
   q?: string;
   role?: string;
