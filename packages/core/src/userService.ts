@@ -56,7 +56,7 @@ interface DevUserStore {
   updatedAt: Date;
 }
 
-import { isMongoAvailable, devStore } from './devStore';
+import { isMongoAvailable, devStore, syncDevStoreFromDisk } from './devStore';
 
 const memoryUsers = devStore.users;
 const memoryWorkspaces = devStore.workspaces;
@@ -106,6 +106,7 @@ export async function checkUsernameAvailability(
       return { available: false, reason: 'This username is already taken.' };
     }
   } else {
+    syncDevStoreFromDisk();
     for (const u of memoryUsers.values()) {
       if (u.username === normalized && u._id !== excludeUserId) {
         return { available: false, reason: 'This username is already taken.' };
@@ -124,6 +125,9 @@ export async function checkUsernameAvailability(
 export async function registerWithEmailPassword(input: RegisterInput): Promise<any> {
   const email = input.email.toLowerCase().trim();
   const mongoOk = await isMongoAvailable();
+  if (!mongoOk) {
+    syncDevStoreFromDisk();
+  }
 
   // Check existing email
   if (mongoOk) {
@@ -221,6 +225,7 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
   if (mongoOk) {
     user = await User.findOne({ email });
   } else {
+    syncDevStoreFromDisk();
     for (const u of memoryUsers.values()) {
       if (u.email === email) {
         user = u;

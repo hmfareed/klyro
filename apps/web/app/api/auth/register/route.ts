@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         user,
-        redirectUrl: '/auth/verify-email',
+        redirectUrl: `/auth/verify-email?email=${encodeURIComponent(user.email)}`,
       },
       { status: 201 }
     );

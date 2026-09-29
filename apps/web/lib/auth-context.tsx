@@ -47,15 +47,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        return { success: false, error: json.error || 'Login failed' };
+      let json: any = null;
+      try {
+        json = await res.json();
+      } catch {
+        // Non-JSON response (e.g., server HTML error page)
       }
-      if (json.requiresTwoFactor) {
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json?.error || (res.status === 500 ? 'Server error. Please try again later.' : `Login failed (${res.status})`),
+        };
+      }
+      if (json?.requiresTwoFactor) {
         return { success: false, requiresTwoFactor: true, email: json.email };
       }
-      setUser(json.user);
-      return { success: true, redirectUrl: json.redirectUrl || '/workspace' };
+      setUser(json?.user);
+      return { success: true, redirectUrl: json?.redirectUrl || '/workspace' };
     } catch (err: any) {
       return { success: false, error: err.message || 'An unexpected error occurred' };
     }
@@ -68,12 +76,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        return { success: false, error: json.error || 'Registration failed' };
+      let json: any = null;
+      try {
+        json = await res.json();
+      } catch {
+        // Non-JSON response (e.g., server HTML error page)
       }
-      setUser(json.user);
-      return { success: true, redirectUrl: json.redirectUrl || '/onboarding' };
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json?.error || (res.status === 500 ? 'Server error. Please try again later.' : `Registration failed (${res.status})`),
+        };
+      }
+      setUser(json?.user);
+      return { success: true, redirectUrl: json?.redirectUrl || '/onboarding' };
     } catch (err: any) {
       return { success: false, error: err.message || 'An unexpected error occurred' };
     }
@@ -86,12 +102,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(extra || {}),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        return { success: false, error: json.error || 'Google login failed' };
+      let json: any = null;
+      try {
+        json = await res.json();
+      } catch {
+        // Non-JSON response
       }
-      setUser(json.user);
-      return { success: true, redirectUrl: json.redirectUrl || '/workspace' };
+      if (!res.ok) {
+        return {
+          success: false,
+          error: json?.error || (res.status === 500 ? 'Server error. Please try again later.' : `Google login failed (${res.status})`),
+        };
+      }
+      setUser(json?.user);
+      return { success: true, redirectUrl: json?.redirectUrl || '/workspace' };
     } catch (err: any) {
       return { success: false, error: err.message || 'Google login failed' };
     }

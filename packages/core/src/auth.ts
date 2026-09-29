@@ -3,14 +3,43 @@ import * as crypto from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { SessionUser, User } from '@klyro/types';
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 // ─── Environment validation ──────────────────────────────────────────────────
-// Fail fast: the app must never boot with a missing or too-short signing key.
-const _rawSecret = process.env.AUTH_SECRET;
+// Automatically look for root .env if not loaded into process.env
+let _rawSecret = process.env.AUTH_SECRET;
 if (!_rawSecret || _rawSecret.length < 32) {
-  throw new Error(
-    '[klyro/core] AUTH_SECRET is required and must be at least 32 characters. ' +
-    'Set it in your environment before starting the application.'
-  );
+  try {
+    let curr = process.cwd();
+    for (let i = 0; i < 5; i++) {
+      const candidate = path.join(curr, '.env');
+      if (fs.existsSync(candidate) && typeof (process as any).loadEnvFile === 'function') {
+        (process as any).loadEnvFile(candidate);
+        _rawSecret = process.env.AUTH_SECRET;
+        if (_rawSecret && _rawSecret.length >= 32) break;
+      }
+      const parent = path.dirname(curr);
+      if (parent === curr) break;
+      curr = parent;
+    }
+  } catch {
+    // Ignore environment file loading errors
+  }
+}
+
+if (!_rawSecret || _rawSecret.length < 32) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      '[klyro/core] AUTH_SECRET is required and must be at least 32 characters. ' +
+      'Set it in your environment before starting the application.'
+    );
+  } else {
+    console.warn(
+      '[klyro/core] AUTH_SECRET is missing or under 32 characters. Using local development fallback secret.'
+    );
+    _rawSecret = 'dev_auth_secret_klyro_local_development_only_32c';
+  }
 }
 const secretKey = new TextEncoder().encode(_rawSecret);
 

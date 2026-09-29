@@ -105,41 +105,68 @@ function purgeSeededDemoData(store: DevStore) {
 }
 
 let isLoadingFromDisk = false;
+let lastLoadedMtime = 0;
+
+export function syncDevStoreFromDisk(force = false) {
+  try {
+    const filePath = getLocalStorePath();
+    if (!fs.existsSync(filePath)) return;
+    const stat = fs.statSync(filePath);
+    if (!force && stat.mtimeMs <= lastLoadedMtime) return;
+    lastLoadedMtime = stat.mtimeMs;
+    if (g.__klyro_dev_store) {
+      loadDevStoreFromDisk(g.__klyro_dev_store);
+    }
+  } catch {
+    // Ignore sync errors
+  }
+}
 
 function loadDevStoreFromDisk(store: DevStore) {
   isLoadingFromDisk = true;
   try {
     const filePath = getLocalStorePath();
     if (!fs.existsSync(filePath)) return;
+    const stat = fs.statSync(filePath);
+    lastLoadedMtime = stat.mtimeMs;
     const raw = fs.readFileSync(filePath, 'utf8');
     if (!raw.trim()) return;
     const parsed = JSON.parse(raw);
 
     if (Array.isArray(parsed.users)) {
+      store.users.clear();
       for (const [k, v] of parsed.users) store.users.set(k, v);
     }
     if (Array.isArray((parsed as any).onboardingProgress)) {
+      store.onboardingProgress.clear();
       for (const [k, v] of (parsed as any).onboardingProgress) store.onboardingProgress.set(k, v);
     }
     if (Array.isArray((parsed as any).userFollows)) {
+      store.userFollows.clear();
       for (const [k, v] of (parsed as any).userFollows) store.userFollows.set(k, v);
     }
     if (Array.isArray((parsed as any).socialLinks)) {
+      store.socialLinks.clear();
       for (const [k, v] of (parsed as any).socialLinks) store.socialLinks.set(k, v);
     }
     if (Array.isArray((parsed as any).teams)) {
+      store.teams.clear();
       for (const [k, v] of (parsed as any).teams) store.teams.set(k, v);
     }
     if (Array.isArray((parsed as any).teamMembers)) {
+      store.teamMembers.clear();
       for (const [k, v] of (parsed as any).teamMembers) store.teamMembers.set(k, v);
     }
     if (Array.isArray((parsed as any).teamInvitations)) {
+      store.teamInvitations.clear();
       for (const [k, v] of (parsed as any).teamInvitations) store.teamInvitations.set(k, v);
     }
     if (Array.isArray((parsed as any).projectTeams)) {
+      store.projectTeams.clear();
       for (const [k, v] of (parsed as any).projectTeams) store.projectTeams.set(k, v);
     }
     if (Array.isArray((parsed as any).teamJoinLinks)) {
+      store.teamJoinLinks.clear();
       for (const [k, v] of (parsed as any).teamJoinLinks) store.teamJoinLinks.set(k, v);
     }
     if (Array.isArray((parsed as any).organizations)) {

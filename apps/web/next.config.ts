@@ -1,4 +1,18 @@
 import type { NextConfig } from 'next';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// Automatically load root monorepo .env in development if not already loaded into process.env
+if (!process.env.AUTH_SECRET) {
+  const rootEnv = path.resolve(__dirname, '../../.env');
+  if (fs.existsSync(rootEnv) && typeof (process as any).loadEnvFile === 'function') {
+    try {
+      (process as any).loadEnvFile(rootEnv);
+    } catch {
+      // Ignore env loading errors
+    }
+  }
+}
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@klyro/types', '@klyro/core', '@klyro/db'],
