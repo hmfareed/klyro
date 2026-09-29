@@ -159,4 +159,5 @@ export * from './ratelimit';
 export * from './userService';
 export * from './devStore';
 export * from './services';
+export * from './security';
 

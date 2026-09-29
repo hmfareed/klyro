@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import {
   Bell, X, CheckCheck, Users, UserPlus, MessageSquare, Inbox,
   Trophy, AtSign, FolderKanban, CheckSquare, Map as MapIcon,
+  Building2, Check, Loader2,
 } from 'lucide-react';
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
 
 function iconFor(type: string) {
+  if (type === 'ORGANIZATION_INVITATION' || type.startsWith('ORG_')) return Building2;
   if (type.startsWith('TEAM_')) return Users;
   if (type.startsWith('FOLLOW_') || type === 'NEW_FOLLOWER') return UserPlus;
   if (type.startsWith('MESSAGE_') || type === 'NEW_MESSAGE') return MessageSquare;
@@ -112,6 +114,43 @@ export function NotificationCenter() {
     if (n.url) router.push(n.url);
   }
 
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [acceptedIds, setAcceptedIds] = useState<Set<string>>(new Set());
+
+  async function handleAcceptOrgInvite(e: React.MouseEvent, n: any) {
+    e.stopPropagation();
+    const token = n.url?.split('/invite/')[1];
+    if (!token) {
+      openItem(n);
+      return;
+    }
+    setAcceptingId(n.id);
+    try {
+      const res = await fetch(`/api/v1/organizations/invitations/${token}`, {
+        method: 'POST',
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to accept invitation');
+      }
+      setAcceptedIds((prev) => new Set(prev).add(n.id));
+      if (json.data?.organizationId) {
+        localStorage.setItem('klyro:selectedOrgId', json.data.organizationId);
+      }
+      fetch(`/api/v1/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
+      setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+      setUnread((u) => Math.max(0, u - 1));
+      setTimeout(() => {
+        setOpen(false);
+        window.location.href = '/workspace';
+      }, 700);
+    } catch {
+      openItem(n);
+    } finally {
+      setAcceptingId(null);
+    }
+  }
+
   async function readAll() {
     setItems((prev) => prev.map((x) => ({ ...x, read: true })));
     setUnread(0);
@@ -186,7 +225,26 @@ export function NotificationCenter() {
                             <span className={n.read ? 'font-medium' : 'font-bold'}>{n.title}</span>
                           </span>
                           {n.body && <span className="block text-[11px] text-slate-400 truncate mt-0.5">{n.body}</span>}
-                          <span className="block text-[10px] text-slate-400 mt-0.5">{timeAgo(n.createdAt)}</span>
+                          {n.type === 'ORGANIZATION_INVITATION' && n.url?.includes('/invite/') && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                onClick={(e) => handleAcceptOrgInvite(e, n)}
+                                className={`px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 shadow-sm ${
+                                  acceptingId === n.id || acceptedIds.has(n.id) ? 'pointer-events-none opacity-80' : ''
+                                }`}
+                              >
+                                {acceptingId === n.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Check className="w-3 h-3" />
+                                )}
+                                <span>{acceptedIds.has(n.id) ? 'Joined!' : 'Accept & Join'}</span>
+                              </span>
+                            </div>
+                          )}
+                          <span className="block text-[10px] text-slate-400 mt-1">{timeAgo(n.createdAt)}</span>
                         </span>
                         {!n.read && <span className="w-2 h-2 rounded-full bg-[#2563EB] flex-shrink-0 mt-1.5" />}
                       </button>

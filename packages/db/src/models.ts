@@ -56,6 +56,12 @@ export interface IUserDocument extends Document {
     posts: number;
     publicProjects: number;
   };
+  twoFactor?: {
+    enabled: boolean;
+    secretEncrypted?: string | null;
+    recoveryCodeHashes?: string[];
+    confirmedAt?: Date | null;
+  };
   lastActiveAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -149,6 +155,12 @@ const UserSchema = new Schema<IUserDocument>(
       posts: { type: Number, default: 0 },
       publicProjects: { type: Number, default: 0 },
     },
+    twoFactor: {
+      enabled: { type: Boolean, default: false },
+      secretEncrypted: { type: String, default: null },
+      recoveryCodeHashes: { type: [String], default: [] },
+      confirmedAt: { type: Date, default: null },
+    },
     lastActiveAt: { type: Date, default: Date.now },
   },
   { timestamps: true }
@@ -216,6 +228,11 @@ export interface IProjectDocument extends Document {
   color: string;
   coverUrl?: string;
   tags: string[];
+  // §32 — the project's primary owning team. Participating teams live in ProjectTeam.
+  teamId?: mongoose.Types.ObjectId;
+  ownerTeamId?: mongoose.Types.ObjectId | null;
+  organizationId?: mongoose.Types.ObjectId | null;
+  contributingTeamIds?: mongoose.Types.ObjectId[];
   visibility: 'private' | 'workspace' | 'public';
   status: 'planning' | 'active' | 'paused' | 'completed' | 'archived';
   startDate?: Date;
@@ -244,6 +261,7 @@ export interface IProjectDocument extends Document {
 const ProjectSchema = new Schema<IProjectDocument>(
   {
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, lowercase: true, trim: true },
@@ -253,6 +271,9 @@ const ProjectSchema = new Schema<IProjectDocument>(
     color: { type: String, default: '#6366f1' },
     coverUrl: { type: String },
     tags: { type: [String], default: [] },
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
+    ownerTeamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
+    contributingTeamIds: [{ type: Schema.Types.ObjectId, ref: 'Team' }],
     visibility: {
       type: String,
       enum: ['private', 'workspace', 'public'],
@@ -721,13 +742,16 @@ CommentSchema.index({ parentId: 1 });
 // Invitation Model
 // -------------------------------------------------------------
 export interface IInvitationDocument extends Document {
-  scope: 'workspace' | 'project';
-  workspaceId: mongoose.Types.ObjectId;
+  scope: 'workspace' | 'project' | 'organization';
+  workspaceId?: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId;
   projectId?: mongoose.Types.ObjectId;
+  teamIds?: mongoose.Types.ObjectId[];
   email?: string;
+  userId?: mongoose.Types.ObjectId;
   role: string;
   tokenHash: string;
-  kind: 'email' | 'link';
+  kind: 'email' | 'link' | 'user';
   isPrimary: boolean;
   maxUses: number;
   usedCount: number;
@@ -741,13 +765,16 @@ export interface IInvitationDocument extends Document {
 
 const InvitationSchema = new Schema<IInvitationDocument>(
   {
-    scope: { type: String, enum: ['workspace', 'project'], required: true },
-    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
-    projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
+    scope: { type: String, enum: ['workspace', 'project', 'organization'], required: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: false, default: null },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null },
+    teamIds: [{ type: Schema.Types.ObjectId, ref: 'Team' }],
     email: { type: String, lowercase: true, trim: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     role: { type: String, required: true },
     tokenHash: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ['email', 'link'], default: 'link' },
+    kind: { type: String, enum: ['email', 'link', 'user'], default: 'link' },
     isPrimary: { type: Boolean, default: false },
     maxUses: { type: Number, default: 1 },
     usedCount: { type: Number, default: 0 },
@@ -804,7 +831,8 @@ JoinRequestSchema.index(
 // ActivityEvent Model
 // -------------------------------------------------------------
 export interface IActivityEventDocument extends Document {
-  workspaceId: mongoose.Types.ObjectId;
+  /** Optional: organization-scoped events are not tied to a personal workspace. */
+  workspaceId?: mongoose.Types.ObjectId | null;
   projectId?: mongoose.Types.ObjectId;
   actor: {
     type: 'user' | 'system' | 'integration' | 'automation';
@@ -826,7 +854,7 @@ export interface IActivityEventDocument extends Document {
 
 const ActivityEventSchema = new Schema<IActivityEventDocument>(
   {
-    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true },
     actor: {
       type: {
@@ -1347,42 +1375,251 @@ const UserSocialLinkSchema = new Schema<IUserSocialLinkDocument>(
 UserSocialLinkSchema.index({ userId: 1, sortOrder: 1 });
 
 // -------------------------------------------------------------
-// Team Model — Step 3 (§§14-21)
+// -------------------------------------------------------------
+// Organization Model — §39
+// The company / top-level security boundary. A Workspace is a
+// personal space; an Organization is shared. Organization is the
+// canonical parent of Teams (§40, §50).
+// -------------------------------------------------------------
+export interface IOrganizationDocument extends Document {
+  name: string;
+  slug: string;
+  description: string;
+  logoUrl: string;
+  createdBy: mongoose.Types.ObjectId;
+  ownerId?: mongoose.Types.ObjectId;
+  size?: string;
+  industry?: string;
+  settings: {
+    onlyAdminsCreateTeams: boolean;
+    allowMemberJoinRequests: boolean;
+    guestsCanJoinTeams: boolean;
+    allowExternalInvitations: boolean;
+    defaultTeamVisibility: 'workspace' | 'private' | 'open' | 'invite_only';
+    whoCanCreateTeams?: 'owner_admin' | 'any_member';
+    whoCanCreateProjects?: 'owner_admin' | 'any_member';
+    allowedEmailDomains?: string[];
+    autoJoinByDomain?: boolean;
+    defaultProjectVisibility?: string;
+  };
+  counters: {
+    members: number;
+    teams: number;
+    projects?: number;
+  };
+  deletedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OrganizationSchema = new Schema<IOrganizationDocument>(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    slug: { type: String, required: true, lowercase: true, trim: true },
+    description: { type: String, default: '', maxlength: 500 },
+    logoUrl: { type: String, default: '' },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
+    size: { type: String, default: '' },
+    industry: { type: String, default: '' },
+    settings: {
+      // §59 — policies that teams inherit.
+      onlyAdminsCreateTeams: { type: Boolean, default: false },
+      allowMemberJoinRequests: { type: Boolean, default: true },
+      guestsCanJoinTeams: { type: Boolean, default: false },
+      allowExternalInvitations: { type: Boolean, default: true },
+      defaultTeamVisibility: {
+        type: String,
+        default: 'workspace',
+      },
+      whoCanCreateTeams: { type: String, enum: ['owner_admin', 'any_member'], default: 'owner_admin' },
+      whoCanCreateProjects: { type: String, enum: ['owner_admin', 'any_member'], default: 'any_member' },
+      allowedEmailDomains: { type: [String], default: [] },
+      autoJoinByDomain: { type: Boolean, default: false },
+      defaultProjectVisibility: { type: String, default: 'workspace' },
+    },
+    counters: {
+      members: { type: Number, default: 1 },
+      teams: { type: Number, default: 0 },
+      projects: { type: Number, default: 0 },
+    },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+OrganizationSchema.index({ slug: 1 }, { unique: true });
+OrganizationSchema.index({ deletedAt: 1, name: 1 });
+
+// -------------------------------------------------------------
+// OrganizationMember Model — §3, §39
+// Organization roles: owner | admin | member | guest.
+// Unique per (organization, user).
+// -------------------------------------------------------------
+export interface IOrganizationMemberDocument extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  role: 'owner' | 'admin' | 'member' | 'guest';
+  status: 'active' | 'suspended';
+  joinedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OrganizationMemberSchema = new Schema<IOrganizationMemberDocument>(
+  {
+    organizationId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Organization',
+      required: true,
+      index: true,
+    },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    role: {
+      type: String,
+      enum: ['owner', 'admin', 'member', 'guest'],
+      default: 'member',
+    },
+    status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+OrganizationMemberSchema.index({ organizationId: 1, userId: 1 }, { unique: true });
+OrganizationMemberSchema.index({ userId: 1, organizationId: 1 });
+
+// -------------------------------------------------------------
+// TeamJoinLink Model — §43, §49
+// A reusable, shareable join link, distinct from an individual
+// invitation: many people can use it. Only the SHA-256 hash of the
+// token is stored; the raw token exists solely in the create /
+// regenerate response.
+//
+// mode = DIRECT  -> an authenticated visitor joins immediately
+// mode = REQUEST -> the visitor creates a join request for approval
+// -------------------------------------------------------------
+export type TeamJoinMode = 'DIRECT' | 'REQUEST';
+
+export interface ITeamJoinLinkDocument extends Document {
+  teamId: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId | null;
+  tokenHash: string;
+  mode: TeamJoinMode;
+  role: 'admin' | 'member';
+  expiresAt?: Date | null;
+  disabledAt?: Date | null;
+  createdBy: mongoose.Types.ObjectId;
+  useCount: number;
+  lastUsedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const TeamJoinLinkSchema = new Schema<ITeamJoinLinkDocument>(
+  {
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    tokenHash: { type: String, required: true, unique: true },
+    mode: { type: String, enum: ['DIRECT', 'REQUEST'], default: 'DIRECT' },
+    role: { type: String, enum: ['admin', 'member'], default: 'member' },
+    expiresAt: { type: Date, default: null },
+    disabledAt: { type: Date, default: null },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    useCount: { type: Number, default: 0 },
+    lastUsedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+TeamJoinLinkSchema.index({ teamId: 1, disabledAt: 1 });
+TeamJoinLinkSchema.index({ expiresAt: 1 });
+
+// -------------------------------------------------------------
+// Team Model — §40
+// -------------------------------------------------------------
 // Teams are workspace-scoped collaboration groups. Adding someone
 // NEVER happens directly: always via TeamInvitation + accept.
 // -------------------------------------------------------------
 export type TeamRole = 'owner' | 'admin' | 'member';
 
 export interface ITeamDocument extends Document {
-  workspaceId: mongoose.Types.ObjectId;
+  /** Legacy personal-space owner. Retained so existing teams keep working. */
+  workspaceId?: mongoose.Types.ObjectId | null;
+  /** §40 — the owning organization. Null for legacy workspace-scoped teams. */
+  organizationId?: mongoose.Types.ObjectId | null;
   name: string;
+  slug: string;
+  normalizedName: string;
   description: string;
   color: string;
+  icon: string;
+  visibility: 'workspace' | 'private' | 'open' | 'invite_only';
   avatarUrl?: string;
+  leadIds?: mongoose.Types.ObjectId[];
+  autoAddMembersToProjects?: boolean;
+  defaultProjectVisibility?: string;
   createdBy: mongoose.Types.ObjectId;
   counters: {
     members: number;
+    projects: number;
   };
+  deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const TeamSchema = new Schema<ITeamDocument>(
   {
-    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 80 },
+    // §11 — uniqueness is enforced on the normalized form, not the raw name.
+    normalizedName: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, lowercase: true, trim: true },
     description: { type: String, default: '', maxlength: 500 },
     color: { type: String, default: '#2563EB' },
+    icon: { type: String, default: 'code' },
+    visibility: {
+      type: String,
+      default: 'workspace',
+      index: true,
+    },
     avatarUrl: { type: String, default: '' },
+    leadIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    autoAddMembersToProjects: { type: Boolean, default: false },
+    defaultProjectVisibility: { type: String, default: 'workspace' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     counters: {
       members: { type: Number, default: 1 },
+      projects: { type: Number, default: 0 },
     },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
+// §11 / §40 — uniqueness is per owning scope, among live teams. A team is
+// unique inside exactly one scope: its organization, or (for legacy teams)
+// its workspace. Partial filters keep the two index families from colliding.
+TeamSchema.index(
+  { workspaceId: 1, slug: 1 },
+  { unique: true, partialFilterExpression: { workspaceId: { $type: 'objectId' }, deletedAt: null } }
+);
+TeamSchema.index(
+  { organizationId: 1, slug: 1 },
+  { unique: true, partialFilterExpression: { organizationId: { $type: 'objectId' }, deletedAt: null } }
+);
+TeamSchema.index(
+  { workspaceId: 1, normalizedName: 1 },
+  { unique: true, partialFilterExpression: { workspaceId: { $type: 'objectId' }, deletedAt: null } }
+);
+TeamSchema.index(
+  { organizationId: 1, normalizedName: 1 },
+  { unique: true, partialFilterExpression: { organizationId: { $type: 'objectId' }, deletedAt: null } }
+);
 TeamSchema.index({ workspaceId: 1, name: 1 });
+TeamSchema.index({ organizationId: 1, name: 1 });
 
 // -------------------------------------------------------------
 // TeamMember Model — Step 3 (§20)
@@ -1391,6 +1628,7 @@ TeamSchema.index({ workspaceId: 1, name: 1 });
 // -------------------------------------------------------------
 export interface ITeamMemberDocument extends Document {
   teamId: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId | null;
   userId: mongoose.Types.ObjectId;
   role: TeamRole;
   joinedAt: Date;
@@ -1401,6 +1639,7 @@ export interface ITeamMemberDocument extends Document {
 const TeamMemberSchema = new Schema<ITeamMemberDocument>(
   {
     teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
     joinedAt: { type: Date, default: Date.now },
@@ -1410,6 +1649,41 @@ const TeamMemberSchema = new Schema<ITeamMemberDocument>(
 
 TeamMemberSchema.index({ teamId: 1, userId: 1 }, { unique: true });
 TeamMemberSchema.index({ userId: 1, teamId: 1 });
+TeamMemberSchema.index({ organizationId: 1, userId: 1 });
+
+// -------------------------------------------------------------
+// ProjectTeam Model — §33
+// A project has ONE primary team (Project.teamId) and may also
+// participate with several other teams through this join table.
+// Unique per (project, team) so re-assigning is idempotent.
+// -------------------------------------------------------------
+export type ProjectTeamRole = 'owner' | 'contributor' | 'observer';
+
+export interface IProjectTeamDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  teamId: mongoose.Types.ObjectId;
+  role: ProjectTeamRole;
+  createdBy: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ProjectTeamSchema = new Schema<IProjectTeamDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    role: {
+      type: String,
+      enum: ['owner', 'contributor', 'observer'],
+      default: 'contributor',
+    },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true }
+);
+
+ProjectTeamSchema.index({ projectId: 1, teamId: 1 }, { unique: true });
+ProjectTeamSchema.index({ teamId: 1, projectId: 1 });
 
 // -------------------------------------------------------------
 // TeamInvitation Model — Step 3 (§§15-19)
@@ -1420,13 +1694,22 @@ export type TeamInvitationStatus = 'pending' | 'accepted' | 'declined' | 'cancel
 
 export interface ITeamInvitationDocument extends Document {
   teamId: mongoose.Types.ObjectId;
-  invitedUserId: mongoose.Types.ObjectId;
+  organizationId?: mongoose.Types.ObjectId | null;
+  invitedUserId?: mongoose.Types.ObjectId | null;
+  /** §25/§42 — set when the invitee is not yet an organization member. */
+  email?: string | null;
+  /** §48 — only ever the SHA-256 hash; the raw token is never stored. */
+  tokenHash?: string | null;
+  type?: 'DIRECT' | 'LINK' | 'REQUEST';
   invitedByUserId: mongoose.Types.ObjectId;
   role: TeamRole;
   message?: string;
   status: TeamInvitationStatus;
   expiresAt?: Date;
   respondedAt?: Date;
+  acceptedAt?: Date;
+  declinedAt?: Date;
+  revokedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -1434,7 +1717,11 @@ export interface ITeamInvitationDocument extends Document {
 const TeamInvitationSchema = new Schema<ITeamInvitationDocument>(
   {
     teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
-    invitedUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    invitedUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    email: { type: String, default: null, lowercase: true, trim: true, index: true },
+    tokenHash: { type: String, default: null, index: true },
+    type: { type: String, enum: ['DIRECT', 'LINK', 'REQUEST'], default: 'DIRECT' },
     invitedByUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
     message: { type: String, default: '', maxlength: 300 },
@@ -1445,11 +1732,15 @@ const TeamInvitationSchema = new Schema<ITeamInvitationDocument>(
     },
     expiresAt: { type: Date },
     respondedAt: { type: Date },
+    acceptedAt: { type: Date },
+    declinedAt: { type: Date },
+    revokedAt: { type: Date },
   },
   { timestamps: true }
 );
 
 TeamInvitationSchema.index({ teamId: 1, invitedUserId: 1, status: 1 });
+TeamInvitationSchema.index({ teamId: 1, email: 1, status: 1 });
 TeamInvitationSchema.index({ invitedUserId: 1, status: 1, createdAt: -1 });
 
 // -------------------------------------------------------------
@@ -1767,6 +2058,40 @@ UserReportSchema.index({ reportedUserId: 1, status: 1, createdAt: -1 });
 UserReportSchema.index({ reporterId: 1, reportedUserId: 1, reason: 1, status: 1 });
 
 // -------------------------------------------------------------
+// UserOnboarding Model — Profile Onboarding (§onboarding)
+// One row per user. Tracks current step + per-step completion so
+// progress survives refresh/navigation and resumes on return.
+// Step values: 1=identity, 2=specializations, 3=tech-stack,
+// 4=profile, 5=complete.
+// -------------------------------------------------------------
+export interface IUserOnboardingDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  currentStep: number;
+  identityCompleted: boolean;
+  specializationsCompleted: boolean;
+  techStackCompleted: boolean;
+  profileCompleted: boolean;
+  completed: boolean;
+  completedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserOnboardingSchema = new Schema<IUserOnboardingDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
+    currentStep: { type: Number, default: 1, min: 1, max: 5 },
+    identityCompleted: { type: Boolean, default: false },
+    specializationsCompleted: { type: Boolean, default: false },
+    techStackCompleted: { type: Boolean, default: false },
+    profileCompleted: { type: Boolean, default: false },
+    completed: { type: Boolean, default: false },
+    completedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+// -------------------------------------------------------------
 // Model Exports
 // -------------------------------------------------------------
 export const User: Model<IUserDocument> =
@@ -1849,9 +2174,25 @@ export const Team: Model<ITeamDocument> =
 export const TeamMember: Model<ITeamMemberDocument> =
   mongoose.models.TeamMember || mongoose.model<ITeamMemberDocument>('TeamMember', TeamMemberSchema);
 
+export const Organization: Model<IOrganizationDocument> =
+  mongoose.models.Organization ||
+  mongoose.model<IOrganizationDocument>('Organization', OrganizationSchema);
+
+export const OrganizationMember: Model<IOrganizationMemberDocument> =
+  mongoose.models.OrganizationMember ||
+  mongoose.model<IOrganizationMemberDocument>('OrganizationMember', OrganizationMemberSchema);
+
+export const TeamJoinLink: Model<ITeamJoinLinkDocument> =
+  mongoose.models.TeamJoinLink ||
+  mongoose.model<ITeamJoinLinkDocument>('TeamJoinLink', TeamJoinLinkSchema);
+
 export const TeamInvitation: Model<ITeamInvitationDocument> =
   mongoose.models.TeamInvitation ||
   mongoose.model<ITeamInvitationDocument>('TeamInvitation', TeamInvitationSchema);
+
+export const ProjectTeam: Model<IProjectTeamDocument> =
+  mongoose.models.ProjectTeam ||
+  mongoose.model<IProjectTeamDocument>('ProjectTeam', ProjectTeamSchema);
 
 export const UserAchievement: Model<IUserAchievementDocument> =
   mongoose.models.UserAchievement ||
@@ -1890,5 +2231,101 @@ export const UserBlock: Model<IUserBlockDocument> =
 
 export const UserReport: Model<IUserReportDocument> =
   mongoose.models.UserReport || mongoose.model<IUserReportDocument>('UserReport', UserReportSchema);
+
+export const UserOnboarding: Model<IUserOnboardingDocument> =
+  mongoose.models.UserOnboarding ||
+  mongoose.model<IUserOnboardingDocument>('UserOnboarding', UserOnboardingSchema);
+
+// ─── Security Audit Logging (§58, §59) ───────────────────────────────────────
+
+export type AuditEventType =
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILED'
+  | 'LOGOUT'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET_REQUESTED'
+  | 'PASSWORD_RESET_COMPLETED'
+  | 'GOOGLE_CONNECTED'
+  | 'SESSION_CREATED'
+  | 'SESSION_REVOKED'
+  | 'MFA_ENABLED'
+  | 'MFA_DISABLED'
+  | 'MEMBER_INVITED'
+  | 'MEMBER_REMOVED'
+  | 'ROLE_CHANGED'
+  | 'TEAM_CREATED'
+  | 'TEAM_UPDATED'
+  | 'TEAM_DELETED'
+  | 'TEAM_MEMBER_INVITED'
+  | 'TEAM_MEMBER_JOINED'
+  | 'TEAM_MEMBER_REMOVED'
+  | 'TEAM_MEMBER_ROLE_CHANGED'
+  | 'TEAM_OWNERSHIP_TRANSFERRED'
+  | 'TEAM_PROJECT_ADDED'
+  | 'TEAM_PROJECT_REMOVED'
+  | 'TEAM_JOIN_LINK_CREATED'
+  | 'TEAM_JOIN_LINK_DISABLED'
+  | 'TEAM_JOIN_LINK_REGENERATED'
+  | 'TEAM_JOIN_REQUEST_CREATED'
+  | 'TEAM_JOIN_REQUEST_APPROVED'
+  | 'TEAM_JOIN_REQUEST_REJECTED'
+  | 'ORGANIZATION_CREATED'
+  | 'ORGANIZATION_UPDATED'
+  | 'ORGANIZATION_DELETED'
+  | 'ORGANIZATION_MEMBER_ADDED'
+  | 'ORGANIZATION_MEMBER_REMOVED'
+  | 'ORGANIZATION_MEMBER_ROLE_CHANGED'
+  | 'ORGANIZATION_OWNERSHIP_TRANSFERRED'
+  | 'WORKSPACE_DELETED'
+  | 'ACCOUNT_DELETED'
+  | 'DATA_EXPORT_REQUESTED';
+
+export interface IAuditLogDocument extends Document {
+  userId?: mongoose.Types.ObjectId | null;
+  workspaceId?: mongoose.Types.ObjectId | null;
+  event: AuditEventType;
+  actor: {
+    userId?: string;
+    emailMasked?: string;
+    ipMasked?: string;
+    userAgent?: string;
+  };
+  target?: {
+    type?: string;
+    id?: string;
+    name?: string;
+  };
+  metadata?: Record<string, any>;
+  status: 'success' | 'failure';
+  createdAt: Date;
+}
+
+const AuditLogSchema = new Schema<IAuditLogDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
+    event: { type: String, required: true, index: true },
+    actor: {
+      userId: { type: String, default: null },
+      emailMasked: { type: String, default: null },
+      ipMasked: { type: String, default: null },
+      userAgent: { type: String, default: null },
+    },
+    target: {
+      type: { type: String, default: null },
+      id: { type: String, default: null },
+      name: { type: String, default: null },
+    },
+    metadata: { type: Schema.Types.Mixed, default: {} },
+    status: { type: String, enum: ['success', 'failure'], default: 'success' },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } } // Immutable: no updatedAt
+);
+
+AuditLogSchema.index({ userId: 1, createdAt: -1 });
+AuditLogSchema.index({ workspaceId: 1, createdAt: -1 });
+
+export const AuditLog: Model<IAuditLogDocument> =
+  mongoose.models.AuditLog || mongoose.model<IAuditLogDocument>('AuditLog', AuditLogSchema);
 
 

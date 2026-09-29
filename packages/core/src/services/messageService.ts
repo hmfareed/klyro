@@ -52,7 +52,7 @@ export async function messageChannel(
   viewerId: string,
   targetUsernameOrId: string
 ): Promise<{ channel: MessageChannel; reason: string; isSelf: boolean }> {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) return { channel: 'none', reason: 'self', isSelf: true };
 

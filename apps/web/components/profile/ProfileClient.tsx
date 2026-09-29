@@ -293,7 +293,8 @@ export function ProfileClient({ username }: { username: string }) {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={profile.coverImageUrl} alt="Cover" className="absolute inset-0 w-full h-full object-cover" />
                     ) : (
-                      <div className="absolute inset-0 opacity-40 bg-[radial-gradient(ellipse_at_top,white_0%,transparent_60%)]" />
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src="/brand/default-profile-banner.png" alt="Cover" className="absolute inset-0 w-full h-full object-cover" />
                     )}
                   </div>
                   <div className="px-5 pb-5">

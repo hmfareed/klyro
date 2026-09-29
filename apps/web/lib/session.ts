@@ -35,6 +35,7 @@ export function dropVersionCache(userId: string) {
  * Reads and verifies the current session from incoming request cookies.
  * Tokens issued before the latest password change / sign-out-others
  * (tokenVersion bump) are rejected here (§48).
+ * Sessions explicitly revoked via logout are also rejected (§9).
  */
 export async function getSession(): Promise<SessionTokenPayload | null> {
   try {
@@ -43,9 +44,26 @@ export async function getSession(): Promise<SessionTokenPayload | null> {
     if (!token) return null;
     const payload = await verifySessionJWT(token);
     if (!payload?.sub) return null;
+
+    // Check token version (rejects tokens issued before password change / sign-out-others)
     const tokenVersion = payload.tokenVersion ?? 0;
     const current = await currentTokenVersion(payload.sub);
     if (current > tokenVersion) return null;
+
+    // Check session revocation (rejects explicitly logged-out sessions)
+    if (payload.jti) {
+      const { isMongoAvailable, devStore } = await import('@klyro/core');
+      const { UserSession } = await import('@klyro/db');
+      const mongoOk = await isMongoAvailable();
+      if (mongoOk) {
+        const row = await UserSession.findOne({ jti: payload.jti }).select('revokedAt').lean();
+        if (row && (row as any).revokedAt) return null;
+      } else {
+        const row = devStore.userSessions.get(payload.jti);
+        if (row?.revokedAt) return null;
+      }
+    }
+
     return payload;
   } catch {
     return null;

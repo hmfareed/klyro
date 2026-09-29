@@ -9,9 +9,9 @@ import { ProductPreview } from './ProductPreview';
 /*
  * Hero Section — Exact reproduction of media_1790262529985.png:
  * - Eyebrow pill badge (y ≈ 24px below dashboard top)
- * - "Plan. Build. Collaborate." on line 1 (whitespace-nowrap)
+ * - "Plan. Collaborate. Build." on line 1 (whitespace-nowrap)
  *   - The left column fits this heading width tightly (w-fit)
- *   - The workspace dashboard preview starts just by the full stop (.) after Collaborate.
+ *   - The workspace dashboard preview starts just by the full stop (.) after Build.
  *   - This allows all workspace KPI cards, project tables, and progress bars to expand
  *     freely without being cramped together.
  * - "Ship Faster." on line 2 with brand cyan-blue-purple gradient
@@ -78,7 +78,7 @@ export function Hero() {
         {/*
           Layout:
           Left column uses lg:w-fit lg:shrink-0 so that its container ends right at the
-          full stop (.) after "Plan. Build. Collaborate."
+          full stop (.) after "Plan. Collaborate. Build."
           The workspace preview starts directly by that full stop with a clean gap,
           giving the workspace dashboard maximum width to spread out without cramping.
         */}
@@ -91,7 +91,7 @@ export function Hero() {
               id="hero-heading"
               className="mt-4 text-[32px] sm:text-[36px] md:text-[40px] lg:text-[40px] xl:text-[44px] font-extrabold text-[#0B1730] leading-[1.08] tracking-[-0.035em]"
             >
-              <span className="block whitespace-nowrap">Plan. Build. Collaborate.</span>
+              <span className="block whitespace-nowrap">Plan. Collaborate. Build.</span>
               <span className="hero-accent block mt-0.5">Ship Faster.</span>
             </h1>
 

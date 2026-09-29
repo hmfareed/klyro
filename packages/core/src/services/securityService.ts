@@ -241,6 +241,36 @@ export async function changePassword(
   return { tokenVersion: u.tokenVersion };
 }
 
+/**
+ * Re-authentication for sensitive actions (team deletion §44, ownership
+ * transfer §22). Reads the hash directly — `getUserById` returns a sanitized
+ * user without it, which would silently skip the check.
+ *
+ * Throws when the account has no password (e.g. Google-only sign-in), so a
+ * caller can never fall through to "no verification required".
+ */
+export async function assertAccountPassword(userId: string, password: string): Promise<boolean> {
+  if (!userId || !password) {
+    throw new Error('Password confirmation is required.');
+  }
+  const mongoOk = await isMongoAvailable();
+  let hash: string | undefined;
+  if (mongoOk) {
+    await connectDB();
+    const user = await User.findById(userId).select('passwordHash').lean();
+    hash = (user as any)?.passwordHash || undefined;
+  } else {
+    hash = devStore.users.get(userId)?.passwordHash || undefined;
+  }
+  if (!hash) {
+    // No password on file: re-authentication is impossible, so refuse.
+    throw new Error('This account has no password set. Re-authentication is not available.');
+  }
+  const ok = await verifyPassword(password, hash);
+  if (!ok) throw new Error('Incorrect password.');
+  return true;
+}
+
 export function newSessionId(): string {
   return generateCryptoToken(16);
 }

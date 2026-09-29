@@ -29,7 +29,7 @@ function shape(row: any, legacy = false) {
  * Hidden entirely for viewers when the skills section is off.
  */
 export async function listSkills(targetUsernameOrId: string, viewerId?: string) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   if (viewerId && viewerId !== targetId) {
     const { canViewerSeeSection } = await import('./profileService');

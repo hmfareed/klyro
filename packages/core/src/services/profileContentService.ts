@@ -196,7 +196,7 @@ export async function listProfileProjects(
   limit = 6,
   cursor?: string
 ) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
   if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
@@ -222,7 +222,7 @@ export async function listProfileProjects(
 
 /** Shared projects (§25): both viewer and profile user involved. */
 export async function listSharedProjects(viewerId: string, targetUsernameOrId: string, limit = 5) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) return { data: [], mutual: true as const };
   if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
@@ -261,7 +261,7 @@ export async function listProfileRoadmaps(
   limit = 6,
   cursor?: string
 ) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
   if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
@@ -311,7 +311,7 @@ export async function listProfileRoadmaps(
 
 /** Shared roadmaps (§26): in projects both are involved in. */
 export async function listSharedRoadmaps(viewerId: string, targetUsernameOrId: string, limit = 3) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   if (targetId === viewerId) return { data: [] };
   if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
@@ -365,7 +365,7 @@ export async function listProfileTasks(
   limit = 10,
   cursor?: string
 ) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
   if (!(await canViewerSeeSection(targetId, viewerId, 'projects'))) {
@@ -442,7 +442,7 @@ export async function listProfileTasks(
 
 /** Viewer-filtered stats (§54). Teams count reuses the filtered team list. */
 export async function getProfileStats(targetUsernameOrId: string, viewerId: string) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
 
   const { listProfileTeams } = await import('./teamService');

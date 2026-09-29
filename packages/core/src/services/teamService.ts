@@ -1,9 +1,33 @@
 import mongoose from 'mongoose';
-import { connectDB, Team, TeamMember, TeamInvitation, Workspace, WorkspaceMember, User } from '@klyro/db';
+import { connectDB, Team, TeamMember, TeamInvitation, Workspace, WorkspaceMember, User, Project, ProjectTeam, Task, ActivityEvent } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
-import type { CreateTeamInput, InviteToTeamInput } from '@klyro/types';
+import type {
+  CreateTeamInput,
+  UpdateTeamInput,
+  InviteToTeamInput,
+  AddTeamMembersInput,
+  UpdateTeamMemberRoleInput,
+  TransferTeamOwnershipInput,
+  AssignTeamProjectInput,
+  ListTeamsQuery,
+  TeamTasksQuery,
+  TeamActivityQuery,
+  TeamRole,
+  TeamVisibility,
+} from '@klyro/types';
 import { resolveUserId } from './followService';
-import { notifyTeamInvite, notifyTeamAccepted, notifyTeamDeclined } from './notificationService';
+import {
+  notifyTeamInvite,
+  notifyTeamAccepted,
+  notifyTeamDeclined,
+  notifyTeamMemberAdded,
+  notifyTeamMemberRemoved,
+  notifyTeamRoleChanged,
+  notifyTeamOwnershipTransferred,
+} from './notificationService';
+import { recordAuditEvent } from '../security/auditService';
+import { emitActivity } from './activityService';
+import { getOrganizationMembership } from './organizationService';
 
 const INVITE_TTL_MS = 7 * 24 * 3600 * 1000; // 7 days (§15)
 
@@ -11,8 +35,136 @@ function toId(v: any): string {
   return v?.toString?.() ?? String(v);
 }
 
+function oid(id: string): mongoose.Types.ObjectId {
+  return new mongoose.Types.ObjectId(id);
+}
+
+function isOid(id: string): boolean {
+  return mongoose.Types.ObjectId.isValid(id);
+}
+
+/** §11 — trim, then collapse repeated whitespace. */
+function normalizeTeamName(name: string): string {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
+function slugify(name: string): string {
+  const base = normalizeTeamName(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base || 'team';
+}
+
 function isExpired(inv: any): boolean {
   return Boolean(inv.expiresAt && new Date(inv.expiresAt).getTime() < Date.now());
+}
+
+/** Raw team loader. Soft-deleted teams are invisible to every read path. */
+async function loadTeam(teamId: string): Promise<any | null> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(teamId)) return null;
+    return await Team.findOne({ _id: oid(teamId), deletedAt: null }).lean();
+  }
+  const t = devStore.teams.get(teamId);
+  if (!t || t.deletedAt) return null;
+  return t;
+}
+
+/** §53 — authorization is applied per action, always server-side (§74). */
+async function requireTeamRole(
+  teamId: string,
+  userId: string,
+  allowed: TeamRole[]
+): Promise<{ team: any; membership: any }> {
+  const team = await loadTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const membership = await teamMembership(toId(team._id || team.id), userId);
+  if (!membership || !allowed.includes(membership.role)) {
+    throw new Error('You do not have permission to perform this action on this team.');
+  }
+  return { team, membership };
+}
+
+/** §11 — one team per normalized name per owning scope among live teams. */
+async function assertTeamNameAvailable(
+  organizationId: string,
+  workspaceId: string,
+  normalizedName: string,
+  excludeTeamId?: string
+) {
+  const mongoOk = await isMongoAvailable();
+  const scope: any = organizationId
+    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+    : { workspaceId: workspaceId && isOid(workspaceId) ? oid(workspaceId) : null };
+
+  if (mongoOk) {
+    await connectDB();
+    const clash = await Team.findOne({
+      ...scope,
+      normalizedName,
+      deletedAt: null,
+      ...(excludeTeamId ? { _id: { $ne: oid(excludeTeamId) } } : {}),
+    })
+      .select('_id name')
+      .lean();
+    if (clash) throw new Error(`A team named "${clash.name}" already exists in this scope.`);
+    return;
+  }
+  for (const t of devStore.teams.values()) {
+    if (t.deletedAt) continue;
+    const tOrg = toId(t.organizationId);
+    const tWs = toId(t.workspaceId);
+    if (organizationId ? tOrg !== organizationId : tWs !== workspaceId || tOrg) continue;
+    if (excludeTeamId && toId(t._id || t.id) === excludeTeamId) continue;
+    if (String(t.normalizedName || normalizeTeamName(t.name || '')) === normalizedName) {
+      throw new Error(`A team named "${t.name}" already exists in this scope.`);
+    }
+  }
+}
+
+/** Builds a unique slug inside the owning scope. */
+async function buildUniqueSlug(
+  organizationId: string,
+  workspaceId: string,
+  name: string,
+  excludeTeamId?: string
+): Promise<string> {
+  const base = slugify(name);
+  const mongoOk = await isMongoAvailable();
+  const scope: any = organizationId
+    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+    : { workspaceId: workspaceId && isOid(workspaceId) ? oid(workspaceId) : null };
+  const taken = new Set<string>();
+
+  if (mongoOk) {
+    await connectDB();
+    const rows = await Team.find({
+      ...scope,
+      deletedAt: null,
+      ...(excludeTeamId ? { _id: { $ne: oid(excludeTeamId) } } : {}),
+    })
+      .select('slug')
+      .lean();
+    for (const r of rows as any[]) taken.add(r.slug);
+  } else {
+    for (const t of devStore.teams.values()) {
+      if (t.deletedAt) continue;
+      const tOrg = toId(t.organizationId);
+      const tWs = toId(t.workspaceId);
+      if (organizationId ? tOrg !== organizationId : tWs !== workspaceId || tOrg) continue;
+      if (excludeTeamId && toId(t._id || t.id) === excludeTeamId) continue;
+      taken.add(String(t.slug || slugify(t.name || '')));
+    }
+  }
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 500; n++) {
+    const candidate = `${base}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now()}`;
 }
 
 function memberShape(u: any) {
@@ -121,6 +273,21 @@ async function adjustMemberCount(teamId: string, delta: number) {
   }
 }
 
+/** §31 — projects whose primary team is this one. */
+async function countTeamProjects(teamId: string): Promise<number> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(teamId)) return 0;
+    return await Project.countDocuments({ teamId: oid(teamId) });
+  }
+  let n = 0;
+  for (const p of devStore.projects.values()) {
+    if (toId(p.teamId) === teamId) n++;
+  }
+  return n;
+}
+
 async function expireIfNeeded(inv: any): Promise<any> {
   if (inv.status !== 'pending' || !isExpired(inv)) return inv;
   const mongoOk = await isMongoAvailable();
@@ -164,43 +331,153 @@ function invitationShape(inv: any, team: any, teamWsName: string, byUser: any, f
   };
 }
 
-/** Create a team inside a workspace the creator belongs to. Creator becomes owner. */
-export async function createTeam(userId: string, input: CreateTeamInput) {
-  const membership = await workspaceMembership(userId, input.workspaceId);
-  if (!membership) throw new Error('You are not a member of this workspace.');
+/** §40 — the scope a team lives in. Organizations are canonical (§47). */
+function teamScope(team: any): { organizationId: string | null; workspaceId: string | null } {
+  return {
+    organizationId: toId(team?.organizationId) || null,
+    workspaceId: toId(team?.workspaceId) || null,
+  };
+}
 
+async function organizationName(organizationId: string): Promise<string> {
   const mongoOk = await isMongoAvailable();
-  const wsName = await workspaceName(input.workspaceId);
   if (mongoOk) {
     await connectDB();
-    const team = await Team.create({
-      workspaceId: new mongoose.Types.ObjectId(input.workspaceId),
-      name: input.name.trim(),
-      description: (input.description || '').trim().slice(0, 500),
-      color: input.color || '#2563EB',
-      createdBy: new mongoose.Types.ObjectId(userId),
-      counters: { members: 1 },
+    if (!isOid(organizationId)) return '';
+    const { Organization } = await import('@klyro/db');
+    const org = await Organization.findById(organizationId).select('name').lean();
+    return (org as any)?.name || '';
+  }
+  return devStore.organizations.get(organizationId)?.name || '';
+}
+
+/** Create a team inside an organization or workspace. Creator becomes owner. */
+export async function createTeam(userId: string, input: CreateTeamInput) {
+  const organizationId = input.organizationId || '';
+  const workspaceId = input.workspaceId || '';
+
+  // §47 — organization membership is the top-level access boundary.
+  let effectiveWorkspaceId = workspaceId;
+  let orgSettings: any = null;
+  if (organizationId) {
+    const orgMem = await getOrganizationMembership(organizationId, userId);
+    if (!orgMem) throw new Error('You are not a member of this organization.');
+    // §59 — the organization may require elevated roles to create teams.
+    const { organizationPolicy } = await import('./organizationService');
+    if (
+      (await organizationPolicy(organizationId, 'onlyAdminsCreateTeams')) &&
+      orgMem.role !== 'owner' &&
+      orgMem.role !== 'admin'
+    ) {
+      throw new Error('Only organization admins can create teams.');
+    }
+    orgSettings = await loadOrganizationSettings(organizationId);
+    // Keep a legacy personal-space link so existing consumers (profile pages,
+    // activity feeds) that read team.workspaceId keep working.
+    if (!effectiveWorkspaceId) {
+      effectiveWorkspaceId = (await resolveDefaultWorkspaceId(userId)) || '';
+    }
+  } else {
+    const membership = await workspaceMembership(userId, workspaceId);
+    if (!membership) throw new Error('You are not a member of this workspace.');
+  }
+
+  const normalizedName = normalizeTeamName(input.name);
+  if (normalizedName.length < 2) throw new Error('Team name must be at least 2 characters.');
+  await assertTeamNameAvailable(organizationId, effectiveWorkspaceId, normalizedName);
+  const slug = await buildUniqueSlug(organizationId, effectiveWorkspaceId, normalizedName);
+
+  const description = (input.description || '').trim().slice(0, 500);
+  const color = input.color || '#2563EB';
+  const icon = input.icon || 'code';
+  // §59 — teams inherit the organization's default visibility.
+  const visibility: TeamVisibility =
+    input.visibility || orgSettings?.defaultTeamVisibility || 'workspace';
+
+  const mongoOk = await isMongoAvailable();
+  const wsName = effectiveWorkspaceId ? await workspaceName(effectiveWorkspaceId) : '';
+  const orgName = organizationId ? await organizationName(organizationId) : '';
+
+  if (mongoOk) {
+    await connectDB();
+    let team: any;
+    try {
+      team = await Team.create({
+        workspaceId: effectiveWorkspaceId && isOid(effectiveWorkspaceId) ? oid(effectiveWorkspaceId) : null,
+        organizationId: organizationId && isOid(organizationId) ? oid(organizationId) : null,
+        name: normalizedName,
+        normalizedName,
+        slug,
+        description,
+        color,
+        icon,
+        visibility,
+        createdBy: oid(userId),
+        counters: { members: 1, projects: 0 },
+      });
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        throw new Error(`A team named "${normalizedName}" already exists in this scope.`);
+      }
+      throw err;
+    }
+    try {
+      await TeamMember.create({
+        teamId: team._id,
+        userId: oid(userId),
+        role: 'owner',
+        joinedAt: new Date(),
+      });
+    } catch (err: any) {
+      if (err?.code !== 11000) throw err;
+    }
+
+    const tid = toId(team._id);
+    if (organizationId) await adjustOrganizationTeamCount(organizationId, 1);
+    await recordAuditEvent({
+      userId,
+      workspaceId: effectiveWorkspaceId || null,
+      event: 'TEAM_CREATED',
+      target: { type: 'team', id: tid, name: normalizedName },
+      metadata: { visibility, icon, organizationId: organizationId || undefined },
     });
-    await TeamMember.create({
-      teamId: team._id,
-      userId: new mongoose.Types.ObjectId(userId),
-      role: 'owner',
-      joinedAt: new Date(),
+    await emitActivity({
+      workspaceId: effectiveWorkspaceId || undefined,
+      actorId: userId,
+      verb: 'team.created',
+      entityType: 'team',
+      entityId: tid,
+      entityTitle: normalizedName,
+      meta: { visibility, organizationId: organizationId || undefined },
     });
-    return { ...toJSON(team.toObject()), workspaceId: input.workspaceId, workspaceName: wsName, myRole: 'owner' as const };
+
+    return {
+      ...toJSON(team.toObject()),
+      organizationId: organizationId || null,
+      workspaceId: effectiveWorkspaceId || null,
+      workspaceName: wsName,
+      organizationName: orgName,
+      myRole: 'owner' as const,
+    };
   }
 
   const id = new mongoose.Types.ObjectId().toString();
   const team = {
     _id: id,
     id,
-    workspaceId: input.workspaceId,
-    name: input.name.trim(),
-    description: (input.description || '').trim().slice(0, 500),
-    color: input.color || '#2563EB',
+    organizationId: organizationId || null,
+    workspaceId: effectiveWorkspaceId || null,
+    name: normalizedName,
+    normalizedName,
+    slug,
+    description,
+    color,
+    icon,
+    visibility,
     avatarUrl: '',
     createdBy: userId,
-    counters: { members: 1 },
+    counters: { members: 1, projects: 0 },
+    deletedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -216,33 +493,257 @@ export async function createTeam(userId: string, input: CreateTeamInput) {
     createdAt: new Date(),
     updatedAt: new Date(),
   });
-  return { ...toJSON(team), workspaceName: wsName, myRole: 'owner' as const };
+
+  if (organizationId) await adjustOrganizationTeamCount(organizationId, 1);
+  await recordAuditEvent({
+    userId,
+    workspaceId: effectiveWorkspaceId || null,
+    event: 'TEAM_CREATED',
+    target: { type: 'team', id, name: normalizedName },
+    metadata: { visibility, icon, organizationId: organizationId || undefined },
+  });
+  await emitActivity({
+    workspaceId: effectiveWorkspaceId || undefined,
+    actorId: userId,
+    verb: 'team.created',
+    entityType: 'team',
+    entityId: id,
+    entityTitle: normalizedName,
+    meta: { visibility, organizationId: organizationId || undefined },
+  });
+
+  return {
+    ...toJSON(team),
+    workspaceName: wsName,
+    organizationName: orgName,
+    myRole: 'owner' as const,
+  };
+}
+
+async function loadOrganizationSettings(organizationId: string): Promise<any | null> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(organizationId)) return null;
+    const { Organization } = await import('@klyro/db');
+    const org = await Organization.findById(organizationId).select('settings').lean();
+    return (org as any)?.settings || null;
+  }
+  return devStore.organizations.get(organizationId)?.settings || null;
+}
+
+async function adjustOrganizationTeamCount(organizationId: string, delta: number) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(organizationId)) return;
+    const { Organization } = await import('@klyro/db');
+    await Organization.updateOne({ _id: oid(organizationId) }, { $inc: { 'counters.teams': delta } });
+    await Organization.updateOne(
+      { _id: oid(organizationId), 'counters.teams': { $lt: 0 } },
+      { $set: { 'counters.teams': 0 } }
+    );
+    return;
+  }
+  const org = devStore.organizations.get(organizationId);
+  if (!org) return;
+  org.counters = org.counters || { members: 0, teams: 0 };
+  org.counters.teams = Math.max(0, (org.counters.teams || 0) + delta);
+  devStore.organizations.set(organizationId, org);
+}
+
+/**
+ * §42 General settings. Requires team owner/admin (§21/§54).
+ * Changing the name re-runs §11 uniqueness and regenerates the slug.
+ */
+export async function updateTeam(userId: string, teamId: string, input: UpdateTeamInput) {
+  const { team } = await requireTeamRole(teamId, userId, ['owner', 'admin']);
+  const tid = toId(team._id || team.id);
+  const { organizationId, workspaceId } = teamScope(team);
+  const orgScope = organizationId ?? '';
+  const wsScope = workspaceId ?? '';
+
+  const set: Record<string, any> = {};
+  if (input.name !== undefined) {
+    const normalizedName = normalizeTeamName(input.name);
+    if (normalizedName.length < 2) throw new Error('Team name must be at least 2 characters.');
+    await assertTeamNameAvailable(orgScope, wsScope, normalizedName, tid);
+    set.name = normalizedName;
+    set.normalizedName = normalizedName;
+    set.slug = await buildUniqueSlug(orgScope, wsScope, normalizedName, tid);
+  }
+  if (input.description !== undefined) set.description = input.description.trim().slice(0, 500);
+  if (input.color !== undefined) set.color = input.color;
+  if (input.icon !== undefined) set.icon = input.icon;
+  if (input.visibility !== undefined) set.visibility = input.visibility;
+
+  if (Object.keys(set).length === 0) throw new Error('Provide at least one field to update.');
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    try {
+      await Team.updateOne({ _id: oid(tid), deletedAt: null }, { $set: set });
+    } catch (err: any) {
+      if (err?.code === 11000) throw new Error(`A team named "${set.name}" already exists in this scope.`);
+      throw err;
+    }
+  } else {
+    const stored = devStore.teams.get(tid);
+    if (!stored) throw new Error('Team not found.');
+    Object.assign(stored, set, { updatedAt: new Date() });
+    devStore.teams.set(tid, stored);
+  }
+
+  await recordAuditEvent({
+    userId,
+    workspaceId: workspaceId || null,
+    event: 'TEAM_UPDATED',
+    target: { type: 'team', id: tid, name: set.name || team.name },
+    metadata: { changed: Object.keys(set) },
+  });
+  await emitActivity({
+    workspaceId: workspaceId || undefined,
+    actorId: userId,
+    verb: 'team.updated',
+    entityType: 'team',
+    entityId: tid,
+    entityTitle: set.name || team.name || 'a team',
+    meta: { changed: Object.keys(set) },
+  });
+
+  const updated = await loadTeam(tid);
+  const role = (await teamMembership(tid, userId))?.role;
+  return {
+    ...toJSON(updated || { ...team, ...set }),
+    organizationId,
+    workspaceId,
+    workspaceName: workspaceId ? await workspaceName(workspaceId) : '',
+    organizationName: organizationId ? await organizationName(organizationId) : '',
+    myRole: role as TeamRole | undefined,
+  };
+}
+
+/**
+ * §44/§45 — owner only. Soft-deletes the team and its memberships/invitations.
+ * Projects, tasks, meetings, files and roadmaps are independent entities and
+ * are deliberately left intact; only the primary-team pointer is cleared.
+ */
+export async function deleteTeam(userId: string, teamId: string) {
+  const { team } = await requireTeamRole(teamId, userId, ['owner']);
+  const tid = toId(team._id || team.id);
+  const { organizationId, workspaceId } = teamScope(team);
+
+  // §6.2 / §12 — blocked if the team owns active projects; must reassign or archive first.
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const activeProjects = await Project.find({
+      $or: [{ ownerTeamId: oid(tid) }, { teamId: oid(tid) }],
+      status: { $ne: 'archived' },
+    }).select('_id name').lean();
+    if (activeProjects.length > 0) {
+      throw new Error(
+        `Cannot delete team because it owns ${activeProjects.length} active project(s). Please reassign or archive those projects first.`
+      );
+    }
+    const now = new Date();
+    await Team.updateOne({ _id: oid(tid), deletedAt: null }, { $set: { deletedAt: now } });
+    await TeamMember.deleteMany({ teamId: oid(tid) });
+    await TeamInvitation.updateMany(
+      { teamId: oid(tid), status: 'pending' },
+      { $set: { status: 'cancelled', respondedAt: now, revokedAt: now } }
+    );
+    // §38 — join links are disabled, not resurrected if a slug is reused.
+    const { TeamJoinLink } = await import('@klyro/db');
+    await TeamJoinLink.updateMany({ teamId: oid(tid) }, { $set: { disabledAt: now } });
+    await ProjectTeam.deleteMany({ teamId: oid(tid) });
+    // §45 — projects survive; they simply lose the primary-team pointer.
+    await Project.updateMany({ $or: [{ teamId: oid(tid) }, { ownerTeamId: oid(tid) }] }, { $set: { teamId: null, ownerTeamId: null } });
+  } else {
+    const activeProjects = [];
+    for (const p of devStore.projects.values()) {
+      if ((toId(p.ownerTeamId) === tid || toId(p.teamId) === tid) && p.status !== 'archived') {
+        activeProjects.push(p);
+      }
+    }
+    if (activeProjects.length > 0) {
+      throw new Error(
+        `Cannot delete team because it owns ${activeProjects.length} active project(s). Please reassign or archive those projects first.`
+      );
+    }
+    for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
+      if (toId(v.teamId) === tid) devStore.teamMembers.delete(k);
+    }
+    for (const [k, v] of Array.from(devStore.teamInvitations.entries())) {
+      if (toId(v.teamId) === tid && v.status === 'pending') {
+        v.status = 'cancelled';
+        v.respondedAt = new Date();
+        v.revokedAt = new Date();
+        devStore.teamInvitations.set(k, v);
+      }
+    }
+    for (const [k, v] of Array.from(devStore.teamJoinLinks.entries())) {
+      if (toId(v.teamId) === tid && !v.disabledAt) {
+        v.disabledAt = new Date();
+        devStore.teamJoinLinks.set(k, v);
+      }
+    }
+    for (const [k, v] of Array.from(devStore.projectTeams.entries())) {
+      if (toId(v.teamId) === tid) devStore.projectTeams.delete(k);
+    }
+    for (const p of devStore.projects.values()) {
+      if (toId(p.teamId) === tid) {
+        p.teamId = null;
+        devStore.projects.set(toId(p._id || p.id), p);
+      }
+    }
+    const stored = devStore.teams.get(tid);
+    if (stored) {
+      stored.deletedAt = new Date();
+      devStore.teams.set(tid, stored);
+    }
+  }
+
+  if (organizationId) await adjustOrganizationTeamCount(organizationId, -1);
+  await recordAuditEvent({
+    userId,
+    workspaceId: workspaceId || null,
+    event: 'TEAM_DELETED',
+    target: { type: 'team', id: tid, name: team.name },
+  });
+  return { success: true, deletedAt: new Date().toISOString() };
 }
 
 /** Team details if viewer may see it (member or workspace member). */
 export async function getTeam(teamId: string, viewerId: string) {
-  const mongoOk = await isMongoAvailable();
-  let team: any = null;
-  if (mongoOk) {
-    await connectDB();
-    if (!mongoose.Types.ObjectId.isValid(teamId)) return null;
-    team = await Team.findById(teamId).lean();
-  } else {
-    team = devStore.teams.get(teamId) || null;
-  }
+  const team = await loadTeam(teamId);
   if (!team) return null;
 
-  const mem = await teamMembership(toId(team._id || team.id), viewerId);
-  if (!mem) {
-    const wsMem = await workspaceMembership(viewerId, toId(team.workspaceId));
-    if (!wsMem) return { forbidden: true as const };
+  const tid = toId(team._id || team.id);
+  const { organizationId, workspaceId } = teamScope(team);
+
+  // §13/§50 — a single authorization source of truth. Organization
+  // membership is the top-level boundary; legacy teams fall back to the
+  // personal workspace. Private teams stay hidden from non-members.
+  const { canReadTeam } = await import('../security/authorization');
+  if (!(await canReadTeam(viewerId, { ...team, _id: tid, id: tid }))) {
+    return { forbidden: true as const };
   }
-  const wsName = await workspaceName(toId(team.workspaceId));
+
+  const mem = await teamMembership(tid, viewerId);
+  const wsName = workspaceId ? await workspaceName(workspaceId) : '';
+  const orgName = organizationId ? await organizationName(organizationId) : '';
+  const projects = await countTeamProjects(tid);
   return {
     ...toJSON(team),
-    workspaceId: toId(team.workspaceId),
+    id: tid,
+    organizationId,
+    workspaceId,
     workspaceName: wsName,
+    organizationName: orgName,
     myRole: mem?.role || null,
+    counters: { members: team.counters?.members ?? 0, projects },
     forbidden: false as const,
   };
 }
@@ -345,14 +846,7 @@ export async function listProfileTeams(profileUserId: string, viewerId: string) 
  */
 export async function inviteToTeam(inviterId: string, teamId: string, input: InviteToTeamInput) {
   const mongoOk = await isMongoAvailable();
-  let team: any = null;
-  if (mongoOk) {
-    await connectDB();
-    if (!mongoose.Types.ObjectId.isValid(teamId)) throw new Error('Team not found.');
-    team = await Team.findById(teamId).lean();
-  } else {
-    team = devStore.teams.get(teamId) || null;
-  }
+  const team = await loadTeam(teamId);
   if (!team) throw new Error('Team not found.');
   const tid = toId(team._id || team.id);
 
@@ -557,7 +1051,6 @@ export async function acceptTeamInvitation(userId: string, invitationId: string)
   if (team) {
     // Profile-visible activity (§29) — the join itself is the event.
     try {
-      const { emitActivity } = await import('./activityService');
       await emitActivity({
         workspaceId: toId(team.workspaceId),
         actorId: userId,
@@ -669,16 +1162,18 @@ export async function listTeamMembers(teamId: string, viewerId: string) {
     .sort((a, b) => (roleRank[a.role] ?? 9) - (roleRank[b.role] ?? 9));
 }
 
-/** Leave a team. Sole owners cannot leave (ownership transfer is a later step). */
+/** Leave a team. Sole owners cannot leave (ownership transfer is required first). */
 export async function leaveTeam(userId: string, teamId: string) {
   const mem = await teamMembership(teamId, userId);
   if (!mem) throw new Error('You are not a member of this team.');
+  const team = await loadTeam(teamId);
+  if (!team) throw new Error('Team not found.');
   if (mem.role === 'owner') {
     const mongoOk = await isMongoAvailable();
     let ownerCount = 0;
     if (mongoOk) {
       await connectDB();
-      ownerCount = await TeamMember.countDocuments({ teamId: new mongoose.Types.ObjectId(teamId), role: 'owner' });
+      ownerCount = await TeamMember.countDocuments({ teamId: oid(teamId), role: 'owner' });
     } else {
       ownerCount = Array.from(devStore.teamMembers.values()).filter(
         (m) => toId(m.teamId) === teamId && m.role === 'owner'
@@ -688,16 +1183,967 @@ export async function leaveTeam(userId: string, teamId: string) {
       throw new Error('Transfer ownership to someone else before leaving this team.');
     }
   }
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
-    await TeamMember.deleteOne({
-      teamId: new mongoose.Types.ObjectId(teamId),
-      userId: new mongoose.Types.ObjectId(userId),
-    });
+    await TeamMember.deleteOne({ teamId: oid(tid), userId: oid(userId) });
   } else {
-    devStore.teamMembers.delete(`${teamId}:${userId}`);
+    for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
+      if (toId(v.teamId) === tid && toId(v.userId) === userId) devStore.teamMembers.delete(k);
+    }
   }
-  await adjustMemberCount(teamId, -1);
+  await adjustMemberCount(tid, -1);
+  await emitActivity({
+    workspaceId,
+    actorId: userId,
+    verb: 'team.member_removed',
+    entityType: 'team',
+    entityId: tid,
+    entityTitle: team.name || 'a team',
+    meta: { via: 'leave' },
+  });
   return { success: true };
+}
+
+// ─── Membership management (§§21-22, 25, 29-30) ─────────────────────────────
+
+/**
+ * §10 / §25 — add people who are already active workspace members.
+ * Unlike invitations this creates membership immediately, so it is
+ * owner/admin only (§54). Existing members are skipped, not errors.
+ */
+export async function addTeamMembers(actorId: string, teamId: string, input: AddTeamMembersInput) {
+  const { team } = await requireTeamRole(teamId, actorId, ['owner', 'admin']);
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+  const teamName = team.name || 'this team';
+
+  const added: any[] = [];
+  const skipped: { userId: string; reason: string }[] = [];
+
+  for (const targetId of [...new Set(input.userIds)]) {
+    const orgId = toId(team.organizationId);
+    if (orgId) {
+      const orgMem = await getOrganizationMembership(orgId, targetId);
+      if (!orgMem) {
+        skipped.push({ userId: targetId, reason: 'Not a member of this organization — send an invitation instead.' });
+        continue;
+      }
+    } else {
+      const wsMem = await workspaceMembership(targetId, workspaceId);
+      if (!wsMem) {
+        skipped.push({ userId: targetId, reason: 'Not a member of this workspace — send an invitation instead.' });
+        continue;
+      }
+    }
+    if (await teamMembership(tid, targetId)) {
+      skipped.push({ userId: targetId, reason: 'Already a member of this team.' });
+      continue;
+    }
+    const mongoOk = await isMongoAvailable();
+    if (mongoOk) {
+      try {
+        await TeamMember.create({
+          teamId: oid(tid),
+          userId: oid(targetId),
+          organizationId: orgId && isOid(orgId) ? oid(orgId) : undefined,
+          role: input.role || 'member',
+          joinedAt: new Date(),
+        });
+      } catch (err: any) {
+        if (err?.code === 11000) {
+          skipped.push({ userId: targetId, reason: 'Already a member of this team.' });
+          continue;
+        }
+        throw err;
+      }
+    } else {
+      const mid = new mongoose.Types.ObjectId().toString();
+      devStore.teamMembers.set(`${tid}:${targetId}`, {
+        _id: mid,
+        id: mid,
+        teamId: tid,
+        organizationId: orgId || null,
+        userId: targetId,
+        role: input.role || 'member',
+        joinedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    }
+    await adjustMemberCount(tid, 1);
+    added.push({ userId: targetId, role: input.role || 'member' });
+
+    // §7 — Auto-add rule: if autoAddMembersToProjects is on, auto-add as contributor on team's projects!
+    if ((team as any).autoAddMembersToProjects) {
+      if (mongoOk) {
+        const teamProjects = await Project.find({
+          $or: [{ ownerTeamId: oid(tid) }, { teamId: oid(tid) }],
+          status: { $ne: 'archived' },
+        }).select('_id workspaceId').lean();
+        const { ProjectMember } = await import('@klyro/db');
+        for (const tp of teamProjects as any[]) {
+          const pExists = await ProjectMember.findOne({ projectId: tp._id, userId: oid(targetId) }).lean();
+          if (!pExists) {
+            await ProjectMember.create({
+              projectId: tp._id,
+              workspaceId: tp.workspaceId,
+              userId: oid(targetId),
+              role: 'contributor',
+              status: 'active',
+            });
+            await Project.updateOne({ _id: tp._id }, { $inc: { 'counters.members': 1 } });
+          }
+        }
+      } else {
+        for (const p of devStore.projects.values()) {
+          if ((toId(p.ownerTeamId) === tid || toId(p.teamId) === tid) && p.status !== 'archived') {
+            const pmKey = `${toId(p._id || p.id)}:${targetId}`;
+            if (!devStore.projectMembers.has(pmKey)) {
+              devStore.projectMembers.set(pmKey, {
+                _id: pmKey,
+                id: pmKey,
+                projectId: toId(p._id || p.id),
+                workspaceId: toId(p.workspaceId),
+                userId: targetId,
+                role: 'contributor',
+                status: 'active',
+                joinedAt: new Date(),
+              });
+              p.counters = p.counters || { members: 1, stars: 0, bookmarks: 0 };
+              p.counters.members = (p.counters.members || 0) + 1;
+              devStore.projects.set(toId(p._id || p.id), p);
+            }
+          }
+        }
+      }
+    }
+
+    await notifyTeamMemberAdded(targetId, actorId, teamName, tid, input.role || 'member');
+    await recordAuditEvent({
+      userId: actorId,
+      workspaceId,
+      event: 'TEAM_MEMBER_JOINED',
+      target: { type: 'team', id: tid, name: teamName },
+      metadata: { targetUserId: targetId, role: input.role || 'member', via: 'direct_add' },
+    });
+  }
+
+  if (added.length > 0) {
+    await emitActivity({
+      workspaceId,
+      actorId,
+      verb: 'team.member_added',
+      entityType: 'team',
+      entityId: tid,
+      entityTitle: teamName,
+      meta: { count: added.length, role: input.role || 'member' },
+    });
+  }
+
+  const users = await batchUserMap(added.map((a) => a.userId));
+  return {
+    added: added.map((a) => ({ ...a, user: users.get(a.userId) || null })),
+    skipped,
+  };
+}
+
+/** §21/§54 — change a member's role. Owner is never assignable here. */
+export async function updateTeamMemberRole(
+  actorId: string,
+  teamId: string,
+  targetUserId: string,
+  input: UpdateTeamMemberRoleInput
+) {
+  const { team, membership: actorMem } = await requireTeamRole(teamId, actorId, ['owner', 'admin']);
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+  const teamName = team.name || 'this team';
+
+  const target = await teamMembership(tid, targetUserId);
+  if (!target) throw new Error('That person is not a member of this team.');
+  if (target.role === 'owner') {
+    throw new Error('Transfer ownership before changing the owner’s role.');
+  }
+  // An admin may not promote or demote another admin — only an owner can.
+  if (actorMem.role === 'admin' && target.role === 'admin' && targetUserId !== actorId) {
+    throw new Error('Only the team owner can change another admin’s role.');
+  }
+  if (target.role === input.role) {
+    return { success: true, unchanged: true, role: target.role };
+  }
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    await TeamMember.updateOne({ teamId: oid(tid), userId: oid(targetUserId) }, { $set: { role: input.role } });
+  } else {
+    for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
+      if (toId(v.teamId) === tid && toId(v.userId) === targetUserId) {
+        v.role = input.role;
+        v.updatedAt = new Date();
+        devStore.teamMembers.set(k, v);
+        break;
+      }
+    }
+  }
+
+  await notifyTeamRoleChanged(targetUserId, actorId, teamName, tid, input.role);
+  await recordAuditEvent({
+    userId: actorId,
+    workspaceId,
+    event: 'TEAM_MEMBER_ROLE_CHANGED',
+    target: { type: 'team', id: tid, name: teamName },
+    metadata: { targetUserId, from: target.role, to: input.role },
+  });
+  await emitActivity({
+    workspaceId,
+    actorId,
+    verb: 'team.role_changed',
+    entityType: 'team',
+    entityId: tid,
+    entityTitle: teamName,
+    meta: { targetUserId, from: target.role, to: input.role },
+  });
+
+  return { success: true, role: input.role };
+}
+
+/**
+ * §29/§30 — remove a member. Never deletes the user, their workspace
+ * account, their projects, tasks or comments. Assigned tasks stay assigned.
+ */
+export async function removeTeamMember(actorId: string, teamId: string, targetUserId: string) {
+  const { team, membership: actorMem } = await requireTeamRole(teamId, actorId, ['owner', 'admin']);
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+  const teamName = team.name || 'this team';
+
+  if (targetUserId === actorId) {
+    throw new Error('Use “Leave team” to remove yourself.');
+  }
+  const target = await teamMembership(tid, targetUserId);
+  if (!target) throw new Error('That person is not a member of this team.');
+  if (target.role === 'owner') throw new Error('Transfer ownership before removing the team owner.');
+  if (actorMem.role === 'admin' && target.role === 'admin') {
+    throw new Error('Only the team owner can remove an admin.');
+  }
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    await TeamMember.deleteOne({ teamId: oid(tid), userId: oid(targetUserId) });
+  } else {
+    for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
+      if (toId(v.teamId) === tid && toId(v.userId) === targetUserId) devStore.teamMembers.delete(k);
+    }
+  }
+  await adjustMemberCount(tid, -1);
+
+  await notifyTeamMemberRemoved(targetUserId, actorId, teamName, tid);
+  await recordAuditEvent({
+    userId: actorId,
+    workspaceId,
+    event: 'TEAM_MEMBER_REMOVED',
+    target: { type: 'team', id: tid, name: teamName },
+    metadata: { targetUserId, role: target.role },
+  });
+  await emitActivity({
+    workspaceId,
+    actorId,
+    verb: 'team.member_removed',
+    entityType: 'team',
+    entityId: tid,
+    entityTitle: teamName,
+    meta: { targetUserId, role: target.role },
+  });
+
+  return { success: true };
+}
+
+/**
+ * §22 — transfer ownership. The previous owner becomes an admin so the team
+ * is never left ownerless. Re-authentication is enforced by the route layer.
+ */
+export async function transferTeamOwnership(
+  actorId: string,
+  teamId: string,
+  input: TransferTeamOwnershipInput
+) {
+  const { team, membership: actorMem } = await requireTeamRole(teamId, actorId, ['owner']);
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+  const teamName = team.name || 'this team';
+
+  if (input.newOwnerId === actorId) throw new Error('You already own this team.');
+  const target = await teamMembership(tid, input.newOwnerId);
+  if (!target) throw new Error('The new owner must already be a member of this team.');
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    await TeamMember.updateOne({ teamId: oid(tid), userId: oid(input.newOwnerId) }, { $set: { role: 'owner' } });
+    await TeamMember.updateOne({ teamId: oid(tid), userId: oid(actorId) }, { $set: { role: 'admin' } });
+  } else {
+    for (const [k, v] of Array.from(devStore.teamMembers.entries())) {
+      if (toId(v.teamId) !== tid) continue;
+      if (toId(v.userId) === input.newOwnerId) v.role = 'owner';
+      if (toId(v.userId) === actorId) v.role = 'admin';
+      v.updatedAt = new Date();
+      devStore.teamMembers.set(k, v);
+    }
+  }
+
+  await notifyTeamOwnershipTransferred(actorId, input.newOwnerId, teamName, tid);
+  await recordAuditEvent({
+    userId: actorId,
+    workspaceId,
+    event: 'TEAM_OWNERSHIP_TRANSFERRED',
+    target: { type: 'team', id: tid, name: teamName },
+    metadata: { newOwnerId: input.newOwnerId, previousOwnerId: actorId, previousRole: actorMem.role },
+  });
+  await emitActivity({
+    workspaceId,
+    actorId,
+    verb: 'team.ownership_transferred',
+    entityType: 'team',
+    entityId: tid,
+    entityTitle: teamName,
+    meta: { newOwnerId: input.newOwnerId },
+  });
+
+  return { success: true, ownerId: input.newOwnerId };
+}
+
+
+// --- Teams directory (§§4-8) -------------------------------------------------
+
+/** Up to 4 member avatar URLs, used by team cards (§8). */
+async function teamPreviewAvatars(teamId: string): Promise<string[]> {
+  const out: string[] = [];
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const mates = await TeamMember.find({ teamId: oid(teamId) }).limit(4).lean();
+    if (mates.length === 0) return out;
+    const um = await batchUserMap(mates.map((m) => toId(m.userId)));
+    for (const m of mates) {
+      const av = um.get(toId(m.userId))?.avatarUrl;
+      if (av) out.push(av);
+    }
+    return out;
+  }
+  const mates = Array.from(devStore.teamMembers.values())
+    .filter((m) => toId(m.teamId) === teamId)
+    .slice(0, 4);
+  for (const m of mates) {
+    const av = devStore.users.get(toId(m.userId))?.avatarUrl;
+    if (av) out.push(av);
+  }
+  return out;
+}
+
+function teamMatchesQuery(team: any, membershipsByTeam: Map<string, any>, q: string): boolean {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  if ((team.name || '').toLowerCase().includes(needle)) return true;
+  if ((team.description || '').toLowerCase().includes(needle)) return true;
+  // §6 -- searching a member name surfaces their team.
+  const mem = membershipsByTeam.get(toId(team._id || team.id));
+  const names = mem?.__memberNames;
+  if (Array.isArray(names) && names.some((n: string) => n.toLowerCase().includes(needle))) return true;
+  return false;
+}
+
+/**
+ * §4/§7 -- the workspace team directory. Everything is resolved server-side
+ * (§6 forbids unrestricted client-side scanning of the workspace).
+ * Private teams are filtered out for non-members, non-admins (§13).
+ */
+export async function listTeams(viewerId: string, query: ListTeamsQuery) {
+  // §40/§47 — an organization scope takes precedence over a workspace.
+  const organizationId = (query.organizationId || '') as string;
+  const workspaceId = (organizationId
+    ? ''
+    : query.workspaceId || (await resolveDefaultWorkspaceId(viewerId)) || '') as string;
+  if (!organizationId && !workspaceId) {
+    return { data: [], mine: [], other: [], organizationId: null, workspaceId: null, nextCursor: null };
+  }
+
+  // §47 — membership in the owning scope is required.
+  let isScopeAdmin = false;
+  let scopeName = '';
+  if (organizationId) {
+    const orgMem = await getOrganizationMembership(organizationId, viewerId);
+    if (!orgMem) throw new Error('Organization not found.');
+    isScopeAdmin = orgMem.role === 'owner' || orgMem.role === 'admin';
+    scopeName = await organizationName(organizationId);
+  } else {
+    const wsMem = await workspaceMembership(viewerId, workspaceId);
+    if (!wsMem) throw new Error('Workspace not found.');
+    isScopeAdmin = wsMem.role === 'owner' || wsMem.role === 'admin';
+    scopeName = await workspaceName(workspaceId);
+  }
+
+  // Viewer memberships, with denormalized member names for search (§6).
+  const mongoOk = await isMongoAvailable();
+  const membershipsByTeam = new Map<string, any>();
+  const myTeamIds = new Set<string>();
+  const managedTeamIds = new Set<string>();
+  if (mongoOk) {
+    await connectDB();
+    const rows = await TeamMember.find({ userId: oid(viewerId) }).lean();
+    for (const r of rows as any[]) {
+      membershipsByTeam.set(toId(r.teamId), r);
+      myTeamIds.add(toId(r.teamId));
+      if (r.role === 'owner' || r.role === 'admin') managedTeamIds.add(toId(r.teamId));
+    }
+  } else {
+    for (const m of devStore.teamMembers.values()) {
+      if (toId(m.userId) !== viewerId) continue;
+      membershipsByTeam.set(toId(m.teamId), m);
+      myTeamIds.add(toId(m.teamId));
+      if (m.role === 'owner' || m.role === 'admin') managedTeamIds.add(toId(m.teamId));
+    }
+  }
+
+  // Attach searchable member names.
+  const candidateIds = [...membershipsByTeam.keys()];
+  if (candidateIds.length > 0) {
+    const um = await batchUserMap(candidateIds);
+    for (const tid of candidateIds) {
+      const row: any[] = [];
+      const tm = mongoOk
+        ? await TeamMember.find({ teamId: oid(tid) }).select('userId').lean()
+        : Array.from(devStore.teamMembers.values()).filter((m) => toId(m.teamId) === tid);
+      for (const t of tm as any[]) {
+        const u = um.get(toId(t.userId));
+        if (u) row.push(`${u.name} ${u.username}`);
+      }
+      membershipsByTeam.get(tid).__memberNames = row;
+    }
+  }
+
+  let teams: any[] = [];
+  const scopeFilter: any = organizationId
+    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+    : { workspaceId: isOid(workspaceId) ? oid(workspaceId) : null, organizationId: null };
+  if (mongoOk) {
+    await connectDB();
+    teams = await Team.find({ ...scopeFilter, deletedAt: null }).sort({ name: 1 }).lean();
+  } else {
+    teams = Array.from(devStore.teams.values())
+      .filter((t) => {
+        if (t.deletedAt) return false;
+        return organizationId
+          ? toId(t.organizationId) === organizationId
+          : toId(t.workspaceId) === workspaceId && !toId(t.organizationId);
+      })
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }
+
+  // §13 -- private teams are invisible to non-members.
+  const visible = teams.filter((t: any) => {
+    const tid = toId(t._id || t.id);
+    if (myTeamIds.has(tid)) return true;
+    if (t.visibility === 'private') return isScopeAdmin;
+    return true;
+  });
+
+  // §7 filters.
+  let filtered = visible;
+  if (query.filter === 'mine') filtered = visible.filter((t: any) => myTeamIds.has(toId(t._id || t.id)));
+  else if (query.filter === 'managed')
+    filtered = visible.filter((t: any) => managedTeamIds.has(toId(t._id || t.id)));
+  else if (query.filter === 'recent')
+    filtered = [...visible].sort(
+      (a: any, b: any) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime()
+    );
+
+  if (query.q) filtered = filtered.filter((t: any) => teamMatchesQuery(t, membershipsByTeam, query.q!));
+
+  const start = query.cursor ? Math.max(0, filtered.findIndex((t: any) => toId(t._id || t.id) === query.cursor) + 1) : 0;
+  const page = filtered.slice(start, start + query.limit);
+
+  const shaped: any[] = [];
+  for (const t of page) {
+    const tid = toId(t._id || t.id);
+    shaped.push({
+      ...toJSON(t),
+      id: tid,
+      organizationId: organizationId || toId(t.organizationId) || null,
+      workspaceId: toId(t.workspaceId) || null,
+      organizationName: organizationId ? scopeName : undefined,
+      workspaceName: workspaceId ? scopeName : undefined,
+      myRole: membershipsByTeam.get(tid)?.role || null,
+      previewAvatars: await teamPreviewAvatars(tid),
+      counters: { members: t.counters?.members ?? 0, projects: await countTeamProjects(tid) },
+    });
+  }
+
+  // §4 -- the directory splits into "my teams" and "other teams".
+  const mine = shaped.filter((t) => t.myRole);
+  const other = shaped.filter((t) => !t.myRole);
+
+  return {
+    data: shaped,
+    mine,
+    other,
+    organizationId: organizationId || null,
+    organizationName: organizationId ? scopeName : undefined,
+    workspaceId: workspaceId || null,
+    workspaceName: workspaceId ? scopeName : undefined,
+    nextCursor: start + query.limit < filtered.length ? shaped[shaped.length - 1]?.id ?? null : null,
+  };
+}
+
+/** §6 -- permission-aware search returning both teams and people (§58). */
+export async function searchTeams(
+  viewerId: string,
+  workspaceId: string | undefined,
+  q: string,
+  limit = 20,
+  organizationId?: string
+) {
+  const orgId = organizationId || '';
+  const wsId: string = orgId ? '' : workspaceId || (await resolveDefaultWorkspaceId(viewerId)) || '';
+  if (!orgId && !wsId) return { teams: [], people: [] };
+
+  const needle = q.trim().toLowerCase();
+  const dir = await listTeams(viewerId, {
+    workspaceId: wsId,
+    organizationId: orgId || undefined,
+    q: needle,
+    filter: 'all',
+    limit,
+  });
+
+  const teams = dir.data.filter((t: any) => (t.name || '').toLowerCase().includes(needle)).slice(0, limit);
+
+  // §58 -- people matches, restricted to workspace members and their teams.
+  const mongoOk = await isMongoAvailable();
+  const people: any[] = [];
+  const seen = new Set<string>();
+  for (const t of dir.data) {
+    const tm = mongoOk
+      ? await TeamMember.find({ teamId: oid(t.id) }).select('userId').lean()
+      : Array.from(devStore.teamMembers.values()).filter((m) => toId(m.teamId) === t.id);
+    for (const m of tm as any[]) {
+      const uid = toId(m.userId);
+      if (seen.has(uid)) continue;
+      seen.add(uid);
+      const u = mongoOk
+        ? (await User.findById(uid).select('username name avatarUrl headline jobTitle').lean())
+        : devStore.users.get(uid);
+      if (!u) continue;
+      const hay = `${(u as any).name || ''} ${(u as any).username || ''}`.toLowerCase();
+      if (!hay.includes(needle)) continue;
+      people.push({ ...memberShape(u), teamId: t.id, teamName: t.name });
+      if (people.length >= limit) break;
+    }
+    if (people.length >= limit) break;
+  }
+
+  return { teams, people };
+}
+
+/** First active workspace for the viewer -- used when no workspaceId is supplied. */
+async function resolveDefaultWorkspaceId(viewerId: string): Promise<string | null> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const wm = await WorkspaceMember.findOne({ userId: oid(viewerId), status: 'active' }).lean();
+    return wm ? toId((wm as any).workspaceId) : null;
+  }
+  for (const m of devStore.workspaceMembers.values()) {
+    if (toId(m.userId) === viewerId && m.status === 'active') return toId(m.workspaceId);
+  }
+  return null;
+}
+
+// --- Team <-> Project relationship (§§31-33) -----------------------------------
+
+async function teamProjectIds(teamId: string): Promise<string[]> {
+  const ids = new Set<string>();
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const primary = await Project.find({ teamId: oid(teamId) }).select('_id').lean();
+    for (const p of primary as any[]) ids.add(toId(p._id));
+    const joined = await ProjectTeam.find({ teamId: oid(teamId) }).select('projectId').lean();
+    for (const p of joined as any[]) ids.add(toId(p.projectId));
+  } else {
+    for (const p of devStore.projects.values()) if (toId(p.teamId) === teamId) ids.add(toId(p._id || p.id));
+    for (const p of devStore.projectTeams.values()) if (toId(p.teamId) === teamId) ids.add(toId(p.projectId));
+  }
+  return [...ids];
+}
+
+/** §31 -- projects for a team, each re-checked against the viewer's project access. */
+export async function listTeamProjects(viewerId: string, teamId: string) {
+  const { canReadProject } = await import('../security/authorization');
+  const team = await loadTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const tid = toId(team._id || team.id);
+  const teamName = team.name || 'this team';
+
+  const ids = await teamProjectIds(tid);
+  if (ids.length === 0) return [];
+
+  const mongoOk = await isMongoAvailable();
+  let projects: any[] = [];
+  if (mongoOk) {
+    await connectDB();
+    projects = await Project.find({ _id: { $in: ids.map((i) => oid(i)) } }).sort({ name: 1 }).lean();
+  } else {
+    projects = ids.map((i) => devStore.projects.get(i)).filter(Boolean) as any[];
+    projects.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }
+
+  const out: any[] = [];
+  for (const p of projects) {
+    const j = toJSON(p);
+    const pid = toId(p._id || p.id);
+    // §74 -- never leak a project the viewer cannot read.
+    if (!(await canReadProject(viewerId, j))) continue;
+    const isPrimary = toId(j.teamId) === tid;
+    let teamRole: string | null = isPrimary ? 'owner' : null;
+    if (!teamRole) {
+      const pt = mongoOk
+        ? await ProjectTeam.findOne({ projectId: oid(pid), teamId: oid(tid) }).lean()
+        : Array.from(devStore.projectTeams.values()).find((x) => toId(x.projectId) === pid && toId(x.teamId) === tid);
+      teamRole = pt ? (pt as any).role : null;
+    }
+    out.push({
+      ...j,
+      id: pid,
+      teamRole,
+      isPrimaryTeam: isPrimary,
+      counters: { ...(j.counters || {}), members: j.counters?.members ?? 0 },
+    });
+  }
+  void teamName;
+  return out;
+}
+
+/** §32/§33 -- link a team to a project. Project update rights are required. */
+export async function assignTeamToProject(actorId: string, projectId: string, input: AssignTeamProjectInput) {
+  const { canUpdateProject, canReadTeam } = await import('../security/authorization');
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(projectId)) throw new Error('Project not found.');
+    const project = await Project.findById(projectId).lean();
+    if (!project) throw new Error('Project not found.');
+    if (!(await canUpdateProject(actorId, toJSON(project)))) {
+      throw new Error('You do not have permission to manage this project.');
+    }
+    const team = await Team.findOne({ _id: oid(input.teamId), deletedAt: null }).lean();
+    if (!team) throw new Error('Team not found.');
+    if (!(await canReadTeam(actorId, toJSON(team)))) throw new Error('Team not found.');
+    if (toId((team as any).workspaceId) !== toId((project as any).workspaceId)) {
+      throw new Error('A team and a project must belong to the same workspace.');
+    }
+
+    await ProjectTeam.updateOne(
+      { projectId: oid(projectId), teamId: oid(input.teamId) },
+      { $set: { role: input.role, createdBy: oid(actorId) } },
+      { upsert: true }
+    );
+    if (input.setAsPrimary) {
+      await Project.updateOne({ _id: oid(projectId) }, { $set: { teamId: oid(input.teamId) } });
+    }
+
+    const tid = toId(input.teamId);
+    await recordAuditEvent({
+      userId: actorId,
+      workspaceId: toId((project as any).workspaceId),
+      event: 'TEAM_PROJECT_ADDED',
+      target: { type: 'project', id: projectId, name: (project as any).name },
+      metadata: { teamId: tid, teamName: (team as any).name, role: input.role, primary: !!input.setAsPrimary },
+    });
+    await emitActivity({
+      workspaceId: toId((project as any).workspaceId),
+      projectId,
+      actorId,
+      verb: 'team.project_added',
+      entityType: 'team',
+      entityId: tid,
+      entityTitle: (team as any).name || 'a team',
+      meta: { projectId, projectName: (project as any).name, role: input.role },
+    });
+    return { success: true, teamId: tid, role: input.role, isPrimary: !!input.setAsPrimary };
+  }
+
+  const project = devStore.projects.get(projectId);
+  if (!project) throw new Error('Project not found.');
+  if (!(await canUpdateProject(actorId, toJSON(project)))) {
+    throw new Error('You do not have permission to manage this project.');
+  }
+  const team = devStore.teams.get(input.teamId);
+  if (!team || team.deletedAt) throw new Error('Team not found.');
+  if (!(await canReadTeam(actorId, toJSON(team)))) throw new Error('Team not found.');
+  if (toId(team.workspaceId) !== toId(project.workspaceId)) {
+    throw new Error('A team and a project must belong to the same workspace.');
+  }
+
+  const key = `${projectId}:${input.teamId}`;
+  devStore.projectTeams.set(key, {
+    _id: key,
+    projectId,
+    teamId: input.teamId,
+    role: input.role,
+    createdBy: actorId,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  if (input.setAsPrimary) {
+    project.teamId = input.teamId;
+    devStore.projects.set(projectId, project);
+  }
+  return { success: true, teamId: input.teamId, role: input.role, isPrimary: !!input.setAsPrimary };
+}
+
+/** §33 -- unlink. Projects themselves are never deleted (§45). */
+export async function removeTeamFromProject(actorId: string, projectId: string, teamId: string) {
+  const { canUpdateProject, canReadTeam } = await import('../security/authorization');
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(projectId)) throw new Error('Project not found.');
+    const project = await Project.findById(projectId).lean();
+    if (!project) throw new Error('Project not found.');
+    if (!(await canUpdateProject(actorId, toJSON(project)))) {
+      throw new Error('You do not have permission to manage this project.');
+    }
+    const team = await Team.findOne({ _id: oid(teamId), deletedAt: null }).lean();
+    if (!team || !(await canReadTeam(actorId, toJSON(team)))) throw new Error('Team not found.');
+
+    await ProjectTeam.deleteOne({ projectId: oid(projectId), teamId: oid(teamId) });
+    await Project.updateOne({ _id: oid(projectId), teamId: oid(teamId) }, { $set: { teamId: null } });
+
+    await recordAuditEvent({
+      userId: actorId,
+      workspaceId: toId((project as any).workspaceId),
+      event: 'TEAM_PROJECT_REMOVED',
+      target: { type: 'project', id: projectId, name: (project as any).name },
+      metadata: { teamId, teamName: (team as any).name },
+    });
+    await emitActivity({
+      workspaceId: toId((project as any).workspaceId),
+      projectId,
+      actorId,
+      verb: 'team.project_removed',
+      entityType: 'team',
+      entityId: teamId,
+      entityTitle: (team as any).name || 'a team',
+      meta: { projectId, projectName: (project as any).name },
+    });
+    return { success: true };
+  }
+
+  const project = devStore.projects.get(projectId);
+  if (!project) throw new Error('Project not found.');
+  if (!(await canUpdateProject(actorId, toJSON(project)))) {
+    throw new Error('You do not have permission to manage this project.');
+  }
+  const team = devStore.teams.get(teamId);
+  if (!team || team.deletedAt) throw new Error('Team not found.');
+  if (!(await canReadTeam(actorId, toJSON(team)))) throw new Error('Team not found.');
+
+  devStore.projectTeams.delete(`${projectId}:${teamId}`);
+  if (toId(project.teamId) === teamId) {
+    project.teamId = null;
+    devStore.projects.set(projectId, project);
+  }
+  return { success: true };
+}
+
+// --- Team tasks (§34) --------------------------------------------------------
+
+/**
+ * §34 -- consumes the existing Task system (§71 forbids a separate engine).
+ * Returns tasks from the team's projects plus tasks assigned to its members.
+ */
+export async function listTeamTasks(viewerId: string, teamId: string, query: TeamTasksQuery) {
+  const { canReadTask } = await import('../security/authorization');
+  const team = await loadTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const tid = toId(team._id || team.id);
+
+  const memberIds = new Set<string>();
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const rows = await TeamMember.find({ teamId: oid(tid) }).select('userId').lean();
+    for (const r of rows as any[]) memberIds.add(toId(r.userId));
+  } else {
+    for (const m of devStore.teamMembers.values()) {
+      if (toId(m.teamId) === tid) memberIds.add(toId(m.userId));
+    }
+  }
+
+  const projectIds = await teamProjectIds(tid);
+  const limit = query.limit || 100;
+
+  let tasks: any[] = [];
+  if (mongoOk) {
+    await connectDB();
+    const or: any[] = [];
+    if (projectIds.length > 0) or.push({ projectId: { $in: projectIds.map((i) => oid(i)) } });
+    if (memberIds.size > 0) or.push({ assigneeIds: { $in: [...memberIds].map((i) => oid(i)) } });
+    if (or.length === 0) return [];
+    const filter: any = { $or: or, archivedAt: null, trashedAt: null };
+    if (query.status) filter.status = query.status;
+    if (query.assigneeId) filter.assigneeIds = oid(query.assigneeId);
+    tasks = await Task.find(filter).sort({ updatedAt: -1 }).limit(limit).lean();
+  } else {
+    tasks = Array.from(devStore.tasks.values())
+      .filter((t) => {
+        if (t.archivedAt || t.trashedAt) return false;
+        if (query.status && t.status !== query.status) return false;
+        if (query.assigneeId) {
+          const a = Array.isArray(t.assigneeIds) ? t.assigneeIds.map(toId) : [];
+          if (!a.includes(query.assigneeId)) return false;
+        }
+        const inProject = t.projectId && projectIds.includes(toId(t.projectId));
+        const assigned = Array.isArray(t.assigneeIds) && t.assigneeIds.some((x: any) => memberIds.has(toId(x)));
+        return Boolean(inProject || assigned);
+      })
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+      .slice(0, limit);
+  }
+
+  const out: any[] = [];
+  for (const t of tasks) {
+    const j = toJSON(t);
+    // §74 -- a task is only listed if the viewer could open it directly.
+    if (!(await canReadTask(viewerId, j))) continue;
+    const assigneeIds = Array.isArray(j.assigneeIds) ? j.assigneeIds.map(toId) : [];
+    out.push({
+      id: toId(j._id || j.id),
+      workspaceId: toId(j.workspaceId),
+      projectId: j.projectId ? toId(j.projectId) : null,
+      title: j.title,
+      status: j.status,
+      priority: j.priority || 'medium',
+      assigneeIds,
+      teamMember: assigneeIds.some((a: string) => memberIds.has(a)),
+      dueDate: j.dueDate || null,
+      updatedAt: j.updatedAt || null,
+    });
+  }
+  return out;
+}
+
+// --- Team activity (§§39-40) -------------------------------------------------
+
+/** Team activity reuses the existing activity system (§40), filtered by entity. */
+export async function listTeamActivity(viewerId: string, teamId: string, query: TeamActivityQuery) {
+  const team = await loadTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+
+  // The viewer must be allowed to see the team at all (§74).
+  const seen = await getTeam(tid, viewerId);
+  if (!seen || (seen as any).forbidden) throw new Error('You do not have access to this team.');
+
+  const mongoOk = await isMongoAvailable();
+  const limit = query.limit || 40;
+
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(tid)) return { data: [], nextCursor: null };
+    const filter: any = { entityType: 'team', entityId: oid(tid) };
+    if (query.cursor && isOid(query.cursor)) filter._id = { $lt: oid(query.cursor) };
+    const events = await ActivityEvent.find(filter).sort({ _id: -1 }).limit(limit + 1).lean();
+    const hasMore = events.length > limit;
+    const page = events.slice(0, limit);
+    return {
+      data: page.map((e: any) => ({
+        id: toId(e._id),
+        verb: e.verb,
+        entityType: e.entityType,
+        entityId: toId(e.entityId),
+        entityTitle: e.entityTitle,
+        actor: { id: toId(e.actor?.id), name: e.actor?.name || 'User', avatarUrl: e.actor?.avatarUrl || '' },
+        meta: e.meta || {},
+        createdAt: e.createdAt,
+      })),
+      nextCursor: hasMore && page.length > 0 ? toId(page[page.length - 1]._id) : null,
+    };
+  }
+
+  const all = devStore.activityEvents
+    .filter((e: any) => e.entityType === 'team' && toId(e.entityId) === tid)
+    .sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  const startIdx = query.cursor ? all.findIndex((e: any) => toId(e._id) === query.cursor) + 1 : 0;
+  const page = all.slice(startIdx, startIdx + limit);
+  return {
+    data: page.map((e: any) => ({
+      id: toId(e._id),
+      verb: e.verb,
+      entityType: e.entityType,
+      entityId: toId(e.entityId),
+      entityTitle: e.entityTitle,
+      actor: { id: toId(e.actor?.id), name: e.actor?.name || 'User', avatarUrl: e.actor?.avatarUrl || '' },
+      meta: e.meta || {},
+      createdAt: e.createdAt,
+    })),
+    nextCursor: startIdx + limit < all.length && page.length > 0 ? toId(page[page.length - 1]._id) : null,
+  };
+}
+
+/**
+ * §23/§25 — workspace members who can still be added to this team.
+ * Excludes current members and anyone with a pending invitation.
+ */
+export async function listInvitablePeople(actorId: string, teamId: string) {
+  const { team, membership } = await requireTeamRole(teamId, actorId, ['owner', 'admin']);
+  const tid = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+
+  const mongoOk = await isMongoAvailable();
+  const existing = new Set<string>();
+  const invited = new Set<string>();
+
+  if (mongoOk) {
+    await connectDB();
+    const mems = await TeamMember.find({ teamId: oid(tid) }).select('userId').lean();
+    for (const m of mems as any[]) existing.add(toId(m.userId));
+    const invs = await TeamInvitation.find({ teamId: oid(tid), status: 'pending' }).select('invitedUserId').lean();
+    for (const i of invs as any[]) invited.add(toId(i.invitedUserId));
+
+    const wsMembers = await WorkspaceMember.find({ workspaceId: oid(workspaceId), status: 'active' })
+      .select('userId role')
+      .lean();
+    const ids = (wsMembers as any[]).map((m) => toId(m.userId)).filter((u) => !existing.has(u) && !invited.has(u));
+    if (ids.length === 0) return [];
+    const users = await User.find({ _id: { $in: ids.map((i) => oid(i)) } })
+      .select('username name avatarUrl headline jobTitle isVerified')
+      .lean();
+    return (users as any[]).map(memberShape).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }
+
+  for (const m of devStore.teamMembers.values()) {
+    if (toId(m.teamId) === tid) existing.add(toId(m.userId));
+  }
+  for (const i of devStore.teamInvitations.values()) {
+    if (toId(i.teamId) === tid && i.status === 'pending') invited.add(toId(i.invitedUserId));
+  }
+  const out: any[] = [];
+  for (const m of devStore.workspaceMembers.values()) {
+    if (toId(m.workspaceId) !== workspaceId || m.status !== 'active') continue;
+    const uid = toId(m.userId);
+    if (existing.has(uid) || invited.has(uid)) continue;
+    const u = devStore.users.get(uid);
+    if (!u) continue;
+    out.push(memberShape(u));
+  }
+  out.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  void membership;
+  return out;
 }

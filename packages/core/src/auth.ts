@@ -3,24 +3,62 @@ import * as crypto from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { SessionUser, User } from '@klyro/types';
 
-const AUTH_SECRET = process.env.AUTH_SECRET || 'klyro_super_secret_auth_token_at_least_32_characters_long_12345';
-const secretKey = new TextEncoder().encode(AUTH_SECRET);
+import fs from 'node:fs';
+import path from 'node:path';
+
+// ─── Environment validation ──────────────────────────────────────────────────
+// Automatically look for root .env if not loaded into process.env
+let _rawSecret = process.env.AUTH_SECRET;
+if (!_rawSecret || _rawSecret.length < 32) {
+  try {
+    let curr = process.cwd();
+    for (let i = 0; i < 5; i++) {
+      const candidate = path.join(curr, '.env');
+      if (fs.existsSync(candidate) && typeof (process as any).loadEnvFile === 'function') {
+        (process as any).loadEnvFile(candidate);
+        _rawSecret = process.env.AUTH_SECRET;
+        if (_rawSecret && _rawSecret.length >= 32) break;
+      }
+      const parent = path.dirname(curr);
+      if (parent === curr) break;
+      curr = parent;
+    }
+  } catch {
+    // Ignore environment file loading errors
+  }
+}
+
+if (!_rawSecret || _rawSecret.length < 32) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      '[klyro/core] AUTH_SECRET is required and must be at least 32 characters. ' +
+      'Set it in your environment before starting the application.'
+    );
+  } else {
+    console.warn(
+      '[klyro/core] AUTH_SECRET is missing or under 32 characters. Using local development fallback secret.'
+    );
+    _rawSecret = 'dev_auth_secret_klyro_local_development_only_32c';
+  }
+}
+const secretKey = new TextEncoder().encode(_rawSecret);
 
 export const SESSION_COOKIE_NAME = 'klyro_session';
 
 export const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  // Always require Secure in non-development environments
+  secure: process.env.NODE_ENV !== 'development',
   sameSite: 'lax' as const,
   path: '/',
   maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
 };
 
 /**
- * Hashes a plaintext password using bcrypt with cost factor 10.
+ * Hashes a plaintext password using bcrypt with cost factor 12.
  */
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 10);
+  return bcrypt.hash(password, 12);
 }
 
 /**

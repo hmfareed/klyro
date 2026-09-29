@@ -20,10 +20,25 @@ function isOid(id: string): boolean {
 export type ActivityVisibility = 'everyone' | 'workspace' | 'team' | 'nobody';
 
 export interface EmitActivityInput {
-  workspaceId: string;
+  /** Optional — organization-scoped events are not tied to a personal workspace. */
+  workspaceId?: string;
   projectId?: string;
   actorId: string;
-  verb: 'project.created' | 'task.completed' | 'comment.created' | 'roadmap.created' | 'roadmap.updated' | 'team.joined';
+  verb:
+    | 'project.created'
+    | 'task.completed'
+    | 'comment.created'
+    | 'roadmap.created'
+    | 'roadmap.updated'
+    | 'team.created'
+    | 'team.updated'
+    | 'team.joined'
+    | 'team.member_added'
+    | 'team.member_removed'
+    | 'team.role_changed'
+    | 'team.ownership_transferred'
+    | 'team.project_added'
+    | 'team.project_removed';
   entityType: string;
   entityId: string;
   entityTitle: string;
@@ -57,7 +72,7 @@ export async function emitActivity(input: EmitActivityInput): Promise<void> {
     if (mongoOk) {
       await connectDB();
       await ActivityEvent.create({
-        workspaceId: oid(input.workspaceId),
+        workspaceId: input.workspaceId && isOid(input.workspaceId) ? oid(input.workspaceId) : null,
         projectId: input.projectId && isOid(input.projectId) ? oid(input.projectId) : undefined,
         actor: { type: 'user', id: oid(actor.id), name: actor.name, avatarUrl: actor.avatarUrl || undefined },
         verb: input.verb,
@@ -73,7 +88,7 @@ export async function emitActivity(input: EmitActivityInput): Promise<void> {
     devStore.activityEvents.push({
       _id: id,
       id,
-      workspaceId: input.workspaceId,
+      workspaceId: input.workspaceId || null,
       projectId: input.projectId,
       actor: { type: 'user', id: actor.id, name: actor.name, avatarUrl: actor.avatarUrl },
       verb: input.verb,
@@ -262,7 +277,7 @@ export async function listProfileActivity(
   viewerId: string,
   query: ActivityQuery = {}
 ) {
-  const targetId = await resolveUserId(targetUsernameOrId);
+  const targetId = await resolveUserId(targetUsernameOrId, viewerId);
   if (!targetId) throw new Error('User not found.');
   const isSelf = targetId === viewerId;
   const target = await getTargetUser(targetId);

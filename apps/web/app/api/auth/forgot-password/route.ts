@@ -4,7 +4,7 @@ import { requestPasswordReset, checkRateLimit } from '@klyro/core';
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
     const body = await req.json();
     const email = body?.email?.toLowerCase?.()?.trim?.() || 'unknown';
 
@@ -29,13 +29,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await requestPasswordReset(parsed.data.email);
+    await requestPasswordReset(parsed.data.email);
 
+    // Always return the same response whether or not the email exists (§11).
+    // Never expose whether an account exists or include a reset link.
     return NextResponse.json({
       success: true,
-      message: 'If an account exists with this email, instructions to reset your password have been generated.',
-      // In development or test, include the link so manual testing is immediately accessible
-      testResetLink: result.testResetLink,
+      message: 'If an account exists with this email, a password reset link has been sent.',
     });
   } catch (err: any) {
     return NextResponse.json(

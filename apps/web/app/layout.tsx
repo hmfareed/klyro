@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     images: [
       {
         url: '/brand/klyro-official-logo.png',
-        alt: 'Klyro — Code • Collaborate • Build',
+        alt: 'Klyro — Plan • Collaborate • Build',
       },
     ],
   },

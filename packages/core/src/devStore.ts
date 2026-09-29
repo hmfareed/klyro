@@ -5,11 +5,16 @@ import { connectDB } from '@klyro/db';
 
 export interface DevStore {
   users: Map<string, any>;
+  onboardingProgress: Map<string, any>;
   userFollows: Map<string, any>;
   socialLinks: Map<string, any>;
   teams: Map<string, any>;
   teamMembers: Map<string, any>;
   teamInvitations: Map<string, any>;
+  teamJoinLinks: Map<string, any>;
+  projectTeams: Map<string, any>;
+  organizations: Map<string, any>;
+  organizationMembers: Map<string, any>;
   userAchievements: Map<string, any>;
   userSkills: Map<string, any>;
   conversations: Map<string, any>;
@@ -37,6 +42,7 @@ export interface DevStore {
   roadmapConnections: Map<string, any>;
   roadmapSnapshots: Map<string, any>;
   meetings: Map<string, any>;
+  auditLogs: Map<string, any>;
   activityEvents: any[];
 }
 
@@ -99,33 +105,75 @@ function purgeSeededDemoData(store: DevStore) {
 }
 
 let isLoadingFromDisk = false;
+let lastLoadedMtime = 0;
+
+export function syncDevStoreFromDisk(force = false) {
+  try {
+    const filePath = getLocalStorePath();
+    if (!fs.existsSync(filePath)) return;
+    const stat = fs.statSync(filePath);
+    if (!force && stat.mtimeMs <= lastLoadedMtime) return;
+    lastLoadedMtime = stat.mtimeMs;
+    if (g.__klyro_dev_store) {
+      loadDevStoreFromDisk(g.__klyro_dev_store);
+    }
+  } catch {
+    // Ignore sync errors
+  }
+}
 
 function loadDevStoreFromDisk(store: DevStore) {
   isLoadingFromDisk = true;
   try {
     const filePath = getLocalStorePath();
     if (!fs.existsSync(filePath)) return;
+    const stat = fs.statSync(filePath);
+    lastLoadedMtime = stat.mtimeMs;
     const raw = fs.readFileSync(filePath, 'utf8');
     if (!raw.trim()) return;
     const parsed = JSON.parse(raw);
 
     if (Array.isArray(parsed.users)) {
+      store.users.clear();
       for (const [k, v] of parsed.users) store.users.set(k, v);
     }
+    if (Array.isArray((parsed as any).onboardingProgress)) {
+      store.onboardingProgress.clear();
+      for (const [k, v] of (parsed as any).onboardingProgress) store.onboardingProgress.set(k, v);
+    }
     if (Array.isArray((parsed as any).userFollows)) {
+      store.userFollows.clear();
       for (const [k, v] of (parsed as any).userFollows) store.userFollows.set(k, v);
     }
     if (Array.isArray((parsed as any).socialLinks)) {
+      store.socialLinks.clear();
       for (const [k, v] of (parsed as any).socialLinks) store.socialLinks.set(k, v);
     }
     if (Array.isArray((parsed as any).teams)) {
+      store.teams.clear();
       for (const [k, v] of (parsed as any).teams) store.teams.set(k, v);
     }
     if (Array.isArray((parsed as any).teamMembers)) {
+      store.teamMembers.clear();
       for (const [k, v] of (parsed as any).teamMembers) store.teamMembers.set(k, v);
     }
     if (Array.isArray((parsed as any).teamInvitations)) {
+      store.teamInvitations.clear();
       for (const [k, v] of (parsed as any).teamInvitations) store.teamInvitations.set(k, v);
+    }
+    if (Array.isArray((parsed as any).projectTeams)) {
+      store.projectTeams.clear();
+      for (const [k, v] of (parsed as any).projectTeams) store.projectTeams.set(k, v);
+    }
+    if (Array.isArray((parsed as any).teamJoinLinks)) {
+      store.teamJoinLinks.clear();
+      for (const [k, v] of (parsed as any).teamJoinLinks) store.teamJoinLinks.set(k, v);
+    }
+    if (Array.isArray((parsed as any).organizations)) {
+      for (const [k, v] of (parsed as any).organizations) store.organizations.set(k, v);
+    }
+    if (Array.isArray((parsed as any).organizationMembers)) {
+      for (const [k, v] of (parsed as any).organizationMembers) store.organizationMembers.set(k, v);
     }
     if (Array.isArray((parsed as any).userAchievements)) {
       for (const [k, v] of (parsed as any).userAchievements) store.userAchievements.set(k, v);
@@ -225,11 +273,16 @@ export function saveDevStore() {
     const filePath = getLocalStorePath();
     const payload = {
       users: Array.from(store.users.entries()),
+      onboardingProgress: Array.from(store.onboardingProgress.entries()),
       userFollows: Array.from(store.userFollows.entries()),
       socialLinks: Array.from(store.socialLinks.entries()),
       teams: Array.from(store.teams.entries()),
       teamMembers: Array.from(store.teamMembers.entries()),
       teamInvitations: Array.from(store.teamInvitations.entries()),
+      projectTeams: Array.from(store.projectTeams.entries()),
+      teamJoinLinks: Array.from(store.teamJoinLinks.entries()),
+      organizations: Array.from(store.organizations.entries()),
+      organizationMembers: Array.from(store.organizationMembers.entries()),
       userAchievements: Array.from(store.userAchievements.entries()),
       userSkills: Array.from(store.userSkills.entries()),
       conversations: Array.from(store.conversations.entries()),
@@ -306,11 +359,16 @@ function autoPersistMap<K, V>(map?: Map<K, V>): Map<K, V> {
 if (!g.__klyro_dev_store) {
   const store: DevStore = {
     users: autoPersistMap(new Map()),
+    onboardingProgress: autoPersistMap(new Map()),
     userFollows: autoPersistMap(new Map()),
     socialLinks: autoPersistMap(new Map()),
     teams: autoPersistMap(new Map()),
     teamMembers: autoPersistMap(new Map()),
     teamInvitations: autoPersistMap(new Map()),
+    projectTeams: autoPersistMap(new Map()),
+    teamJoinLinks: autoPersistMap(new Map()),
+    organizations: autoPersistMap(new Map()),
+    organizationMembers: autoPersistMap(new Map()),
     userAchievements: autoPersistMap(new Map()),
     userSkills: autoPersistMap(new Map()),
     conversations: autoPersistMap(new Map()),
@@ -338,6 +396,7 @@ if (!g.__klyro_dev_store) {
     roadmapConnections: autoPersistMap(new Map()),
     roadmapSnapshots: autoPersistMap(new Map()),
     meetings: autoPersistMap(new Map()),
+    auditLogs: autoPersistMap(new Map()),
     activityEvents: [],
   };
 
@@ -346,6 +405,9 @@ if (!g.__klyro_dev_store) {
   g.__klyro_dev_store = store;
 } else {
   g.__klyro_dev_store.users = autoPersistMap(g.__klyro_dev_store.users);
+  g.__klyro_dev_store.onboardingProgress = autoPersistMap(
+    (g.__klyro_dev_store as any).onboardingProgress ?? new Map()
+  );
   g.__klyro_dev_store.userFollows = autoPersistMap(
     (g.__klyro_dev_store as any).userFollows ?? new Map()
   );
@@ -360,6 +422,18 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.teamInvitations = autoPersistMap(
     (g.__klyro_dev_store as any).teamInvitations ?? new Map()
+  );
+  g.__klyro_dev_store.projectTeams = autoPersistMap(
+    (g.__klyro_dev_store as any).projectTeams ?? new Map()
+  );
+  g.__klyro_dev_store.teamJoinLinks = autoPersistMap(
+    (g.__klyro_dev_store as any).teamJoinLinks ?? new Map()
+  );
+  g.__klyro_dev_store.organizations = autoPersistMap(
+    (g.__klyro_dev_store as any).organizations ?? new Map()
+  );
+  g.__klyro_dev_store.organizationMembers = autoPersistMap(
+    (g.__klyro_dev_store as any).organizationMembers ?? new Map()
   );
   g.__klyro_dev_store.userAchievements = autoPersistMap(
     (g.__klyro_dev_store as any).userAchievements ?? new Map()
@@ -422,6 +496,9 @@ if (!g.__klyro_dev_store) {
     (g.__klyro_dev_store as any).roadmapSnapshots ?? new Map()
   );
   g.__klyro_dev_store.meetings = autoPersistMap(g.__klyro_dev_store.meetings);
+  g.__klyro_dev_store.auditLogs = autoPersistMap(
+    (g.__klyro_dev_store as any).auditLogs ?? new Map()
+  );
   if (!Array.isArray(g.__klyro_dev_store.activityEvents)) {
     g.__klyro_dev_store.activityEvents = [];
   }

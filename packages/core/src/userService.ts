@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import * as crypto from 'node:crypto';
 import { connectDB, User, Workspace, WorkspaceMember, Project, IUserDocument } from '@klyro/db';
 import {
   RESERVED_USERNAMES,
@@ -17,6 +18,7 @@ import {
   sanitizeUser,
   SessionTokenPayload,
 } from './auth';
+import { recordAuditEvent } from './security/auditService';
 
 // -------------------------------------------------------------
 // Fallback in-memory store for offline development
@@ -27,6 +29,9 @@ interface DevUserStore {
   passwordHash?: string | null;
   googleId?: string | null;
   emailVerifiedAt?: Date | null;
+  emailVerificationTokenHash?: string | null;
+  emailVerificationExpiresAt?: Date | null;
+  devOtp?: string | null;
   username: string;
   name: string;
   headline?: string;
@@ -52,7 +57,7 @@ interface DevUserStore {
   updatedAt: Date;
 }
 
-import { isMongoAvailable, devStore } from './devStore';
+import { isMongoAvailable, devStore, syncDevStoreFromDisk } from './devStore';
 
 const memoryUsers = devStore.users;
 const memoryWorkspaces = devStore.workspaces;
@@ -102,6 +107,7 @@ export async function checkUsernameAvailability(
       return { available: false, reason: 'This username is already taken.' };
     }
   } else {
+    syncDevStoreFromDisk();
     for (const u of memoryUsers.values()) {
       if (u.username === normalized && u._id !== excludeUserId) {
         return { available: false, reason: 'This username is already taken.' };
@@ -114,10 +120,15 @@ export async function checkUsernameAvailability(
 
 /**
  * Registers a new user with email and password.
+ * Generates a 6-digit OTP, stores its SHA-256 hash, and sends it via Resend.
+ * The raw code never leaves this function except through email.
  */
 export async function registerWithEmailPassword(input: RegisterInput): Promise<any> {
   const email = input.email.toLowerCase().trim();
   const mongoOk = await isMongoAvailable();
+  if (!mongoOk) {
+    syncDevStoreFromDisk();
+  }
 
   // Check existing email
   if (mongoOk) {
@@ -139,8 +150,14 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
   const draftUsername = `${rawPrefix || 'user'}_${randomSuffix}`;
 
+  // Generate a 6-digit OTP (cryptographically secure)
+  const otp = String(crypto.randomInt(100000, 999999));
+  const otpHash = hashToken(otp);
+  const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+  let newUser: any;
   if (mongoOk) {
-    const newUser = await User.create({
+    newUser = await User.create({
       email,
       passwordHash: pHash,
       name: input.name.trim(),
@@ -148,11 +165,13 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       onboardingCompleted: false,
       platformRole: 'user',
       status: 'active',
+      emailVerifiedAt: null,
+      emailVerificationTokenHash: otpHash,
+      emailVerificationExpiresAt: otpExpiresAt,
       skills: [],
       interests: [],
       counters: { followers: 0, following: 0, posts: 0, publicProjects: 0 },
     });
-    return sanitizeUser(newUser);
   } else {
     const id = new mongoose.Types.ObjectId().toString();
     const devUser: DevUserStore = {
@@ -161,6 +180,10 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       passwordHash: pHash,
       name: input.name.trim(),
       username: draftUsername,
+      emailVerifiedAt: null,
+      emailVerificationTokenHash: otpHash,
+      emailVerificationExpiresAt: otpExpiresAt,
+      devOtp: process.env.NODE_ENV !== 'production' ? otp : null,
       skills: [],
       interests: [],
       onboardingCompleted: false,
@@ -171,9 +194,27 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       updatedAt: new Date(),
     };
     memoryUsers.set(id, devUser);
-    return sanitizeUser(devUser);
+    newUser = devUser;
   }
+
+  // Send OTP email via Resend — best-effort so registration isn't blocked
+  // if email delivery fails in dev (no key configured).
+  try {
+    const { sendEmailVerificationCode } = await import('./services/emailService');
+    await sendEmailVerificationCode(email, input.name.trim(), otp);
+  } catch (err) {
+    // In development without RESEND_API_KEY, log the code for testing.
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn(`[AUTH DEV] Email verification OTP for ${email}: ${otp}`);
+    } else {
+      // In production re-throw — email delivery failure is critical.
+      throw err;
+    }
+  }
+
+  return sanitizeUser(newUser);
 }
+
 
 /**
  * Authenticates user credentials and returns session user payload.
@@ -186,6 +227,7 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
   if (mongoOk) {
     user = await User.findOne({ email });
   } else {
+    syncDevStoreFromDisk();
     for (const u of memoryUsers.values()) {
       if (u.email === email) {
         user = u;
@@ -203,6 +245,52 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
     throw new Error('Invalid email or password.');
   }
 
+  // ── Two-Factor Authentication check (§69) ──────────────────────────────────
+  if (user.twoFactor?.enabled) {
+    if (!input.twoFactorCode) {
+      return {
+        requiresTwoFactor: true,
+        email: user.email,
+      };
+    }
+
+    const { verifyEncryptedTOTP, verifyAndConsumeRecoveryCode } = await import('./security/mfaService');
+    const code = input.twoFactorCode.trim();
+
+    let mfaValid = false;
+    let usedRecovery = false;
+    let remainingRecoveryHashes: string[] = [];
+
+    // First try TOTP
+    if (/^\d{6}$/.test(code) && user.twoFactor.secretEncrypted) {
+      mfaValid = verifyEncryptedTOTP(code, user.twoFactor.secretEncrypted);
+    }
+
+    // Fallback: check recovery codes
+    if (!mfaValid && user.twoFactor.recoveryCodeHashes?.length) {
+      const recResult = verifyAndConsumeRecoveryCode(code, user.twoFactor.recoveryCodeHashes);
+      if (recResult.valid) {
+        mfaValid = true;
+        usedRecovery = true;
+        remainingRecoveryHashes = recResult.remainingHashes;
+      }
+    }
+
+    if (!mfaValid) {
+      throw new Error('Invalid two-factor authentication code. Please try again.');
+    }
+
+    // If recovery code was consumed, save the updated list
+    if (usedRecovery) {
+      if (mongoOk && user.save) {
+        user.twoFactor.recoveryCodeHashes = remainingRecoveryHashes;
+        await user.save();
+      } else {
+        user.twoFactor.recoveryCodeHashes = remainingRecoveryHashes;
+      }
+    }
+  }
+
   // Update last active
   if (mongoOk && user.save) {
     user.lastActiveAt = new Date();
@@ -216,11 +304,9 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
 
 /**
  * Initiates a password reset flow, generating a single-use token with SHA-256 hash at rest.
- * Valid for 30 minutes.
+ * Valid for 30 minutes. The raw token is sent by email only — never returned to the caller.
  */
-export async function requestPasswordReset(
-  email: string
-): Promise<{ success: boolean; testResetToken?: string; testResetLink?: string }> {
+export async function requestPasswordReset(email: string): Promise<{ success: boolean }> {
   const normalizedEmail = email.toLowerCase().trim();
   const mongoOk = await isMongoAvailable();
 
@@ -236,14 +322,14 @@ export async function requestPasswordReset(
     }
   }
 
-  // Always return success to protect against email harvesting (Doc 14)
+  // Always return success to protect against email harvesting (§11)
   if (!user) {
     return { success: true };
   }
 
   const rawToken = generateCryptoToken(32);
   const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes (Doc 11)
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
 
   if (mongoOk && user.save) {
     user.passwordResetTokenHash = tokenHash;
@@ -254,18 +340,34 @@ export async function requestPasswordReset(
     user.passwordResetExpiresAt = expiresAt;
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-  const testResetLink = `${appUrl}/auth/reset-password?token=${rawToken}`;
+  await recordAuditEvent({
+    userId: String(user._id || user.id),
+    event: 'PASSWORD_RESET_REQUESTED',
+    actor: {
+      userId: String(user._id || user.id),
+      email: normalizedEmail,
+    },
+    status: 'success',
+  });
 
-  // Log in dev environment for easy developer verification
-  console.log(`[AUTH] Password Reset requested for ${email}: ${testResetLink}`);
+  // Send the reset email — raw token only ever travels through the email channel.
+  try {
+    const { sendPasswordResetEmail } = await import('./services/emailService');
+    await sendPasswordResetEmail(normalizedEmail, user.name || 'there', rawToken);
+  } catch (err) {
+    // In development without RESEND_API_KEY, log safely for testing.
+    if (process.env.NODE_ENV !== 'production') {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      console.warn(`[AUTH DEV] Password reset link for ${normalizedEmail}: ${appUrl}/auth/reset-password?token=${rawToken}`);
+    } else {
+      // In production email delivery failure is critical.
+      throw err;
+    }
+  }
 
-  return {
-    success: true,
-    testResetToken: rawToken,
-    testResetLink,
-  };
+  return { success: true };
 }
+
 
 /**
  * Completes a password reset with a valid single-use token and new password.
@@ -304,15 +406,151 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
     user.passwordHash = newHash;
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
   } else {
     user.passwordHash = newHash;
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+  }
+
+  await recordAuditEvent({
+    userId: String(user._id || user.id),
+    event: 'PASSWORD_RESET_COMPLETED',
+    actor: {
+      userId: String(user._id || user.id),
+      email: user.email,
+    },
+    status: 'success',
+  });
+
+  return sanitizeUser(user);
+}
+
+/**
+ * Verifies a 6-digit email verification OTP.
+ * On success, marks the user's email as verified and clears the stored token.
+ * Returns the sanitized user so the caller can issue or refresh a session.
+ */
+export async function verifyEmailOtp(userIdOrEmail: string, code: string): Promise<any> {
+  if (!code || !/^\d{6}$/.test(code.trim())) {
+    throw new Error('Invalid verification code format. Please enter a 6-digit code.');
+  }
+
+  const tokenHash = hashToken(code.trim());
+  const now = new Date();
+  const mongoOk = await isMongoAvailable();
+  const normalized = userIdOrEmail.trim();
+
+  let user: any = null;
+  if (mongoOk) {
+    const isId = mongoose.Types.ObjectId.isValid(normalized);
+    const query: any = {
+      emailVerificationTokenHash: tokenHash,
+      emailVerificationExpiresAt: { $gt: now },
+    };
+    if (isId) {
+      query._id = normalized;
+    } else {
+      query.email = normalized.toLowerCase();
+    }
+    user = await User.findOne(query);
+  } else {
+    for (const u of memoryUsers.values()) {
+      const match =
+        (u._id === normalized || u.email === normalized.toLowerCase()) &&
+        u.emailVerificationTokenHash === tokenHash &&
+        u.emailVerificationExpiresAt &&
+        new Date(u.emailVerificationExpiresAt) > now;
+      if (match) {
+        user = u;
+        break;
+      }
+    }
+  }
+
+  if (!user) {
+    throw new Error('Invalid or expired verification code. Please request a new one.');
+  }
+
+  if (mongoOk && user.save) {
+    user.emailVerifiedAt = now;
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationExpiresAt = null;
+    if (process.env.NODE_ENV !== 'production') {
+      (user as any).devOtp = null;
+    }
+    await user.save();
+  } else {
+    user.emailVerifiedAt = now;
+    user.emailVerificationTokenHash = null;
+    user.emailVerificationExpiresAt = null;
+    if (process.env.NODE_ENV !== 'production') {
+      user.devOtp = null;
+    }
+    memoryUsers.set(user._id, user);
   }
 
   return sanitizeUser(user);
 }
+
+/**
+ * Resends the email verification OTP for a user whose email is not yet verified.
+ * Generates a fresh code and replaces the old one.
+ */
+export async function resendEmailVerificationOtp(userIdOrEmail: string): Promise<void> {
+  const mongoOk = await isMongoAvailable();
+  const normalized = userIdOrEmail.trim();
+
+  let user: any = null;
+  if (mongoOk) {
+    const isId = mongoose.Types.ObjectId.isValid(normalized);
+    user = isId ? await User.findById(normalized) : await User.findOne({ email: normalized.toLowerCase() });
+  } else {
+    for (const u of memoryUsers.values()) {
+      if (u._id === normalized || u.email === normalized.toLowerCase()) {
+        user = u;
+        break;
+      }
+    }
+  }
+
+  if (!user) throw new Error('User account not found.');
+  if (user.emailVerifiedAt) throw new Error('Email is already verified.');
+
+  const otp = String(crypto.randomInt(100000, 999999));
+  const otpHash = hashToken(otp);
+  const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+  if (mongoOk && user.save) {
+    user.emailVerificationTokenHash = otpHash;
+    user.emailVerificationExpiresAt = otpExpiresAt;
+    if (process.env.NODE_ENV !== 'production') {
+      (user as any).devOtp = otp;
+    }
+    await user.save();
+  } else {
+    user.emailVerificationTokenHash = otpHash;
+    user.emailVerificationExpiresAt = otpExpiresAt;
+    if (process.env.NODE_ENV !== 'production') {
+      user.devOtp = otp;
+    }
+    memoryUsers.set(user._id, user);
+  }
+
+  try {
+    const { sendEmailVerificationCode } = await import('./services/emailService');
+    await sendEmailVerificationCode(user.email, user.name || 'there', otp);
+  } catch (err) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn(`[AUTH DEV] Resent OTP for ${user.email}: ${otp}`);
+    } else {
+      throw err;
+    }
+  }
+}
+
 
 /**
  * Handles Google OAuth Sign-in or Account Creation.
@@ -517,6 +755,51 @@ export async function getUserById(userId: string): Promise<any> {
     const user = await User.findById(userId);
     return user ? sanitizeUser(user) : null;
   }
+  syncDevStoreFromDisk();
   const u = memoryUsers.get(userId);
   return u ? sanitizeUser(u) : null;
+}
+
+/**
+ * Retrieves a user by their email address.
+ */
+export async function getUserByEmail(email: string): Promise<any> {
+  const normalized = email.toLowerCase().trim();
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    const user = await User.findOne({ email: normalized });
+    return user ? sanitizeUser(user) : null;
+  }
+  syncDevStoreFromDisk();
+  for (const u of memoryUsers.values()) {
+    if (u.email?.toLowerCase() === normalized) {
+      return sanitizeUser(u);
+    }
+  }
+  return null;
+}
+
+/**
+ * In development, returns the active 6-digit OTP code for testing/development.
+ * Returns null in production or if no OTP is active.
+ */
+export async function getDevVerificationOtp(userIdOrEmail: string): Promise<string | null> {
+  if (process.env.NODE_ENV === 'production') return null;
+  const normalized = userIdOrEmail.trim().toLowerCase();
+  const mongoOk = await isMongoAvailable();
+  let user: any = null;
+  if (mongoOk) {
+    const isId = mongoose.Types.ObjectId.isValid(userIdOrEmail.trim());
+    user = isId ? await User.findById(userIdOrEmail.trim()) : await User.findOne({ email: normalized });
+  } else {
+    syncDevStoreFromDisk();
+    for (const u of memoryUsers.values()) {
+      if (u._id === userIdOrEmail.trim() || u.email?.toLowerCase() === normalized) {
+        user = u;
+        break;
+      }
+    }
+  }
+  if (!user || user.emailVerifiedAt) return null;
+  return user.devOtp || null;
 }

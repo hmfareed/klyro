@@ -159,8 +159,14 @@ export async function deleteWorkspace(workspaceId: string) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
+    const { Project, Task, Roadmap, Meeting } = await import('@klyro/db');
+    const wsOid = new mongoose.Types.ObjectId(workspaceId);
     await Workspace.findByIdAndDelete(workspaceId);
-    await WorkspaceMember.deleteMany({ workspaceId: new mongoose.Types.ObjectId(workspaceId) });
+    await WorkspaceMember.deleteMany({ workspaceId: wsOid });
+    await Project.deleteMany({ workspaceId: wsOid });
+    await Task.deleteMany({ workspaceId: wsOid });
+    await Roadmap.deleteMany({ workspaceId: wsOid });
+    await Meeting.deleteMany({ workspaceId: wsOid });
     return { success: true };
   }
 
@@ -168,6 +174,26 @@ export async function deleteWorkspace(workspaceId: string) {
   for (const [k, m] of devStore.workspaceMembers.entries()) {
     if (m.workspaceId === workspaceId) {
       devStore.workspaceMembers.delete(k);
+    }
+  }
+  for (const [k, p] of devStore.projects.entries()) {
+    if (p.workspaceId === workspaceId) {
+      devStore.projects.delete(k);
+    }
+  }
+  for (const [k, t] of devStore.tasks.entries()) {
+    if (t.workspaceId === workspaceId) {
+      devStore.tasks.delete(k);
+    }
+  }
+  for (const [k, r] of devStore.roadmaps.entries()) {
+    if (r.workspaceId === workspaceId) {
+      devStore.roadmaps.delete(k);
+    }
+  }
+  for (const [k, mt] of devStore.meetings.entries()) {
+    if (mt.workspaceId === workspaceId) {
+      devStore.meetings.delete(k);
     }
   }
   return { success: true };

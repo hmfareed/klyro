@@ -99,6 +99,7 @@ export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 export const LoginInputSchema = z.object({
   email: z.string().email('Please enter a valid email address').toLowerCase().trim(),
   password: z.string().min(1, 'Password is required'),
+  twoFactorCode: z.string().optional(),
 });
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 
@@ -137,6 +138,121 @@ export const OnboardingInputSchema = z.object({
   createDefaultProject: z.boolean().default(true),
 });
 export type OnboardingInput = z.infer<typeof OnboardingInputSchema>;
+
+// ------------------------------------------
+// Stepwise onboarding schemas (production flow)
+// Steps: identity, specializations, tech-stack, profile, complete.
+// Every step is validated on the server; drafts persist per user.
+// ------------------------------------------
+export const ONBOARDING_STEPS = [
+  'identity',
+  'specializations',
+  'tech-stack',
+  'profile',
+  'complete',
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+export const ONBOARDING_SPECIALIZATIONS = [
+  'frontend-architecture',
+  'backend-systems',
+  'ai-llm-engineering',
+  'devops-cloud',
+  'mobile-development',
+  'system-design',
+  'open-source',
+  'cybersecurity-auth',
+  'developer-tooling',
+] as const;
+
+export const ONBOARDING_TECH_PRESETS = [
+  'TypeScript',
+  'JavaScript',
+  'Python',
+  'Rust',
+  'Go',
+  'C++',
+  'Java',
+  'C#',
+  'Swift',
+  'Kotlin',
+  'PHP',
+  'Ruby',
+  'SQL',
+  'React',
+  'Next.js',
+  'Node.js',
+  'Vue.js',
+  'Tailwind CSS',
+  'Docker',
+  'PostgreSQL',
+  'MongoDB',
+  'Redis',
+  'GraphQL',
+] as const;
+
+export const OnboardingIdentitySchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(2, 'Display name must be at least 2 characters')
+    .max(80, 'Display name must be 80 characters or fewer'),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Username must be at least 3 characters')
+    .max(30, 'Username must be 30 characters or fewer')
+    .regex(/^[a-z0-9_-]+$/, 'Username can only contain letters, numbers, underscores, and hyphens')
+    .refine((val) => !RESERVED_USERNAMES.includes(val.toLowerCase() as any), {
+      message: 'This username is reserved. Please pick another one.',
+    }),
+  avatarUrl: z.string().max(500).optional().default(''),
+});
+export type OnboardingIdentityInput = z.infer<typeof OnboardingIdentitySchema>;
+
+export const OnboardingSpecializationsSchema = z.object({
+  specializations: z
+    .array(z.string().trim().min(1).max(60))
+    .max(9, 'You can select up to 9 specializations')
+    .default([]),
+});
+export type OnboardingSpecializationsInput = z.infer<typeof OnboardingSpecializationsSchema>;
+
+export const OnboardingTechStackSchema = z.object({
+  technologies: z
+    .array(z.string().trim().min(1).max(40))
+    .max(50, 'You can select up to 50 technologies')
+    .default([]),
+});
+export type OnboardingTechStackInput = z.infer<typeof OnboardingTechStackSchema>;
+
+const WebsiteSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .optional()
+  .default('')
+  .refine(
+    (v) => {
+      if (!v) return true;
+      try {
+        const u = new URL(v);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Please enter a valid website URL (e.g. https://github.com/user).' }
+  );
+
+export const OnboardingProfileSchema = z.object({
+  headline: z.string().trim().max(120, 'Headline must be 120 characters or fewer').optional().default(''),
+  bio: z.string().trim().max(300, 'Bio must be 300 characters or fewer').optional().default(''),
+  location: z.string().trim().max(120, 'Location must be 120 characters or fewer').optional().default(''),
+  website: WebsiteSchema,
+});
+export type OnboardingProfileInput = z.infer<typeof OnboardingProfileSchema>;
 
 export const GoogleAuthInputSchema = z.object({
   email: z.string().email(),
@@ -616,13 +732,69 @@ export const TeamInvitationStatusSchema = z.enum([
 ]);
 export type TeamInvitationStatus = z.infer<typeof TeamInvitationStatusSchema>;
 
+/** §23/§43 — a link either grants membership directly or creates a request. */
+export const TeamJoinModeSchema = z.enum(['DIRECT', 'REQUEST']);
+export type TeamJoinMode = z.infer<typeof TeamJoinModeSchema>;
+
+/** §42 — how an invitation was issued. */
+export const TeamInvitationTypeSchema = z.enum(['DIRECT', 'LINK', 'REQUEST']);
+export type TeamInvitationType = z.infer<typeof TeamInvitationTypeSchema>;
+
+/** §13 — Workspace/Open | Private/Invite-only. */
+export const TeamVisibilitySchema = z.enum(['workspace', 'private', 'open', 'invite_only']);
+export type TeamVisibility = z.infer<typeof TeamVisibilitySchema>;
+
+/** §14 — preset icon keys. No custom image upload in v1. */
+export const TeamIconSchema = z.enum([
+  'code',
+  'palette',
+  'layers',
+  'megaphone',
+  'shield',
+  'rocket',
+  'target',
+  'compass',
+]);
+export type TeamIcon = z.infer<typeof TeamIconSchema>;
+export const TEAM_ICONS = TeamIconSchema.options;
+
 export const CreateTeamInputSchema = z.object({
-  workspaceId: z.string().min(1, 'Workspace is required'),
+  /** §40 — the owning organization. Takes precedence over workspaceId. */
+  organizationId: z.string().min(1).optional(),
+  /** Optional when organizationId is given; the service resolves a fallback. */
+  workspaceId: z.string().min(1).optional(),
   name: z.string().min(2, 'Team name must be at least 2 characters').max(80).trim(),
   description: z.string().max(500).default(''),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').default('#2563EB'),
+  icon: TeamIconSchema.default('code'),
+  visibility: TeamVisibilitySchema.optional(),
+  autoAddMembersToProjects: z.boolean().default(false),
+  defaultProjectVisibility: z.string().optional(),
+  leadIds: z.array(z.string()).optional(),
 });
 export type CreateTeamInput = z.infer<typeof CreateTeamInputSchema>;
+
+/** §42 General settings — every field optional; at least one is required at the service. */
+export const UpdateTeamInputSchema = z
+  .object({
+    name: z
+      .string()
+      .min(2, 'Team name must be at least 2 characters')
+      .max(80)
+      .trim()
+      .optional(),
+    description: z.string().max(500).optional(),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').optional(),
+    icon: TeamIconSchema.optional(),
+    visibility: TeamVisibilitySchema.optional(),
+    autoAddMembersToProjects: z.boolean().optional(),
+    defaultProjectVisibility: z.string().optional(),
+    leadIds: z.array(z.string()).optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Provide at least one field to update',
+  });
+export type UpdateTeamInput = z.infer<typeof UpdateTeamInputSchema>;
 
 export const InviteToTeamInputSchema = z.object({
   username: z.string().min(1, 'Username is required').trim(),
@@ -631,16 +803,114 @@ export const InviteToTeamInputSchema = z.object({
 });
 export type InviteToTeamInput = z.infer<typeof InviteToTeamInputSchema>;
 
+/**
+ * §25 — invite someone who is not yet an organization member, by email.
+ * Accepting creates BOTH an organization membership and a team membership.
+ */
+export const InviteExternalToTeamInputSchema = z.object({
+  email: z.string().email('Enter a valid email address').max(200).trim().toLowerCase(),
+  role: z.enum(['admin', 'member']).default('member'),
+  message: z.string().max(300).default(''),
+});
+export type InviteExternalToTeamInput = z.infer<typeof InviteExternalToTeamInputSchema>;
+
+/**
+ * §10 / §25 — add people who already belong to the workspace. Unlike invites,
+ * this creates membership directly, so it is owner/admin only (§54).
+ */
+export const AddTeamMembersInputSchema = z.object({
+  userIds: z.array(z.string().min(1)).min(1, 'Select at least one person').max(50),
+  role: z.enum(['admin', 'member']).default('member'),
+});
+export type AddTeamMembersInput = z.infer<typeof AddTeamMembersInputSchema>;
+
+/** §21 / §54 — role changes. `owner` is never assignable; it moves via transfer only. */
+export const UpdateTeamMemberRoleSchema = z.object({
+  role: z.enum(['admin', 'member'], {
+    errorMap: () => ({ message: 'Role must be admin or member' }),
+  }),
+});
+export type UpdateTeamMemberRoleInput = z.infer<typeof UpdateTeamMemberRoleSchema>;
+
+export const TransferTeamOwnershipSchema = z.object({
+  newOwnerId: z.string().min(1, 'Select a new owner'),
+});
+export type TransferTeamOwnershipInput = z.infer<typeof TransferTeamOwnershipSchema>;
+
+/** §33 — how a team participates in a project. */
+export const ProjectTeamRoleSchema = z.enum(['owner', 'contributor', 'observer']);
+export type ProjectTeamRole = z.infer<typeof ProjectTeamRoleSchema>;
+
+export const AssignTeamProjectInputSchema = z.object({
+  teamId: z.string().min(1, 'Team is required'),
+  role: ProjectTeamRoleSchema.default('contributor'),
+  setAsPrimary: z.boolean().default(false),
+});
+export type AssignTeamProjectInput = z.infer<typeof AssignTeamProjectInputSchema>;
+
+/** §7 — only these four filters in v1. */
+export const TeamDirectoryFilterSchema = z.enum(['all', 'mine', 'managed', 'recent']);
+export type TeamDirectoryFilter = z.infer<typeof TeamDirectoryFilterSchema>;
+export const TEAM_DIRECTORY_FILTERS = TeamDirectoryFilterSchema.options;
+
+/** §52 / §58 — directory + search are always server-side (§6), never full-dataset client scans. */
+export const ListTeamsQuerySchema = z.object({
+  /** §40 — organization scope takes precedence over workspaceId. */
+  organizationId: z.string().optional(),
+  workspaceId: z.string().optional(),
+  q: z.string().max(100).optional(),
+  filter: TeamDirectoryFilterSchema.default('all'),
+  limit: z.coerce.number().int().min(1).max(100).default(60),
+  cursor: z.string().optional(),
+});
+export type ListTeamsQuery = z.infer<typeof ListTeamsQuerySchema>;
+
+export const TeamSearchQuerySchema = z.object({
+  organizationId: z.string().optional(),
+  workspaceId: z.string().optional(),
+  q: z.string().min(1, 'Search is required').max(100),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type TeamSearchQuery = z.infer<typeof TeamSearchQuerySchema>;
+
+export const TeamTasksQuerySchema = z.object({
+  status: z.string().max(40).optional(),
+  assigneeId: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+});
+export type TeamTasksQuery = z.infer<typeof TeamTasksQuerySchema>;
+
+export const TeamActivityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+  cursor: z.string().optional(),
+});
+export type TeamActivityQuery = z.infer<typeof TeamActivityQuerySchema>;
+
 export const TeamSchema = z.object({
   id: z.string(),
-  workspaceId: z.string(),
+  /** The owning organization. Null for legacy workspace-scoped teams. */
+  organizationId: z.string().nullable().optional(),
+  workspaceId: z.string().optional(),
   workspaceName: z.string().optional(),
+  organizationName: z.string().optional(),
   name: z.string(),
+  slug: z.string().optional(),
   description: z.string().default(''),
   color: z.string().default('#2563EB'),
+  icon: TeamIconSchema.optional(),
+  visibility: TeamVisibilitySchema.optional(),
   avatarUrl: z.string().optional(),
-  counters: z.object({ members: z.number().default(1) }).default({ members: 1 }),
+  counters: z
+    .object({
+      members: z.number().default(1),
+      projects: z.number().default(0),
+    })
+    .default({ members: 1, projects: 0 }),
   myRole: TeamRoleSchema.optional(),
+  leadIds: z.array(z.string()).optional(),
+  autoAddMembersToProjects: z.boolean().default(false),
+  defaultProjectVisibility: z.string().optional(),
+  previewAvatars: z.array(z.string()).optional(),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
@@ -662,22 +932,36 @@ export const TeamMemberSchema = z.object({
 });
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 
+/** §33 — participating-team relation for cross-team projects (§76 V2). */
+export const ProjectTeamSchema = z.object({
+  projectId: z.string(),
+  teamId: z.string(),
+  role: ProjectTeamRoleSchema.default('contributor'),
+  createdAt: z.date().optional(),
+});
+export type ProjectTeam = z.infer<typeof ProjectTeamSchema>;
+
 export const TeamInvitationSchema = z.object({
   id: z.string(),
   teamId: z.string(),
+  organizationId: z.string().nullable().optional(),
   team: z.object({
     id: z.string(),
     name: z.string(),
     color: z.string().optional(),
     workspaceName: z.string().optional(),
+    organizationName: z.string().optional(),
   }).optional(),
-  invitedUserId: z.string(),
+  invitedUserId: z.string().nullable().optional(),
   invitedUser: z.object({
     id: z.string(),
     username: z.string(),
     name: z.string(),
     avatarUrl: z.string().optional(),
   }).optional(),
+  /** §42 — set for external (email) invitations. */
+  email: z.string().optional(),
+  type: TeamInvitationTypeSchema.optional(),
   invitedByUserId: z.string(),
   invitedByUser: z.object({
     id: z.string(),
@@ -694,6 +978,190 @@ export const TeamInvitationSchema = z.object({
 });
 export type TeamInvitation = z.infer<typeof TeamInvitationSchema>;
 
+
+// ==========================================
+// 3b. Organization Schemas (§§1-3, 39-40)
+// The canonical top-level access boundary:
+// Organization -> OrganizationMember -> Team -> TeamMember
+// A Workspace remains a *personal* space; an Organization is a company.
+// ==========================================
+export const OrganizationRoleSchema = z.enum(['owner', 'admin', 'member', 'guest']);
+export type OrganizationRole = z.infer<typeof OrganizationRoleSchema>;
+
+/** §59 — organization policies that teams inherit. */
+export const OrganizationSettingsSchema = z.object({
+  /** When true, only owners/admins may create teams. */
+  onlyAdminsCreateTeams: z.boolean().default(false),
+  /** When true, users may ask to join a team instead of needing an invite. */
+  allowMemberJoinRequests: z.boolean().default(true),
+  /** When true, guests cannot be added to teams. */
+  guestsCanJoinTeams: z.boolean().default(false),
+  /** Allow inviting people who are not organization members yet (§25). */
+  allowExternalInvitations: z.boolean().default(true),
+  defaultTeamVisibility: TeamVisibilitySchema.default('workspace'),
+  whoCanCreateTeams: z.enum(['owner_admin', 'any_member']).default('owner_admin'),
+  whoCanCreateProjects: z.enum(['owner_admin', 'any_member']).default('any_member'),
+  allowedEmailDomains: z.array(z.string()).default([]),
+  autoJoinByDomain: z.boolean().default(false),
+  defaultProjectVisibility: z.string().default('workspace'),
+});
+export type OrganizationSettings = z.infer<typeof OrganizationSettingsSchema>;
+export const DEFAULT_ORGANIZATION_SETTINGS: OrganizationSettings = {
+  onlyAdminsCreateTeams: false,
+  allowMemberJoinRequests: true,
+  guestsCanJoinTeams: false,
+  allowExternalInvitations: true,
+  defaultTeamVisibility: 'workspace',
+  whoCanCreateTeams: 'owner_admin',
+  whoCanCreateProjects: 'any_member',
+  allowedEmailDomains: [],
+  autoJoinByDomain: false,
+  defaultProjectVisibility: 'workspace',
+};
+
+export const CreateOrganizationInputSchema = z.object({
+  name: z.string().min(2, 'Organization name must be at least 2 characters').max(80).trim(),
+  slug: z.string().min(2).max(80).trim().optional(),
+  description: z.string().max(500).default(''),
+  logoUrl: z.string().max(500).default(''),
+  size: z.string().max(50).optional(),
+  industry: z.string().max(50).optional(),
+});
+export type CreateOrganizationInput = z.infer<typeof CreateOrganizationInputSchema>;
+
+export const UpdateOrganizationInputSchema = z
+  .object({
+    name: z
+      .string()
+      .min(2, 'Organization name must be at least 2 characters')
+      .max(80)
+      .trim()
+      .optional(),
+    description: z.string().max(500).optional(),
+    logoUrl: z.string().max(500).optional(),
+    size: z.string().max(50).optional(),
+    industry: z.string().max(50).optional(),
+    settings: OrganizationSettingsSchema.partial().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Provide at least one field to update',
+  });
+export type UpdateOrganizationInput = z.infer<typeof UpdateOrganizationInputSchema>;
+
+export const OrganizationSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string().optional(),
+  description: z.string().default(''),
+  logoUrl: z.string().default(''),
+  ownerId: z.string().optional(),
+  size: z.string().optional(),
+  industry: z.string().optional(),
+  settings: OrganizationSettingsSchema.partial().default({}),
+  counters: z
+    .object({
+      members: z.number().default(1),
+      teams: z.number().default(0),
+      projects: z.number().default(0),
+    })
+    .default({ members: 1, teams: 0, projects: 0 }),
+  myRole: OrganizationRoleSchema.optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Organization = z.infer<typeof OrganizationSchema>;
+
+export const OrganizationMemberSchema = z.object({
+  id: z.string(),
+  organizationId: z.string(),
+  user: z
+    .object({
+      id: z.string(),
+      username: z.string(),
+      name: z.string(),
+      avatarUrl: z.string().optional(),
+      headline: z.string().optional(),
+      jobTitle: z.string().optional(),
+    })
+    .optional(),
+  role: OrganizationRoleSchema,
+  status: z.enum(['active', 'suspended']).default('active'),
+  joinedAt: z.date().optional(),
+  teamCount: z.number().optional(),
+  projectCount: z.number().optional(),
+});
+export type OrganizationMember = z.infer<typeof OrganizationMemberSchema>;
+
+export const UpdateOrganizationMemberRoleSchema = z.object({
+  role: OrganizationRoleSchema.refine((r) => r !== 'owner', {
+    message: 'Transfer ownership instead of assigning it directly',
+  }),
+});
+export type UpdateOrganizationMemberRoleInput = z.infer<typeof UpdateOrganizationMemberRoleSchema>;
+
+export const TransferOrganizationOwnershipSchema = z.object({
+  newOwnerId: z.string().min(1, 'Select a new owner'),
+});
+export type TransferOrganizationOwnershipInput = z.infer<typeof TransferOrganizationOwnershipSchema>;
+
+/** §8 — Organization invitation schema. */
+export const CreateOrganizationInvitationInputSchema = z.object({
+  emails: z.array(z.string().email()).optional(),
+  email: z.string().email().optional(),
+  targetUserId: z.string().optional(),
+  username: z.string().optional(),
+  role: OrganizationRoleSchema.default('member'),
+  teamIds: z.array(z.string()).default([]),
+  kind: z.enum(['email', 'link', 'user']).default('email'),
+  type: z.enum(['DIRECT', 'LINK', 'EMAIL', 'USER']).optional(),
+  maxUses: z.number().min(0).max(1000).default(1),
+  expiresInDays: z.number().min(1).max(90).default(7),
+});
+export type CreateOrganizationInvitationInput = z.infer<typeof CreateOrganizationInvitationInputSchema>;
+
+/** §9.2 — Bulk assign members to teams. */
+export const BulkAssignTeamsInputSchema = z.object({
+  userIds: z.array(z.string()).min(1, 'Select at least one member'),
+  teamIds: z.array(z.string()).min(1, 'Select at least one team'),
+});
+export type BulkAssignTeamsInput = z.infer<typeof BulkAssignTeamsInputSchema>;
+
+// ==========================================
+// 3c. Team join system (§§13-26, 43, 49)
+// Direct in-app invite + shareable join link + request-to-join.
+// ==========================================
+
+/** §24 — link lifetime. Null means "never expires". */
+export const TeamJoinLinkExpirySchema = z.enum(['never', '7d', '30d']);
+export type TeamJoinLinkExpiry = z.infer<typeof TeamJoinLinkExpirySchema>;
+
+export const CreateTeamJoinLinkSchema = z.object({
+  mode: TeamJoinModeSchema.default('DIRECT'),
+  role: z.enum(['admin', 'member']).default('member'),
+  expiry: TeamJoinLinkExpirySchema.default('never'),
+});
+export type CreateTeamJoinLinkInput = z.infer<typeof CreateTeamJoinLinkSchema>;
+
+export const TEAM_JOIN_LINK_EXPIRY_MS: Record<Exclude<TeamJoinLinkExpiry, 'never'>, number> = {
+  '7d': 7 * 24 * 3600 * 1000,
+  '30d': 30 * 24 * 3600 * 1000,
+};
+
+export const TeamJoinLinkSchema = z.object({
+  id: z.string(),
+  teamId: z.string(),
+  teamName: z.string().optional(),
+  organizationId: z.string().optional(),
+  mode: TeamJoinModeSchema,
+  role: z.enum(['admin', 'member']).default('member'),
+  /** Only ever present in the single response that creates/regenerates it. */
+  url: z.string().optional(),
+  createdAt: z.date().optional(),
+  expiresAt: z.date().nullable().optional(),
+  disabledAt: z.date().nullable().optional(),
+  isActive: z.boolean().default(true),
+});
+export type TeamJoinLink = z.infer<typeof TeamJoinLinkSchema>;
 
 // ==========================================
 // 3. Workspace Schemas
@@ -741,8 +1209,11 @@ export const ProjectSchema = z.object({
   description: z.string().default(''),
   icon: z.string().default('folder'),
   color: z.string().default('#6366f1'),
-  coverUrl: z.string().optional(),
   tags: z.array(z.string()).default([]),
+  organizationId: z.string().nullable().optional(),
+  ownerTeamId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
+  contributingTeamIds: z.array(z.string()).default([]),
   visibility: ProjectVisibilitySchema.default('workspace'),
   status: ProjectStatusSchema.default('active'),
   startDate: z.date().optional(),
@@ -1221,6 +1692,10 @@ export const CreateProjectInputSchema = z.object({
   tags: z.array(z.string()).max(20).default([]),
   startDate: z.string().datetime().optional(),
   targetDate: z.string().datetime().optional(),
+  organizationId: z.string().nullable().optional(),
+  ownerTeamId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
+  contributingTeamIds: z.array(z.string()).default([]),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 
@@ -1234,8 +1709,18 @@ export const UpdateProjectInputSchema = z.object({
   tags: z.array(z.string()).max(20).optional(),
   startDate: z.string().datetime().nullable().optional(),
   targetDate: z.string().datetime().nullable().optional(),
+  organizationId: z.string().nullable().optional(),
+  ownerTeamId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
+  contributingTeamIds: z.array(z.string()).optional(),
 });
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
+
+export const UpdateProjectTeamInputSchema = z.object({
+  ownerTeamId: z.string().nullable().optional(),
+  contributingTeamIds: z.array(z.string()).optional(),
+});
+export type UpdateProjectTeamInput = z.infer<typeof UpdateProjectTeamInputSchema>;
 
 export const CreateTaskInputSchema = z.object({
   title: z.string().min(1, 'Task title is required').max(500).trim(),
@@ -1711,4 +2196,21 @@ export const CreateRoadmapItemFromTaskInputSchema = z.object({
 });
 export type CreateRoadmapItemFromTaskInput = z.infer<typeof CreateRoadmapItemFromTaskInputSchema>;
 
+export { z } from 'zod';
 
+/**
+ * Validates a redirect URL to prevent Open Redirect attacks (§54).
+ * Only internal relative paths (e.g. '/workspace') are allowed.
+ */
+export function sanitizeRedirectUrl(url?: string | null, fallback = '/workspace'): string {
+  if (!url) return fallback;
+  const trimmed = url.trim();
+
+  // Must begin with '/' and NOT '//' (which browsers treat as protocol-relative external URLs)
+  // Must NOT contain backslashes which can be used to bypass domain checks in certain browsers
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('\\')) {
+    return trimmed;
+  }
+
+  return fallback;
+}

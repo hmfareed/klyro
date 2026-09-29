@@ -25,7 +25,7 @@ function KMark({ height }: { height: number }) {
       viewBox="0 0 310 344"
       fill="none"
       role="img"
-      aria-label="Klyro — Code • Collaborate • Build"
+      aria-label="Klyro — Plan • Collaborate • Build"
       className="block shrink-0"
     >
       <defs>
@@ -128,7 +128,7 @@ export function Logo({
               className={`mt-1 font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-[#5B6B82]'}`}
               style={{ fontSize: taglineSize, letterSpacing: '0.08em' }}
             >
-              Code&nbsp;&nbsp;•&nbsp;&nbsp;Collaborate&nbsp;&nbsp;•&nbsp;&nbsp;Build
+              Plan&nbsp;&nbsp;•&nbsp;&nbsp;Collaborate&nbsp;&nbsp;•&nbsp;&nbsp;Build
             </span>
           )}
         </div>

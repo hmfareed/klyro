@@ -21,14 +21,20 @@ export async function createProject(
     tags?: string[];
     startDate?: string;
     targetDate?: string;
+    organizationId?: string | null;
+    ownerTeamId?: string | null;
+    teamId?: string | null;
+    contributingTeamIds?: string[];
   }
 ) {
   const mongoOk = await isMongoAvailable();
   const slug = `${slugify(input.name)}-${Math.floor(100 + Math.random() * 900)}`;
+  const ownerTeamId = input.ownerTeamId || input.teamId || null;
+  const contributingTeamIds = input.contributingTeamIds || [];
 
   if (mongoOk) {
     await connectDB();
-    const { ProjectMember, Workspace } = await import('@klyro/db');
+    const { ProjectMember, Workspace, Organization, Team, TeamMember } = await import('@klyro/db');
 
     const session = await mongoose.startSession();
     try {
@@ -38,7 +44,11 @@ export async function createProject(
           [
             {
               workspaceId: new mongoose.Types.ObjectId(workspaceId),
+              organizationId: input.organizationId ? new mongoose.Types.ObjectId(input.organizationId) : undefined,
               ownerId: new mongoose.Types.ObjectId(userId),
+              ownerTeamId: ownerTeamId ? new mongoose.Types.ObjectId(ownerTeamId) : undefined,
+              teamId: ownerTeamId ? new mongoose.Types.ObjectId(ownerTeamId) : undefined,
+              contributingTeamIds: contributingTeamIds.map((id) => new mongoose.Types.ObjectId(id)),
               name: input.name.trim(),
               slug,
               key: input.key.toUpperCase(),
@@ -70,12 +80,56 @@ export async function createProject(
           { session }
         );
 
+        // If owning team has autoAddMembersToProjects enabled, add active team members
+        if (ownerTeamId) {
+          const teamDoc = await Team.findById(ownerTeamId).session(session).lean();
+          if (teamDoc?.autoAddMembersToProjects) {
+            const teamMembers = await TeamMember.find({
+              teamId: new mongoose.Types.ObjectId(ownerTeamId),
+              status: 'active',
+            }).session(session).lean();
+
+            const extraMembers = teamMembers
+              .filter((tm) => tm.userId.toString() !== userId)
+              .map((tm) => ({
+                projectId: project._id,
+                workspaceId: new mongoose.Types.ObjectId(workspaceId),
+                userId: tm.userId,
+                role: 'contributor' as const,
+                status: 'active' as const,
+              }));
+
+            if (extraMembers.length > 0) {
+              await ProjectMember.insertMany(extraMembers, { session });
+              await Project.updateOne(
+                { _id: project._id },
+                { $inc: { 'counters.members': extraMembers.length } },
+                { session }
+              );
+            }
+          }
+
+          await Team.updateOne(
+            { _id: new mongoose.Types.ObjectId(ownerTeamId) },
+            { $inc: { 'counters.projects': 1 } },
+            { session }
+          );
+        }
+
         // Increment workspace project counter
         await Workspace.updateOne(
           { _id: new mongoose.Types.ObjectId(workspaceId) },
           { $inc: { 'counters.projects': 1 } },
           { session }
         );
+
+        if (input.organizationId) {
+          await Organization.updateOne(
+            { _id: new mongoose.Types.ObjectId(input.organizationId) },
+            { $inc: { 'counters.projects': 1 } },
+            { session }
+          );
+        }
       });
 
       // Permanent project key (KLY-<OWNER>-PROJ-<15>): auto-generated, unique.
@@ -114,7 +168,11 @@ export async function createProject(
     _id: id,
     id,
     workspaceId,
+    organizationId: input.organizationId || undefined,
     ownerId: userId,
+    ownerTeamId: ownerTeamId || undefined,
+    teamId: ownerTeamId || undefined,
+    contributingTeamIds,
     name: input.name.trim(),
     slug,
     key: input.key.toUpperCase(),
@@ -148,8 +206,37 @@ export async function createProject(
     joinedAt: new Date(),
   });
 
+  if (ownerTeamId) {
+    const team = devStore.teams.get(ownerTeamId);
+    if (team?.autoAddMembersToProjects) {
+      for (const tm of devStore.teamMembers.values()) {
+        if (tm.teamId === ownerTeamId && tm.userId !== userId && tm.status === 'active') {
+          const key = `${id}:${tm.userId}`;
+          if (!devStore.projectMembers.has(key)) {
+            devStore.projectMembers.set(key, {
+              id: key,
+              projectId: id,
+              workspaceId,
+              userId: tm.userId,
+              role: 'contributor',
+              status: 'active',
+              joinedAt: new Date(),
+            });
+            proj.counters.members += 1;
+          }
+        }
+      }
+    }
+    if (team?.counters) team.counters.projects = (team.counters.projects || 0) + 1;
+  }
+
   const ws = devStore.workspaces.get(workspaceId);
   if (ws?.counters) ws.counters.projects = (ws.counters.projects || 0) + 1;
+
+  if (input.organizationId) {
+    const org = devStore.organizations.get(input.organizationId);
+    if (org?.counters) org.counters.projects = (org.counters.projects || 0) + 1;
+  }
 
   let joinKey: string | null = null;
   try {
@@ -250,12 +337,111 @@ export async function getWorkspaceProjects(
   };
 }
 
+export async function getOrganizationProjects(
+  organizationId: string,
+  opts: { limit?: number; cursor?: string; status?: string; visibility?: string } = {}
+) {
+  const mongoOk = await isMongoAvailable();
+  const { limit = 30, cursor, status, visibility } = opts;
+
+  if (mongoOk) {
+    await connectDB();
+    const oid = new mongoose.Types.ObjectId(organizationId);
+    const filter: any = {
+      $or: [{ organizationId: oid }, { workspaceId: oid }],
+    };
+    if (cursor) filter._id = { $lt: new mongoose.Types.ObjectId(cursor) };
+    if (status) filter.status = status;
+    if (visibility) filter.visibility = visibility;
+
+    const projects = await Project.find(filter)
+      .sort({ _id: -1 })
+      .limit(limit + 1)
+      .lean();
+
+    const hasMore = projects.length > limit;
+    const data = hasMore ? projects.slice(0, -1) : projects;
+
+    return {
+      data: data.map(toJSON),
+      nextCursor: hasMore ? (data[data.length - 1] as any)._id.toString() : null,
+    };
+  }
+
+  const list: any[] = [];
+  for (const p of devStore.projects.values()) {
+    if (p.organizationId === organizationId || p.workspaceId === organizationId) {
+      if (status && p.status !== status) continue;
+      if (visibility && p.visibility !== visibility) continue;
+      list.push(p);
+    }
+  }
+
+  const hasMore = list.length > limit;
+  const data = hasMore ? list.slice(0, -1) : list;
+  return {
+    data: data.map(toJSON),
+    nextCursor: null,
+  };
+}
+
+export async function getTeamProjects(
+  teamId: string,
+  opts: { limit?: number; cursor?: string; status?: string } = {}
+) {
+  const mongoOk = await isMongoAvailable();
+  const { limit = 30, cursor, status } = opts;
+
+  if (mongoOk) {
+    await connectDB();
+    const tid = new mongoose.Types.ObjectId(teamId);
+    const filter: any = {
+      $or: [{ ownerTeamId: tid }, { teamId: tid }, { contributingTeamIds: tid }],
+    };
+    if (cursor) filter._id = { $lt: new mongoose.Types.ObjectId(cursor) };
+    if (status) filter.status = status;
+
+    const projects = await Project.find(filter)
+      .sort({ _id: -1 })
+      .limit(limit + 1)
+      .lean();
+
+    const hasMore = projects.length > limit;
+    const data = hasMore ? projects.slice(0, -1) : projects;
+
+    return {
+      data: data.map(toJSON),
+      nextCursor: hasMore ? (data[data.length - 1] as any)._id.toString() : null,
+    };
+  }
+
+  const list: any[] = [];
+  for (const p of devStore.projects.values()) {
+    const isOwner = p.ownerTeamId === teamId || p.teamId === teamId;
+    const isContrib = Array.isArray(p.contributingTeamIds) && p.contributingTeamIds.includes(teamId);
+    if (isOwner || isContrib) {
+      if (status && p.status !== status) continue;
+      list.push(p);
+    }
+  }
+
+  const hasMore = list.length > limit;
+  const data = hasMore ? list.slice(0, -1) : list;
+  return {
+    data: data.map(toJSON),
+    nextCursor: null,
+  };
+}
+
 export async function updateProject(projectId: string, updates: Record<string, any>) {
   const mongoOk = await isMongoAvailable();
   if (updates.startDate) updates.startDate = new Date(updates.startDate);
   if (updates.targetDate) updates.targetDate = new Date(updates.targetDate);
   if (updates.startDate === null) updates.startDate = null;
   if (updates.targetDate === null) updates.targetDate = null;
+  if (updates.ownerTeamId !== undefined) {
+    updates.teamId = updates.ownerTeamId;
+  }
 
   if (mongoOk) {
     await connectDB();
@@ -272,6 +458,142 @@ export async function updateProject(projectId: string, updates: Record<string, a
   const updated = { ...p, ...updates, updatedAt: new Date() };
   devStore.projects.set(projectId, updated);
   return toJSON(updated);
+}
+
+export async function updateProjectTeam(
+  actorId: string,
+  projectId: string,
+  input: {
+    ownerTeamId?: string | null;
+    contributingTeamIds?: string[];
+  }
+) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const { ProjectMember, Team, TeamMember, WorkspaceMember, OrganizationMember } = await import('@klyro/db');
+    const project = await Project.findById(projectId);
+    if (!project) throw new Error('Project not found');
+
+    const projectMember = await ProjectMember.findOne({
+      projectId: project._id,
+      userId: new mongoose.Types.ObjectId(actorId),
+      status: 'active',
+    });
+    let isAuthorized = projectMember && (projectMember.role === 'owner' || projectMember.role === 'maintainer');
+
+    if (!isAuthorized) {
+      if (project.organizationId) {
+        const orgMember = await OrganizationMember.findOne({
+          organizationId: project.organizationId,
+          userId: new mongoose.Types.ObjectId(actorId),
+          status: 'active',
+        });
+        if (orgMember && (orgMember.role === 'owner' || orgMember.role === 'admin')) {
+          isAuthorized = true;
+        }
+      } else if (project.workspaceId) {
+        const wsMember = await WorkspaceMember.findOne({
+          workspaceId: project.workspaceId,
+          userId: new mongoose.Types.ObjectId(actorId),
+          status: 'active',
+        });
+        if (wsMember && (wsMember.role === 'owner' || wsMember.role === 'admin')) {
+          isAuthorized = true;
+        }
+      }
+    }
+
+    if (!isAuthorized) {
+      throw new Error('You do not have permission to manage teams for this project');
+    }
+
+    const updates: any = {};
+    if (input.ownerTeamId !== undefined) {
+      updates.ownerTeamId = input.ownerTeamId ? new mongoose.Types.ObjectId(input.ownerTeamId) : null;
+      updates.teamId = updates.ownerTeamId;
+    }
+    if (input.contributingTeamIds !== undefined) {
+      updates.contributingTeamIds = input.contributingTeamIds.map((id) => new mongoose.Types.ObjectId(id));
+    }
+
+    const updated = await Project.findByIdAndUpdate(projectId, { $set: updates }, { new: true }).lean();
+
+    // If ownerTeamId changed to a team with autoAddMembersToProjects
+    if (input.ownerTeamId) {
+      const team = await Team.findById(input.ownerTeamId).lean();
+      if (team?.autoAddMembersToProjects) {
+        const teamMembers = await TeamMember.find({
+          teamId: new mongoose.Types.ObjectId(input.ownerTeamId),
+          status: 'active',
+        }).lean();
+
+        const existingProjectMembers = await ProjectMember.find({
+          projectId: project._id,
+        }).select('userId').lean();
+        const existingUserIds = new Set(existingProjectMembers.map((m: any) => m.userId.toString()));
+
+        const toAdd = teamMembers
+          .filter((tm) => !existingUserIds.has(tm.userId.toString()))
+          .map((tm) => ({
+            projectId: project._id,
+            workspaceId: project.workspaceId,
+            userId: tm.userId,
+            role: 'contributor' as const,
+            status: 'active' as const,
+          }));
+
+        if (toAdd.length > 0) {
+          await ProjectMember.insertMany(toAdd);
+          await Project.updateOne(
+            { _id: project._id },
+            { $inc: { 'counters.members': toAdd.length } }
+          );
+        }
+      }
+    }
+
+    return updated ? toJSON(updated) : null;
+  }
+
+  // devStore fallback
+  const proj = devStore.projects.get(projectId);
+  if (!proj) throw new Error('Project not found');
+
+  if (input.ownerTeamId !== undefined) {
+    proj.ownerTeamId = input.ownerTeamId || undefined;
+    proj.teamId = input.ownerTeamId || undefined;
+  }
+  if (input.contributingTeamIds !== undefined) {
+    proj.contributingTeamIds = input.contributingTeamIds;
+  }
+  proj.updatedAt = new Date();
+
+  if (input.ownerTeamId) {
+    const team = devStore.teams.get(input.ownerTeamId);
+    if (team?.autoAddMembersToProjects) {
+      for (const tm of devStore.teamMembers.values()) {
+        if (tm.teamId === input.ownerTeamId && tm.status === 'active') {
+          const key = `${projectId}:${tm.userId}`;
+          if (!devStore.projectMembers.has(key)) {
+            devStore.projectMembers.set(key, {
+              id: key,
+              projectId,
+              workspaceId: proj.workspaceId,
+              userId: tm.userId,
+              role: 'contributor',
+              status: 'active',
+              joinedAt: new Date(),
+            });
+            proj.counters.members += 1;
+          }
+        }
+      }
+    }
+  }
+
+  devStore.projects.set(projectId, proj);
+  return toJSON(proj);
 }
 
 export async function deleteProject(projectId: string, workspaceId: string) {
