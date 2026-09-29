@@ -20,7 +20,10 @@ import {
   Trash2,
   CheckSquare,
   Sparkles,
+  Zap,
 } from 'lucide-react';
+import { MeetingLobby } from '@/components/meetings/MeetingLobby';
+import { LiveMeetingRoom } from '@/components/meetings/LiveMeetingRoom';
 
 interface MeetingsViewProps {
   currentWorkspace?: any;
@@ -40,6 +43,14 @@ export function MeetingsView({
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterProject, setFilterProject] = useState<string>('all');
   const [selectedMeeting, setSelectedMeeting] = useState<any | null>(null);
+
+  // Live call & lobby states
+  const [inLobbyMeeting, setInLobbyMeeting] = useState<any | null>(null);
+  const [activeMeetingInCall, setActiveMeetingInCall] = useState<{
+    meeting: any;
+    settings: { isMuted: boolean; isVideoOff: boolean };
+  } | null>(null);
+  const [creatingInstant, setCreatingInstant] = useState(false);
 
   // New agenda and action item local inputs in drawer
   const [newAgendaText, setNewAgendaText] = useState('');
@@ -245,12 +256,72 @@ export function MeetingsView({
     }
   };
 
+  // Start Instant Huddle
+  const handleStartInstantMeeting = async () => {
+    if (!wsId) return;
+    try {
+      setCreatingInstant(true);
+      const res = await fetch('/api/v1/meetings/instant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspaceId: wsId,
+          title: `Instant Huddle (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setMeetings((prev) => [json.data, ...prev]);
+        setInLobbyMeeting(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to create instant meeting:', err);
+    } finally {
+      setCreatingInstant(false);
+    }
+  };
+
   // Filter meetings
   const filtered = meetings.filter((m) => {
     const matchStatus = filterStatus === 'all' || m.status === filterStatus;
     const matchProject = filterProject === 'all' || m.projectId === filterProject;
     return matchStatus && matchProject;
   });
+
+  // 1. If currently in live meeting call, render the immersive LiveMeetingRoom
+  if (activeMeetingInCall) {
+    const mId = activeMeetingInCall.meeting.id || activeMeetingInCall.meeting._id;
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950">
+        <LiveMeetingRoom
+          meetingId={mId}
+          projectId={activeMeetingInCall.meeting.projectId}
+          initialSettings={activeMeetingInCall.settings}
+          onLeave={() => {
+            setActiveMeetingInCall(null);
+            fetchMeetings();
+            onRefreshMeetings?.();
+          }}
+        />
+      </div>
+    );
+  }
+
+  // 2. If in pre-join meeting lobby, render MeetingLobby
+  if (inLobbyMeeting) {
+    return (
+      <div className="bg-slate-950 rounded-3xl overflow-hidden shadow-2xl p-4 sm:p-6 min-h-[580px]">
+        <MeetingLobby
+          meeting={inLobbyMeeting}
+          onJoin={(settings) => {
+            setActiveMeetingInCall({ meeting: inLobbyMeeting, settings });
+            setInLobbyMeeting(null);
+          }}
+          onCancel={() => setInLobbyMeeting(null)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -263,14 +334,25 @@ export function MeetingsView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onScheduleMeeting}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Schedule Meeting</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={creatingInstant}
+            onClick={handleStartInstantMeeting}
+            className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition disabled:opacity-50"
+          >
+            <Zap className="w-3.5 h-3.5 fill-white" />
+            <span>{creatingInstant ? 'Starting...' : 'Instant Huddle'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onScheduleMeeting}
+            className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-semibold shadow-xs transition"
+          >
+            <Plus className="w-4 h-4 text-slate-500" />
+            <span>Schedule Meeting</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Filter Pills */}
@@ -391,7 +473,7 @@ export function MeetingsView({
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      alert(`Joining LiveKit room: ${m.roomName || 'default-room'}`);
+                      setInLobbyMeeting(m);
                     }}
                     className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
                   >
@@ -403,6 +485,7 @@ export function MeetingsView({
                     onClick={(e) => {
                       e.stopPropagation();
                       handleUpdateStatus(m.id || m._id, 'live');
+                      setInLobbyMeeting(m);
                     }}
                     className="px-3 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
                   >
@@ -493,7 +576,10 @@ export function MeetingsView({
                   {selectedMeeting.status === 'live' ? (
                     <>
                       <button
-                        onClick={() => alert(`Connecting to room ${selectedMeeting.roomName}...`)}
+                        onClick={() => {
+                          setInLobbyMeeting(selectedMeeting);
+                          setSelectedMeeting(null);
+                        }}
                         className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
                       >
                         <Video className="w-3.5 h-3.5" />
@@ -509,7 +595,11 @@ export function MeetingsView({
                     </>
                   ) : (
                     <button
-                      onClick={() => handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live')}
+                      onClick={() => {
+                        handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live');
+                        setInLobbyMeeting(selectedMeeting);
+                        setSelectedMeeting(null);
+                      }}
                       className="px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
                     >
                       <Play className="w-3 h-3" />

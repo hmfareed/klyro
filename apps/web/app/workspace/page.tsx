@@ -37,6 +37,7 @@ import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
+import { ChannelChat } from '@/components/chat/ChannelChat';
 import { CalendarView } from '@/components/workspace/CalendarView';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { TeamsPage } from '@/components/teams/TeamsPage';
@@ -1062,6 +1063,54 @@ export default function WorkspaceDashboard() {
                 setShowCreateTask(true);
               }}
             />
+          )}
+
+          {/* TAB: NATIVE CHAT */}
+          {activeNav === 'Chat' && currentWorkspace && (
+            <div className="h-[calc(100vh-8.5rem)] -m-4 sm:-m-8 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-950">
+              <ChannelChat
+                workspaceId={currentWorkspace.id || currentWorkspace._id}
+                projectId={currentProject?.id || currentProject?._id}
+                projects={projects}
+                teams={orgTeams}
+                members={members}
+                onStartMeeting={(params) => {
+                  setActiveNav('Meetings');
+                  if (params?.title) {
+                    const wsId = currentWorkspace.id || currentWorkspace._id;
+                    fetch('/api/v1/meetings/instant', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        workspaceId: wsId,
+                        projectId: params.projectId,
+                        title: params.title,
+                      }),
+                    })
+                      .then((r) => r.json())
+                      .then((res) => {
+                        if (res.data) {
+                          setMeetings((prev) => [res.data, ...prev]);
+                        }
+                      })
+                      .catch(() => {});
+                  }
+                }}
+                onSelectTask={(taskKeyOrId) => {
+                  const found = tasks.find(
+                    (t) =>
+                      (t.taskKey && t.taskKey.toLowerCase() === taskKeyOrId.toLowerCase()) ||
+                      t.id === taskKeyOrId ||
+                      t._id === taskKeyOrId
+                  );
+                  if (found) {
+                    setSelectedTask(found);
+                  } else {
+                    setActiveNav('Tasks');
+                  }
+                }}
+              />
+            </div>
           )}
 
           {/* TAB 5: MEETINGS VIEW */}
