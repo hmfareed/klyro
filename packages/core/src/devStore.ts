@@ -11,6 +11,7 @@ export interface DevStore {
   teams: Map<string, any>;
   teamMembers: Map<string, any>;
   teamInvitations: Map<string, any>;
+  projectTeams: Map<string, any>;
   userAchievements: Map<string, any>;
   userSkills: Map<string, any>;
   conversations: Map<string, any>;
@@ -132,6 +133,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).teamInvitations)) {
       for (const [k, v] of (parsed as any).teamInvitations) store.teamInvitations.set(k, v);
     }
+    if (Array.isArray((parsed as any).projectTeams)) {
+      for (const [k, v] of (parsed as any).projectTeams) store.projectTeams.set(k, v);
+    }
     if (Array.isArray((parsed as any).userAchievements)) {
       for (const [k, v] of (parsed as any).userAchievements) store.userAchievements.set(k, v);
     }
@@ -236,6 +240,7 @@ export function saveDevStore() {
       teams: Array.from(store.teams.entries()),
       teamMembers: Array.from(store.teamMembers.entries()),
       teamInvitations: Array.from(store.teamInvitations.entries()),
+      projectTeams: Array.from(store.projectTeams.entries()),
       userAchievements: Array.from(store.userAchievements.entries()),
       userSkills: Array.from(store.userSkills.entries()),
       conversations: Array.from(store.conversations.entries()),
@@ -318,6 +323,7 @@ if (!g.__klyro_dev_store) {
     teams: autoPersistMap(new Map()),
     teamMembers: autoPersistMap(new Map()),
     teamInvitations: autoPersistMap(new Map()),
+    projectTeams: autoPersistMap(new Map()),
     userAchievements: autoPersistMap(new Map()),
     userSkills: autoPersistMap(new Map()),
     conversations: autoPersistMap(new Map()),
@@ -371,6 +377,9 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.teamInvitations = autoPersistMap(
     (g.__klyro_dev_store as any).teamInvitations ?? new Map()
+  );
+  g.__klyro_dev_store.projectTeams = autoPersistMap(
+    (g.__klyro_dev_store as any).projectTeams ?? new Map()
   );
   g.__klyro_dev_store.userAchievements = autoPersistMap(
     (g.__klyro_dev_store as any).userAchievements ?? new Map()

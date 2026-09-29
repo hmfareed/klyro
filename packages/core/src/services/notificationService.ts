@@ -213,6 +213,10 @@ export async function notifyMessage(recipientId: string, senderId: string, conve
 }
 
 // ---- Teams (§§16-17, 63) ----
+function teamUrl(teamId: string): string {
+  return teamId ? `/workspace?view=Teams&team=${teamId}` : '/workspace?view=Teams';
+}
+
 export async function notifyTeamInvite(inviteeId: string, inviterId: string, teamName: string) {
   const a = await actorName(inviterId);
   await notify({
@@ -255,6 +259,82 @@ export async function notifyTeamDeclined(inviterId: string, inviteeId: string, t
     body: '',
     url: '/u/me',
     groupKey: `TEAM_INVITATION_DECLINED:${inviteeId}:${teamName}`,
+  });
+}
+
+/** §25 — workspace members added directly (not via invitation). */
+export async function notifyTeamMemberAdded(targetId: string, actorId: string, teamName: string, teamId: string, role: string) {
+  const a = await actorName(actorId);
+  await notify({
+    userId: targetId,
+    event: 'teamInvitations',
+    type: 'TEAM_MEMBER_ADDED',
+    actorId,
+    entityType: 'team',
+    entityId: teamId,
+    title: `${a.name} added you to ${teamName}`,
+    body: `You are now a ${role} of this team.`,
+    url: teamUrl(teamId),
+    groupKey: `TEAM_MEMBER_ADDED:${teamId}:${targetId}`,
+  });
+}
+
+/** §29 — removed from a team. The workspace account is untouched. */
+export async function notifyTeamMemberRemoved(targetId: string, actorId: string, teamName: string, teamId: string) {
+  const a = await actorName(actorId);
+  await notify({
+    userId: targetId,
+    event: 'teamInvitations',
+    type: 'TEAM_MEMBER_REMOVED',
+    actorId,
+    entityType: 'team',
+    entityId: teamId,
+    title: `${a.name} removed you from ${teamName}`,
+    body: 'Your workspace account and your tasks were not changed.',
+    url: teamUrl(teamId),
+    groupKey: `TEAM_MEMBER_REMOVED:${teamId}:${targetId}`,
+  });
+}
+
+export async function notifyTeamRoleChanged(targetId: string, actorId: string, teamName: string, teamId: string, role: string) {
+  const a = await actorName(actorId);
+  await notify({
+    userId: targetId,
+    event: 'teamInvitations',
+    type: 'TEAM_ROLE_CHANGED',
+    actorId,
+    entityType: 'team',
+    entityId: teamId,
+    title: `Your role in ${teamName} is now ${role}`,
+    body: `${a.name} updated your team role.`,
+    url: teamUrl(teamId),
+    groupKey: `TEAM_ROLE_CHANGED:${teamId}:${targetId}`,
+  });
+}
+
+export async function notifyTeamOwnershipTransferred(prevOwnerId: string, newOwnerId: string, teamName: string, teamId: string) {
+  const a = await actorName(newOwnerId);
+  await notify({
+    userId: prevOwnerId,
+    event: 'teamInvitations',
+    type: 'TEAM_OWNERSHIP_TRANSFERRED',
+    actorId: newOwnerId,
+    entityType: 'team',
+    entityId: teamId,
+    title: `${a.name} is now the owner of ${teamName}`,
+    body: 'You are now an admin of this team.',
+    url: teamUrl(teamId),
+    groupKey: `TEAM_OWNERSHIP_TRANSFERRED:${teamId}:${prevOwnerId}`,
+  });
+  await notify({
+    userId: newOwnerId,
+    event: 'teamInvitations',
+    type: 'TEAM_OWNERSHIP_TRANSFERRED',
+    entityId: teamId,
+    title: `You are now the owner of ${teamName}`,
+    body: 'The previous owner is now an admin.',
+    url: teamUrl(teamId),
+    groupKey: `TEAM_OWNERSHIP_TRANSFERRED:${teamId}:${newOwnerId}`,
   });
 }
 

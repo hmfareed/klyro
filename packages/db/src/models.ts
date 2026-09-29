@@ -228,6 +228,8 @@ export interface IProjectDocument extends Document {
   color: string;
   coverUrl?: string;
   tags: string[];
+  // §32 — the project's primary owning team. Participating teams live in ProjectTeam.
+  teamId?: mongoose.Types.ObjectId;
   visibility: 'private' | 'workspace' | 'public';
   status: 'planning' | 'active' | 'paused' | 'completed' | 'archived';
   startDate?: Date;
@@ -265,6 +267,7 @@ const ProjectSchema = new Schema<IProjectDocument>(
     color: { type: String, default: '#6366f1' },
     coverUrl: { type: String },
     tags: { type: [String], default: [] },
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
     visibility: {
       type: String,
       enum: ['private', 'workspace', 'public'],
@@ -1368,13 +1371,19 @@ export type TeamRole = 'owner' | 'admin' | 'member';
 export interface ITeamDocument extends Document {
   workspaceId: mongoose.Types.ObjectId;
   name: string;
+  slug: string;
+  normalizedName: string;
   description: string;
   color: string;
+  icon: string;
+  visibility: 'workspace' | 'private';
   avatarUrl?: string;
   createdBy: mongoose.Types.ObjectId;
   counters: {
     members: number;
+    projects: number;
   };
+  deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -1383,17 +1392,35 @@ const TeamSchema = new Schema<ITeamDocument>(
   {
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
     name: { type: String, required: true, trim: true, maxlength: 80 },
+    // §11 — uniqueness is enforced on the normalized form, not the raw name.
+    normalizedName: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, lowercase: true, trim: true },
     description: { type: String, default: '', maxlength: 500 },
     color: { type: String, default: '#2563EB' },
+    icon: { type: String, default: 'code' },
+    visibility: {
+      type: String,
+      enum: ['workspace', 'private'],
+      default: 'workspace',
+      index: true,
+    },
     avatarUrl: { type: String, default: '' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     counters: {
       members: { type: Number, default: 1 },
+      projects: { type: Number, default: 0 },
     },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
+TeamSchema.index({ workspaceId: 1, slug: 1 }, { unique: true });
+// §11 — one team per name per workspace among live teams.
+TeamSchema.index(
+  { workspaceId: 1, normalizedName: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null } }
+);
 TeamSchema.index({ workspaceId: 1, name: 1 });
 
 // -------------------------------------------------------------
@@ -1422,6 +1449,40 @@ const TeamMemberSchema = new Schema<ITeamMemberDocument>(
 
 TeamMemberSchema.index({ teamId: 1, userId: 1 }, { unique: true });
 TeamMemberSchema.index({ userId: 1, teamId: 1 });
+
+// -------------------------------------------------------------
+// ProjectTeam Model — §33
+// A project has ONE primary team (Project.teamId) and may also
+// participate with several other teams through this join table.
+// Unique per (project, team) so re-assigning is idempotent.
+// -------------------------------------------------------------
+export type ProjectTeamRole = 'owner' | 'contributor' | 'observer';
+
+export interface IProjectTeamDocument extends Document {
+  projectId: mongoose.Types.ObjectId;
+  teamId: mongoose.Types.ObjectId;
+  role: ProjectTeamRole;
+  createdBy: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ProjectTeamSchema = new Schema<IProjectTeamDocument>(
+  {
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', required: true, index: true },
+    role: {
+      type: String,
+      enum: ['owner', 'contributor', 'observer'],
+      default: 'contributor',
+    },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true }
+);
+
+ProjectTeamSchema.index({ projectId: 1, teamId: 1 }, { unique: true });
+ProjectTeamSchema.index({ teamId: 1, projectId: 1 });
 
 // -------------------------------------------------------------
 // TeamInvitation Model — Step 3 (§§15-19)
@@ -1899,6 +1960,10 @@ export const TeamInvitation: Model<ITeamInvitationDocument> =
   mongoose.models.TeamInvitation ||
   mongoose.model<ITeamInvitationDocument>('TeamInvitation', TeamInvitationSchema);
 
+export const ProjectTeam: Model<IProjectTeamDocument> =
+  mongoose.models.ProjectTeam ||
+  mongoose.model<IProjectTeamDocument>('ProjectTeam', ProjectTeamSchema);
+
 export const UserAchievement: Model<IUserAchievementDocument> =
   mongoose.models.UserAchievement ||
   mongoose.model<IUserAchievementDocument>('UserAchievement', UserAchievementSchema);
@@ -1958,6 +2023,16 @@ export type AuditEventType =
   | 'MEMBER_INVITED'
   | 'MEMBER_REMOVED'
   | 'ROLE_CHANGED'
+  | 'TEAM_CREATED'
+  | 'TEAM_UPDATED'
+  | 'TEAM_DELETED'
+  | 'TEAM_MEMBER_INVITED'
+  | 'TEAM_MEMBER_JOINED'
+  | 'TEAM_MEMBER_REMOVED'
+  | 'TEAM_MEMBER_ROLE_CHANGED'
+  | 'TEAM_OWNERSHIP_TRANSFERRED'
+  | 'TEAM_PROJECT_ADDED'
+  | 'TEAM_PROJECT_REMOVED'
   | 'WORKSPACE_DELETED'
   | 'ACCOUNT_DELETED'
   | 'DATA_EXPORT_REQUESTED';

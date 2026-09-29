@@ -41,6 +41,8 @@ import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
 import { CalendarView } from '@/components/workspace/CalendarView';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { TeamsPage } from '@/components/teams/TeamsPage';
+import { TeamDetail } from '@/components/teams/TeamDetail';
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -68,6 +70,8 @@ export default function WorkspaceDashboard() {
   const [shareProject, setShareProject] = useState<any | null>(null);
   const [createdProjectKey, setCreatedProjectKey] = useState<string | null>(null);
   const [createDefaultStatus, setCreateDefaultStatus] = useState('backlog');
+  // Teams directory / detail drill-down
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
 
   // Data States
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -1037,6 +1041,28 @@ export default function WorkspaceDashboard() {
                 }
               }}
             />
+          )}
+
+          {/* TAB: TEAMS DIRECTORY + TEAM DETAIL */}
+          {activeNav === 'Teams' && (
+            selectedTeamId ? (
+              <TeamDetail
+                key={selectedTeamId}
+                teamId={selectedTeamId}
+                onBack={() => setSelectedTeamId(null)}
+                onOpenProject={(p) => {
+                  setCurrentProject(p);
+                  setProjectFilter(p.id || p._id);
+                  setSelectedTeamId(null);
+                  setActiveNav('Tasks');
+                }}
+              />
+            ) : (
+              <TeamsPage
+                workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+                onOpenTeam={(t) => setSelectedTeamId(t?.id || t?._id || null)}
+              />
+            )
           )}
 
           {/* TAB 6: HOME OVERVIEW (Default) */}

@@ -23,7 +23,21 @@ export interface EmitActivityInput {
   workspaceId: string;
   projectId?: string;
   actorId: string;
-  verb: 'project.created' | 'task.completed' | 'comment.created' | 'roadmap.created' | 'roadmap.updated' | 'team.joined';
+  verb:
+    | 'project.created'
+    | 'task.completed'
+    | 'comment.created'
+    | 'roadmap.created'
+    | 'roadmap.updated'
+    | 'team.created'
+    | 'team.updated'
+    | 'team.joined'
+    | 'team.member_added'
+    | 'team.member_removed'
+    | 'team.role_changed'
+    | 'team.ownership_transferred'
+    | 'team.project_added'
+    | 'team.project_removed';
   entityType: string;
   entityId: string;
   entityTitle: string;

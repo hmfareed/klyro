@@ -732,13 +732,52 @@ export const TeamInvitationStatusSchema = z.enum([
 ]);
 export type TeamInvitationStatus = z.infer<typeof TeamInvitationStatusSchema>;
 
+/** §13 — Workspace (discoverable by all members) | Private (members + ws admins only). */
+export const TeamVisibilitySchema = z.enum(['workspace', 'private']);
+export type TeamVisibility = z.infer<typeof TeamVisibilitySchema>;
+
+/** §14 — preset icon keys. No custom image upload in v1. */
+export const TeamIconSchema = z.enum([
+  'code',
+  'palette',
+  'layers',
+  'megaphone',
+  'shield',
+  'rocket',
+  'target',
+  'compass',
+]);
+export type TeamIcon = z.infer<typeof TeamIconSchema>;
+export const TEAM_ICONS = TeamIconSchema.options;
+
 export const CreateTeamInputSchema = z.object({
   workspaceId: z.string().min(1, 'Workspace is required'),
   name: z.string().min(2, 'Team name must be at least 2 characters').max(80).trim(),
   description: z.string().max(500).default(''),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').default('#2563EB'),
+  icon: TeamIconSchema.default('code'),
+  visibility: TeamVisibilitySchema.default('workspace'),
 });
 export type CreateTeamInput = z.infer<typeof CreateTeamInputSchema>;
+
+/** §42 General settings — every field optional; at least one is required at the service. */
+export const UpdateTeamInputSchema = z
+  .object({
+    name: z
+      .string()
+      .min(2, 'Team name must be at least 2 characters')
+      .max(80)
+      .trim()
+      .optional(),
+    description: z.string().max(500).optional(),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').optional(),
+    icon: TeamIconSchema.optional(),
+    visibility: TeamVisibilitySchema.optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Provide at least one field to update',
+  });
+export type UpdateTeamInput = z.infer<typeof UpdateTeamInputSchema>;
 
 export const InviteToTeamInputSchema = z.object({
   username: z.string().min(1, 'Username is required').trim(),
@@ -747,16 +786,94 @@ export const InviteToTeamInputSchema = z.object({
 });
 export type InviteToTeamInput = z.infer<typeof InviteToTeamInputSchema>;
 
+/**
+ * §10 / §25 — add people who already belong to the workspace. Unlike invites,
+ * this creates membership directly, so it is owner/admin only (§54).
+ */
+export const AddTeamMembersInputSchema = z.object({
+  userIds: z.array(z.string().min(1)).min(1, 'Select at least one person').max(50),
+  role: z.enum(['admin', 'member']).default('member'),
+});
+export type AddTeamMembersInput = z.infer<typeof AddTeamMembersInputSchema>;
+
+/** §21 / §54 — role changes. `owner` is never assignable; it moves via transfer only. */
+export const UpdateTeamMemberRoleSchema = z.object({
+  role: z.enum(['admin', 'member'], {
+    errorMap: () => ({ message: 'Role must be admin or member' }),
+  }),
+});
+export type UpdateTeamMemberRoleInput = z.infer<typeof UpdateTeamMemberRoleSchema>;
+
+export const TransferTeamOwnershipSchema = z.object({
+  newOwnerId: z.string().min(1, 'Select a new owner'),
+});
+export type TransferTeamOwnershipInput = z.infer<typeof TransferTeamOwnershipSchema>;
+
+/** §33 — how a team participates in a project. */
+export const ProjectTeamRoleSchema = z.enum(['owner', 'contributor', 'observer']);
+export type ProjectTeamRole = z.infer<typeof ProjectTeamRoleSchema>;
+
+export const AssignTeamProjectInputSchema = z.object({
+  teamId: z.string().min(1, 'Team is required'),
+  role: ProjectTeamRoleSchema.default('contributor'),
+  setAsPrimary: z.boolean().default(false),
+});
+export type AssignTeamProjectInput = z.infer<typeof AssignTeamProjectInputSchema>;
+
+/** §7 — only these four filters in v1. */
+export const TeamDirectoryFilterSchema = z.enum(['all', 'mine', 'managed', 'recent']);
+export type TeamDirectoryFilter = z.infer<typeof TeamDirectoryFilterSchema>;
+export const TEAM_DIRECTORY_FILTERS = TeamDirectoryFilterSchema.options;
+
+/** §52 / §58 — directory + search are always server-side (§6), never full-dataset client scans. */
+export const ListTeamsQuerySchema = z.object({
+  workspaceId: z.string().optional(),
+  q: z.string().max(100).optional(),
+  filter: TeamDirectoryFilterSchema.default('all'),
+  limit: z.coerce.number().int().min(1).max(100).default(60),
+  cursor: z.string().optional(),
+});
+export type ListTeamsQuery = z.infer<typeof ListTeamsQuerySchema>;
+
+export const TeamSearchQuerySchema = z.object({
+  workspaceId: z.string().optional(),
+  q: z.string().min(1, 'Search is required').max(100),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type TeamSearchQuery = z.infer<typeof TeamSearchQuerySchema>;
+
+export const TeamTasksQuerySchema = z.object({
+  status: z.string().max(40).optional(),
+  assigneeId: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+});
+export type TeamTasksQuery = z.infer<typeof TeamTasksQuerySchema>;
+
+export const TeamActivityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+  cursor: z.string().optional(),
+});
+export type TeamActivityQuery = z.infer<typeof TeamActivityQuerySchema>;
+
 export const TeamSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   workspaceName: z.string().optional(),
   name: z.string(),
+  slug: z.string().optional(),
   description: z.string().default(''),
   color: z.string().default('#2563EB'),
+  icon: TeamIconSchema.optional(),
+  visibility: TeamVisibilitySchema.optional(),
   avatarUrl: z.string().optional(),
-  counters: z.object({ members: z.number().default(1) }).default({ members: 1 }),
+  counters: z
+    .object({
+      members: z.number().default(1),
+      projects: z.number().default(0),
+    })
+    .default({ members: 1, projects: 0 }),
   myRole: TeamRoleSchema.optional(),
+  previewAvatars: z.array(z.string()).optional(),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
@@ -777,6 +894,15 @@ export const TeamMemberSchema = z.object({
   joinedAt: z.date().optional(),
 });
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
+
+/** §33 — participating-team relation for cross-team projects (§76 V2). */
+export const ProjectTeamSchema = z.object({
+  projectId: z.string(),
+  teamId: z.string(),
+  role: ProjectTeamRoleSchema.default('contributor'),
+  createdAt: z.date().optional(),
+});
+export type ProjectTeam = z.infer<typeof ProjectTeamSchema>;
 
 export const TeamInvitationSchema = z.object({
   id: z.string(),

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { connectDB, Task, Project, Meeting, Workspace, WorkspaceMember, ProjectMember } from '@klyro/db';
+import { connectDB, Task, Project, Meeting, Workspace, WorkspaceMember, ProjectMember, Team, TeamMember } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { getWorkspaceMembership } from '../services/workspaceService';
 import { getProjectMembership } from '../services/projectService';
@@ -287,6 +287,79 @@ export async function canDeleteRoadmap(userId: string, roadmap: any): Promise<bo
   return Boolean(wm && wm.status === 'active' && wm.role === 'owner');
 }
 
+// ─── 5b. Team Permissions (§13, §21, §54) ────────────────────────────────────
+
+/** Active team membership row, or null. Kept local to avoid a service cycle. */
+async function getTeamMembership(teamId: string, userId: string): Promise<any | null> {
+  if (!userId || !teamId) return null;
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(teamId)) return null;
+    if (!mongoose.Types.ObjectId.isValid(userId)) return null;
+    return await TeamMember.findOne({
+      teamId: new mongoose.Types.ObjectId(teamId),
+      userId: new mongoose.Types.ObjectId(userId),
+    }).lean();
+  }
+  for (const m of devStore.teamMembers.values()) {
+    if (toId(m.teamId) === teamId && toId(m.userId) === userId) return m;
+  }
+  return null;
+}
+
+/**
+ * §13 — discovery rules.
+ * Private team: team members only, plus workspace owner/admin (§13 explicitly
+ * allows administrators administrative access). Workspace team: any active
+ * workspace member. Cross-workspace access is never granted.
+ */
+export async function canReadTeam(userId: string, team: any): Promise<boolean> {
+  if (!team || team.deletedAt) return false;
+  const teamId = toId(team._id || team.id);
+  const workspaceId = toId(team.workspaceId);
+
+  if (await getTeamMembership(teamId, userId)) return true;
+
+  const wm = await getWorkspaceMembership(workspaceId, userId);
+  if (!wm || wm.status !== 'active') return false;
+
+  if (team.visibility === 'private') return wm.role === 'owner' || wm.role === 'admin';
+  return true;
+}
+
+/** §21/§54 — Owner and Admin may edit team details. Member may not. */
+export async function canUpdateTeam(userId: string, team: any): Promise<boolean> {
+  if (!team || team.deletedAt) return false;
+  const mem = await getTeamMembership(toId(team._id || team.id), userId);
+  if (!mem) return false;
+  return mem.role === 'owner' || mem.role === 'admin';
+}
+
+/** §44/§54 — Owner only. Admins explicitly cannot delete the team. */
+export async function canDeleteTeam(userId: string, team: any): Promise<boolean> {
+  if (!team || team.deletedAt) return false;
+  const mem = await getTeamMembership(toId(team._id || team.id), userId);
+  return mem?.role === 'owner';
+}
+
+/** §21/§54 — invite / remove / change roles: Owner and Admin. */
+export async function canManageTeamMembers(userId: string, team: any): Promise<boolean> {
+  return canUpdateTeam(userId, team);
+}
+
+/** §22/§54 — transfer ownership: Owner only. */
+export async function canTransferTeamOwnership(userId: string, team: any): Promise<boolean> {
+  if (!team || team.deletedAt) return false;
+  const mem = await getTeamMembership(toId(team._id || team.id), userId);
+  return mem?.role === 'owner';
+}
+
+/** §30 — linking a team to a project requires project update rights, not team rights. */
+export async function canManageProjectTeams(userId: string, project: any): Promise<boolean> {
+  return canUpdateProject(userId, project);
+}
+
 // ─── 6. Multi-Tenant Scoped Data Queries (§16) ────────────────────────────────
 
 /**
@@ -358,6 +431,26 @@ export async function getMeetingScoped(meetingId: string, workspaceId: string): 
   return null;
 }
 
+/**
+ * Loads a team strictly scoped to a workspace, preventing cross-tenant IDOR leakage.
+ */
+export async function getTeamScoped(teamId: string, workspaceId: string): Promise<any | null> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(teamId)) return null;
+    const query: any = { _id: new mongoose.Types.ObjectId(teamId) };
+    if (mongoose.Types.ObjectId.isValid(workspaceId)) {
+      query.workspaceId = new mongoose.Types.ObjectId(workspaceId);
+    }
+    const team = await Team.findOne(query).lean();
+    return team ? toJSON(team) : null;
+  }
+  const t = devStore.teams.get(teamId);
+  if (t && toId(t.workspaceId) === workspaceId) return toJSON(t);
+  return null;
+}
+
 // ─── 5. Guard Functions (§15) ────────────────────────────────────────────────
 
 export async function authorizeWorkspace(opts: {
@@ -403,5 +496,22 @@ export async function authorizeTask(opts: {
 
   if (!allowed) {
     throw new AuthorizationError('You do not have permission to access this task.');
+  }
+}
+
+export async function authorizeTeam(opts: {
+  userId: string;
+  team: any;
+  action: 'read' | 'update' | 'delete' | 'manage_members' | 'transfer_ownership';
+}): Promise<void> {
+  let allowed = false;
+  if (opts.action === 'read') allowed = await canReadTeam(opts.userId, opts.team);
+  else if (opts.action === 'update') allowed = await canUpdateTeam(opts.userId, opts.team);
+  else if (opts.action === 'delete') allowed = await canDeleteTeam(opts.userId, opts.team);
+  else if (opts.action === 'manage_members') allowed = await canManageTeamMembers(opts.userId, opts.team);
+  else if (opts.action === 'transfer_ownership') allowed = await canTransferTeamOwnership(opts.userId, opts.team);
+
+  if (!allowed) {
+    throw new AuthorizationError('You do not have permission to access this team.');
   }
 }
