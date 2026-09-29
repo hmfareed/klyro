@@ -36,9 +36,14 @@ if (!_rawSecret || _rawSecret.length < 32) {
     );
   } else {
     console.warn(
-      '[klyro/core] AUTH_SECRET is missing or under 32 characters. Using local development fallback secret.'
+      '[klyro/core] ⚠️  AUTH_SECRET is missing or under 32 characters.\n' +
+      '  Using a local development-only placeholder — this placeholder has ZERO security value.\n' +
+      '  Generate a real secret: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64\'))"\n' +
+      '  Set AUTH_SECRET in your .env file before deploying to staging or production.'
     );
-    _rawSecret = 'dev_auth_secret_klyro_local_development_only_32c';
+    // This value is intentionally meaningless and recognisable as a dev placeholder.
+    // It MUST NOT be used in any environment beyond local development.
+    _rawSecret = '__DEV_ONLY_PLACEHOLDER__NOT_A_SECRET__REPLACE_BEFORE_DEPLOY__00000000';
   }
 }
 const secretKey = new TextEncoder().encode(_rawSecret);

@@ -1,8 +1,19 @@
 import mongoose from 'mongoose';
-import { connectDB, Meeting, Task } from '@klyro/db';
+import * as crypto from 'node:crypto';
+import { connectDB, Meeting, Task, User } from '@klyro/db';
+import { SignJWT } from 'jose';
 import { CreateMeetingInput, UpdateMeetingInput } from '@klyro/types';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { createTask } from './taskService';
+
+/**
+ * Generates a cryptographically secure, unguessable meeting room name.
+ * Uses 16 bytes (128 bits) of randomness — NOT timestamp-based.
+ * Format: klyro-<32 hex chars>  (e.g. klyro-a3f8c2d1...)
+ */
+function generateSecureMeetingRoomName(): string {
+  return `klyro-${crypto.randomBytes(16).toString('hex')}`;
+}
 
 export async function getWorkspaceMeetings(
   workspaceId: string,
@@ -60,7 +71,7 @@ export async function createMeeting(
   input: CreateMeetingInput
 ) {
   const mongoOk = await isMongoAvailable();
-  const roomName = input.roomName || `klyro-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const roomName = input.roomName || generateSecureMeetingRoomName();
   const mongoParticipants = [
     {
       userId: new mongoose.Types.ObjectId(hostId),
@@ -277,3 +288,100 @@ export async function convertActionItemToTask(
 
   return { success: true, taskId };
 }
+
+/**
+ * Generates a signed WebRTC LiveKit Access Token for joining a meeting room.
+ */
+export async function generateMeetingLiveKitToken(
+  userId: string,
+  meetingId: string
+): Promise<{ token: string; serverUrl: string; roomName: string }> {
+  const meeting = await getMeetingById(meetingId);
+  if (!meeting) throw new Error('Meeting not found.');
+
+  const { canReadMeeting } = await import('../security/authorization');
+  const allowed = await canReadMeeting(userId, meeting);
+  if (!allowed) throw new Error('Forbidden: you do not have access to this meeting.');
+
+  let userName = 'Participant';
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const user = await User.findById(userId).select('name username').lean();
+    if (user) userName = (user as any).name || (user as any).username || 'Participant';
+  } else {
+    const user = devStore.users.get(userId);
+    if (user) userName = user.name || user.username || 'Participant';
+  }
+
+  const isHost = (meeting.hostId?.toString?.() || meeting.hostId) === userId;
+  const apiKey = process.env.LIVEKIT_API_KEY || 'dev_livekit_key_klyro';
+  const apiSecret = process.env.LIVEKIT_API_SECRET || 'dev_livekit_secret_klyro_minimum_32_characters';
+  const serverUrl = process.env.LIVEKIT_URL || 'wss://livekit.klyro.dev';
+
+  const secretKey = new TextEncoder().encode(apiSecret);
+  const now = Math.floor(Date.now() / 1000);
+
+  const token = await new SignJWT({
+    name: userName,
+    video: {
+      room: meeting.roomName,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true,
+      roomAdmin: isHost,
+    },
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(apiKey)
+    .setSubject(userId)
+    .setIssuedAt(now)
+    .setNotBefore(now - 10)
+    .setExpirationTime(now + 6 * 3600) // 6 hours
+    .sign(secretKey);
+
+  // If meeting was scheduled and host joins, set status to live
+  if (meeting.status === 'scheduled' && isHost) {
+    await updateMeeting(meetingId, { status: 'live' });
+  }
+
+  return {
+    token,
+    serverUrl,
+    roomName: meeting.roomName,
+  };
+}
+
+/**
+ * Creates an instant huddle / live meeting immediately.
+ */
+export async function createInstantMeeting(
+  userId: string,
+  workspaceId: string,
+  options?: { projectId?: string; title?: string }
+) {
+  const roomName = generateSecureMeetingRoomName();
+  const title =
+    options?.title ||
+    `Instant Huddle (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+  const now = new Date();
+  const end = new Date(now.getTime() + 60 * 60 * 1000);
+
+  const meeting = await createMeeting(workspaceId, userId, {
+    title,
+    projectId: options?.projectId,
+    roomName,
+    scheduledStart: now.toISOString(),
+    scheduledEnd: end.toISOString(),
+    timezone: 'UTC',
+    notes: '',
+    agenda: [],
+    participantIds: [userId],
+  });
+
+  const meetingId = meeting.id || meeting._id;
+  await updateMeeting(meetingId, { status: 'live' });
+  return meeting;
+}
+

@@ -1,0 +1,635 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Sparkles,
+  AlertCircle,
+  Calendar,
+  ListTodo,
+  FileText,
+  Copy,
+  Check,
+  Loader2,
+  X,
+  ChevronRight,
+  TrendingUp,
+  Tag,
+  Clock,
+  ArrowRight,
+} from 'lucide-react';
+import type {
+  AiProjectSummaryResponse,
+  AiBlockersResponse,
+  AiStandupResponse,
+  AiTaskBreakdownResponse,
+  AiReleaseNotesResponse,
+} from '@klyro/types';
+
+interface AiAssistantPanelProps {
+  workspaceId: string;
+  projectId?: string;
+  onClose?: () => void;
+}
+
+type TabKey = 'summary' | 'blockers' | 'standup' | 'breakdown' | 'writing' | 'release';
+
+export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistantPanelProps) {
+  const [activeTab, setActiveTab] = useState<TabKey>('summary');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Results
+  const [summaryData, setSummaryData] = useState<AiProjectSummaryResponse | null>(null);
+  const [blockersData, setBlockersData] = useState<AiBlockersResponse | null>(null);
+  const [standupData, setStandupData] = useState<AiStandupResponse | null>(null);
+  const [breakdownData, setBreakdownData] = useState<AiTaskBreakdownResponse | null>(null);
+  const [releaseData, setReleaseData] = useState<AiReleaseNotesResponse | null>(null);
+
+  // Inputs
+  const [breakdownTitle, setBreakdownTitle] = useState('');
+  const [breakdownDesc, setBreakdownDesc] = useState('');
+  const [writingInput, setWritingInput] = useState('');
+  const [writingAction, setWritingAction] = useState<string>('improve');
+  const [writingResult, setWritingResult] = useState<string | null>(null);
+
+  const copyToClipboard = async (text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // 1. Fetch Project Summary
+  const handleGenerateSummary = async () => {
+    if (!projectId) {
+      setError('Please select or open a project to generate a summary.');
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/ai/project-summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Failed to generate summary');
+      setSummaryData(json.data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 2. Fetch Blockers
+  const handleIdentifyBlockers = async () => {
+    if (!projectId) {
+      setError('Please select or open a project to analyze blockers.');
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/ai/blockers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Failed to analyze blockers');
+      setBlockersData(json.data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 3. Fetch Standup
+  const handleGenerateStandup = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/ai/standup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaceId, projectId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Failed to generate standup');
+      setStandupData(json.data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 4. Task Breakdown
+  const handleBreakdownTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!breakdownTitle.trim()) return;
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/ai/task-breakdown', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: breakdownTitle.trim(),
+          description: breakdownDesc.trim() || undefined,
+          projectId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Failed to breakdown task');
+      setBreakdownData(json.data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 5. Writing Assistant
+  const handleWritingAssistant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!writingInput.trim()) return;
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/ai/writing-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: writingInput.trim(),
+          action: writingAction,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Failed to rewrite text');
+      setWritingResult(json.data.result);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 6. Release Notes
+  const handleGenerateReleaseNotes = async () => {
+    if (!projectId) {
+      setError('Please select or open a project to generate release notes.');
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/ai/release-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Failed to generate release notes');
+      setReleaseData(json.data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const tabs: { key: TabKey; label: string; icon: any }[] = [
+    { key: 'summary', label: 'Summary', icon: TrendingUp },
+    { key: 'blockers', label: 'Blockers', icon: AlertCircle },
+    { key: 'standup', label: 'Standup', icon: Calendar },
+    { key: 'breakdown', label: 'Breakdown', icon: ListTodo },
+    { key: 'writing', label: 'Writing', icon: FileText },
+    { key: 'release', label: 'Release Notes', icon: Sparkles },
+  ];
+
+  return (
+    <div className="flex flex-col h-full bg-white dark:bg-slate-950 font-sans border-l border-slate-200 dark:border-slate-800">
+      {/* Header */}
+      <div className="h-14 border-b border-slate-200 dark:border-slate-800 px-5 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-sm">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              Klyro AI Assistant
+              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50 px-1.5 py-0.2 rounded-full border border-purple-200 dark:border-purple-800">
+                Project-Aware
+              </span>
+            </h3>
+          </div>
+        </div>
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Tabs navigation */}
+      <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30 overflow-x-auto shrink-0">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => {
+                setActiveTab(tab.key);
+                setError(null);
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                isActive
+                  ? 'bg-white dark:bg-slate-800 text-purple-600 dark:text-purple-400 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Error alert */}
+      {error && (
+        <div className="m-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl flex items-center gap-2 text-xs text-red-700 dark:text-red-300">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        {/* ── 1. Summary Tab ── */}
+        {activeTab === 'summary' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Project Velocity & Progress</h4>
+                <p className="text-[11px] text-slate-500">Real-time AI summary synthesized from project tasks.</p>
+              </div>
+              <button
+                onClick={handleGenerateSummary}
+                disabled={isLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+              >
+                {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                <span>Generate</span>
+              </button>
+            </div>
+
+            {summaryData && (
+              <div className="space-y-3">
+                <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-900/50 rounded-xl space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-purple-900 dark:text-purple-300">Progress</span>
+                    <span className="text-xs font-bold text-purple-700 dark:text-purple-400">
+                      {summaryData.progressPercent}%
+                    </span>
+                  </div>
+                  <div className="w-full bg-purple-200/60 dark:bg-purple-900/60 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-purple-600 h-full rounded-full transition-all duration-500"
+                      style={{ width: `${summaryData.progressPercent}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed pt-1">
+                    {summaryData.summary}
+                  </p>
+                </div>
+
+                {summaryData.nextMilestone && (
+                  <div className="p-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Next Milestone</span>
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        {summaryData.nextMilestone.title}
+                      </p>
+                    </div>
+                    <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
+                      {summaryData.nextMilestone.remainingTasks} remaining
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Highlights</span>
+                  {summaryData.highlights.map((h, i) => (
+                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                      <ChevronRight className="w-3.5 h-3.5 text-purple-500 shrink-0 mt-0.5" />
+                      <span>{h}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 2. Blockers Tab ── */}
+        {activeTab === 'blockers' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Delivery Risks & Blockers</h4>
+                <p className="text-[11px] text-slate-500">Detects overdue items, blocked dependencies, and stale tasks.</p>
+              </div>
+              <button
+                onClick={handleIdentifyBlockers}
+                disabled={isLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+              >
+                {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                <span>Analyze</span>
+              </button>
+            </div>
+
+            {blockersData && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Overall Risk Level:</span>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                      blockersData.riskLevel === 'high'
+                        ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200'
+                        : blockersData.riskLevel === 'medium'
+                        ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200'
+                        : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200'
+                    }`}
+                  >
+                    {blockersData.riskLevel}
+                  </span>
+                </div>
+
+                {blockersData.blockers.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/40 rounded-xl">
+                    No active blockers detected. The sprint is healthy!
+                  </div>
+                ) : (
+                  blockersData.blockers.map((b) => (
+                    <div
+                      key={b.taskId}
+                      className="p-3 bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-xl space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {b.taskKey ? `${b.taskKey} — ` : ''}
+                          {b.title}
+                        </span>
+                        <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 capitalize">
+                          {b.priority}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-red-800 dark:text-red-300">{b.reason}</p>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1.5 pt-0.5">
+                        <ArrowRight className="w-3 h-3 text-red-500" />
+                        <span className="italic">{b.suggestedAction}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 3. Standup Tab ── */}
+        {activeTab === 'standup' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Daily Standup Digest</h4>
+                <p className="text-[11px] text-slate-500">Auto-generated from your completed and in-flight tasks.</p>
+              </div>
+              <button
+                onClick={handleGenerateStandup}
+                disabled={isLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+              >
+                {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calendar className="w-3.5 h-3.5" />}
+                <span>Generate</span>
+              </button>
+            </div>
+
+            {standupData && (
+              <div className="space-y-3">
+                <div className="relative p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                  <button
+                    onClick={() => copyToClipboard(standupData.summaryText)}
+                    className="absolute top-3 right-3 p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 shadow-sm"
+                    title="Copy Standup"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
+                  {standupData.summaryText}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 4. Task Breakdown Tab ── */}
+        {activeTab === 'breakdown' && (
+          <div className="space-y-4">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Smart Task Breakdown</h4>
+              <p className="text-[11px] text-slate-500">
+                Transforms high-level features into subtasks, story points, and acceptance criteria.
+              </p>
+            </div>
+
+            <form onSubmit={handleBreakdownTask} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={breakdownTitle}
+                onChange={(e) => setBreakdownTitle(e.target.value)}
+                placeholder="Task title (e.g. Implement Webhook Dispatcher)"
+                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500"
+              />
+              <textarea
+                rows={2}
+                value={breakdownDesc}
+                onChange={(e) => setBreakdownDesc(e.target.value)}
+                placeholder="Optional description / requirements..."
+                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 resize-none"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isLoading || !breakdownTitle.trim()}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-sm transition"
+                >
+                  {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>Break Down</span>
+                </button>
+              </div>
+            </form>
+
+            {breakdownData && (
+              <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">Story Points:</span>
+                  <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-bold">
+                    {breakdownData.estimatedStoryPoints} pts
+                  </span>
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">Complexity:</span>
+                  <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold capitalize">
+                    {breakdownData.complexity}
+                  </span>
+                </div>
+
+                {/* Subtasks */}
+                <div className="space-y-2">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Suggested Subtasks</span>
+                  {breakdownData.subtasks.map((st, i) => (
+                    <div
+                      key={i}
+                      className="p-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{st.title}</span>
+                        {st.estimatedHours && (
+                          <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {st.estimatedHours}h
+                          </span>
+                        )}
+                      </div>
+                      {st.description && <p className="text-[11px] text-slate-500">{st.description}</p>}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Acceptance Criteria */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Acceptance Criteria</span>
+                  {breakdownData.acceptanceCriteria.map((ac, i) => (
+                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                      <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{ac}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 5. Writing Assistant Tab ── */}
+        {activeTab === 'writing' && (
+          <div className="space-y-4">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Engineering Writing Assistant</h4>
+              <p className="text-[11px] text-slate-500">Refine task descriptions, comments, or documentation.</p>
+            </div>
+
+            <form onSubmit={handleWritingAssistant} className="space-y-3">
+              <div className="flex gap-2">
+                <select
+                  value={writingAction}
+                  onChange={(e) => setWritingAction(e.target.value)}
+                  className="text-xs px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none"
+                >
+                  <option value="improve">Improve clarity & tone</option>
+                  <option value="summarize">Summarize in bullets</option>
+                  <option value="shorten">Make concise</option>
+                  <option value="make_actionable">Make actionable</option>
+                  <option value="generate_acceptance_criteria">Generate acceptance criteria</option>
+                </select>
+              </div>
+
+              <textarea
+                rows={4}
+                required
+                value={writingInput}
+                onChange={(e) => setWritingInput(e.target.value)}
+                placeholder="Paste your text here to rewrite..."
+                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 resize-none"
+              />
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isLoading || !writingInput.trim()}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-sm transition"
+                >
+                  {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>Refine Text</span>
+                </button>
+              </div>
+            </form>
+
+            {writingResult && (
+              <div className="relative p-4 bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/60 rounded-xl space-y-2">
+                <button
+                  onClick={() => copyToClipboard(writingResult)}
+                  className="absolute top-3 right-3 p-1.5 bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 shadow-sm"
+                  title="Copy result"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+                <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wide">
+                  Refined Output
+                </span>
+                <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed pr-8">
+                  {writingResult}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 6. Release Notes Tab ── */}
+        {activeTab === 'release' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Automated Release Notes</h4>
+                <p className="text-[11px] text-slate-500">Compiles completed project tasks into Markdown release notes.</p>
+              </div>
+              <button
+                onClick={handleGenerateReleaseNotes}
+                disabled={isLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+              >
+                {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                <span>Generate</span>
+              </button>
+            </div>
+
+            {releaseData && (
+              <div className="relative p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+                <button
+                  onClick={() => copyToClipboard(releaseData.markdown)}
+                  className="absolute top-3 right-3 p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 shadow-sm"
+                  title="Copy Markdown"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+                <div className="font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed pr-8">
+                  {releaseData.markdown}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1738,6 +1738,8 @@ export const CreateTaskInputSchema = z.object({
   labelIds: z.array(z.string()).default([]),
   milestoneId: z.string().optional(),
   parentId: z.string().optional(),
+  sprintId: z.string().nullable().optional(),
+  storyPoints: z.number().min(0).max(100).optional(),
   startDate: z.string().datetime().optional(),
   dueDate: z.string().datetime().optional(),
   estimateHours: z.number().min(0).max(9999).optional(),
@@ -1755,6 +1757,8 @@ export const UpdateTaskInputSchema = z.object({
   assigneeIds: z.array(z.string()).optional(),
   labelIds: z.array(z.string()).optional(),
   milestoneId: z.string().nullable().optional(),
+  sprintId: z.string().nullable().optional(),
+  storyPoints: z.number().min(0).max(100).nullable().optional(),
   startDate: z.string().datetime().nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
   estimateHours: z.number().min(0).max(9999).nullable().optional(),
@@ -2217,3 +2221,592 @@ export function sanitizeRedirectUrl(url?: string | null, fallback = '/workspace'
 
   return fallback;
 }
+
+// ==========================================
+// API Keys — Public REST API Authentication
+// ==========================================
+
+export const API_KEY_SCOPES = [
+  'tasks:read',
+  'tasks:write',
+  'projects:read',
+  'projects:write',
+  'roadmaps:read',
+  'roadmaps:write',
+  'members:read',
+  'teams:read',
+  'organizations:read',
+  'webhooks:manage',
+] as const;
+
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
+
+export const ApiKeyScopeSchema = z.enum(API_KEY_SCOPES);
+
+export const CreateApiKeyInputSchema = z.object({
+  name: z
+    .string()
+    .min(1, 'Name is required')
+    .max(100, 'Name must be 100 characters or less')
+    .trim(),
+  scopes: z
+    .array(ApiKeyScopeSchema)
+    .min(1, 'At least one scope is required')
+    .max(API_KEY_SCOPES.length, 'Too many scopes'),
+  expiresAt: z
+    .string()
+    .datetime({ message: 'Invalid expiry date format' })
+    .nullable()
+    .optional(),
+});
+
+export type CreateApiKeyInput = z.infer<typeof CreateApiKeyInputSchema>;
+
+/** Safe API key shape returned to the client (never includes keyHash) */
+export const ApiKeyResponseSchema = z.object({
+  id:             z.string(),
+  organizationId: z.string(),
+  name:           z.string(),
+  prefix:         z.string(),   // e.g. "kly_live_a3f8c2"
+  scopes:         z.array(ApiKeyScopeSchema),
+  expiresAt:      z.string().datetime().nullable(),
+  lastUsedAt:     z.string().datetime().nullable(),
+  revokedAt:      z.string().datetime().nullable(),
+  createdAt:      z.string().datetime(),
+  createdBy:      z.string(),
+});
+
+export type ApiKeyResponse = z.infer<typeof ApiKeyResponseSchema>;
+
+/** Extended response returned only at creation — includes the full raw key (shown once) */
+export const ApiKeyCreatedResponseSchema = ApiKeyResponseSchema.extend({
+  /** Raw key shown ONCE. Never stored server-side after this response. */
+  rawKey: z.string(),
+});
+
+export type ApiKeyCreatedResponse = z.infer<typeof ApiKeyCreatedResponseSchema>;
+
+/**
+ * Auth context injected into public API route handlers when a valid API key is present.
+ * Replaces the session-based auth context for programmatic access.
+ */
+export interface ApiKeyAuthContext {
+  keyId:          string;
+  organizationId: string;
+  createdBy:      string;
+  scopes:         ApiKeyScope[];
+}
+
+// ==========================================
+// Channels & Slack-style Enterprise Chat
+// ==========================================
+
+export const ChannelTypeSchema = z.enum(['workspace', 'project', 'team', 'group', 'dm']);
+export type ChannelType = z.infer<typeof ChannelTypeSchema>;
+
+export const CreateChannelInputSchema = z.object({
+  name: z.string().min(1, 'Channel name is required').max(80).trim(),
+  topic: z.string().max(250).optional(),
+  description: z.string().max(1000).optional(),
+  type: ChannelTypeSchema.default('workspace'),
+  workspaceId: z.string().min(1, 'Workspace ID is required'),
+  projectId: z.string().optional().nullable(),
+  teamId: z.string().optional().nullable(),
+  isPrivate: z.boolean().default(false),
+  memberIds: z.array(z.string()).optional(),
+});
+export type CreateChannelInput = z.infer<typeof CreateChannelInputSchema>;
+
+export const UpdateChannelInputSchema = z.object({
+  name: z.string().min(1).max(80).trim().optional(),
+  topic: z.string().max(250).optional(),
+  description: z.string().max(1000).optional(),
+  isPrivate: z.boolean().optional(),
+});
+export type UpdateChannelInput = z.infer<typeof UpdateChannelInputSchema>;
+
+export const MessageAttachmentSchema = z.object({
+  url: z.string().url(),
+  name: z.string().min(1),
+  size: z.number().int().nonnegative(),
+  type: z.string(),
+});
+export type MessageAttachment = z.infer<typeof MessageAttachmentSchema>;
+
+export const SendChannelMessageInputSchema = z.object({
+  body: z.string().min(1, 'Message cannot be empty').max(5000),
+  attachments: z.array(MessageAttachmentSchema).optional(),
+  threadRootId: z.string().optional().nullable(),
+  mentions: z.array(z.string()).optional(),
+  clientId: z.string().optional(),
+});
+export type SendChannelMessageInput = z.infer<typeof SendChannelMessageInputSchema>;
+
+export const EditChannelMessageInputSchema = z.object({
+  body: z.string().min(1, 'Message cannot be empty').max(5000),
+});
+export type EditChannelMessageInput = z.infer<typeof EditChannelMessageInputSchema>;
+
+export const ToggleReactionInputSchema = z.object({
+  emoji: z.string().min(1).max(16),
+});
+export type ToggleReactionInput = z.infer<typeof ToggleReactionInputSchema>;
+
+export interface ChannelResponse {
+  id: string;
+  workspaceId: string;
+  projectId?: string | null;
+  teamId?: string | null;
+  name: string;
+  slug: string;
+  topic?: string;
+  description?: string;
+  type: ChannelType;
+  isPrivate: boolean;
+  createdBy: string;
+  lastMessageAt?: string | null;
+  messageCount?: number;
+  unreadCount?: number;
+  isMember?: boolean;
+  memberCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChannelMessageResponse {
+  id: string;
+  channelId: string;
+  senderId: string;
+  sender?: {
+    id: string;
+    name: string;
+    username: string;
+    avatarUrl?: string;
+  };
+  body: string;
+  attachments?: MessageAttachment[];
+  threadRootId?: string | null;
+  replyCount?: number;
+  lastReplyAt?: string | null;
+  reactions?: {
+    emoji: string;
+    userIds: string[];
+    count: number;
+    hasReacted?: boolean;
+  }[];
+  mentions?: string[];
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ==========================================
+// AI Suite (§12, 05-ai-direction)
+// ==========================================
+
+export const AiTaskBreakdownInputSchema = z.object({
+  title: z.string().min(1, 'Task title is required').max(200),
+  description: z.string().max(4000).optional(),
+  projectId: z.string().optional(),
+});
+export type AiTaskBreakdownInput = z.infer<typeof AiTaskBreakdownInputSchema>;
+
+export interface AiSubtaskSuggestion {
+  title: string;
+  description?: string;
+  estimatedHours?: number;
+}
+
+export interface AiTaskBreakdownResponse {
+  subtasks: AiSubtaskSuggestion[];
+  acceptanceCriteria: string[];
+  suggestedLabels: string[];
+  estimatedStoryPoints: number;
+  complexity: 'low' | 'medium' | 'high';
+}
+
+export const AiProjectSummaryInputSchema = z.object({
+  projectId: z.string().min(1, 'Project ID is required'),
+});
+export type AiProjectSummaryInput = z.infer<typeof AiProjectSummaryInputSchema>;
+
+export interface AiProjectSummaryResponse {
+  summary: string;
+  progressPercent: number;
+  totalTasks: number;
+  completedTasks: number;
+  activeTasks: number;
+  blockersCount: number;
+  highlights: string[];
+  nextMilestone?: {
+    id: string;
+    title: string;
+    dueDate?: string;
+    remainingTasks: number;
+  } | null;
+  citations: { id: string; key?: string; title: string; type: string }[];
+}
+
+export const AiBlockersInputSchema = z.object({
+  projectId: z.string().min(1, 'Project ID is required'),
+});
+export type AiBlockersInput = z.infer<typeof AiBlockersInputSchema>;
+
+export interface AiBlockerItem {
+  taskId: string;
+  taskKey?: string;
+  title: string;
+  priority: string;
+  assigneeName?: string;
+  reason: string;
+  suggestedAction: string;
+}
+
+export interface AiBlockersResponse {
+  blockers: AiBlockerItem[];
+  riskLevel: 'low' | 'medium' | 'high';
+  recommendations: string[];
+}
+
+export const AiStandupInputSchema = z.object({
+  workspaceId: z.string().min(1, 'Workspace ID is required'),
+  projectId: z.string().optional(),
+});
+export type AiStandupInput = z.infer<typeof AiStandupInputSchema>;
+
+export interface AiStandupResponse {
+  yesterday: { taskId: string; key?: string; title: string }[];
+  today: { taskId: string; key?: string; title: string }[];
+  blockers: { taskId: string; key?: string; title: string; reason: string }[];
+  summaryText: string;
+}
+
+export const AiWritingAssistantInputSchema = z.object({
+  text: z.string().min(1).max(5000),
+  action: z.enum(['improve', 'summarize', 'shorten', 'make_actionable', 'generate_acceptance_criteria']),
+});
+export type AiWritingAssistantInput = z.infer<typeof AiWritingAssistantInputSchema>;
+
+export interface AiWritingAssistantResponse {
+  result: string;
+  action: string;
+}
+
+export const AiMeetingTasksInputSchema = z.object({
+  meetingId: z.string().min(1, 'Meeting ID is required'),
+});
+export type AiMeetingTasksInput = z.infer<typeof AiMeetingTasksInputSchema>;
+
+export interface AiDraftTask {
+  title: string;
+  description: string;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  suggestedAssigneeId?: string;
+  suggestedAssigneeName?: string;
+}
+
+export interface AiMeetingTasksResponse {
+  meetingTitle: string;
+  extractedTasks: AiDraftTask[];
+  keyDecisions: string[];
+}
+
+export const AiReleaseNotesInputSchema = z.object({
+  projectId: z.string().min(1, 'Project ID is required'),
+  milestoneId: z.string().optional(),
+  versionTag: z.string().optional(),
+});
+export type AiReleaseNotesInput = z.infer<typeof AiReleaseNotesInputSchema>;
+
+export interface AiReleaseNotesResponse {
+  versionTag: string;
+  releaseDate: string;
+  features: { key?: string; title: string }[];
+  bugFixes: { key?: string; title: string }[];
+  improvements: { key?: string; title: string }[];
+  markdown: string;
+}
+
+// ==========================================
+// Enterprise SSO / SAML 2.0 & Identity
+// ==========================================
+
+export const IdpProviderTypeSchema = z.enum([
+  'okta',
+  'azure_ad',
+  'google_workspace',
+  'generic_saml',
+  'oidc',
+]);
+export type IdpProviderType = z.infer<typeof IdpProviderTypeSchema>;
+
+export const UpdateSsoConfigInputSchema = z.object({
+  domain: z
+    .string()
+    .min(3, 'Domain must be at least 3 characters')
+    .max(100)
+    .toLowerCase()
+    .trim()
+    .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Invalid domain format (e.g. acme.corp)'),
+  idpType: IdpProviderTypeSchema.default('generic_saml'),
+  entryPoint: z.string().url('Invalid IdP SSO endpoint URL'),
+  issuer: z.string().min(1, 'IdP Entity ID is required').trim(),
+  cert: z.string().min(1, 'X.509 Certificate is required').trim(),
+  enforceSso: z.boolean().default(false),
+  allowIdpInitiated: z.boolean().default(true),
+  jitProvisioning: z.boolean().default(true),
+  defaultRole: z.enum(['member', 'guest']).default('member'),
+  status: z.enum(['active', 'inactive', 'testing']).default('testing'),
+});
+export type UpdateSsoConfigInput = z.infer<typeof UpdateSsoConfigInputSchema>;
+
+export interface SsoConfigResponse {
+  id: string;
+  organizationId: string;
+  domain: string;
+  idpType: IdpProviderType;
+  entryPoint: string;
+  issuer: string;
+  certFingerprint?: string;
+  enforceSso: boolean;
+  allowIdpInitiated: boolean;
+  jitProvisioning: boolean;
+  defaultRole: 'member' | 'guest';
+  status: 'active' | 'inactive' | 'testing';
+  spEntityId: string; // Klyro Service Provider Entity ID
+  spAcsUrl: string;   // Klyro Assertion Consumer Service URL
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const InitiateSsoInputSchema = z.object({
+  emailOrDomain: z.string().min(1, 'Email or domain is required').trim(),
+  redirectUrl: z.string().optional(),
+});
+export type InitiateSsoInput = z.infer<typeof InitiateSsoInputSchema>;
+
+// ==========================================
+// Universal Global Search & Command Palette (Cmd+K)
+// ==========================================
+
+export const GlobalSearchCategorySchema = z.enum([
+  'task',
+  'project',
+  'channel',
+  'person',
+  'roadmap',
+  'action',
+  'navigation',
+]);
+export type GlobalSearchCategory = z.infer<typeof GlobalSearchCategorySchema>;
+
+export interface GlobalSearchResultItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  key?: string; // e.g. "KLY-12"
+  url: string;
+  category: GlobalSearchCategory;
+  icon?: string;
+  meta?: Record<string, any>;
+}
+
+export interface GlobalSearchResponse {
+  query: string;
+  results: Record<GlobalSearchCategory, GlobalSearchResultItem[]>;
+  totalCount: number;
+}
+
+// ==========================================
+// Sprints & Agile Suite
+// ==========================================
+
+export const SprintStatusSchema = z.enum(['planned', 'active', 'completed', 'cancelled']);
+export type SprintStatus = z.infer<typeof SprintStatusSchema>;
+
+export const CreateSprintInputSchema = z.object({
+  name: z.string().min(1, 'Sprint name is required').max(100).trim(),
+  goal: z.string().max(2000).default(''),
+  startDate: z.string().datetime().optional(),
+  endDate: z.string().datetime().optional(),
+});
+export type CreateSprintInput = z.infer<typeof CreateSprintInputSchema>;
+
+export const UpdateSprintInputSchema = z.object({
+  name: z.string().min(1).max(100).trim().optional(),
+  goal: z.string().max(2000).optional(),
+  startDate: z.string().datetime().nullable().optional(),
+  endDate: z.string().datetime().nullable().optional(),
+  status: SprintStatusSchema.optional(),
+});
+export type UpdateSprintInput = z.infer<typeof UpdateSprintInputSchema>;
+
+export const AddTasksToSprintInputSchema = z.object({
+  taskIds: z.array(z.string()).min(1, 'At least one task ID is required'),
+});
+export type AddTasksToSprintInput = z.infer<typeof AddTasksToSprintInputSchema>;
+
+export const CompleteSprintInputSchema = z.object({
+  moveRemainingTo: z.union([z.literal('backlog'), z.string()]).default('backlog'),
+});
+export type CompleteSprintInput = z.infer<typeof CompleteSprintInputSchema>;
+
+export interface SprintResponse {
+  id: string;
+  projectId: string;
+  name: string;
+  goal: string;
+  status: SprintStatus;
+  startDate?: string;
+  endDate?: string;
+  startedAt?: string;
+  completedAt?: string;
+  totalStoryPoints: number;
+  completedStoryPoints: number;
+  taskCount: number;
+  completedTaskCount: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SprintBurndownPoint {
+  date: string;
+  dayNumber: number;
+  idealPoints: number;
+  actualPoints: number;
+}
+
+export interface SprintBurndownResponse {
+  sprintId: string;
+  sprintName: string;
+  startDate: string;
+  endDate: string;
+  totalPoints: number;
+  completedPoints: number;
+  remainingPoints: number;
+  points: SprintBurndownPoint[];
+}
+
+export interface SprintVelocityItem {
+  sprintId: string;
+  name: string;
+  pointsCommitted: number;
+  pointsCompleted: number;
+  completedAt: string;
+}
+
+export interface ProjectVelocityResponse {
+  projectId: string;
+  averageVelocity: number;
+  sprintHistory: SprintVelocityItem[];
+}
+
+// ==========================================
+// Webhook Engine & Delivery Outbox
+// ==========================================
+
+export const WebhookStatusSchema = z.enum(['active', 'inactive', 'failing']);
+export type WebhookStatus = z.infer<typeof WebhookStatusSchema>;
+
+export const WebhookDeliveryStatusSchema = z.enum(['pending', 'success', 'failed', 'retrying']);
+export type WebhookDeliveryStatus = z.infer<typeof WebhookDeliveryStatusSchema>;
+
+export const CreateWebhookInputSchema = z.object({
+  name: z.string().min(1, 'Webhook name is required').max(100).trim(),
+  url: z.string().url('A valid URL is required').trim(),
+  secret: z.string().min(16, 'Secret must be at least 16 characters').optional(),
+  events: z.array(z.string()).min(1, 'At least one event is required'),
+  workspaceId: z.string().optional(),
+});
+export type CreateWebhookInput = z.infer<typeof CreateWebhookInputSchema>;
+
+export const UpdateWebhookInputSchema = z.object({
+  name: z.string().min(1).max(100).trim().optional(),
+  url: z.string().url().trim().optional(),
+  secret: z.string().min(16).optional(),
+  events: z.array(z.string()).min(1).optional(),
+  status: WebhookStatusSchema.optional(),
+});
+export type UpdateWebhookInput = z.infer<typeof UpdateWebhookInputSchema>;
+
+export interface WebhookSubscriptionResponse {
+  id: string;
+  organizationId: string;
+  workspaceId?: string;
+  name: string;
+  url: string;
+  secret: string; // Only returned on creation or to authorized admin
+  secretPreview: string; // e.g. "whsec_••••••••4f2b"
+  events: string[];
+  status: WebhookStatus;
+  consecutiveFailures: number;
+  lastDeliveredAt?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebhookDeliveryResponse {
+  id: string;
+  subscriptionId: string;
+  organizationId: string;
+  event: string;
+  payload: any;
+  statusCode?: number;
+  durationMs?: number;
+  attempt: number;
+  maxAttempts: number;
+  status: WebhookDeliveryStatus;
+  responseBody?: string;
+  error?: string;
+  nextRetryAt?: string;
+  createdAt: string;
+}
+
+// ==========================================
+// Developer VCS Integration (GitHub / GitLab)
+// ==========================================
+
+export interface TaskBranchInfo {
+  name: string;
+  url?: string;
+  createdAt: string;
+}
+
+export interface TaskPullRequestInfo {
+  id: string;
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'closed' | 'merged';
+  checksStatus: 'pending' | 'success' | 'failure';
+  branch: string;
+  createdAt: string;
+  mergedAt?: string;
+}
+
+export interface TaskCommitInfo {
+  sha: string;
+  message: string;
+  author: string;
+  url: string;
+  timestamp: string;
+}
+
+export interface TaskVcsResponse {
+  taskId: string;
+  taskKey: string;
+  taskTitle: string;
+  suggestedBranch: string;
+  gitCommand: string;
+  branches: TaskBranchInfo[];
+  pullRequests: TaskPullRequestInfo[];
+  commits: TaskCommitInfo[];
+}
+
+
+
+
+
