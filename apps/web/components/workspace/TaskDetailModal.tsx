@@ -17,6 +17,7 @@ import type { TaskPriority, TaskStatus } from '@klyro/types';
 import { useAuth } from '@/lib/auth-context';
 import { TaskComments } from './TaskComments';
 import { TaskAttachments } from './TaskAttachments';
+import { TaskDependencies } from './TaskDependencies';
 
 interface TaskDetailModalProps {
   task: any | null;
@@ -237,6 +238,14 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               onChange={(e) => setDescription(e.target.value)}
               className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-primary leading-relaxed"
               placeholder="Add details, acceptance criteria, or context..."
+            />
+          </div>
+
+          {/* Dependencies Section */}
+          <div className="border-t border-slate-100 pt-5">
+            <TaskDependencies
+              taskId={task.id || task._id}
+              workspaceId={task.workspaceId ? String(task.workspaceId) : undefined}
             />
           </div>
 

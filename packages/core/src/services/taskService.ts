@@ -493,6 +493,46 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
     normalized.completedAt = null;
   }
 
+  // §6.4: Dependency Rules — cannot mark task done if blocked by open tasks (unless force override is provided)
+  if (normalized.status === 'done' && !(opts as any)?.force) {
+    if (mongoOk) {
+      await connectDB();
+      const current = await Task.findById(taskId).select('blockedBy').lean();
+      const blockerIds = (current as any)?.blockedBy || [];
+      if (blockerIds.length > 0) {
+        const unfinished = await Task.countDocuments({
+          _id: { $in: blockerIds },
+          status: { $nin: ['done', 'canceled', 'cancelled'] },
+        });
+        if (unfinished > 0) {
+          const err: any = new Error(
+            `Cannot mark task as done: it is blocked by ${unfinished} unfinished task${unfinished > 1 ? 's' : ''}.`
+          );
+          err.code = 'TASK_BLOCKED';
+          err.status = 400;
+          throw err;
+        }
+      }
+    } else {
+      const current = devStore.tasks.get(taskId);
+      const blockerIds = current?.blockedBy || [];
+      if (blockerIds.length > 0) {
+        const unfinished = blockerIds.filter((bid: string) => {
+          const b = devStore.tasks.get(bid);
+          return b && b.status !== 'done' && b.status !== 'canceled' && b.status !== 'cancelled';
+        }).length;
+        if (unfinished > 0) {
+          const err: any = new Error(
+            `Cannot mark task as done: it is blocked by ${unfinished} unfinished task${unfinished > 1 ? 's' : ''}.`
+          );
+          err.code = 'TASK_BLOCKED';
+          err.status = 400;
+          throw err;
+        }
+      }
+    }
+  }
+
   if (mongoOk) {
     await connectDB();
     let beforeStatus: string | undefined;
@@ -805,8 +845,50 @@ export async function transferTaskOwnership(taskId: string, newOwnerId: string) 
   return toJSON(t);
 }
 
+async function causesCycle(
+  taskId: string,
+  blockedByTaskId: string,
+  mongoOk: boolean
+): Promise<boolean> {
+  const visited = new Set<string>();
+  const queue = [blockedByTaskId];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (current === taskId) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+
+    if (mongoOk) {
+      if (mongoose.Types.ObjectId.isValid(current)) {
+        const doc = await Task.findById(current).select('blockedBy').lean();
+        const nextIds = ((doc as any)?.blockedBy || []).map((id: any) => id.toString());
+        for (const nid of nextIds) {
+          if (!visited.has(nid)) queue.push(nid);
+        }
+      }
+    } else {
+      const t = devStore.tasks.get(current);
+      const nextIds = (t?.blockedBy || []).map((id: any) => id.toString());
+      for (const nid of nextIds) {
+        if (!visited.has(nid)) queue.push(nid);
+      }
+    }
+  }
+
+  return false;
+}
+
 export async function addTaskDependency(taskId: string, blockedByTaskId: string) {
   const mongoOk = await isMongoAvailable();
+  if (taskId === blockedByTaskId) throw new Error('A task cannot depend on itself');
+
+  // §6.4: Cycle Detection — prevent Task A from depending on Task B if Task B directly or transitively depends on Task A
+  const isCycle = await causesCycle(taskId, blockedByTaskId, mongoOk);
+  if (isCycle) {
+    throw new Error('Circular dependency detected: adding this relation would create an infinite dependency loop');
+  }
+
   if (mongoOk) {
     await connectDB();
     const [task, blocker] = await Promise.all([
@@ -817,7 +899,6 @@ export async function addTaskDependency(taskId: string, blockedByTaskId: string)
     if (task.workspaceId.toString() !== blocker.workspaceId.toString()) {
       throw new Error('Tasks must be in the same workspace');
     }
-    if (taskId === blockedByTaskId) throw new Error('A task cannot depend on itself');
 
     await Task.updateOne(
       { _id: taskId },
@@ -830,7 +911,6 @@ export async function addTaskDependency(taskId: string, blockedByTaskId: string)
   const t = devStore.tasks.get(taskId);
   const b = devStore.tasks.get(blockedByTaskId);
   if (!t || !b) throw new Error('Task not found');
-  if (taskId === blockedByTaskId) throw new Error('A task cannot depend on itself');
 
   t.blockedBy = t.blockedBy || [];
   if (!t.blockedBy.includes(blockedByTaskId)) t.blockedBy.push(blockedByTaskId);
@@ -858,6 +938,92 @@ export async function removeTaskDependency(taskId: string, blockedByTaskId: stri
   if (b?.blocks) b.blocks = b.blocks.filter((id: string) => id !== taskId);
 
   return { success: true };
+}
+
+export async function getTaskDependencies(taskId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(taskId)) {
+      return { blockedBy: [], blocks: [], isBlocked: false, unresolvedBlockersCount: 0 };
+    }
+    const currentTask = await Task.findById(taskId).select('blockedBy blocks').lean();
+    if (!currentTask) {
+      return { blockedBy: [], blocks: [], isBlocked: false, unresolvedBlockersCount: 0 };
+    }
+
+    const blockedByIds = (currentTask as any).blockedBy || [];
+    const blocksIds = (currentTask as any).blocks || [];
+
+    const [blockedByTasks, blocksTasks] = await Promise.all([
+      blockedByIds.length > 0
+        ? Task.find({ _id: { $in: blockedByIds } }).select('id key number title status priority').lean()
+        : [],
+      blocksIds.length > 0
+        ? Task.find({ _id: { $in: blocksIds } }).select('id key number title status priority').lean()
+        : [],
+    ]);
+
+    const formattedBlockedBy = blockedByTasks.map((t: any) => ({
+      id: toId(t._id || t.id),
+      key: t.key || `KLY-${t.number || 0}`,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+    }));
+
+    const formattedBlocks = blocksTasks.map((t: any) => ({
+      id: toId(t._id || t.id),
+      key: t.key || `KLY-${t.number || 0}`,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+    }));
+
+    const unresolvedCount = formattedBlockedBy.filter(
+      (t) => t.status !== 'done' && t.status !== 'canceled'
+    ).length;
+
+    return {
+      blockedBy: formattedBlockedBy,
+      blocks: formattedBlocks,
+      isBlocked: unresolvedCount > 0,
+      unresolvedBlockersCount: unresolvedCount,
+    };
+  }
+
+  const currentTask = devStore.tasks.get(taskId);
+  if (!currentTask) {
+    return { blockedBy: [], blocks: [], isBlocked: false, unresolvedBlockersCount: 0 };
+  }
+
+  const blockedByIds: string[] = currentTask.blockedBy || [];
+  const blocksIds: string[] = currentTask.blocks || [];
+
+  const formattedBlockedBy = blockedByIds.map((id) => {
+    const t = devStore.tasks.get(id);
+    return t
+      ? { id: toId(t._id || t.id), key: t.key || `KLY-${t.number || 0}`, title: t.title, status: t.status, priority: t.priority }
+      : { id, key: 'TASK', title: 'Task', status: 'todo', priority: 'medium' };
+  });
+
+  const formattedBlocks = blocksIds.map((id) => {
+    const t = devStore.tasks.get(id);
+    return t
+      ? { id: toId(t._id || t.id), key: t.key || `KLY-${t.number || 0}`, title: t.title, status: t.status, priority: t.priority }
+      : { id, key: 'TASK', title: 'Task', status: 'todo', priority: 'medium' };
+  });
+
+  const unresolvedCount = formattedBlockedBy.filter(
+    (t) => t.status !== 'done' && t.status !== 'canceled'
+  ).length;
+
+  return {
+    blockedBy: formattedBlockedBy,
+    blocks: formattedBlocks,
+    isBlocked: unresolvedCount > 0,
+    unresolvedBlockersCount: unresolvedCount,
+  };
 }
 
 export async function getTaskSubtasks(parentTaskId: string) {
