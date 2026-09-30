@@ -76,7 +76,7 @@ export async function getSession(): Promise<SessionTokenPayload | null> {
  */
 export async function issueSessionCookie(
   base: Omit<SessionTokenPayload, 'jti' | 'tokenVersion'>
-): Promise<{ jti: string; tokenVersion: number }> {
+): Promise<{ jti: string; tokenVersion: number; token: string }> {
   const { getTokenVersion, createSessionRecord } = await import('@klyro/core');
   const jti = generateCryptoToken(16);
   const tokenVersion = await getTokenVersion(base.sub);
@@ -90,8 +90,8 @@ export async function issueSessionCookie(
     // headers unavailable (tests) — record without metadata
   }
   await createSessionRecord(base.sub, { jti, userAgent, ip });
-  await setSessionCookie({ ...base, jti, tokenVersion });
-  return { jti, tokenVersion };
+  const token = await setSessionCookie({ ...base, jti, tokenVersion });
+  return { jti, tokenVersion, token };
 }
 
 /**

@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     const user = result;
 
     // Set session cookie + registry row
-    await issueSessionCookie({
+    const session = await issueSessionCookie({
       sub: user.id,
       email: user.email,
       username: user.username,
@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       user,
+      token: session.token,
       redirectUrl,
     });
   } catch (err: any) {

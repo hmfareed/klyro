@@ -225,11 +225,16 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
 
   let user: any = null;
   if (mongoOk) {
-    user = await User.findOne({ email });
+    user = await User.findOne({
+      $or: [{ email }, { username: email }],
+    });
   } else {
     syncDevStoreFromDisk();
     for (const u of memoryUsers.values()) {
-      if (u.email === email) {
+      if (
+        u.email?.toLowerCase() === email ||
+        u.username?.toLowerCase() === email
+      ) {
         user = u;
         break;
       }
