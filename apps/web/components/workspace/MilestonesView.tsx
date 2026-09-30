@@ -337,6 +337,20 @@ export function MilestonesView({
           {filteredMilestones.map((m) => {
             const isCompleted = m.status === 'completed';
             const isOverdue = m.progress?.isOverdue;
+            // milestones.md lifecycle: At risk when due in <7 days with progress
+            // behind (open tasks >30%) — derived signal, lead can override by completing.
+            const dueInMs = m.dueDate ? +new Date(m.dueDate) - Date.now() : NaN;
+            const pct = m.progress?.percent ?? 0;
+            const total = m.progress?.total ?? 0;
+            const done = m.progress?.done ?? 0;
+            const openRatio = total > 0 ? (total - done) / total : 0;
+            const isAtRisk =
+              !isCompleted &&
+              !isOverdue &&
+              Number.isFinite(dueInMs) &&
+              dueInMs >= 0 &&
+              dueInMs < 7 * 86400000 &&
+              openRatio > 0.3;
             const isExpanded = expandedMilestones.has(m.id);
             const tasksList = milestoneTasks[m.id] || [];
 
@@ -372,6 +386,11 @@ export function MilestonesView({
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" />
                           <span>Overdue</span>
+                        </span>
+                      ) : isAtRisk ? (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1" title={`Due soon with ${Math.round(openRatio * 100)}% of tasks still open`}>
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>At risk</span>
                         </span>
                       ) : (
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">

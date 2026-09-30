@@ -28,6 +28,26 @@ interface ProjectsViewProps {
   onDeleteProjects?: (ids: string[]) => Promise<{ deleted: string[]; failed: { id: string; error: string }[] }>;
   currentWorkspaceId?: string | null;
   onSelectDevelopment?: (project: any) => void;
+  /** projects.md: health is computed from task signals; pass workspace tasks for live health. */
+  tasks?: any[];
+  currentUserId?: string | null;
+}
+
+export function projectHealth(project: any, projectTasks: any[]): 'On track' | 'At risk' | 'Off track' {
+  if (project.health === 'On track' || project.health === 'At risk' || project.health === 'Off track') {
+    return project.health;
+  }
+  const open = projectTasks.filter((t) => t.status !== 'done');
+  const overdue = open.filter((t) => t.dueDate && new Date(t.dueDate) < new Date()).length;
+  if (overdue >= 3 || (open.length > 0 && overdue / open.length > 0.5)) return 'Off track';
+  if (overdue > 0) return 'At risk';
+  const dueSoon = open.filter((t) => {
+    if (!t.dueDate) return false;
+    const d = new Date(t.dueDate).getTime() - Date.now();
+    return d > 0 && d < 7 * 86400000;
+  }).length;
+  if (open.length >= 5 && dueSoon / open.length > 0.3) return 'At risk';
+  return 'On track';
 }
 
 export function ProjectsView({
@@ -39,21 +59,40 @@ export function ProjectsView({
   onDeleteProjects,
   currentWorkspaceId,
   onSelectDevelopment,
+  tasks = [],
+  currentUserId = null,
 }: ProjectsViewProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterHealth, setFilterHealth] = useState('all');
+  const [mineOnly, setMineOnly] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<any[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  const tasksByProject = (pid: string) =>
+    tasks.filter((t) => {
+      const tp = t.projectId?.id || t.projectId?._id || t.projectId;
+      return tp === pid;
+    });
+
   const filtered = projects.filter((p) => {
+    const q = search.trim().toLowerCase();
     const matchSearch =
-      p.name?.toLowerCase().includes(search.toLowerCase()) ||
-      p.description?.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = filterStatus === 'all' || p.status === filterStatus;
-    return matchSearch && matchStatus;
+      !q ||
+      p.name?.toLowerCase().includes(q) ||
+      p.description?.toLowerCase().includes(q) ||
+      p.key?.toLowerCase().includes(q);
+    // projects.md lifecycle: Planned > Active > On hold > Completed > Archived
+    const matchStatus = filterStatus === 'all' || (p.status || 'Active') === filterStatus;
+    const matchHealth = filterHealth === 'all' || projectHealth(p, tasksByProject(projectIdOf(p))) === filterHealth;
+    const matchMine =
+      !mineOnly ||
+      !currentUserId ||
+      (p.leadId || p.lead?.id || p.ownerId || p.createdBy) === currentUserId;
+    return matchSearch && matchStatus && matchHealth && matchMine;
   });
 
   const projectIdOf = (p: any) => p.id || p._id;
@@ -95,7 +134,7 @@ export function ProjectsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -103,9 +142,42 @@ export function ProjectsView({
               placeholder="Filter projects..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Filter projects"
               className="bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary w-56"
             />
           </div>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            aria-label="Filter by status"
+            className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-primary"
+          >
+            <option value="all">All statuses</option>
+            <option value="Planned">Planned</option>
+            <option value="Active">Active</option>
+            <option value="On hold">On hold</option>
+            <option value="Completed">Completed</option>
+            <option value="Archived">Archived</option>
+          </select>
+          <select
+            value={filterHealth}
+            onChange={(e) => setFilterHealth(e.target.value)}
+            aria-label="Filter by health"
+            className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-primary"
+          >
+            <option value="all">All health</option>
+            <option value="On track">On track</option>
+            <option value="At risk">At risk</option>
+            <option value="Off track">Off track</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setMineOnly((v) => !v)}
+            aria-pressed={mineOnly}
+            className={`px-3 py-2 rounded-xl border text-xs font-semibold transition ${mineOnly ? 'bg-primary-soft border-primary/40 text-primary' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800'}`}
+          >
+            My projects
+          </button>
 
           <button
             type="button"
@@ -187,6 +259,13 @@ export function ProjectsView({
           const progress = p.progress?.percent ?? p.progress ?? 0;
           const counts = p.progress?.counts || { total: 0, done: 0, inProgress: 0 };
           const color = p.color || '#2563EB';
+          const health = projectHealth(p, tasksByProject(projectIdOf(p)));
+          const healthCls =
+            health === 'On track'
+              ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+              : health === 'At risk'
+                ? 'bg-amber-50 text-amber-600 border-amber-100'
+                : 'bg-rose-50 text-rose-600 border-rose-100';
 
           return (
             <div
@@ -286,11 +365,16 @@ export function ProjectsView({
                   </div>
                 </div>
 
-                {/* Name & Desc */}
+                {/* Name & Desc + health */}
                 <div>
-                  <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-primary transition leading-snug">
-                    {p.name}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-primary transition leading-snug truncate">
+                      {p.name}
+                    </h3>
+                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${healthCls}`}>
+                      {health}
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
                     {p.description || 'No description provided.'}
                   </p>

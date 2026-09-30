@@ -31,7 +31,7 @@ const ORG_ROLE_BADGE: Record<string, string> = {
   guest: 'bg-slate-50 text-slate-400 border-slate-200',
 };
 
-type Tab = 'Overview' | 'Members' | 'Teams' | 'Settings';
+type Tab = 'Overview' | 'Members' | 'Teams' | 'Invitations' | 'Settings';
 
 /**
  * Doc 23 §8, §9, §11: Organization profile, members management, team placement, and settings.
@@ -46,6 +46,7 @@ export function OrganizationView({
   const [org, setOrg] = useState<any | null>(null);
   const [members, setMembers] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
+  const [invitations, setInvitations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('Overview');
@@ -63,10 +64,11 @@ export function OrganizationView({
     setLoading(true);
     setError('');
     try {
-      const [orgRes, memRes, teamRes] = await Promise.all([
+      const [orgRes, memRes, teamRes, invRes] = await Promise.all([
         fetch(`/api/v1/organizations/${organizationId}`),
         fetch(`/api/v1/organizations/${organizationId}/members`),
         fetch(`/api/v1/organizations/${organizationId}/teams`),
+        fetch(`/api/v1/organizations/${organizationId}/invitations`),
       ]);
       if (!orgRes.ok) {
         const j = await orgRes.json().catch(() => ({}));
@@ -77,6 +79,7 @@ export function OrganizationView({
       setOrg((await orgRes.json()).data);
       if (memRes.ok) setMembers((await memRes.json()).data || []);
       if (teamRes.ok) setTeams(((await teamRes.json()).data || {}).data || []);
+      if (invRes && invRes.ok) setInvitations((await invRes.json()).data || []);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -123,6 +126,8 @@ export function OrganizationView({
 
   const isOwner = org.myRole === 'owner';
   const canManage = isOwner || org.myRole === 'admin';
+  // people.md status semantics: pending invites are NOT members.
+  const pendingInvites = invitations.filter((i: any) => i.status === 'pending' || !i.status);
 
   if (showAdminPanel) {
     return (
@@ -192,14 +197,14 @@ export function OrganizationView({
           )}
         </div>
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation — people.md: Members, Teams, Invitations */}
         <div className="mt-4 flex items-center gap-1 overflow-x-auto">
-          {(['Overview', 'Members', 'Teams', 'Settings'] as Tab[]).map((t) => (
+          {(['Overview', 'Members', 'Teams', 'Invitations', 'Settings'] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              disabled={t === 'Settings' && !canManage}
+              disabled={(t === 'Settings' || t === 'Invitations') && !canManage}
               className={`px-3 py-2.5 rounded-lg text-xs font-bold border-b-2 transition disabled:opacity-40 ${
                 tab === t
                   ? 'border-primary text-primary'
@@ -207,6 +212,11 @@ export function OrganizationView({
               }`}
             >
               {t}
+              {t === 'Invitations' && pendingInvites.length > 0 && (
+                <span className="ml-1.5 inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-amber-100 text-amber-700 text-[10px]">
+                  {pendingInvites.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -455,6 +465,17 @@ export function OrganizationView({
           </div>
         )}
 
+        {/* INVITATIONS TAB — people.md: pending invites with email, role, invited by, expiry; resend, revoke, copy link */}
+        {tab === 'Invitations' && (
+          <InvitationsPanel
+            organizationId={organizationId}
+            invitations={pendingInvites}
+            canManage={canManage}
+            onInvite={() => setShowInviteModal(true)}
+            onChanged={refresh}
+          />
+        )}
+
         {/* SETTINGS TAB */}
         {tab === 'Settings' && (
           <OrganizationSettings
@@ -535,6 +556,156 @@ export function OrganizationView({
             window.location.reload();
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/**
+ * people.md: Invitations tab — pending invites with email, role, invited by,
+ * expiry; resend, revoke, copy link.
+ */
+function InvitationsPanel({
+  organizationId,
+  invitations,
+  canManage,
+  onInvite,
+  onChanged,
+}: {
+  organizationId: string;
+  invitations: any[];
+  canManage: boolean;
+  onInvite: () => void;
+  onChanged: () => void;
+}) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function revoke(id: string) {
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/invitations/${id}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Could not revoke invitation');
+      onChanged();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function resend(inv: any) {
+    setBusyId(inv.id);
+    setError('');
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/invitations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emails: [inv.email], role: inv.role || 'member', kind: 'email' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Could not resend invitation');
+      onChanged();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function copyLink(inv: any) {
+    const token = inv.rawToken || inv.token || inv.id;
+    const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/invite/${token}`;
+    try {
+      navigator.clipboard.writeText(inv.email ? url : url);
+    } catch { /* clipboard unavailable */ }
+    setCopiedId(inv.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  return (
+    <div className="max-w-4xl space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">Pending invitations</h3>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {invitations.length === 0
+              ? 'No pending invites. Invited people appear here until they accept.'
+              : `${invitations.length} invite${invitations.length === 1 ? '' : 's'} waiting for acceptance. They are not counted as members.`}
+          </p>
+        </div>
+        {canManage && (
+          <button
+            type="button"
+            onClick={onInvite}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Invite people</span>
+          </button>
+        )}
+      </div>
+
+      {error && <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-xl">{error}</p>}
+
+      {invitations.length === 0 ? (
+        <div className="py-14 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-2">
+          <Mail className="w-8 h-8 text-slate-300 mx-auto" />
+          <p className="text-xs font-semibold text-slate-600">No pending invitations</p>
+          <p className="text-[11px] text-slate-400">Invite teammates by email, link, or @username.</p>
+        </div>
+      ) : (
+        <ul className="bg-white border border-line rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
+          {invitations.map((inv: any) => (
+            <li key={inv.id} className="px-4 py-3 flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold shrink-0">
+                <Mail className="w-3.5 h-3.5" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-slate-800 truncate">{inv.email || `@${inv.username}` || 'Invite link'}</p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  {inv.role || 'member'}
+                  {inv.invitedBy?.name ? ` · by ${inv.invitedBy.name}` : ''}
+                  {inv.expiresAt ? ` · expires ${new Date(inv.expiresAt).toLocaleDateString()}` : ''}
+                </p>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+                Pending
+              </span>
+              {canManage && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => resend(inv)}
+                    disabled={busyId === inv.id}
+                    className="px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-blue-50 rounded-lg transition disabled:opacity-40"
+                  >
+                    Resend
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyLink(inv)}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition"
+                    title="Copy invite link"
+                  >
+                    {copiedId === inv.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => revoke(inv.id)}
+                    disabled={busyId === inv.id}
+                    className="px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40"
+                  >
+                    Revoke
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -44,6 +44,7 @@ import { JoinModal } from '@/components/workspace/JoinModal';
 import { ShareTaskModal } from '@/components/workspace/ShareTaskModal';
 import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
+import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { DevelopmentView } from '@/components/workspace/DevelopmentView';
@@ -58,8 +59,27 @@ import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
 import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
 import { OrganizationView } from '@/components/organizations/OrganizationView';
+import { OrgHomeDashboard } from '@/components/organizations/OrgHomeDashboard';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import { AiAssistantPanel } from '@/components/ai/AiAssistantPanel';
+
+/** Audit #9: timezone-aware greeting (also in lib/organization-context.tsx). */
+function getTimeAwareGreeting(timezone?: string): string {
+  try {
+    const tz = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: tz }).format(new Date()));
+    if (hour < 5) return 'Good night';
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  } catch {
+    const h = new Date().getHours();
+    if (h < 5) return 'Good night';
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+}
 
 const SPACE_PALETTE = ['#0C66E4', '#F97316', '#0284C7', '#E11D48', '#059669', '#7C3AED', '#D97706'];
 function getSpaceColor(name: string): string {
@@ -120,12 +140,20 @@ export default function WorkspaceDashboard() {
   const [orgTeams, setOrgTeams] = useState<any[]>([]);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const [orgReloadTrigger, setOrgReloadTrigger] = useState(0);
+  // Org home architecture (home-dashboard.md): scope toggle + pending invites + checklist state.
+  const [homeScope, setHomeScope] = useState<'me' | 'org'>('me');
+  const [pendingInvites, setPendingInvites] = useState<any[]>([]);
+  const [checklistDismissed, setChecklistDismissed] = useState(false);
 
-  // Space View State (Revamp Jira-inspired workspace)
-  const [spaceTab, setSpaceTab] = useState<'overview' | 'list' | 'board' | 'calendar' | 'files' | 'settings'>('list');
+  // Space View State (Revamp Jira-inspired workspace + spaces.md: Overview, Projects, Roadmap, Members, Settings)
+  const [spaceTab, setSpaceTab] = useState<'overview' | 'list' | 'board' | 'calendar' | 'files' | 'members' | 'settings'>('list');
+  const [spaceMembers, setSpaceMembers] = useState<any[]>([]);
+  const [spaceMembersLoading, setSpaceMembersLoading] = useState(false);
   const [spaceSearchQuery, setSpaceSearchQuery] = useState('');
   const [spaceStatusFilter, setSpaceStatusFilter] = useState('all');
   const [spaceSortBy, setSpaceSortBy] = useState('last_activity');
+  // revamp.md §11: Group button groups items by status, assignee, priority, type, or none.
+  const [spaceGroupBy, setSpaceGroupBy] = useState<'none' | 'status' | 'assignee' | 'priority'>('none');
 
   const handleOrgSelect = useCallback((id: string | null) => {
     setSelectedOrgId(id);
@@ -170,15 +198,19 @@ export default function WorkspaceDashboard() {
     }
     async function loadOrgData() {
       try {
-        const [oRes, tRes, mRes, pRes] = await Promise.all([
+        const [oRes, tRes, mRes, iRes, pRes] = await Promise.all([
           fetch(`/api/v1/organizations/${selectedOrgId}`),
           fetch(`/api/v1/organizations/${selectedOrgId}/teams`),
           fetch(`/api/v1/organizations/${selectedOrgId}/members`),
+          fetch(`/api/v1/organizations/${selectedOrgId}/invitations`),
           fetch(`/api/v1/organizations/${selectedOrgId}/projects`),
         ]);
         if (oRes.ok) {
           const json = await oRes.json();
           setSelectedOrg(json.data);
+          // home-dashboard.md: default scope Organization for Admin, Me for Member.
+          const role = json.data?.myRole;
+          setHomeScope(role === 'owner' || role === 'admin' ? 'org' : 'me');
         }
         if (tRes.ok) {
           const json = await tRes.json();
@@ -187,6 +219,10 @@ export default function WorkspaceDashboard() {
         if (mRes.ok) {
           const json = await mRes.json();
           setMembers(json.data || []);
+        }
+        if (iRes && iRes.ok) {
+          const json = await iRes.json();
+          setPendingInvites((json.data || []).filter((x: any) => x.status === 'pending' || !x.status));
         }
         if (pRes && pRes.ok) {
           const pJson = await pRes.json();
@@ -211,6 +247,37 @@ export default function WorkspaceDashboard() {
     }
     loadOrgData();
   }, [selectedOrgId]);
+
+  // spaces.md Space home → Members tab: load project members on demand.
+  useEffect(() => {
+    const pid = currentProject?.id || currentProject?._id;
+    if (spaceTab !== 'members' || !pid) return;
+    let cancelled = false;
+    setSpaceMembersLoading(true);
+    fetch(`/api/v1/projects/${pid}/members`)
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((json) => { if (!cancelled) setSpaceMembers(json.data || []); })
+      .catch(() => { if (!cancelled) setSpaceMembers([]); })
+      .finally(() => { if (!cancelled) setSpaceMembersLoading(false); });
+    return () => { cancelled = true; };
+  }, [spaceTab, currentProject]);
+
+  // tasks-and-workflows.md: Quick add (`C` anywhere) — opens Create Task when not typing.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'c' && e.key !== 'C') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (activeNav !== 'Tasks' && activeNav !== 'Spaces') return;
+      if (showCreateTask || selectedTask) return;
+      e.preventDefault();
+      setCreateDefaultStatus('backlog');
+      setShowCreateTask(true);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [activeNav, showCreateTask, selectedTask]);
 
   // 1. Fetch initial workspaces and organizations concurrently (§62)
   useEffect(() => {
@@ -1379,6 +1446,8 @@ export default function WorkspaceDashboard() {
               onJoinProject={() => setShowJoin(true)}
               onDeleteProjects={handleDeleteProjects}
               currentWorkspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+              tasks={tasks}
+              currentUserId={user?.id || (user as any)?._id || null}
             />
           )}
 
@@ -1503,9 +1572,17 @@ export default function WorkspaceDashboard() {
           {activeNav === 'Spaces' && (
             currentProject ? (
               <div className="space-y-5">
-                {/* 1. Space Header */}
+                {/* 1. Space Header — spaces.md: identity + visibility badge + back to directory */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentProject(null)}
+                      className="text-[11px] font-bold text-slate-400 hover:text-[#0C66E4] px-2 py-1 rounded-lg hover:bg-slate-100 transition shrink-0"
+                      title="Back to all spaces"
+                    >
+                      ← Spaces
+                    </button>
                     <div
                       className="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl text-white shadow-sm shrink-0"
                       style={{
@@ -1515,9 +1592,22 @@ export default function WorkspaceDashboard() {
                       {(currentProject.key ? currentProject.key.slice(0, 2) : currentProject.name ? currentProject.name.slice(0, 1) : 'S').toUpperCase()}
                     </div>
                     <div>
-                      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                        {currentProject.name}
-                      </h1>
+                      <div className="flex items-center gap-2">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                          {currentProject.name}
+                        </h1>
+                        <span
+                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                            currentProject.visibility === 'private'
+                              ? 'bg-slate-100 text-slate-500 border-slate-200'
+                              : currentProject.visibility === 'public'
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                                : 'bg-blue-50 text-blue-600 border-blue-100'
+                          }`}
+                        >
+                          {currentProject.visibility === 'private' ? 'Private' : currentProject.visibility === 'public' ? 'Shared' : 'Organization'}
+                        </span>
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                         {currentProject.description || 'Core platform development and infrastructure.'}
                       </p>
@@ -1555,6 +1645,7 @@ export default function WorkspaceDashboard() {
                     { id: 'board', label: 'Board' },
                     { id: 'calendar', label: 'Calendar' },
                     { id: 'files', label: 'Files' },
+                    { id: 'members', label: 'Members' },
                     { id: 'settings', label: 'Settings' },
                   ].map((tab) => (
                     <button
@@ -1606,12 +1697,25 @@ export default function WorkspaceDashboard() {
                         <select
                           value={spaceSortBy}
                           onChange={(e) => setSpaceSortBy(e.target.value)}
+                          aria-label="Sort space items"
                           className="bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-[#0C66E4]"
                         >
                           <option value="last_activity">Last activity</option>
                           <option value="due_date">Due date</option>
                           <option value="priority">Priority</option>
                           <option value="title">Title</option>
+                        </select>
+                        <select
+                          value={spaceGroupBy}
+                          onChange={(e) => setSpaceGroupBy(e.target.value as any)}
+                          aria-label="Group space items"
+                          title="Group items"
+                          className="bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-[#0C66E4]"
+                        >
+                          <option value="none">Group: None</option>
+                          <option value="status">Group: Status</option>
+                          <option value="assignee">Group: Assignee</option>
+                          <option value="priority">Group: Priority</option>
                         </select>
                       </div>
                     </div>
@@ -1633,16 +1737,37 @@ export default function WorkspaceDashboard() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#EDF1F7] dark:divide-zinc-800">
-                            {tasks
-                              .filter((t) => {
+                            {(() => {
+                              const visible = tasks.filter((t) => {
                                 const pid = t.projectId?.id || t.projectId?._id || t.projectId;
                                 const cid = currentProject.id || currentProject._id;
                                 if (pid && cid && pid !== cid) return false;
                                 if (spaceStatusFilter !== 'all' && t.status !== spaceStatusFilter) return false;
                                 if (spaceSearchQuery && !t.title?.toLowerCase().includes(spaceSearchQuery.toLowerCase())) return false;
                                 return true;
-                              })
-                              .map((task) => {
+                              });
+                              const gk = (t: any): string =>
+                                spaceGroupBy === 'status' ? (t.status || 'todo')
+                                : spaceGroupBy === 'assignee' ? (t.assignee?.name || 'Unassigned')
+                                : spaceGroupBy === 'priority' ? (t.priority || 'medium') : '';
+                              const gm = new Map<string, any[]>();
+                              for (const t of visible) {
+                                const k = gk(t);
+                                if (!gm.has(k)) gm.set(k, []);
+                                gm.get(k)!.push(t);
+                              }
+                              const entries: [string, any[]][] =
+                                spaceGroupBy === 'none' ? [['', visible]] : [...gm.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+                              return entries.map(([g, gTasks]) => (
+                                <React.Fragment key={g || 'all'}>
+                                  {g !== '' && (
+                                    <tr className="bg-slate-50/80 dark:bg-zinc-900/60">
+                                      <td colSpan={6} className="py-2 px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                                        {g} · {gTasks.length}
+                                      </td>
+                                    </tr>
+                                  )}
+                                  {gTasks.map((task) => {
                                 const statusMap: Record<string, { label: string; bg: string; text: string }> = {
                                   backlog: { label: 'Backlog', bg: 'bg-slate-100 dark:bg-zinc-800', text: 'text-slate-600 dark:text-zinc-400' },
                                   todo: { label: 'To Do', bg: 'bg-slate-100 dark:bg-zinc-800', text: 'text-slate-700 dark:text-zinc-300' },
@@ -1702,7 +1827,10 @@ export default function WorkspaceDashboard() {
                                     </td>
                                   </tr>
                                 );
-                              })}
+                                  })}
+                                </React.Fragment>
+                              ));
+                            })()}
                           </tbody>
                         </table>
                       </div>
@@ -1803,6 +1931,54 @@ export default function WorkspaceDashboard() {
                   </div>
                 )}
 
+                {spaceTab === 'members' && (
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
+                    <div className="flex items-center justify-between px-5 py-4 border-b border-[#EDF1F7] dark:border-zinc-800">
+                      <div>
+                        <h3 className="text-sm font-bold">Space members</h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {spaceMembersLoading ? 'Loading…' : `${spaceMembers.length} member${spaceMembers.length === 1 ? '' : 's'} with access to ${currentProject.name}.`}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShareProject(currentProject)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold transition"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" /> Invite
+                      </button>
+                    </div>
+                    {spaceMembersLoading ? (
+                      <div className="py-10 text-center text-xs text-slate-400">Loading members…</div>
+                    ) : spaceMembers.length > 0 ? (
+                      <ul className="divide-y divide-[#F4F7FB] dark:divide-zinc-800">
+                        {spaceMembers.map((m: any) => (
+                          <li key={m.id || m.user?.id || m.userId} className="px-5 py-3 flex items-center gap-3">
+                            <span className="w-8 h-8 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                              {(m.user?.name || 'U').slice(0, 1).toUpperCase()}
+                            </span>
+                            <span className="flex-1 min-w-0">
+                              <span className="block text-xs font-semibold truncate">{m.user?.name || 'Unknown'}</span>
+                              <span className="block text-[10px] text-slate-400 truncate">@{m.user?.username || 'user'}</span>
+                            </span>
+                            <span className="text-[10px] font-bold border rounded-full px-2 py-0.5 capitalize bg-slate-100 text-slate-500 border-slate-200">
+                              {m.role || 'contributor'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="py-10 text-center space-y-2">
+                        <Users className="w-8 h-8 text-slate-300 mx-auto" />
+                        <p className="text-xs font-medium text-slate-500">No members listed for this space yet</p>
+                        <button type="button" onClick={() => setShareProject(currentProject)} className="text-xs font-semibold text-[#0C66E4] hover:underline">
+                          + Invite people
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {spaceTab === 'settings' && (
                   <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4">
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">Space Settings</h3>
@@ -1830,30 +2006,17 @@ export default function WorkspaceDashboard() {
                 )}
               </div>
             ) : (
-              <div className="py-16 text-center space-y-3">
-                <LayoutGrid className="w-12 h-12 text-[#0C66E4] mx-auto opacity-70" />
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Your Spaces</h3>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Spaces are dedicated workspaces for projects, teams, or products in {selectedOrg?.name || 'this organization'}.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalForm({
-                      name: '',
-                      key: '',
-                      description: '',
-                      visibility: 'workspace',
-                      color: '#0C66E4',
-                    });
-                    setActiveModal('create-project');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#0052CC] transition"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Create space</span>
-                </button>
-              </div>
+              <SpacesDirectory
+                projects={displayProjects}
+                members={members}
+                tasks={tasks}
+                currentUserId={user?.id || (user as any)?._id || null}
+                onSelect={(p) => {
+                  setCurrentProject(p);
+                  setProjectFilter(p.id || p._id);
+                }}
+                onCreate={() => setActiveModal('create-project')}
+              />
             )
           )}
 
@@ -1931,16 +2094,34 @@ export default function WorkspaceDashboard() {
           {/* TAB 6: HOME OVERVIEW (Default) */}
           {activeNav === 'Home' && (
             <>
-              {/* 1. Welcome Banner */}
-              <div>
-                <h1 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                  Good morning, {user?.name ? user.name.split(' ')[0] : 'there'} <span>👋</span>
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {selectedOrgId
-                    ? `Here's what's happening across ${selectedOrg?.name || 'your organization'} today.`
-                    : "Here's what's happening across your personal workspace today."}
-                </p>
+              {/* 1. Welcome Banner — timezone-aware greeting (audit #9, home-dashboard.md) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                    {getTimeAwareGreeting((user as any)?.timezone)}, {user?.name ? user.name.split(' ')[0] : 'there'}
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {selectedOrgId
+                      ? `Here's what's happening across ${selectedOrg?.name || 'your organization'} today.`
+                      : "Here's what's happening across your personal workspace today."}
+                  </p>
+                </div>
+                {selectedOrgId && (
+                  <div className="flex items-center gap-1 p-1 bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-xl text-xs font-semibold" role="tablist" aria-label="Dashboard scope">
+                    {(['me', 'org'] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        role="tab"
+                        aria-selected={homeScope === s}
+                        onClick={() => setHomeScope(s)}
+                        className={`px-3 py-1.5 rounded-lg transition ${homeScope === s ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                      >
+                        {s === 'me' ? 'Me' : 'Organization'}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* 2. Key Metrics Row (matching Image 2) */}
@@ -1961,7 +2142,7 @@ export default function WorkspaceDashboard() {
                     {activeProjectsCount}
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    <span>{displayProjects.length} total</span>
+                    <span>{activeProjectsCount} of {displayProjects.length} active{displayProjects.length - activeProjectsCount > 0 ? `, ${displayProjects.length - activeProjectsCount} archived` : ''}</span>
                   </div>
                 </div>
 
@@ -1981,7 +2162,20 @@ export default function WorkspaceDashboard() {
                     {openTasksCount}
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    <span>{displayTasks.filter((t) => t.status === 'done').length} completed</span>
+                    <span>
+                      {(() => {
+                        const open = displayTasks.filter((t) => t.status !== 'done');
+                        const overdue = open.filter((t) => t.dueDate && new Date(t.dueDate) < new Date()).length;
+                        if (overdue > 0) return `${overdue} overdue`;
+                        const dueWeek = open.filter((t) => {
+                          if (!t.dueDate) return false;
+                          const d = new Date(t.dueDate).getTime() - Date.now();
+                          return d >= 0 && d < 7 * 86400000;
+                        }).length;
+                        if (dueWeek > 0) return `${dueWeek} due this week`;
+                        return openTasksCount === 0 ? 'All clear' : 'None overdue';
+                      })()}
+                    </span>
                   </div>
                 </div>
 
@@ -1994,8 +2188,13 @@ export default function WorkspaceDashboard() {
                     </div>
                     <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
                   </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">0</div>
-                  <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">None scheduled</div>
+                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">{meetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).length}</div>
+                  <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
+                    {(() => {
+                      const upcoming = meetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).sort((a, b) => +new Date(a.scheduledStart) - +new Date(b.scheduledStart));
+                      return upcoming[0] ? `Next: ${(upcoming[0].title || 'Meeting').slice(0, 24)}` : 'None scheduled';
+                    })()}
+                  </div>
                 </div>
 
                 {/* Team Members */}
@@ -2011,23 +2210,35 @@ export default function WorkspaceDashboard() {
                     {teamMembersCount}
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    <span>{selectedOrgId ? 'Organization members' : 'Personal (Solo)'}</span>
+                    <span>{selectedOrgId ? (pendingInvites.length > 0 ? `${pendingInvites.length} pending invite${pendingInvites.length === 1 ? '' : 's'}` : 'All members active') : 'Personal (Solo)'}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Org Setup Checklist (Doc 23 §4) */}
-              {selectedOrgId && (
+              {/* Org Setup Checklist — derived from data, "X of Y complete" + progress (audit #4, onboarding-flow.md) */}
+              {selectedOrgId && !checklistDismissed && (
                 <div className="bg-primary-soft border border-primary-border rounded-2xl p-5 shadow-sm">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-                    <div>
+                    <div className="flex-1">
                       <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <span>Setup checklist for {selectedOrg?.name || 'organization'}</span>
                       </h3>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Complete these steps to set up your team workflow.
+                        {(() => {
+                          const done = (orgTeams.length > 0 ? 1 : 0) + (members.length > 1 || pendingInvites.length > 0 ? 1 : 0) + (displayProjects.length > 0 ? 1 : 0);
+                          return `${done} of 3 complete`;
+                        })()}
                       </p>
+                      <div className="mt-2 h-1.5 w-full max-w-xs bg-white rounded-full overflow-hidden" role="progressbar" aria-label="Setup progress">
+                        <div
+                          className="h-full bg-[#0C66E4] transition-all"
+                          style={{ width: `${(((orgTeams.length > 0 ? 1 : 0) + (members.length > 1 || pendingInvites.length > 0 ? 1 : 0) + (displayProjects.length > 0 ? 1 : 0)) / 3) * 100}%` }}
+                        />
+                      </div>
                     </div>
+                    <button type="button" onClick={() => setChecklistDismissed(true)} aria-label="Dismiss checklist" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/60 self-start">
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                   <div className="grid sm:grid-cols-3 gap-2.5">
                     {/* Item 1: First Team */}
@@ -2063,7 +2274,7 @@ export default function WorkspaceDashboard() {
                       </span>
                       <div className="flex-1 min-w-0">
                         <span className="block text-xs font-semibold text-slate-800 truncate">Invite teammates</span>
-                        <span className="block text-[10px] text-slate-400">{members.length > 1 ? `${members.length} members` : '1 member'}</span>
+                        <span className="block text-[10px] text-slate-400">{members.length} active{pendingInvites.length > 0 ? `, ${pendingInvites.length} pending` : ''}</span>
                       </div>
                       {members.length <= 1 && (
                         <button
