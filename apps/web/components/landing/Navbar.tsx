@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Container } from './Container';
 
 /*
@@ -34,7 +33,7 @@ export function Navbar() {
         <div className="flex items-center justify-between h-[60px]">
           {/* Left: Klyro Logo */}
           <Link href="/" aria-label="Klyro home" className="flex items-center shrink-0">
-            <Logo size="sm" theme="auto" showTagline={false} />
+            <Logo size="sm" theme="light" showTagline={false} />
           </Link>
 
           {/* Center: Main Navigation */}
@@ -55,7 +54,6 @@ export function Navbar() {
 
           {/* Right: Actions */}
           <div className="hidden md:flex items-center gap-4">
-            <ThemeToggle />
             {user ? (
               <div className="flex items-center gap-3 relative">
                 <Link

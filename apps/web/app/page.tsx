@@ -1,4 +1,6 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect } from 'react';
 import { Navbar } from '@/components/landing/Navbar';
 import { Hero } from '@/components/landing/Hero';
 import { FeaturesSection } from '@/components/landing/FeaturesSection';
@@ -20,6 +22,26 @@ import { Footer } from '@/components/landing/Footer';
  * 6. Section 5 — Footer: Official Klyro logo, "Plan • Collaborate • Build", 3 columns, socials, and copyright.
  */
 export default function LandingPage() {
+  useEffect(() => {
+    // Landing page is strictly light mode only
+    document.documentElement.classList.remove('dark');
+    document.documentElement.style.colorScheme = 'light';
+
+    return () => {
+      // Re-apply stored theme when leaving the landing page
+      try {
+        const stored = localStorage.getItem('klyro-theme') || 'system';
+        const isDark =
+          stored === 'dark' ||
+          (stored === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-white text-ink-primary antialiased selection:bg-primary-border selection:text-primary">
       <Navbar />

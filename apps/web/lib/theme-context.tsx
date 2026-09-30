@@ -27,6 +27,12 @@ function systemTheme(): ResolvedTheme {
 
 function applyTheme(resolved: ResolvedTheme) {
   if (typeof document === 'undefined') return;
+  if (typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '')) {
+    const root = document.documentElement;
+    root.classList.remove('dark');
+    root.style.colorScheme = 'light';
+    return;
+  }
   const root = document.documentElement;
   root.classList.toggle('dark', resolved === 'dark');
   root.style.colorScheme = resolved;
