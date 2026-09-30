@@ -14,6 +14,8 @@ import {
   User,
 } from 'lucide-react';
 import type { TaskPriority, TaskStatus } from '@klyro/types';
+import { useAuth } from '@/lib/auth-context';
+import { TaskComments } from './TaskComments';
 
 interface TaskDetailModalProps {
   task: any | null;
@@ -32,12 +34,11 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
   const [status, setStatus] = useState<string>('todo');
   const [priority, setPriority] = useState<string>('medium');
   const [estimateHours, setEstimateHours] = useState<number | ''>('');
-  const [comments, setComments] = useState<any[]>([]);
-  const [newComment, setNewComment] = useState('');
-  const [loadingComments, setLoadingComments] = useState(false);
   const [saving, setSaving] = useState(false);
   const [collaborators, setCollaborators] = useState<any[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
+  const { user } = useAuth();
+  const currentUserId = user?.id || user?._id || '';
 
   useEffect(() => {
     if (task) {
@@ -46,7 +47,6 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
       setStatus(task.status || 'todo');
       setPriority(task.priority || 'medium');
       setEstimateHours(task.estimateHours ?? '');
-      fetchComments(task.id || task._id);
       fetchCollaborators(task.id || task._id);
     }
   }, [task]);
@@ -57,41 +57,6 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
       if (res.ok) {
         const json = await res.json();
         setCollaborators(json.data || []);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
-  const fetchComments = async (taskId: string) => {
-    try {
-      setLoadingComments(true);
-      const res = await fetch(`/api/v1/tasks/${taskId}/comments`);
-      if (res.ok) {
-        const json = await res.json();
-        setComments(json.data || []);
-      }
-    } catch {
-      // Ignore
-    } finally {
-      setLoadingComments(false);
-    }
-  };
-
-  const handleAddComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim() || !task) return;
-
-    try {
-      const res = await fetch(`/api/v1/tasks/${task.id || task._id}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: newComment.trim() }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        setComments((prev) => [...prev, json.data]);
-        setNewComment('');
       }
     } catch {
       // Ignore
@@ -275,50 +240,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
           </div>
 
           {/* Activity / Comments Stream */}
-          <div className="border-t border-slate-100 pt-5 space-y-3">
-            <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
-              <MessageSquare className="w-3.5 h-3.5 text-primary" />
-              <span>Discussion &amp; Activity</span>
-              <span className="text-slate-400 font-normal">({comments.length})</span>
-            </h4>
-
-            {/* Existing comments */}
-            <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 text-xs">
-              {comments.map((c) => (
-                <div key={c.id || c._id} className="p-3 bg-slate-50 border border-slate-100 rounded-xl space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="font-semibold text-slate-700">Team Member</span>
-                    <span>
-                      {c.createdAt ? new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now'}
-                    </span>
-                  </div>
-                  <p className="text-slate-800">{c.body}</p>
-                </div>
-              ))}
-              {comments.length === 0 && !loadingComments && (
-                <p className="text-xs text-slate-400 italic py-2">No comments yet. Start the conversation!</p>
-              )}
-            </div>
-
-            {/* Comment input form */}
-            <form onSubmit={handleAddComment} className="flex gap-2 pt-1">
-              <input
-                type="text"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Write a comment or mention @team..."
-                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-primary focus:bg-white"
-              />
-              <button
-                type="submit"
-                disabled={!newComment.trim()}
-                className="px-3 py-2 bg-primary hover:bg-primary-hover disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Send</span>
-              </button>
-            </form>
-          </div>
+          <TaskComments taskId={task.id || task._id} currentUserId={currentUserId} />
         </div>
 
         {/* Footer Actions */}
