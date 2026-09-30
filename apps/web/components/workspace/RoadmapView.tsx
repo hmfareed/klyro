@@ -240,10 +240,16 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
     }
   };
 
+  // roadmaps.md acceptance: moving a bar updates the source in one action,
+  // undo available (Cmd/Ctrl+Z) for 30s.
+  const [lastUndo, setLastUndo] = useState<{ itemId: string; prev: any; at: number } | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+
   // Update Item Handler
   const handleUpdateItem = async (itemId: string, updates: Record<string, any>) => {
     if (!activeRoadmap) return;
     const rmId = activeRoadmap.id || activeRoadmap._id;
+    const prev = items.find((it) => (it.id || it._id) === itemId) || null;
 
     try {
       const res = await fetch(`/api/v1/roadmaps/${rmId}/items/${itemId}`, {
@@ -254,13 +260,91 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       if (res.ok) {
         const json = await res.json();
-        setItems((prev) => prev.map((it) => ((it.id || it._id) === itemId ? json.data : it)));
+        setItems((prevItems) => prevItems.map((it) => ((it.id || it._id) === itemId ? json.data : it)));
         setSelectedItem(null);
+        if (prev) setLastUndo({ itemId, prev, at: Date.now() });
       }
     } catch (err) {
       console.error('Failed to update roadmap item:', err);
     }
   };
+
+  const handleUndo = async () => {
+    if (!activeRoadmap || !lastUndo || undoBusy) return;
+    if (Date.now() - lastUndo.at > 30000) {
+      setLastUndo(null);
+      return;
+    }
+    const rmId = activeRoadmap.id || activeRoadmap._id;
+    setUndoBusy(true);
+    try {
+      const { id, _id, createdAt, updatedAt, ...rest } = lastUndo.prev || {};
+      const res = await fetch(`/api/v1/roadmaps/${rmId}/items/${lastUndo.itemId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rest),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const restored = json.data;
+        setItems((prevItems) => prevItems.map((it) => ((it.id || it._id) === lastUndo.itemId ? restored : it)));
+      }
+    } catch (err) {
+      console.error('Failed to undo roadmap change:', err);
+    } finally {
+      setUndoBusy(false);
+      setLastUndo(null);
+    }
+  };
+
+  // Cmd/Ctrl+Z undo within 30s of an item change.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (!lastUndo || Date.now() - lastUndo.at > 30000) return;
+      e.preventDefault();
+      handleUndo();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  // Expire the undo window after 30s.
+  useEffect(() => {
+    if (!lastUndo) return;
+    const ms = 30000 - (Date.now() - lastUndo.at);
+    if (ms <= 0) {
+      setLastUndo(null);
+      return;
+    }
+    const timer = setTimeout(() => setLastUndo(null), ms);
+    return () => clearTimeout(timer);
+  }, [lastUndo]);
+
+  // roadmaps.md: dependency warnings when a dependent item starts before its
+  // predecessor ends. Connection field names vary — read defensively.
+  const dependencyWarnings = React.useMemo(() => {
+    if (!connections || connections.length === 0 || items.length === 0) return [];
+    const byId = new Map<string, any>();
+    for (const it of items) byId.set(it.id || it._id, it);
+    const warnings: { id: string; text: string }[] = [];
+    for (const c of connections) {
+      const fromId = c.fromItemId || c.from || c.source || c.sourceId;
+      const toId = c.toItemId || c.to || c.target || c.targetId;
+      const from = byId.get(fromId);
+      const to = byId.get(toId);
+      if (!from || !to || !from.end || !to.start) continue;
+      if (+new Date(to.start) < +new Date(from.end)) {
+        warnings.push({
+          id: c.id || c._id || `${fromId}-${toId}`,
+          text: `“${to.title || 'Untitled'}” starts before “${from.title || 'Untitled'}” ends`,
+        });
+      }
+    }
+    return warnings;
+  }, [connections, items]);
 
   // Delete Item Handler
   const handleDeleteItem = async (itemId: string) => {
@@ -557,6 +641,15 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           <p className="text-xs text-slate-500 mt-0.5">
             Cross-functional milestones, epics, and release timelines across quarters.
           </p>
+          {dependencyWarnings.length > 0 && (
+            <p
+              className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1"
+              title={dependencyWarnings.map((w) => w.text).join('\n')}
+            >
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>{dependencyWarnings.length} dependency conflict{dependencyWarnings.length === 1 ? '' : 's'}</span>
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1425,6 +1518,21 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Undo toast — 30s window after an item change */}
+      {lastUndo && Date.now() - lastUndo.at <= 30000 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-slate-900 text-white text-xs font-semibold rounded-xl pl-4 pr-2 py-2 shadow-2xl">
+          <span>Roadmap item updated</span>
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={undoBusy}
+            className="px-3 py-1.5 bg-white/15 hover:bg-white/25 disabled:opacity-40 rounded-lg transition"
+          >
+            {undoBusy ? 'Undoing…' : 'Undo (⌘Z)'}
+          </button>
         </div>
       )}
 

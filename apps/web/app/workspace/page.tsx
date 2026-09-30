@@ -18,7 +18,6 @@ import {
   HelpCircle,
   Settings,
   Search,
-  ChevronDown,
   ChevronRight,
   Plus,
   ArrowRight,
@@ -143,7 +142,6 @@ export default function WorkspaceDashboard() {
   // Org home architecture (home-dashboard.md): scope toggle + pending invites + checklist state.
   const [homeScope, setHomeScope] = useState<'me' | 'org'>('me');
   const [pendingInvites, setPendingInvites] = useState<any[]>([]);
-  const [checklistDismissed, setChecklistDismissed] = useState(false);
 
   // Space View State (Revamp Jira-inspired workspace + spaces.md: Overview, Projects, Roadmap, Members, Settings)
   const [spaceTab, setSpaceTab] = useState<'overview' | 'list' | 'board' | 'calendar' | 'files' | 'members' | 'settings'>('list');
@@ -278,6 +276,20 @@ export default function WorkspaceDashboard() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [activeNav, showCreateTask, selectedTask]);
+
+  // ai-assistant.md entry points: slide-over from any page (Cmd/Ctrl+J) with
+  // the current page as context. Opens the AI Assistant tab directly.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'j') return;
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      setActiveNav('AI Assistant');
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // 1. Fetch initial workspaces and organizations concurrently (§62)
   useEffect(() => {
@@ -1007,38 +1019,6 @@ export default function WorkspaceDashboard() {
               </nav>
             </>
           )}
-        </div>
-
-        {/* Bottom Sidebar User Profile Bar (as in Image 2) */}
-        <div className="p-3 border-t border-[#EDF1F7] dark:border-zinc-800 mt-auto">
-          <button
-            type="button"
-            onClick={() => setProfileMenuOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-900 transition text-left"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              {user?.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={userDisplayName}
-                  className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                  {userInitials}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                  {userDisplayName}
-                </div>
-                <div className="text-[10px] text-slate-400 dark:text-zinc-500 truncate">
-                  {userHandle}
-                </div>
-              </div>
-            </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1" />
-          </button>
         </div>
       </aside>
 
@@ -2214,105 +2194,6 @@ export default function WorkspaceDashboard() {
                   </div>
                 </div>
               </div>
-
-              {/* Org Setup Checklist — derived from data, "X of Y complete" + progress (audit #4, onboarding-flow.md) */}
-              {selectedOrgId && !checklistDismissed && (
-                <div className="bg-primary-soft border border-primary-border rounded-2xl p-5 shadow-sm">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-                    <div className="flex-1">
-                      <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                        <span>Setup checklist for {selectedOrg?.name || 'organization'}</span>
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {(() => {
-                          const done = (orgTeams.length > 0 ? 1 : 0) + (members.length > 1 || pendingInvites.length > 0 ? 1 : 0) + (displayProjects.length > 0 ? 1 : 0);
-                          return `${done} of 3 complete`;
-                        })()}
-                      </p>
-                      <div className="mt-2 h-1.5 w-full max-w-xs bg-white rounded-full overflow-hidden" role="progressbar" aria-label="Setup progress">
-                        <div
-                          className="h-full bg-[#0C66E4] transition-all"
-                          style={{ width: `${(((orgTeams.length > 0 ? 1 : 0) + (members.length > 1 || pendingInvites.length > 0 ? 1 : 0) + (displayProjects.length > 0 ? 1 : 0)) / 3) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => setChecklistDismissed(true)} aria-label="Dismiss checklist" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/60 self-start">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="grid sm:grid-cols-3 gap-2.5">
-                    {/* Item 1: First Team */}
-                    <div className="flex items-center gap-2.5 p-2.5 bg-surface/80 border border-slate-200/70 rounded-xl">
-                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                        orgTeams.length > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-100 text-slate-400'
-                      }`}>
-                        {orgTeams.length > 0 ? <Check className="w-3 h-3 stroke-[3]" /> : '1'}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <span className="block text-xs font-semibold text-slate-800 truncate">Create first team</span>
-                        <span className="block text-[10px] text-slate-400">{orgTeams.length > 0 ? `${orgTeams.length} created` : 'Pending'}</span>
-                      </div>
-                      {orgTeams.length === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveNav('Organization');
-                          }}
-                          className="text-[11px] font-bold text-primary hover:underline"
-                        >
-                          Create
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Item 2: Invite Teammates */}
-                    <div className="flex items-center gap-2.5 p-2.5 bg-surface/80 border border-slate-200/70 rounded-xl">
-                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                        members.length > 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-100 text-slate-400'
-                      }`}>
-                        {members.length > 1 ? <Check className="w-3 h-3 stroke-[3]" /> : '2'}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <span className="block text-xs font-semibold text-slate-800 truncate">Invite teammates</span>
-                        <span className="block text-[10px] text-slate-400">{members.length} active{pendingInvites.length > 0 ? `, ${pendingInvites.length} pending` : ''}</span>
-                      </div>
-                      {members.length <= 1 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveNav('Organization');
-                          }}
-                          className="text-[11px] font-bold text-primary hover:underline"
-                        >
-                          Invite
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Item 3: Create Project */}
-                    <div className="flex items-center gap-2.5 p-2.5 bg-surface/80 border border-slate-200/70 rounded-xl">
-                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                        displayProjects.length > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-100 text-slate-400'
-                      }`}>
-                        {displayProjects.length > 0 ? <Check className="w-3 h-3 stroke-[3]" /> : '3'}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <span className="block text-xs font-semibold text-slate-800 truncate">Create project</span>
-                        <span className="block text-[10px] text-slate-400">{displayProjects.length > 0 ? `${displayProjects.length} projects` : 'None yet'}</span>
-                      </div>
-                      {displayProjects.length === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveModal('create-project')}
-                          className="text-[11px] font-bold text-primary hover:underline"
-                        >
-                          Create
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
 
               {/* 3. Main Dashboard Content Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
