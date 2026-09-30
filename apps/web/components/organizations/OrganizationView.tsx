@@ -24,7 +24,7 @@ import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
   owner: 'bg-amber-50 text-amber-700 border-amber-100',
-  admin: 'bg-blue-50 text-[#2563EB] border-blue-100',
+  admin: 'bg-blue-50 text-primary border-blue-100',
   member: 'bg-slate-100 text-slate-500 border-slate-200',
   guest: 'bg-slate-50 text-slate-400 border-slate-200',
 };
@@ -124,7 +124,7 @@ export function OrganizationView({
   return (
     <div className="flex-1 min-w-0 flex flex-col">
       {/* Organization Header */}
-      <div className="px-8 pt-6 pb-0 border-b border-[#EDF1F7] bg-white">
+      <div className="px-8 pt-6 pb-0 border-b border-line-soft bg-white">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <span
@@ -163,7 +163,7 @@ export function OrganizationView({
               <button
                 type="button"
                 onClick={() => setShowInviteModal(true)}
-                className="flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                className="flex items-center gap-1.5 px-3 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Invite people</span>
@@ -182,7 +182,7 @@ export function OrganizationView({
               disabled={t === 'Settings' && !canManage}
               className={`px-3 py-2.5 rounded-lg text-xs font-bold border-b-2 transition disabled:opacity-40 ${
                 tab === t
-                  ? 'border-[#2563EB] text-[#2563EB]'
+                  ? 'border-primary text-primary'
                   : 'border-transparent text-slate-500 hover:text-slate-700'
               }`}
             >
@@ -198,7 +198,7 @@ export function OrganizationView({
         {tab === 'Overview' && (
           <div className="space-y-6 max-w-4xl">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="bg-white border border-[#E5EAF2] rounded-2xl p-4">
+              <div className="bg-white border border-line rounded-2xl p-4">
                 <div className="flex items-center gap-1.5 text-slate-400">
                   <Users className="w-3.5 h-3.5" />
                   <span className="text-[10px] font-bold uppercase tracking-wider">Members</span>
@@ -206,7 +206,7 @@ export function OrganizationView({
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">{members.length}</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">Active organization members</p>
               </div>
-              <div className="bg-white border border-[#E5EAF2] rounded-2xl p-4">
+              <div className="bg-white border border-line rounded-2xl p-4">
                 <div className="flex items-center gap-1.5 text-slate-400">
                   <FolderKanban className="w-3.5 h-3.5" />
                   <span className="text-[10px] font-bold uppercase tracking-wider">Teams</span>
@@ -217,14 +217,14 @@ export function OrganizationView({
             </div>
 
             {/* Teams Quick Section */}
-            <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5">
+            <section className="bg-white border border-line rounded-2xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Teams</h3>
                 {canManage && (
                   <button
                     type="button"
                     onClick={() => setShowCreateTeam(true)}
-                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1"
+                    className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" /> New team
                   </button>
@@ -240,7 +240,7 @@ export function OrganizationView({
                     <button
                       type="button"
                       onClick={() => setShowCreateTeam(true)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EFF6FF] text-[#2563EB] rounded-lg text-xs font-semibold hover:bg-blue-100 transition"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary-soft text-primary rounded-lg text-xs font-semibold hover:bg-blue-100 transition"
                     >
                       <Plus className="w-3.5 h-3.5" /> Create a team
                     </button>
@@ -287,7 +287,7 @@ export function OrganizationView({
         {tab === 'Members' && (
           <div className="max-w-4xl space-y-4">
             {/* Header & Bulk Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E5EAF2] rounded-2xl p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-line rounded-2xl p-4">
               <div className="flex items-center gap-3">
                 <input
                   type="checkbox"
@@ -308,7 +308,7 @@ export function OrganizationView({
                   <button
                     type="button"
                     onClick={() => setShowBulkAssign(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] hover:bg-blue-100 rounded-xl text-xs font-semibold transition"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-soft border border-[#BFDBFE] text-primary hover:bg-blue-100 rounded-xl text-xs font-semibold transition"
                   >
                     <Layers className="w-3.5 h-3.5" />
                     <span>Assign to team(s)</span>
@@ -318,7 +318,7 @@ export function OrganizationView({
                   <button
                     type="button"
                     onClick={() => setShowInviteModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold transition shadow-sm"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold transition shadow-sm"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>Invite</span>
@@ -328,7 +328,7 @@ export function OrganizationView({
             </div>
 
             {/* Members List */}
-            <ul className="bg-white border border-[#E5EAF2] rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
+            <ul className="bg-white border border-line rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
               {members.map((m) => {
                 const uid = m.user?.id || m.userId;
                 return (
@@ -361,7 +361,7 @@ export function OrganizationView({
                 <button
                   type="button"
                   onClick={() => setShowCreateTeam(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Create Team</span>
@@ -380,7 +380,7 @@ export function OrganizationView({
                   <button
                     type="button"
                     onClick={() => setShowCreateTeam(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm"
                   >
                     <Plus className="w-4 h-4" /> Create team
                   </button>
@@ -392,7 +392,7 @@ export function OrganizationView({
                   <div
                     key={t.id}
                     onClick={() => onOpenTeam?.(t.id)}
-                    className="bg-white border border-[#E5EAF2] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition flex flex-col justify-between space-y-3"
+                    className="bg-white border border-line hover:border-primary/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition flex flex-col justify-between space-y-3"
                   >
                     <div className="flex items-start gap-3">
                       <span
@@ -423,7 +423,7 @@ export function OrganizationView({
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
                       <span>{t.counters?.members ?? 0} members · {t.counters?.projects ?? 0} projects</span>
                       {t.autoAddMembersToProjects && (
-                        <span className="text-[10px] font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full">
+                        <span className="text-[10px] font-semibold text-primary bg-blue-50 px-2 py-0.5 rounded-full">
                           Auto-adds to projects
                         </span>
                       )}
@@ -612,7 +612,7 @@ function MemberRow({
             <MoreHorizontal className="w-4 h-4" />
           </button>
           {open && (
-            <div className="absolute right-0 z-20 mt-1 w-52 bg-white border border-[#E5EAF2] rounded-xl shadow-lg py-1">
+            <div className="absolute right-0 z-20 mt-1 w-52 bg-white border border-line rounded-xl shadow-lg py-1">
               {(['admin', 'member', 'guest'] as const).map((r) => (
                 <button
                   key={r}
@@ -622,10 +622,10 @@ function MemberRow({
                   className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition text-left capitalize"
                 >
                   <span className="flex-1">{r}</span>
-                  {member.role === r && <Check className="w-3.5 h-3.5 text-[#2563EB]" />}
+                  {member.role === r && <Check className="w-3.5 h-3.5 text-primary" />}
                 </button>
               ))}
-              <div className="my-1 border-t border-[#EDF1F7]" />
+              <div className="my-1 border-t border-line-soft" />
               <button
                 type="button"
                 disabled={locked}
@@ -895,7 +895,7 @@ function OrgInviteModal({
                   }}
                   className={`flex items-center gap-1.5 px-3 py-2 border-b-2 transition ${
                     inviteTab === t.id
-                      ? 'border-[#2563EB] text-[#2563EB]'
+                      ? 'border-primary text-primary'
                       : 'border-transparent text-slate-400 hover:text-slate-700'
                   }`}
                 >
@@ -917,7 +917,7 @@ function OrgInviteModal({
                   onClick={() => setRole(r)}
                   className={`py-2 px-3 rounded-xl border text-xs font-semibold capitalize transition ${
                     role === r
-                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                      ? 'border-primary bg-primary-soft text-primary'
                       : 'border-slate-200 text-slate-600 hover:border-slate-300'
                   }`}
                 >
@@ -942,7 +942,7 @@ function OrgInviteModal({
                       onClick={() => toggleTeam(t.id)}
                       className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
                         isChecked
-                          ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                          ? 'border-primary bg-primary-soft text-primary'
                           : 'border-slate-200 text-slate-600 hover:border-slate-300'
                       }`}
                     >
@@ -970,7 +970,7 @@ function OrgInviteModal({
                   onChange={(e) => setEmailsText(e.target.value)}
                   rows={3}
                   placeholder="alice@company.com, bob@company.com"
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none"
                 />
                 <span className="block text-[10px] text-slate-400 font-normal">
                   Separate multiple emails with commas or newlines.
@@ -991,7 +991,7 @@ function OrgInviteModal({
                 <button
                   type="submit"
                   disabled={saving || !emailsText.trim()}
-                  className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+                  className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send Invitations'}
                 </button>
@@ -1034,7 +1034,7 @@ function OrgInviteModal({
                   type="button"
                   onClick={handleGenerateLink}
                   disabled={saving}
-                  className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Generate Invite Link'}
                 </button>
@@ -1054,7 +1054,7 @@ function OrgInviteModal({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search @username or name..."
-                    className="w-full border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                    className="w-full border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
                 </div>
@@ -1081,7 +1081,7 @@ function OrgInviteModal({
                       </div>
                       <button
                         type="button"
-                        className="px-2.5 py-1 bg-blue-50 text-[#2563EB] rounded-lg text-xs font-semibold"
+                        className="px-2.5 py-1 bg-blue-50 text-primary rounded-lg text-xs font-semibold"
                       >
                         Select
                       </button>
@@ -1091,7 +1091,7 @@ function OrgInviteModal({
               )}
 
               {selectedUser && (
-                <div className="p-3 border border-[#2563EB] bg-[#EFF6FF] rounded-xl flex items-center justify-between">
+                <div className="p-3 border border-primary bg-primary-soft rounded-xl flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <KlyroAvatar user={selectedUser} size="sm" />
                     <div>
@@ -1124,7 +1124,7 @@ function OrgInviteModal({
                   type="button"
                   onClick={handleSendUserInvite}
                   disabled={saving || (!selectedUser && !searchQuery.trim())}
-                  className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+                  className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send In-App Invite'}
                 </button>
@@ -1210,7 +1210,7 @@ function BulkAssignTeamsDialog({
                   onClick={() => toggleTeam(t.id)}
                   className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition ${
                     isChecked
-                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                      ? 'border-primary bg-primary-soft text-primary'
                       : 'border-slate-200 text-slate-700 hover:border-slate-300'
                   }`}
                 >
@@ -1247,7 +1247,7 @@ function BulkAssignTeamsDialog({
             type="button"
             onClick={handleAssign}
             disabled={saving || selectedTeamIds.length === 0}
-            className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+            className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : `Assign to ${selectedTeamIds.length} Team(s)`}
           </button>
@@ -1310,7 +1310,7 @@ function OrganizationSettings({
 
   return (
     <form onSubmit={save} className="max-w-2xl space-y-6">
-      <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-4">
+      <section className="bg-white border border-line rounded-2xl p-5 space-y-4">
         <h3 className="text-sm font-bold text-slate-900">General</h3>
         <label className="block text-xs font-semibold text-slate-600 space-y-1">
           <span>Organization Name</span>
@@ -1318,7 +1318,7 @@ function OrganizationSettings({
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
           />
         </label>
         <label className="block text-xs font-semibold text-slate-600 space-y-1">
@@ -1328,12 +1328,12 @@ function OrganizationSettings({
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
             maxLength={500}
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none"
           />
         </label>
       </section>
 
-      <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-3">
+      <section className="bg-white border border-line rounded-2xl p-5 space-y-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">Creation & Team Policies</h3>
           <p className="text-[11px] text-slate-400 mt-0.5">Control who can create teams and projects in this org.</p>
@@ -1345,7 +1345,7 @@ function OrganizationSettings({
             <select
               value={settings.whoCanCreateTeams || 'owner_admin'}
               onChange={(e) => setSettings({ ...settings, whoCanCreateTeams: e.target.value })}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             >
               <option value="owner_admin">Owners & Admins only (structured)</option>
               <option value="any_member">Any member (self-serve, Slack-style)</option>
@@ -1357,7 +1357,7 @@ function OrganizationSettings({
             <select
               value={settings.whoCanCreateProjects || 'all_members'}
               onChange={(e) => setSettings({ ...settings, whoCanCreateProjects: e.target.value })}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             >
               <option value="all_members">All organization members</option>
               <option value="owner_admin">Owners & Admins only</option>
@@ -1374,7 +1374,7 @@ function OrganizationSettings({
         <button
           type="submit"
           disabled={saving || name.trim().length < 2}
-          className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+          className="px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
         >
           {saving ? 'Saving…' : 'Save changes'}
         </button>
@@ -1440,7 +1440,7 @@ function TransferOwnershipDialog({
               type="button"
               onClick={() => setConfirming(true)}
               disabled={!newOwnerId}
-              className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+              className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
             >
               Continue
             </button>
@@ -1457,7 +1457,7 @@ function TransferOwnershipDialog({
                 type="button"
                 onClick={() => setNewOwnerId(m.user.id)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border transition text-left ${
-                  newOwnerId === m.user.id ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-transparent hover:bg-slate-50'
+                  newOwnerId === m.user.id ? 'border-primary bg-primary-soft' : 'border-transparent hover:bg-slate-50'
                 }`}
               >
                 <KlyroAvatar user={m.user} size="sm" />

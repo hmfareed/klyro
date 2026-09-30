@@ -80,7 +80,7 @@ export function JoinModal({ open, onClose, onJoinedProject, onJoinedTask }: Join
       <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#2563EB]" />
+            <KeyRound className="w-4 h-4 text-primary" />
             <span>Join with key</span>
           </h3>
           <button
@@ -104,13 +104,13 @@ export function JoinModal({ open, onClose, onJoinedProject, onJoinedTask }: Join
               onChange={(e) => setKey(e.target.value.toUpperCase())}
               placeholder="KLY-OWNER-PROJ-…"
               autoFocus
-              className="w-full text-sm font-mono font-bold tracking-wider text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#2563EB] uppercase"
+              className="w-full text-sm font-mono font-bold tracking-wider text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-primary uppercase"
             />
             {!preview && (
               <button
                 type="submit"
                 disabled={loading || !key.trim()}
-                className="w-full px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 transition"
+                className="w-full px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 transition"
               >
                 {loading ? 'Checking…' : 'Continue'}
               </button>
@@ -134,10 +134,10 @@ export function JoinModal({ open, onClose, onJoinedProject, onJoinedTask }: Join
               {preview.kind === 'project' ? (
                 <>
                   <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <FolderKanban className="w-4 h-4 text-[#2563EB]" />
+                    <FolderKanban className="w-4 h-4 text-primary" />
                     <span>{preview.project.name}</span>
                   </p>
-                  <p className="text-xs font-bold text-[#2563EB]">{preview.project.key}</p>
+                  <p className="text-xs font-bold text-primary">{preview.project.key}</p>
                   {preview.project.description && (
                     <p className="text-xs text-slate-500 line-clamp-2">{preview.project.description}</p>
                   )}
@@ -148,7 +148,7 @@ export function JoinModal({ open, onClose, onJoinedProject, onJoinedTask }: Join
                 </>
               ) : (
                 <>
-                  <p className="text-xs font-bold text-[#2563EB]">{preview.task.key}</p>
+                  <p className="text-xs font-bold text-primary">{preview.task.key}</p>
                   <p className="text-sm font-bold text-slate-900">{preview.task.title}</p>
                   <p className="text-xs text-slate-500">
                     Access: <span className="font-semibold capitalize">{preview.role}</span>

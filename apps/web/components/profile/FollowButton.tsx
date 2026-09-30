@@ -93,7 +93,7 @@ export function FollowButton({
       type="button"
       onClick={handleClick}
       disabled={busy}
-      className={`inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl font-semibold hover:border-[#2563EB]/50 hover:text-[#2563EB] transition disabled:opacity-60 ${cls}`}
+      className={`inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl font-semibold hover:border-primary/50 hover:text-primary transition disabled:opacity-60 ${cls}`}
     >
       <BellRing className="w-3.5 h-3.5" /> {busy ? '…' : 'Follow'}
     </button>

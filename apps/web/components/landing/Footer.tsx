@@ -43,7 +43,7 @@ function GitHubIcon({ className = 'w-4 h-4' }: { className?: string }) {
 
 export function Footer() {
   return (
-    <footer id="resources" className="border-t border-[#EDF1F7] bg-white">
+    <footer id="resources" className="border-t border-line-soft bg-white">
       <Container>
         <div className="pt-16 pb-12">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
@@ -57,13 +57,13 @@ export function Footer() {
 
             {/* Column 2: Product */}
             <div className="lg:col-span-2">
-              <h3 className="text-[13px] font-bold text-[#0B1730]">Product</h3>
+              <h3 className="text-[13px] font-bold text-ink-primary">Product</h3>
               <ul className="mt-4 space-y-2.5">
                 {['Features', 'Integrations', 'Pricing', 'Roadmap'].map((link) => (
                   <li key={link}>
                     <Link
                       href="#"
-                      className="text-[13px] text-[#64748B] hover:text-[#2563EB] transition-colors"
+                      className="text-[13px] text-slate-500 hover:text-primary transition-colors"
                     >
                       {link}
                     </Link>
@@ -74,13 +74,13 @@ export function Footer() {
 
             {/* Column 3: Company */}
             <div className="lg:col-span-2">
-              <h3 className="text-[13px] font-bold text-[#0B1730]">Company</h3>
+              <h3 className="text-[13px] font-bold text-ink-primary">Company</h3>
               <ul className="mt-4 space-y-2.5">
                 {['About Us', 'Blog', 'Careers', 'Contact'].map((link) => (
                   <li key={link}>
                     <Link
                       href="#"
-                      className="text-[13px] text-[#64748B] hover:text-[#2563EB] transition-colors"
+                      className="text-[13px] text-slate-500 hover:text-primary transition-colors"
                     >
                       {link}
                     </Link>
@@ -92,13 +92,13 @@ export function Footer() {
             {/* Column 4: Resources */}
             <div className="lg:col-span-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-[13px] font-bold text-[#0B1730]">Resources</h3>
+                <h3 className="text-[13px] font-bold text-ink-primary">Resources</h3>
                 <ul className="mt-4 space-y-2.5">
                   {['Documentation', 'Help Center', 'Community', 'Status'].map((link) => (
                     <li key={link}>
                       <Link
                         href="#"
-                        className="text-[13px] text-[#64748B] hover:text-[#2563EB] transition-colors"
+                        className="text-[13px] text-slate-500 hover:text-primary transition-colors"
                       >
                         {link}
                       </Link>
@@ -108,11 +108,11 @@ export function Footer() {
               </div>
 
               {/* Social icons on bottom right */}
-              <div className="mt-8 flex items-center gap-4 text-[#64748B]">
+              <div className="mt-8 flex items-center gap-4 text-slate-500">
                 <Link
                   href="#"
                   aria-label="Klyro on X"
-                  className="hover:text-[#0B1730] transition-colors"
+                  className="hover:text-ink-primary transition-colors"
                 >
                   <XIcon />
                 </Link>
@@ -133,7 +133,7 @@ export function Footer() {
                 <Link
                   href="#"
                   aria-label="Klyro on GitHub"
-                  className="hover:text-[#0B1730] transition-colors"
+                  className="hover:text-ink-primary transition-colors"
                 >
                   <GitHubIcon />
                 </Link>
@@ -143,12 +143,12 @@ export function Footer() {
           </div>
 
           {/* Bottom copyright line */}
-          <div className="mt-14 pt-6 border-t border-[#EDF1F7] flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-[#94A3B8]">
+          <div className="mt-14 pt-6 border-t border-line-soft flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-slate-400">
             <p>© 2025 Klyro. All rights reserved.</p>
             <div className="flex items-center gap-6">
-              <Link href="#" className="hover:text-[#2563EB] transition-colors">Privacy</Link>
-              <Link href="#" className="hover:text-[#2563EB] transition-colors">Terms</Link>
-              <Link href="#" className="hover:text-[#2563EB] transition-colors">Security</Link>
+              <Link href="#" className="hover:text-primary transition-colors">Privacy</Link>
+              <Link href="#" className="hover:text-primary transition-colors">Terms</Link>
+              <Link href="#" className="hover:text-primary transition-colors">Security</Link>
             </div>
           </div>
         </div>

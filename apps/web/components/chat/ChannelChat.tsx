@@ -575,18 +575,18 @@ export function ChannelChat({
     list.filter((c) => c.name.toLowerCase().includes(filterQuery.toLowerCase()));
 
   return (
-    <div className="flex h-full w-full bg-white dark:bg-slate-950 overflow-hidden font-sans border-t border-slate-200 dark:border-slate-800">
+    <div className="flex h-full w-full bg-white dark:bg-surface-sunken overflow-hidden font-sans border-t border-slate-200 dark:border-line-soft">
       {/* ── Left Sidebar: Channel & DM Navigation (§4) ── */}
-      <div className="w-64 border-r border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col shrink-0">
+      <div className="w-64 border-r border-slate-200 dark:border-line-soft bg-slate-50/70 dark:bg-surface/50 flex flex-col shrink-0">
         {/* Header */}
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-3 border-b border-slate-200 dark:border-line-soft flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">Klyro Chat</span>
+            <span className="text-sm font-bold text-slate-900 dark:text-ink-primary">Klyro Chat</span>
           </div>
           <button
             onClick={() => setIsCreatingChannel(true)}
-            className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition"
+            className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-500 transition"
             title="Create Channel"
           >
             <Plus className="w-4 h-4" />
@@ -602,7 +602,7 @@ export function ChannelChat({
               placeholder="Jump to or search..."
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
-              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs"
+              className="w-full bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-600 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs"
             />
           </div>
         </div>
@@ -629,7 +629,7 @@ export function ChannelChat({
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
                         isActive
                           ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+                          : 'text-slate-700 dark:text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
@@ -673,7 +673,7 @@ export function ChannelChat({
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
                           isActive
                             ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+                            : 'text-slate-700 dark:text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                         }`}
                       >
                         <div className="flex items-center gap-2 truncate">
@@ -709,7 +709,7 @@ export function ChannelChat({
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
                           isActive
                             ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+                            : 'text-slate-700 dark:text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                         }`}
                       >
                         <div className="flex items-center gap-2 truncate">
@@ -745,7 +745,7 @@ export function ChannelChat({
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
                         isActive
                           ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+                          : 'text-slate-700 dark:text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
@@ -780,10 +780,10 @@ export function ChannelChat({
                       <button
                         key={targetId}
                         onClick={() => handleOpenDM(m.user || m)}
-                        className="w-full flex items-center justify-between px-2.5 py-1 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-200/40 dark:hover:bg-slate-800/40 transition truncate group"
+                        className="w-full flex items-center justify-between px-2.5 py-1 rounded-lg text-xs text-slate-600 dark:text-slate-500 hover:bg-slate-200/40 dark:hover:bg-slate-800/40 transition truncate group"
                       >
                         <div className="flex items-center gap-2 truncate">
-                          <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 group-hover:bg-emerald-500 shrink-0 transition" />
+                          <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-surface-hover group-hover:bg-emerald-500 shrink-0 transition" />
                           <span className="truncate">{mName}</span>
                         </div>
                         <span className="text-[10px] text-slate-400 opacity-0 group-hover:opacity-100 transition">
@@ -799,10 +799,10 @@ export function ChannelChat({
       </div>
 
       {/* ── Center: Main Message Stream ── */}
-      <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950">
+      <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-surface-sunken">
         {/* Channel Header */}
         {activeChannel ? (
-          <div className="h-14 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between bg-white/80 dark:bg-slate-950/80 backdrop-blur-md shrink-0">
+          <div className="h-14 border-b border-slate-200 dark:border-line-soft px-6 flex items-center justify-between bg-white/80 backdrop-blur-md shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex items-center gap-1.5">
                 {activeChannel.type === 'dm' ? (
@@ -812,14 +812,14 @@ export function ChannelChat({
                 ) : (
                   <Hash className="w-4 h-4 text-slate-500 shrink-0" />
                 )}
-                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-ink-primary truncate">
                   {activeChannel.type === 'dm' ? activeChannel.name : `#${activeChannel.name.replace(/^#+/, '')}`}
                 </h2>
               </div>
               {activeChannel.topic && (
                 <>
-                  <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-sm hidden sm:inline">
+                  <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">|</span>
+                  <p className="text-xs text-slate-500 dark:text-slate-500 truncate max-w-sm hidden sm:inline">
                     {activeChannel.topic}
                   </p>
                 </>
@@ -843,14 +843,14 @@ export function ChannelChat({
                 <span className="hidden sm:inline">Start Huddle</span>
               </button>
 
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-500">
                 <Users className="w-3.5 h-3.5" />
                 <span>{activeChannel.memberCount || 1}</span>
               </div>
             </div>
           </div>
         ) : (
-          <div className="h-14 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center">
+          <div className="h-14 border-b border-slate-200 dark:border-line-soft px-6 flex items-center">
             <span className="text-sm text-slate-400">Select a channel to begin</span>
           </div>
         )}
@@ -863,8 +863,8 @@ export function ChannelChat({
             </div>
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center p-6 text-slate-400">
-              <Hash className="w-12 h-12 text-slate-300 dark:text-slate-700 mb-2 stroke-[1.5]" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+              <Hash className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-2 stroke-[1.5]" />
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-500">
                 Welcome to #{activeChannel?.name || 'the channel'}!
               </p>
               <p className="text-xs text-slate-500 max-w-sm mt-1">
@@ -898,7 +898,7 @@ export function ChannelChat({
                   {/* Message Content */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      <span className="text-xs font-bold text-slate-900 dark:text-ink-primary">
                         {msg.sender?.name || 'User'}
                       </span>
                       <span className="text-[10px] text-slate-400">
@@ -916,7 +916,7 @@ export function ChannelChat({
                           rows={2}
                           value={editMessageBody}
                           onChange={(e) => setEditMessageBody(e.target.value)}
-                          className="w-full p-2 text-xs border border-blue-500 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none"
+                          className="w-full p-2 text-xs border border-blue-500 rounded-lg bg-white dark:bg-surface text-slate-900 dark:text-ink-primary focus:outline-none"
                         />
                         <div className="flex gap-2">
                           <button
@@ -936,7 +936,7 @@ export function ChannelChat({
                     ) : (
                       <div
                         className={`text-xs mt-0.5 leading-relaxed break-words whitespace-pre-wrap ${
-                          isDeleted ? 'italic text-slate-400' : 'text-slate-800 dark:text-slate-200'
+                          isDeleted ? 'italic text-slate-400' : 'text-slate-800 dark:text-slate-600'
                         }`}
                       >
                         {isDeleted ? 'This message was deleted.' : renderRichBody(msg.body)}
@@ -952,10 +952,10 @@ export function ChannelChat({
                             href={att.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center gap-2 p-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs hover:border-blue-400 transition"
+                            className="flex items-center gap-2 p-2 bg-slate-100 dark:bg-surface border border-slate-200 dark:border-line-soft rounded-xl text-xs hover:border-blue-400 transition"
                           >
                             <FileText className="w-4 h-4 text-blue-500 shrink-0" />
-                            <span className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[160px]">
+                            <span className="font-medium text-slate-800 dark:text-slate-600 truncate max-w-[160px]">
                               {att.name}
                             </span>
                             <span className="text-[10px] text-slate-400">
@@ -976,7 +976,7 @@ export function ChannelChat({
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition ${
                               r.hasReacted
                                 ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-semibold'
-                                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                                : 'bg-slate-100 dark:bg-surface-hover border-slate-200 dark:border-line text-slate-600 dark:text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700'
                             }`}
                           >
                             <span>{r.emoji}</span>
@@ -1002,7 +1002,7 @@ export function ChannelChat({
 
                   {/* Actions Popup on Hover */}
                   {!isDeleted && (
-                    <div className="absolute right-3 top-2 opacity-0 group-hover:opacity-100 flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1 shadow-sm transition">
+                    <div className="absolute right-3 top-2 opacity-0 group-hover:opacity-100 flex items-center gap-1 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-lg p-1 shadow-sm transition">
                       {QUICK_REACTIONS.slice(0, 3).map((emoji) => (
                         <button
                           key={emoji}
@@ -1058,7 +1058,7 @@ export function ChannelChat({
         )}
 
         {/* Message Composer (§12) */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+        <div className="p-4 border-t border-slate-200 dark:border-line-soft bg-white dark:bg-surface-sunken">
           {/* Pending attachments banner */}
           {pendingAttachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-2">
@@ -1082,7 +1082,7 @@ export function ChannelChat({
 
           <form
             onSubmit={handleSendMessage}
-            className="border border-slate-200 dark:border-slate-800 rounded-xl focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/10 transition bg-white dark:bg-slate-900 shadow-2xs"
+            className="border border-slate-200 dark:border-line-soft rounded-xl focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/10 transition bg-white dark:bg-surface shadow-2xs"
           >
             <textarea
               rows={2}
@@ -1100,10 +1100,10 @@ export function ChannelChat({
                 }
               }}
               placeholder={`Message #${activeChannel?.name || 'channel'} (mention tasks like KLY-101)`}
-              className="w-full px-3 py-2 text-xs bg-transparent border-none focus:outline-none text-slate-900 dark:text-slate-100 placeholder-slate-400 resize-none"
+              className="w-full px-3 py-2 text-xs bg-transparent border-none focus:outline-none text-slate-900 dark:text-ink-primary placeholder-slate-400 resize-none"
             />
 
-            <div className="px-3 py-1.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60">
+            <div className="px-3 py-1.5 flex items-center justify-between border-t border-slate-100 dark:border-line-soft/60">
               <div className="flex items-center gap-1 text-slate-400">
                 {/* Emoji popover button */}
                 <button
@@ -1144,7 +1144,7 @@ export function ChannelChat({
 
               {/* Emoji quick row */}
               {showEmojiPicker && (
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-surface-hover px-2 py-0.5 rounded-lg">
                   {QUICK_REACTIONS.map((emoji) => (
                     <button
                       key={emoji}
@@ -1175,9 +1175,9 @@ export function ChannelChat({
 
       {/* ── Right Drawer: Thread View (§19) ── */}
       {activeThreadRoot && (
-        <div className="w-80 border-l border-slate-200 dark:border-slate-800 flex flex-col bg-white dark:bg-slate-950 shrink-0">
-          <div className="h-14 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Thread Discussion</span>
+        <div className="w-80 border-l border-slate-200 dark:border-line-soft flex flex-col bg-white dark:bg-surface-sunken shrink-0">
+          <div className="h-14 border-b border-slate-200 dark:border-line-soft px-4 flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-600">Thread Discussion</span>
             <button
               onClick={() => setActiveThreadRoot(null)}
               className="p-1 text-slate-400 hover:text-slate-600 rounded"
@@ -1188,16 +1188,16 @@ export function ChannelChat({
 
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {/* Root message */}
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="border-b border-slate-100 dark:border-line-soft pb-3">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                <span className="text-xs font-bold text-slate-900 dark:text-ink-primary">
                   {activeThreadRoot.sender?.name || 'User'}
                 </span>
                 <span className="text-[10px] text-slate-400">
                   {new Date(activeThreadRoot.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
-              <p className="text-xs text-slate-800 dark:text-slate-200">{renderRichBody(activeThreadRoot.body)}</p>
+              <p className="text-xs text-slate-800 dark:text-slate-600">{renderRichBody(activeThreadRoot.body)}</p>
             </div>
 
             {/* Thread Replies */}
@@ -1208,28 +1208,28 @@ export function ChannelChat({
                 </div>
                 <div className="flex-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-ink-primary">
                       {reply.sender?.name || 'User'}
                     </span>
                     <span className="text-[10px] text-slate-400">
                       {new Date(reply.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-800 dark:text-slate-200 mt-0.5">{renderRichBody(reply.body)}</p>
+                  <p className="text-xs text-slate-800 dark:text-slate-600 mt-0.5">{renderRichBody(reply.body)}</p>
                 </div>
               </div>
             ))}
           </div>
 
           {/* Thread reply input */}
-          <div className="p-3 border-t border-slate-200 dark:border-slate-800">
+          <div className="p-3 border-t border-slate-200 dark:border-line-soft">
             <form onSubmit={handleSendThreadReply} className="flex gap-2">
               <input
                 type="text"
                 value={threadInputText}
                 onChange={(e) => setThreadInputText(e.target.value)}
                 placeholder="Reply in thread..."
-                className="flex-1 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500"
+                className="flex-1 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-ink-primary focus:outline-none focus:border-blue-500"
               />
               <button
                 type="submit"
@@ -1246,9 +1246,9 @@ export function ChannelChat({
       {/* ── Create Channel Modal ── */}
       {isCreatingChannel && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Create a channel</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-ink-primary">Create a channel</h3>
               <button onClick={() => setIsCreatingChannel(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-4 h-4" />
               </button>
@@ -1257,13 +1257,13 @@ export function ChannelChat({
             <form onSubmit={handleCreateChannel} className="space-y-4">
               {/* Channel Scope Type */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                   Channel Scope
                 </label>
                 <select
                   value={newChannelType}
                   onChange={(e) => setNewChannelType(e.target.value as ChannelType)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-line-soft bg-white dark:bg-surface-sunken rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-ink-primary"
                 >
                   <option value="workspace">Organization Channel (Public)</option>
                   <option value="team">Team Channel</option>
@@ -1274,13 +1274,13 @@ export function ChannelChat({
               {/* Team Selector if team scope */}
               {newChannelType === 'team' && teams.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                     Select Team
                   </label>
                   <select
                     value={newChannelTeamId}
                     onChange={(e) => setNewChannelTeamId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-line-soft bg-white dark:bg-surface-sunken rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-ink-primary"
                   >
                     <option value="">Select a team...</option>
                     {teams.map((t) => (
@@ -1295,13 +1295,13 @@ export function ChannelChat({
               {/* Project Selector if project scope */}
               {newChannelType === 'project' && projects.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                     Select Project
                   </label>
                   <select
                     value={newChannelProjectId}
                     onChange={(e) => setNewChannelProjectId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-line-soft bg-white dark:bg-surface-sunken rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-ink-primary"
                   >
                     <option value="">Select a project...</option>
                     {projects.map((p) => (
@@ -1314,7 +1314,7 @@ export function ChannelChat({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                   Name
                 </label>
                 <div className="relative">
@@ -1325,13 +1325,13 @@ export function ChannelChat({
                     placeholder="e.g. backend-sync"
                     value={newChannelName}
                     onChange={(e) => setNewChannelName(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-slate-100"
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 dark:border-line-soft bg-white dark:bg-surface-sunken rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-ink-primary"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                   Topic (optional)
                 </label>
                 <input
@@ -1339,13 +1339,13 @@ export function ChannelChat({
                   placeholder="What is this channel about?"
                   value={newChannelTopic}
                   onChange={(e) => setNewChannelTopic(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-line-soft bg-white dark:bg-surface-sunken rounded-xl focus:outline-none focus:border-blue-500 text-slate-900 dark:text-ink-primary"
                 />
               </div>
 
-              <div className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-800 rounded-xl">
+              <div className="flex items-center justify-between p-3 border border-slate-200 dark:border-line-soft rounded-xl">
                 <div>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">Make private</span>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-600">Make private</span>
                   <p className="text-[11px] text-slate-400">Only invited members can view this channel</p>
                 </div>
                 <input
@@ -1360,7 +1360,7 @@ export function ChannelChat({
                 <button
                   type="button"
                   onClick={() => setIsCreatingChannel(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 rounded-xl"
+                  className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-500 hover:text-slate-800 rounded-xl"
                 >
                   Cancel
                 </button>

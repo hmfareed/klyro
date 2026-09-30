@@ -47,25 +47,25 @@ const STATS = [
 
 export function SocialProof() {
   return (
-    <section className="bg-white border-t border-[#EDF1F7]" aria-labelledby="social-heading">
+    <section className="bg-white border-t border-line-soft" aria-labelledby="social-heading">
       <Container>
         <div className="py-16 lg:py-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-12 items-start">
             
             {/* Left Column: Heading & Impact Stats (~35%) */}
             <div className="lg:col-span-4 xl:col-span-4">
-              <p className="text-[12px] font-bold uppercase tracking-[0.15em] text-[#2563EB]">
+              <p className="text-[12px] font-bold uppercase tracking-[0.15em] text-primary">
                 Real Impact
               </p>
               <h2
                 id="social-heading"
-                className="mt-2.5 text-[32px] sm:text-[38px] font-extrabold text-[#0B1730] leading-[1.1] tracking-[-0.04em]"
+                className="mt-2.5 text-[32px] sm:text-[38px] font-extrabold text-ink-primary leading-[1.1] tracking-[-0.04em]"
               >
                 Teams choose Klyro
                 <br />
                 for a reason
               </h2>
-              <p className="mt-3.5 text-[14.5px] leading-[1.65] text-[#64748B]">
+              <p className="mt-3.5 text-[14.5px] leading-[1.65] text-slate-500">
                 Join thousands of developers and product teams building better, faster, together.
               </p>
 
@@ -73,7 +73,7 @@ export function SocialProof() {
               <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4">
                 {STATS.map((s) => (
                   <div key={s.label}>
-                    <div className="text-[26px] sm:text-[30px] font-extrabold text-[#0B1730] tracking-tight leading-none">
+                    <div className="text-[26px] sm:text-[30px] font-extrabold text-ink-primary tracking-tight leading-none">
                       {s.value}
                     </div>
                     <div className="mt-1 text-[11.5px] font-medium text-[#718096]">
@@ -87,7 +87,7 @@ export function SocialProof() {
               <div className="mt-7">
                 <Link
                   href="#testimonials"
-                  className="inline-flex items-center gap-2 h-[44px] px-6 rounded-full border border-[#DFE5EE] bg-white text-[13.5px] font-semibold text-[#26354D] hover:bg-[#F8FAFC] transition shadow-sm"
+                  className="inline-flex items-center gap-2 h-[44px] px-6 rounded-full border border-line-strong bg-white text-[13.5px] font-semibold text-ink-nav hover:bg-surface-sunken transition shadow-sm"
                 >
                   View customer stories <ArrowRight className="w-4 h-4" />
                 </Link>
@@ -103,19 +103,19 @@ export function SocialProof() {
                   return (
                     <div
                       key={t.name}
-                      className="rounded-[16px] border border-[#E5EAF2] bg-white p-5 flex flex-col justify-between shadow-[0_4px_12px_rgba(15,23,42,0.03)] hover:border-[#CBD5E1] transition duration-200"
+                      className="rounded-[16px] border border-line bg-white p-5 flex flex-col justify-between shadow-[0_4px_12px_rgba(15,23,42,0.03)] hover:border-line-strong transition duration-200"
                     >
                       <div>
-                        <p className="text-[13.5px] leading-[1.65] text-[#26354D]">
+                        <p className="text-[13.5px] leading-[1.65] text-ink-nav">
                           &ldquo;{t.quote}&rdquo;
                         </p>
                       </div>
 
-                      <div className="mt-5 pt-4 border-t border-[#EDF1F7]">
+                      <div className="mt-5 pt-4 border-t border-line-soft">
                         <div className="flex items-center gap-2.5">
                           <AvatarComp size={34} />
                           <div className="min-w-0">
-                            <div className="text-[12.5px] font-bold text-[#0B1730] truncate">
+                            <div className="text-[12.5px] font-bold text-ink-primary truncate">
                               {t.name}
                             </div>
                             <div className="text-[10.5px] text-[#718096] truncate">
@@ -138,18 +138,18 @@ export function SocialProof() {
                 <button
                   type="button"
                   aria-label="Previous testimonial"
-                  className="w-7 h-7 rounded-full border border-[#E5EAF2] bg-white flex items-center justify-center text-[#64748B] hover:text-[#2563EB] hover:border-[#CBD5E1] transition"
+                  className="w-7 h-7 rounded-full border border-line bg-white flex items-center justify-center text-slate-500 hover:text-primary hover:border-line-strong transition"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
                 <div className="flex items-center gap-1.5" aria-hidden="true">
-                  <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+                  <span className="w-2 h-2 rounded-full bg-primary" />
                   <span className="w-1.5 h-1.5 rounded-full bg-[#CBD5E1]" />
                 </div>
                 <button
                   type="button"
                   aria-label="Next testimonial"
-                  className="w-7 h-7 rounded-full border border-[#E5EAF2] bg-white flex items-center justify-center text-[#64748B] hover:text-[#2563EB] hover:border-[#CBD5E1] transition"
+                  className="w-7 h-7 rounded-full border border-line bg-white flex items-center justify-center text-slate-500 hover:text-primary hover:border-line-strong transition"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>

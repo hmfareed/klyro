@@ -98,11 +98,11 @@ export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: Kanb
                     <div
                       key={t.id || t._id}
                       onClick={() => onSelectTask(t)}
-                      className="p-3 bg-white border border-slate-200/80 hover:border-[#2563EB]/50 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:shadow-md transition-all cursor-pointer space-y-2 group"
+                      className="p-3 bg-white border border-slate-200/80 hover:border-primary/50 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.02)] hover:shadow-md transition-all cursor-pointer space-y-2 group"
                     >
                       {/* Top key & priority */}
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-[#2563EB] tracking-tight">
+                        <span className="font-bold text-primary tracking-tight">
                           {t.key || `KLY-${t.number || '0'}`}
                         </span>
                         <span
@@ -154,7 +154,7 @@ export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: Kanb
                             <button
                               type="button"
                               onClick={() => onMoveTask(t.id || t._id, prev)}
-                              className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-[#2563EB] transition"
+                              className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-primary transition"
                               title="Move back"
                             >
                               <ChevronLeft className="w-3 h-3" />
@@ -164,7 +164,7 @@ export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: Kanb
                             <button
                               type="button"
                               onClick={() => onMoveTask(t.id || t._id, next)}
-                              className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-[#2563EB] transition"
+                              className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-primary transition"
                               title="Advance"
                             >
                               <ChevronRight className="w-3 h-3" />

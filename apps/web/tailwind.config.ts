@@ -1,11 +1,18 @@
 import type { Config } from 'tailwindcss';
 
+/**
+ * Colors resolve to `rgb(var(--token) / <alpha-value>)` so the neutral scale,
+ * brand and border tokens defined in app/design-tokens.css can be swapped
+ * wholesale by the `.dark` block. See app/design-tokens.css.
+ */
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
   darkMode: ['class'],
   content: [
-    './pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './components/**/*.{js,ts,jsx,tsx,mdx}',
-    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './pages/**/*.{js,ts,jsx,md,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,md,tsx,mdx}',
+    './app/**/*.{js,ts,jsx,md,tsx,mdx}',
   ],
   theme: {
     extend: {
@@ -13,23 +20,51 @@ const config: Config = {
         background: 'var(--background)',
         'background-soft': 'var(--background-soft)',
         'background-blue': 'var(--background-blue)',
+        surface: {
+          DEFAULT: token('surface'),
+          raised: token('surface-raised'),
+          sunken: token('surface-sunken'),
+          hover: token('surface-hover'),
+        },
         ink: {
-          primary: '#0B1730',
-          secondary: '#42526B',
-          muted: '#718096',
-          nav: '#26354D',
+          primary: 'var(--text-primary)',
+          secondary: 'var(--text-secondary)',
+          muted: 'var(--text-muted)',
+          nav: 'var(--nav-text)',
         },
         line: {
-          DEFAULT: '#E5EAF2',
-          soft: '#EDF1F7',
-          strong: '#DFE5EE',
-          dashboard: '#E3E9F2',
+          DEFAULT: 'var(--border)',
+          soft: 'var(--border-soft)',
+          strong: 'var(--border-strong)',
+          dashboard: 'var(--dashboard-border)',
         },
         primary: {
-          DEFAULT: '#2563EB',
-          hover: '#1D4ED8',
-          soft: '#EFF6FF',
-          border: '#DBEAFE',
+          DEFAULT: 'var(--primary)',
+          hover: 'var(--primary-hover)',
+          soft: 'var(--primary-soft)',
+          border: 'var(--primary-border)',
+          on: 'var(--on-primary)',
+        },
+        success: 'var(--success)',
+        warning: 'var(--warning)',
+        danger: 'var(--danger)',
+        accent: {
+          blue: 'var(--accent-blue)',
+          indigo: 'var(--accent-indigo)',
+        },
+        // Re-mapped through variables so `.dark` can invert the neutral scale.
+        slate: {
+          50: token('slate-50'),
+          100: token('slate-100'),
+          200: token('slate-200'),
+          300: token('slate-300'),
+          400: token('slate-400'),
+          500: token('slate-500'),
+          600: token('slate-600'),
+          700: token('slate-700'),
+          800: token('slate-800'),
+          900: token('slate-900'),
+          950: token('slate-950'),
         },
       },
       maxWidth: {
@@ -39,9 +74,10 @@ const config: Config = {
         sans: ['Inter', 'Geist', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       boxShadow: {
-        'klyro-sm': '0 4px 12px rgba(15, 23, 42, 0.04)',
-        'klyro-preview': '0 20px 60px rgba(15, 23, 42, 0.08)',
-        'klyro-cta': '0 8px 20px rgba(37, 99, 235, 0.16)',
+        'klyro-sm': 'var(--shadow-sm)',
+        'klyro-preview': 'var(--shadow-preview)',
+        'klyro-cta': 'var(--shadow-cta)',
+        card: 'var(--shadow-card)',
       },
       borderRadius: {
         btn: '12px',

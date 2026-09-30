@@ -27,7 +27,7 @@ export function TeamCard({
     <button
       type="button"
       onClick={() => onOpen?.(team)}
-      className="group text-left bg-white border border-[#E5EAF2] rounded-2xl p-5 hover:border-[#CBD5E1] hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150 w-full"
+      className="group text-left bg-white border border-line rounded-2xl p-5 hover:border-line-strong hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150 w-full"
     >
       <div className="flex items-start gap-3">
         <TeamBadge team={team} />
@@ -39,12 +39,12 @@ export function TeamCard({
             )}
           </div>
           {team.myRole && (
-            <span className="inline-block mt-0.5 text-[10px] font-semibold text-[#2563EB]">
+            <span className="inline-block mt-0.5 text-[10px] font-semibold text-primary">
               {ROLE_LABEL[team.myRole] || team.myRole}
             </span>
           )}
         </div>
-        <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#2563EB] transition flex-shrink-0 mt-1" />
+        <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-primary transition flex-shrink-0 mt-1" />
       </div>
 
       <p className="mt-3 text-[11px] text-slate-500 leading-relaxed line-clamp-2 min-h-[2.2em]">

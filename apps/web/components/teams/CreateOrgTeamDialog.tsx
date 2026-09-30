@@ -106,7 +106,7 @@ export function CreateOrgTeamDialog({
                   onClick={() => applyTemplate(tmpl)}
                   className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${
                     name.toLowerCase() === tmpl.name.toLowerCase()
-                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                      ? 'border-primary bg-primary-soft text-primary'
                       : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
                   }`}
                 >
@@ -129,7 +129,7 @@ export function CreateOrgTeamDialog({
               maxLength={80}
               autoFocus
               required
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             />
           </label>
 
@@ -141,7 +141,7 @@ export function CreateOrgTeamDialog({
               rows={2}
               maxLength={500}
               placeholder="What does this team own or focus on?"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none"
             />
           </label>
 
@@ -156,7 +156,7 @@ export function CreateOrgTeamDialog({
                     onClick={() => setIcon(k)}
                     className={`w-7 h-7 rounded-lg border flex items-center justify-center transition ${
                       icon === k
-                        ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                        ? 'border-primary bg-primary-soft text-primary'
                         : 'border-slate-200 text-slate-400 hover:border-slate-300'
                     }`}
                   >
@@ -201,7 +201,7 @@ export function CreateOrgTeamDialog({
               <label
                 key={opt.v}
                 className={`flex items-start gap-2.5 border rounded-xl px-3 py-2.5 cursor-pointer transition ${
-                  visibility === opt.v ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-slate-200 hover:border-slate-300'
+                  visibility === opt.v ? 'border-primary bg-primary-soft' : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <input
@@ -255,7 +255,7 @@ export function CreateOrgTeamDialog({
           <button
             type="submit"
             disabled={saving || name.trim().length < 2}
-            className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"
+            className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"
           >
             {saving ? (
               <>

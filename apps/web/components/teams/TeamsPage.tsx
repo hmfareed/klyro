@@ -100,7 +100,7 @@ export function TeamsPage({
   return (
     <div className="flex-1 min-w-0 flex flex-col">
       {/* §5 — header */}
-      <div className="px-8 pt-7 pb-5 border-b border-[#EDF1F7] bg-white">
+      <div className="px-8 pt-7 pb-5 border-b border-line-soft bg-white">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-xl font-bold text-slate-900">Teams</h1>
@@ -113,7 +113,7 @@ export function TeamsPage({
             type="button"
             onClick={() => setShowCreate(true)}
             disabled={!workspaceId}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex-shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex-shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> Create Team
           </button>
@@ -127,7 +127,7 @@ export function TeamsPage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search teams or members…"
-              className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             />
           </div>
           <div className="flex items-center gap-1 bg-slate-100 rounded-xl p-0.5">
@@ -138,7 +138,7 @@ export function TeamsPage({
                 onClick={() => setFilter(f.key)}
                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
                   filter === f.key
-                    ? 'bg-white text-[#2563EB] shadow-sm'
+                    ? 'bg-white text-primary shadow-sm'
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
@@ -184,7 +184,7 @@ export function TeamsPage({
                 <button
                   type="button"
                   onClick={() => setShowCreate(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
                 >
                   <Plus className="w-3.5 h-3.5" /> Create Team
                 </button>
@@ -236,8 +236,8 @@ function EmptyState({
 }) {
   return (
     <div className="max-w-md mx-auto mt-16 text-center">
-      <span className="inline-flex w-12 h-12 rounded-2xl bg-[#EFF6FF] items-center justify-center mb-3">
-        <Users className="w-5 h-5 text-[#2563EB]" />
+      <span className="inline-flex w-12 h-12 rounded-2xl bg-primary-soft items-center justify-center mb-3">
+        <Users className="w-5 h-5 text-primary" />
       </span>
       <p className="text-sm font-bold text-slate-900">{title}</p>
       <p className="text-xs text-slate-500 mt-1">{body}</p>

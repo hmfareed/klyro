@@ -148,7 +148,7 @@ const TASKS: TaskItem[] = [
     priority: 'High',
     priorityColor: 'text-[#DC2626] bg-[#FEE2E2]',
     due: 'Today',
-    circleColor: 'border-[#2563EB]',
+    circleColor: 'border-primary',
     checked: false,
   },
   {
@@ -180,7 +180,7 @@ const TASKS: TaskItem[] = [
     priority: 'Medium',
     priorityColor: 'text-[#D97706] bg-[#FEF3C7]',
     due: 'Tomorrow',
-    circleColor: 'border-[#2563EB] bg-[#2563EB]',
+    circleColor: 'border-primary bg-primary',
     checked: true,
   },
 ];
@@ -267,12 +267,12 @@ export function ProductPreview() {
         <div className="flex flex-col lg:flex-row min-h-[580px]">
           
           {/* SIDEBAR — Crisp, clean width allowing the main dashboard to open up */}
-          <aside className="w-full lg:w-[165px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#EDF1F7] bg-white p-3 flex flex-col justify-between">
+          <aside className="w-full lg:w-[165px] shrink-0 border-b lg:border-b-0 lg:border-r border-line-soft bg-white p-3 flex flex-col justify-between">
             <div>
               {/* Sidebar Header */}
               <div className="flex items-center justify-between px-1 pb-3">
                 <Logo size="xs" theme="light" showTagline={false} />
-                <button type="button" aria-label="Collapse sidebar" className="text-[#94A3B8] hover:text-[#42526B]">
+                <button type="button" aria-label="Collapse sidebar" className="text-slate-400 hover:text-ink-secondary">
                   <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
                 </button>
               </div>
@@ -281,13 +281,13 @@ export function ProductPreview() {
               <div className="mt-1">
                 <button
                   type="button"
-                  className="w-full flex items-center justify-between rounded-lg border border-[#E5EAF2] bg-[#F8FAFC] px-2 py-1.5 text-left text-[11px] font-medium text-[#26354D] hover:bg-[#F1F5F9] transition"
+                  className="w-full flex items-center justify-between rounded-lg border border-line bg-surface-sunken px-2 py-1.5 text-left text-[11px] font-medium text-ink-nav hover:bg-slate-100 transition"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
                     <span className="truncate">Product Team</span>
                   </div>
-                  <ChevronDown className="w-3 h-3 text-[#94A3B8] shrink-0" />
+                  <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
                 </button>
               </div>
 
@@ -295,7 +295,7 @@ export function ProductPreview() {
               <nav className="mt-3.5 space-y-3 px-0.5" aria-label="Sidebar navigation">
                 {/* Home item */}
                 <div>
-                  <div className="flex items-center gap-2 rounded-lg bg-[#EFF6FF] px-2.5 py-1.5 text-[11px] font-semibold text-[#2563EB]">
+                  <div className="flex items-center gap-2 rounded-lg bg-primary-soft px-2.5 py-1.5 text-[11px] font-semibold text-primary">
                     <Home className="w-3.5 h-3.5" strokeWidth={2} />
                     <span>Home</span>
                   </div>
@@ -303,7 +303,7 @@ export function ProductPreview() {
 
                 {/* WORK Group */}
                 <div>
-                  <div className="mb-1 px-2 text-[8.5px] font-bold tracking-[0.08em] text-[#94A3B8]">WORK</div>
+                  <div className="mb-1 px-2 text-[8.5px] font-bold tracking-[0.08em] text-slate-400">WORK</div>
                   <div className="space-y-0.5">
                     {[
                       { name: 'Projects', icon: Layers },
@@ -313,7 +313,7 @@ export function ProductPreview() {
                     ].map((item) => (
                       <div
                         key={item.name}
-                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#26354D] cursor-pointer transition"
+                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-slate-500 hover:bg-surface-sunken hover:text-ink-nav cursor-pointer transition"
                       >
                         <item.icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                         <span>{item.name}</span>
@@ -324,7 +324,7 @@ export function ProductPreview() {
 
                 {/* COLLABORATE Group */}
                 <div>
-                  <div className="mb-1 px-2 text-[8.5px] font-bold tracking-[0.08em] text-[#94A3B8]">COLLABORATE</div>
+                  <div className="mb-1 px-2 text-[8.5px] font-bold tracking-[0.08em] text-slate-400">COLLABORATE</div>
                   <div className="space-y-0.5">
                     {[
                       { name: 'Teams', icon: Users },
@@ -334,7 +334,7 @@ export function ProductPreview() {
                     ].map((item) => (
                       <div
                         key={item.name}
-                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#26354D] cursor-pointer transition"
+                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-slate-500 hover:bg-surface-sunken hover:text-ink-nav cursor-pointer transition"
                       >
                         <item.icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                         <span>{item.name}</span>
@@ -345,7 +345,7 @@ export function ProductPreview() {
 
                 {/* AI Assistant */}
                 <div>
-                  <div className="flex items-center justify-between rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#26354D] cursor-pointer transition">
+                  <div className="flex items-center justify-between rounded-lg px-2 py-1.5 text-[10.5px] font-medium text-slate-500 hover:bg-surface-sunken hover:text-ink-nav cursor-pointer transition">
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-3.5 h-3.5 text-[#8B5CF6] shrink-0" strokeWidth={2} />
                       <span>AI Assistant</span>
@@ -357,12 +357,12 @@ export function ProductPreview() {
             </div>
 
             {/* User Profile at bottom */}
-            <div className="mt-3.5 border-t border-[#EDF1F7] pt-2 px-0.5">
-              <div className="flex items-center justify-between cursor-pointer rounded-lg p-1 hover:bg-[#F8FAFC] transition">
+            <div className="mt-3.5 border-t border-line-soft pt-2 px-0.5">
+              <div className="flex items-center justify-between cursor-pointer rounded-lg p-1 hover:bg-surface-sunken transition">
                 <div className="flex items-center gap-2 min-w-0">
                   <SarahAvatar size={24} />
                   <div className="min-w-0">
-                    <div className="truncate text-[10.5px] font-bold text-[#0B1730]">Sarah Johnson</div>
+                    <div className="truncate text-[10.5px] font-bold text-ink-primary">Sarah Johnson</div>
                     <div className="truncate text-[8.5px] text-[#718096]">Product Manager</div>
                   </div>
                 </div>
@@ -372,30 +372,30 @@ export function ProductPreview() {
           </aside>
 
           {/* MAIN DASHBOARD CONTENT */}
-          <main className="flex-1 bg-[#F8FAFC] min-w-0 p-3 sm:p-4.5 flex flex-col gap-3.5">
+          <main className="flex-1 bg-surface-sunken min-w-0 p-3 sm:p-4.5 flex flex-col gap-3.5">
             
             {/* Top Bar: Search & Utility Actions */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex-1 max-w-[360px] relative">
-                <div className="flex items-center justify-between rounded-lg border border-[#E5EAF2] bg-white px-3 py-1.5 text-[11px] text-[#94A3B8] shadow-2xs">
+                <div className="flex items-center justify-between rounded-lg border border-line bg-white px-3 py-1.5 text-[11px] text-slate-400 shadow-2xs">
                   <div className="flex items-center gap-2">
-                    <Search className="w-3.5 h-3.5 text-[#94A3B8]" strokeWidth={2} />
+                    <Search className="w-3.5 h-3.5 text-slate-400" strokeWidth={2} />
                     <span>Search anything...</span>
                   </div>
-                  <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[9px] font-semibold text-[#64748B]">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
                     ⌘K
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-[#64748B]">
-                <button type="button" aria-label="Compass" className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E5EAF2] bg-white hover:text-[#2563EB] transition shadow-2xs">
+              <div className="flex items-center gap-2 text-slate-500">
+                <button type="button" aria-label="Compass" className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white hover:text-primary transition shadow-2xs">
                   <Compass className="w-3.5 h-3.5" />
                 </button>
-                <button type="button" aria-label="Notifications" className="relative flex h-7 w-7 items-center justify-center rounded-lg border border-[#E5EAF2] bg-white hover:text-[#2563EB] transition shadow-2xs">
+                <button type="button" aria-label="Notifications" className="relative flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white hover:text-primary transition shadow-2xs">
                   <Bell className="w-3.5 h-3.5" />
                   <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#EF4444]" />
                 </button>
-                <button type="button" aria-label="Settings" className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E5EAF2] bg-white hover:text-[#2563EB] transition shadow-2xs">
+                <button type="button" aria-label="Settings" className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white hover:text-primary transition shadow-2xs">
                   <Settings className="w-3.5 h-3.5" />
                 </button>
                 <SarahAvatar size={28} />
@@ -404,10 +404,10 @@ export function ProductPreview() {
 
             {/* Greeting */}
             <div>
-              <h2 className="text-[17px] font-bold tracking-tight text-[#0B1730]">
+              <h2 className="text-[17px] font-bold tracking-tight text-ink-primary">
                 Good morning, Sarah 👋
               </h2>
-              <p className="mt-0.5 text-[11px] text-[#64748B]">
+              <p className="mt-0.5 text-[11px] text-slate-500">
                 Here&apos;s what&apos;s happening across your workspace today.
               </p>
             </div>
@@ -419,10 +419,10 @@ export function ProductPreview() {
               <div className="md:col-span-7 flex flex-col gap-3 min-w-0">
                 
                 {/* Project Overview */}
-                <div className="rounded-[12px] border border-[#E5EAF2] bg-white p-3 sm:p-3.5 shadow-2xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF1F7]">
-                    <span className="text-[12px] font-bold text-[#0B1730]">Project Overview</span>
-                    <button type="button" className="text-[10px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-0.5">
+                <div className="rounded-[12px] border border-line bg-white p-3 sm:p-3.5 shadow-2xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-line-soft">
+                    <span className="text-[12px] font-bold text-ink-primary">Project Overview</span>
+                    <button type="button" className="text-[10px] font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5">
                       View all <ArrowRight className="w-2.5 h-2.5" />
                     </button>
                   </div>
@@ -439,7 +439,7 @@ export function ProductPreview() {
                         </div>
                         {/* Titles — flexible + truncated so nothing overlaps */}
                         <div className="flex-1 min-w-0">
-                          <div className="text-[10px] font-semibold text-[#0B1730] leading-tight truncate">
+                          <div className="text-[10px] font-semibold text-ink-primary leading-tight truncate">
                             {proj.name}
                           </div>
                           <div className="text-[8px] text-[#718096] leading-tight truncate mt-px">
@@ -454,7 +454,7 @@ export function ProductPreview() {
                               style={{ width: `${proj.progress}%`, backgroundColor: proj.barColor }}
                             />
                           </div>
-                          <span className="text-[8px] font-semibold text-[#64748B] w-6 shrink-0 tabular-nums text-right">
+                          <span className="text-[8px] font-semibold text-slate-500 w-6 shrink-0 tabular-nums text-right">
                             {proj.progress}%
                           </span>
                         </div>
@@ -464,7 +464,7 @@ export function ProductPreview() {
                             proj.status === 'In Progress'
                               ? 'bg-[#ECFDF5] text-[#059669]'
                               : proj.status === 'Planning'
-                              ? 'bg-[#EFF6FF] text-[#2563EB]'
+                              ? 'bg-primary-soft text-primary'
                               : 'bg-[#FEF3C7] text-[#D97706]'
                           }`}
                         >
@@ -488,10 +488,10 @@ export function ProductPreview() {
                 </div>
 
                 {/* Upcoming Meetings */}
-                <div className="rounded-[12px] border border-[#E5EAF2] bg-white p-3 sm:p-3.5 shadow-2xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF1F7]">
-                    <span className="text-[12px] font-bold text-[#0B1730]">Upcoming Meetings</span>
-                    <button type="button" className="text-[10px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-0.5">
+                <div className="rounded-[12px] border border-line bg-white p-3 sm:p-3.5 shadow-2xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-line-soft">
+                    <span className="text-[12px] font-bold text-ink-primary">Upcoming Meetings</span>
+                    <button type="button" className="text-[10px] font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5">
                       View all <ArrowRight className="w-2.5 h-2.5" />
                     </button>
                   </div>
@@ -500,7 +500,7 @@ export function ProductPreview() {
                     {MEETINGS.map((meeting) => (
                       <div
                         key={meeting.title}
-                        className="flex items-center justify-between rounded-lg border border-[#E5EAF2] p-2 hover:bg-[#F8FAFC] transition"
+                        className="flex items-center justify-between rounded-lg border border-line p-2 hover:bg-surface-sunken transition"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <div
@@ -510,7 +510,7 @@ export function ProductPreview() {
                             <meeting.icon className="w-3 h-3" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-semibold text-[#0B1730] leading-tight whitespace-nowrap">
+                            <div className="text-[11px] font-semibold text-ink-primary leading-tight whitespace-nowrap">
                               {meeting.title}
                             </div>
                             <div className="flex items-center gap-1 text-[8.5px] text-[#718096] mt-0.5 whitespace-nowrap">
@@ -544,10 +544,10 @@ export function ProductPreview() {
               <div className="md:col-span-5 flex flex-col gap-3 min-w-0">
                 
                 {/* Today's Tasks */}
-                <div className="rounded-[12px] border border-[#E5EAF2] bg-white p-3 sm:p-3.5 shadow-2xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF1F7]">
-                    <span className="text-[12px] font-bold text-[#0B1730]">Today&apos;s Tasks</span>
-                    <button type="button" className="text-[10px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-0.5">
+                <div className="rounded-[12px] border border-line bg-white p-3 sm:p-3.5 shadow-2xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-line-soft">
+                    <span className="text-[12px] font-bold text-ink-primary">Today&apos;s Tasks</span>
+                    <button type="button" className="text-[10px] font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5">
                       View all <ArrowRight className="w-2.5 h-2.5" />
                     </button>
                   </div>
@@ -571,7 +571,7 @@ export function ProductPreview() {
                               ● {task.priority}
                             </span>
                             <span className="flex items-center gap-1 text-[8.5px] text-[#718096]">
-                              <Clock className="w-2.5 h-2.5 text-[#94A3B8]" />
+                              <Clock className="w-2.5 h-2.5 text-slate-400" />
                               {task.due}
                             </span>
                           </div>
@@ -582,17 +582,17 @@ export function ProductPreview() {
                 </div>
 
                 {/* Recent Activity */}
-                <div className="rounded-[12px] border border-[#E5EAF2] bg-white p-3 sm:p-3.5 shadow-2xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF1F7]">
-                    <span className="text-[12px] font-bold text-[#0B1730]">Recent Activity</span>
-                    <button type="button" className="text-[10px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-0.5">
+                <div className="rounded-[12px] border border-line bg-white p-3 sm:p-3.5 shadow-2xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-line-soft">
+                    <span className="text-[12px] font-bold text-ink-primary">Recent Activity</span>
+                    <button type="button" className="text-[10px] font-semibold text-primary hover:text-primary-hover flex items-center gap-0.5">
                       View all <ArrowRight className="w-2.5 h-2.5" />
                     </button>
                   </div>
 
                   <div className="mt-2 space-y-2.5">
                     {ACTIVITIES.map((act, idx) => (
-                      <div key={idx} className="flex items-start justify-between gap-2 text-[9px] text-[#42526B]">
+                      <div key={idx} className="flex items-start justify-between gap-2 text-[9px] text-ink-secondary">
                         <div className="flex items-start gap-2 min-w-0 flex-1">
                           <div
                             style={{ backgroundColor: act.avatar.bg, color: act.avatar.text }}
@@ -601,12 +601,12 @@ export function ProductPreview() {
                             {act.avatar.initial}
                           </div>
                           <div className="min-w-0 flex-1 leading-tight">
-                            <span className="font-semibold text-[#0B1730]">{act.user}</span>{' '}
-                            <span className="text-[#64748B]">{act.action}</span>
-                            <div className="font-medium text-[#2563EB] truncate mt-0.5">{act.target}</div>
+                            <span className="font-semibold text-ink-primary">{act.user}</span>{' '}
+                            <span className="text-slate-500">{act.action}</span>
+                            <div className="font-medium text-primary truncate mt-0.5">{act.target}</div>
                           </div>
                         </div>
-                        <span className="text-[8px] text-[#94A3B8] shrink-0 whitespace-nowrap pt-0.5">{act.time}</span>
+                        <span className="text-[8px] text-slate-400 shrink-0 whitespace-nowrap pt-0.5">{act.time}</span>
                       </div>
                     ))}
                   </div>

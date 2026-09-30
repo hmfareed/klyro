@@ -78,7 +78,7 @@ export function CreateTeamDialog({
               placeholder="Engineering"
               maxLength={80}
               autoFocus
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             />
             <span className="block text-[10px] font-normal text-slate-400">
               2–80 characters. Must be unique within this workspace.
@@ -93,7 +93,7 @@ export function CreateTeamDialog({
               rows={2}
               maxLength={500}
               placeholder="Build and maintain Klyro's platform"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none"
             />
           </label>
 
@@ -109,7 +109,7 @@ export function CreateTeamDialog({
                   aria-pressed={icon === k}
                   className={`w-8 h-8 rounded-lg border flex items-center justify-center transition ${
                     icon === k
-                      ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                      ? 'border-primary bg-primary-soft text-primary'
                       : 'border-slate-200 text-slate-400 hover:border-slate-300'
                   }`}
                 >
@@ -147,7 +147,7 @@ export function CreateTeamDialog({
               <label
                 key={opt.v}
                 className={`flex items-start gap-2.5 border rounded-xl px-3 py-2.5 cursor-pointer transition ${
-                  visibility === opt.v ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-slate-200 hover:border-slate-300'
+                  visibility === opt.v ? 'border-primary bg-primary-soft' : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <input
@@ -184,7 +184,7 @@ export function CreateTeamDialog({
           <button
             type="submit"
             disabled={!canSubmit}
-            className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition"
+            className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-xl text-xs font-bold transition"
           >
             {saving ? 'Creating…' : 'Create Team'}
           </button>

@@ -44,7 +44,7 @@ export function SocialIconRow({ links }: { links: any[] }) {
           target="_blank"
           rel="noreferrer"
           title={`${l.platform}${l.label ? ` — ${l.label}` : ''}`}
-          className="w-8 h-8 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-[#2563EB] flex items-center justify-center transition"
+          className="w-8 h-8 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-primary flex items-center justify-center transition"
         >
           <PlatformIcon platform={l.platform} />
         </a>
@@ -181,8 +181,8 @@ export function SocialLinksManager({ onChanged }: { onChanged?: () => void }) {
               <div className="flex-1 min-w-0">
                 {editingId === l.id ? (
                   <div className="space-y-1.5">
-                    <input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[#2563EB]" />
-                    <input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="Label (optional)" className="w-full border border-slate-200 rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[#2563EB]" />
+                    <input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-primary" />
+                    <input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="Label (optional)" className="w-full border border-slate-200 rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-primary" />
                   </div>
                 ) : (
                   <>
@@ -202,7 +202,7 @@ export function SocialLinksManager({ onChanged }: { onChanged?: () => void }) {
                     value={l.visibility || (l.isVisible === false ? 'only-me' : 'everyone')}
                     onChange={(e) => setVisibility(l, e.target.value)}
                     title="Who can see this link"
-                    className="border border-slate-200 rounded-lg px-1 py-1 text-[10px] font-semibold text-slate-500 focus:outline-none focus:border-[#2563EB] bg-white"
+                    className="border border-slate-200 rounded-lg px-1 py-1 text-[10px] font-semibold text-slate-500 focus:outline-none focus:border-primary bg-white"
                   >
                     <option value="everyone">Everyone</option>
                     <option value="workspace">Workspace</option>
@@ -223,14 +223,14 @@ export function SocialLinksManager({ onChanged }: { onChanged?: () => void }) {
 
       <form onSubmit={add} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
         <div className="flex gap-2">
-          <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="border border-slate-200 rounded-xl px-2 py-2 text-[11px] font-semibold focus:outline-none focus:border-[#2563EB]">
+          <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="border border-slate-200 rounded-xl px-2 py-2 text-[11px] font-semibold focus:outline-none focus:border-primary">
             {PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-[#2563EB]" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-primary" />
         </div>
         <div className="flex gap-2">
-          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (optional)" maxLength={80} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-[#2563EB]" />
-          <button type="submit" disabled={saving || !url.trim()} className="inline-flex items-center gap-1 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-[11px] font-bold transition">
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (optional)" maxLength={80} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-primary" />
+          <button type="submit" disabled={saving || !url.trim()} className="inline-flex items-center gap-1 px-3 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-[11px] font-bold transition">
             <Plus className="w-3.5 h-3.5" /> Add
           </button>
         </div>

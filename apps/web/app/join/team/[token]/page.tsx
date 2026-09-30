@@ -81,7 +81,7 @@ export default function JoinTeamPage() {
 
   if (loading || authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-slate-400">
+      <div className="min-h-screen flex items-center justify-center bg-surface-sunken text-slate-400">
         <Loader2 className="w-5 h-5 animate-spin" />
       </div>
     );
@@ -98,7 +98,7 @@ export default function JoinTeamPage() {
           <p className="text-xs text-slate-500 mt-1">{error}</p>
           <Link
             href="/workspace"
-            className="inline-block mt-4 px-3.5 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-bold"
+            className="inline-block mt-4 px-3.5 py-2 bg-primary text-white rounded-xl text-xs font-bold"
           >
             Go to workspace
           </Link>
@@ -148,14 +148,14 @@ export default function JoinTeamPage() {
       </div>
 
       {!user ? (
-        <div className="mt-5 pt-5 border-t border-[#EDF1F7] text-center">
+        <div className="mt-5 pt-5 border-t border-line-soft text-center">
           <p className="text-xs text-slate-500 mb-3">
             Create a Klyro account or sign in to continue.
           </p>
           <div className="flex gap-2">
             <Link
               href="/auth/register"
-              className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition"
+              className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
             >
               Create account
             </Link>
@@ -168,9 +168,9 @@ export default function JoinTeamPage() {
           </div>
         </div>
       ) : (
-        <div className="mt-5 pt-5 border-t border-[#EDF1F7]">
+        <div className="mt-5 pt-5 border-t border-line-soft">
           <div className="flex items-center gap-2.5 mb-3">
-            <span className="w-8 h-8 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[11px] font-bold text-[#2563EB] flex-shrink-0">
+            <span className="w-8 h-8 rounded-full bg-primary-soft flex items-center justify-center text-[11px] font-bold text-primary flex-shrink-0">
               {(user?.name || 'U').slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0">
@@ -209,7 +209,7 @@ export default function JoinTeamPage() {
                 type="button"
                 onClick={() => act(isRequest ? 'request' : 'join')}
                 disabled={busy !== null}
-                className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"
               >
                 {busy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -237,8 +237,8 @@ export default function JoinTeamPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white border border-[#E5EAF2] rounded-2xl p-6">{children}</div>
+    <div className="min-h-screen bg-surface-sunken flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white border border-line rounded-2xl p-6">{children}</div>
     </div>
   );
 }

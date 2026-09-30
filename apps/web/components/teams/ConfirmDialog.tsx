@@ -24,7 +24,7 @@ export function Modal({
       <div
         className={`relative bg-white rounded-2xl shadow-xl w-full ${width} max-h-[90vh] flex flex-col overflow-hidden`}
       >
-        <div className="px-5 pt-4 pb-3 border-b border-[#EDF1F7]">
+        <div className="px-5 pt-4 pb-3 border-b border-line-soft">
           <h3 className="text-sm font-bold text-slate-900">{title}</h3>
           {subtitle && <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>}
         </div>
@@ -95,7 +95,7 @@ export function ConfirmDialog({
             onClick={run}
             disabled={!canConfirm}
             className={`flex-1 py-2.5 rounded-xl text-xs font-bold text-white disabled:opacity-50 transition ${
-              destructive ? 'bg-[#EF4444] hover:bg-[#DC2626]' : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
+              destructive ? 'bg-[#EF4444] hover:bg-[#DC2626]' : 'bg-primary hover:bg-primary-hover'
             }`}
           >
             {busy ? (
@@ -113,12 +113,12 @@ export function ConfirmDialog({
 
       {confirmPhrase && (
         <label className="block mt-4 text-xs font-semibold text-slate-600 space-y-1">
-          <span>Type <code className="text-[#2563EB]">{confirmPhrase}</code> to confirm</span>
+          <span>Type <code className="text-primary">{confirmPhrase}</code> to confirm</span>
           <input
             value={phrase}
             onChange={(e) => setPhrase(e.target.value)}
             autoComplete="off"
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
           />
         </label>
       )}
@@ -131,7 +131,7 @@ export function ConfirmDialog({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
           />
         </label>
       )}

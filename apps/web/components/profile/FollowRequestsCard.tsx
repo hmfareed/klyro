@@ -48,7 +48,7 @@ export function FollowRequestsCard({ onAccepted }: { onAccepted?: () => void }) 
               <div className="text-xs font-semibold truncate">{r.user?.name}</div>
               <div className="text-[11px] text-slate-400 truncate">@{r.user?.username}</div>
             </Link>
-            <button type="button" onClick={() => act(r.id, 'accept')} className="px-2.5 py-1 bg-[#2563EB] text-white rounded-lg text-[11px] font-bold">Accept</button>
+            <button type="button" onClick={() => act(r.id, 'accept')} className="px-2.5 py-1 bg-primary text-white rounded-lg text-[11px] font-bold">Accept</button>
             <button type="button" onClick={() => act(r.id, 'decline')} className="px-2.5 py-1 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-500">Decline</button>
           </li>
         ))}

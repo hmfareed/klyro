@@ -16,7 +16,7 @@ const COLORS: Record<string, string> = {
   'project-builder': 'bg-amber-50 text-amber-500',
   'roadmap-creator': 'bg-violet-50 text-violet-500',
   'task-finisher': 'bg-emerald-50 text-emerald-500',
-  'team-player': 'bg-blue-50 text-[#2563EB]',
+  'team-player': 'bg-blue-50 text-primary',
   'launch-contributor': 'bg-orange-50 text-orange-500',
   'collaborator': 'bg-pink-50 text-pink-500',
 };
@@ -99,7 +99,7 @@ export function AchievementsCard({ username }: { username: string }) {
   }
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-1">
         <h3 className="text-xs font-bold">Achievements</h3>
         <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 cursor-pointer">
@@ -142,7 +142,7 @@ export function AchievementsCard({ username }: { username: string }) {
                   </div>
                   {!a.completed && (
                     <div className="mt-1 h-[5px] rounded-full bg-slate-100 overflow-hidden max-w-[180px]">
-                      <div className="h-full rounded-full bg-[#2563EB]" style={{ width: `${pct}%` }} />
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                     </div>
                   )}
                 </div>
@@ -186,7 +186,7 @@ export function OtherAchievements({ username }: { username: string }) {
   if (!items || items.length === 0) return null;
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold mb-3">Achievements</h3>
       <ul className="space-y-2.5">
         {items.map((a: any) => {

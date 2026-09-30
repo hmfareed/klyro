@@ -212,7 +212,7 @@ function TaskModal({ objectId, objectTitle, tasks, members, onClose, onPick, onC
                   setBusy(false);
                 }
               }}
-              className="w-full px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white font-bold"
+              className="w-full px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 text-white font-bold"
             >
               {busy ? 'Creating…' : 'Create Task'}
             </button>
@@ -1127,7 +1127,7 @@ export function CanvasWorkspace({
               aria-label="Auto-save"
               onClick={() => setAutoSave((v) => !v)}
               className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1 ${
-                autoSave ? 'bg-[#2563EB]' : 'bg-slate-200'
+                autoSave ? 'bg-primary' : 'bg-slate-200'
               }`}
             >
               <span
