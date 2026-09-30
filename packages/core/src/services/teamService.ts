@@ -1545,6 +1545,37 @@ async function teamPreviewAvatars(teamId: string): Promise<string[]> {
   return out;
 }
 
+async function teamPreviewMembers(teamId: string): Promise<any[]> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const mates = await TeamMember.find({ teamId: oid(teamId) }).limit(6).lean();
+    if (mates.length === 0) return [];
+    const um = await batchUserMap(mates.map((m) => toId(m.userId)));
+    return mates.map((m) => {
+      const u = um.get(toId(m.userId));
+      return {
+        id: toId(m.userId),
+        name: u?.name || 'User',
+        username: u?.username || '',
+        avatarUrl: u?.avatarUrl || '',
+      };
+    });
+  }
+  const mates = Array.from(devStore.teamMembers.values())
+    .filter((m) => toId(m.teamId) === teamId)
+    .slice(0, 6);
+  return mates.map((m) => {
+    const u = devStore.users.get(toId(m.userId));
+    return {
+      id: toId(m.userId),
+      name: u?.name || 'User',
+      username: u?.username || '',
+      avatarUrl: u?.avatarUrl || '',
+    };
+  });
+}
+
 function teamMatchesQuery(team: any, membershipsByTeam: Map<string, any>, q: string): boolean {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
@@ -1564,23 +1595,34 @@ function teamMatchesQuery(team: any, membershipsByTeam: Map<string, any>, q: str
  */
 export async function listTeams(viewerId: string, query: ListTeamsQuery) {
   // §40/§47 — an organization scope takes precedence over a workspace.
-  const organizationId = (query.organizationId || '') as string;
-  const workspaceId = (organizationId
+  let organizationId = (query.organizationId || '') as string;
+  let workspaceId = (organizationId
     ? ''
-    : query.workspaceId || (await resolveDefaultWorkspaceId(viewerId)) || '') as string;
-  if (!organizationId && !workspaceId) {
+    : query.workspaceId || '') as string;
+
+  let allOrgIds: string[] = [];
+  if (organizationId === 'all' || (!organizationId && !workspaceId)) {
+    const { listMyOrganizations } = await import('./organizationService');
+    const myOrgs = await listMyOrganizations(viewerId);
+    allOrgIds = myOrgs.map((o: any) => toId(o.organizationId || o.id || o._id)).filter(Boolean);
+    if (allOrgIds.length === 0) {
+      workspaceId = (await resolveDefaultWorkspaceId(viewerId)) || '';
+    }
+  }
+
+  if (!organizationId && !workspaceId && allOrgIds.length === 0) {
     return { data: [], mine: [], other: [], organizationId: null, workspaceId: null, nextCursor: null };
   }
 
   // §47 — membership in the owning scope is required.
   let isScopeAdmin = false;
   let scopeName = '';
-  if (organizationId) {
+  if (organizationId && organizationId !== 'all') {
     const orgMem = await getOrganizationMembership(organizationId, viewerId);
     if (!orgMem) throw new Error('Organization not found.');
     isScopeAdmin = orgMem.role === 'owner' || orgMem.role === 'admin';
     scopeName = await organizationName(organizationId);
-  } else {
+  } else if (workspaceId) {
     const wsMem = await workspaceMembership(viewerId, workspaceId);
     if (!wsMem) throw new Error('Workspace not found.');
     isScopeAdmin = wsMem.role === 'owner' || wsMem.role === 'admin';
@@ -1627,21 +1669,35 @@ export async function listTeams(viewerId: string, query: ListTeamsQuery) {
   }
 
   let teams: any[] = [];
-  const scopeFilter: any = organizationId
-    ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
-    : { workspaceId: isOid(workspaceId) ? oid(workspaceId) : null, organizationId: null };
-  if (mongoOk) {
-    await connectDB();
-    teams = await Team.find({ ...scopeFilter, deletedAt: null }).sort({ name: 1 }).lean();
+  if (allOrgIds.length > 0) {
+    if (mongoOk) {
+      await connectDB();
+      teams = await Team.find({
+        organizationId: { $in: allOrgIds.map(oid) },
+        deletedAt: null,
+      }).sort({ name: 1 }).lean();
+    } else {
+      teams = Array.from(devStore.teams.values())
+        .filter((t) => !t.deletedAt && allOrgIds.includes(toId(t.organizationId)))
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
   } else {
-    teams = Array.from(devStore.teams.values())
-      .filter((t) => {
-        if (t.deletedAt) return false;
-        return organizationId
-          ? toId(t.organizationId) === organizationId
-          : toId(t.workspaceId) === workspaceId && !toId(t.organizationId);
-      })
-      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const scopeFilter: any = organizationId
+      ? { organizationId: isOid(organizationId) ? oid(organizationId) : null }
+      : { workspaceId: isOid(workspaceId) ? oid(workspaceId) : null, organizationId: null };
+    if (mongoOk) {
+      await connectDB();
+      teams = await Team.find({ ...scopeFilter, deletedAt: null }).sort({ name: 1 }).lean();
+    } else {
+      teams = Array.from(devStore.teams.values())
+        .filter((t) => {
+          if (t.deletedAt) return false;
+          return organizationId
+            ? toId(t.organizationId) === organizationId
+            : toId(t.workspaceId) === workspaceId && !toId(t.organizationId);
+        })
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
   }
 
   // §13 -- private teams are invisible to non-members.
@@ -1670,15 +1726,17 @@ export async function listTeams(viewerId: string, query: ListTeamsQuery) {
   const shaped: any[] = [];
   for (const t of page) {
     const tid = toId(t._id || t.id);
+    const tOrgId = toId(t.organizationId);
     shaped.push({
       ...toJSON(t),
       id: tid,
-      organizationId: organizationId || toId(t.organizationId) || null,
+      organizationId: tOrgId || organizationId || null,
       workspaceId: toId(t.workspaceId) || null,
-      organizationName: organizationId ? scopeName : undefined,
+      organizationName: tOrgId ? await organizationName(tOrgId) : (organizationId ? scopeName : undefined),
       workspaceName: workspaceId ? scopeName : undefined,
       myRole: membershipsByTeam.get(tid)?.role || null,
       previewAvatars: await teamPreviewAvatars(tid),
+      previewMembers: await teamPreviewMembers(tid),
       counters: { members: t.counters?.members ?? 0, projects: await countTeamProjects(tid) },
     });
   }

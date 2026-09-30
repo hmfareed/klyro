@@ -97,12 +97,20 @@ export function Navbar() {
                         Workspace
                       </Link>
                       <Link
-                        href="/onboarding"
+                        href="/profile"
                         onClick={() => setUserDropdownOpen(false)}
                         className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition"
                       >
-                        Edit Profile
+                        Your Profile
                       </Link>
+                      <Link
+                        href="/auth/login?switch=true"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="block px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 transition"
+                      >
+                        Switch Account
+                      </Link>
+                      <div className="my-1 border-t border-slate-100" />
                       <button
                         type="button"
                         onClick={() => {

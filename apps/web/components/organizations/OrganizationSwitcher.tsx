@@ -23,51 +23,74 @@ export function OrganizationSwitcher({
   selectedId,
   onSelect,
   onCreateRequested,
+  organizations: propOrganizations,
+  reloadTrigger = 0,
 }: {
   selectedId: string | null;
   onSelect: (organizationId: string | null) => void;
   onCreateRequested: () => void;
+  organizations?: any[];
+  reloadTrigger?: number;
 }) {
-  const [organizations, setOrganizations] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [localOrganizations, setLocalOrganizations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/v1/organizations');
-      const json = await res.json();
-      if (res.ok) {
-        const list = json.data || [];
-        setOrganizations(list);
-
-        // Restore previously selected organization from localStorage if present
-        const saved = localStorage.getItem(LOCAL_STORAGE_ORG_KEY);
-        if (saved && list.some((o: any) => o.id === saved)) {
-          onSelect(saved);
-        } else if (saved === '' || saved === 'personal') {
-          onSelect(null);
-        }
-      }
-    } catch {
-      // progressive enhancement
-    } finally {
-      setLoading(false);
-    }
+  const onSelectRef = React.useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
   }, [onSelect]);
 
+  const organizations = propOrganizations !== undefined ? propOrganizations : localOrganizations;
+
+  // If organizations are not passed from parent, fetch them locally in the background
   useEffect(() => {
-    load();
-  }, [load]);
+    if (propOrganizations !== undefined) return;
+    let cancelled = false;
+    setLoading(true);
+    fetch('/api/v1/organizations')
+      .then((res) => (res.ok ? res.json() : { data: [] }))
+      .then((json) => {
+        if (!cancelled) {
+          setLocalOrganizations(json.data || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLocalOrganizations([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [propOrganizations, reloadTrigger]);
+
+  // Restore selection from localStorage when organizations list becomes available
+  useEffect(() => {
+    if (organizations.length === 0) return;
+    const saved = typeof window !== 'undefined' ? localStorage.getItem(LOCAL_STORAGE_ORG_KEY) : null;
+    if (saved && organizations.some((o: any) => o.id === saved)) {
+      onSelectRef.current(saved);
+    } else if (saved === '' || saved === 'personal') {
+      onSelectRef.current(null);
+    }
+  }, [organizations]);
 
   // Keep selection valid as organizations change
   useEffect(() => {
-    if (loading) return;
-    if (selectedId && !organizations.some((o) => o.id === selectedId)) {
-      onSelect(null);
-      localStorage.setItem(LOCAL_STORAGE_ORG_KEY, '');
+    if (
+      selectedId &&
+      selectedId !== '__workspace__' &&
+      organizations.length > 0 &&
+      !organizations.some((o) => o.id === selectedId)
+    ) {
+      onSelectRef.current(null);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_ORG_KEY, '');
+      }
     }
-  }, [loading, organizations, selectedId, onSelect]);
+  }, [organizations, selectedId]);
 
   useEffect(() => {
     if (!open) return;
@@ -96,11 +119,11 @@ export function OrganizationSwitcher({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-50 transition text-left"
+        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900/60 transition text-left"
       >
         <span
           className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden"
-          style={{ backgroundColor: selected ? '#2563EB' : '#F1F5F9' }}
+          style={{ backgroundColor: selected ? '#2563EB' : undefined }}
         >
           {selected?.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -110,52 +133,55 @@ export function OrganizationSwitcher({
               {(selected.name || 'O').slice(0, 1).toUpperCase()}
             </span>
           ) : (
-            <User className="w-4 h-4 text-slate-500" />
+            <span className="w-full h-full flex items-center justify-center bg-[#F1F5F9] dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+              <User className="w-4 h-4" />
+            </span>
           )}
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             {selected ? 'Organization' : 'Context'}
           </span>
-          <span className="block text-[13px] font-bold text-slate-800 truncate">
-            {loading ? 'Loading…' : selected ? selected.name : 'Personal'}
+          <span className="block text-[13px] font-bold text-slate-800 dark:text-white truncate">
+            {selected ? selected.name : 'Personal'}
           </span>
         </span>
-        {loading ? (
-          <Loader2 className="w-3.5 h-3.5 text-slate-400 animate-spin flex-shrink-0" />
-        ) : (
-          <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-          />
-        )}
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
       </button>
 
-      {open && !loading && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-[#E5EAF2] rounded-xl shadow-xl py-1 max-h-80 overflow-y-auto">
+      {open && (
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-black border border-[#E5EAF2] dark:border-zinc-800 rounded-xl shadow-xl py-1 max-h-80 overflow-y-auto">
           {/* Pinned Personal Option at top (Doc 23 §3.1) */}
           <button
             type="button"
             onClick={() => handleSelect(null)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-50 transition text-left"
+            className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
           >
-            <span className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0 text-slate-600">
+            <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-zinc-900 flex items-center justify-center flex-shrink-0 text-slate-600 dark:text-slate-300">
               <User className="w-3.5 h-3.5" />
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block text-xs font-semibold text-slate-800 truncate">Personal</span>
-              <span className="block text-[10px] text-slate-400">Solo projects · 1 member</span>
+              <span className="block text-xs font-semibold text-slate-800 dark:text-white truncate">Personal</span>
+              <span className="block text-[10px] text-slate-400 dark:text-slate-500">Solo projects · 1 member</span>
             </span>
-            {!selectedId && <Check className="w-3.5 h-3.5 text-[#2563EB] flex-shrink-0" />}
+            {!selectedId && <Check className="w-3.5 h-3.5 text-[#0C66E4] flex-shrink-0" />}
           </button>
 
-          <div className="my-1 border-t border-[#EDF1F7]" />
+          <div className="my-1 border-t border-[#EDF1F7] dark:border-zinc-800" />
 
           {/* Organizations List */}
-          <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             Organizations
           </div>
 
-          {organizations.length === 0 ? (
+          {loading && organizations.length === 0 ? (
+            <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-400">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Loading organizations…</span>
+            </div>
+          ) : organizations.length === 0 ? (
             <p className="px-3 py-2 text-[11px] text-slate-400">
               No organizations created yet.
             </p>

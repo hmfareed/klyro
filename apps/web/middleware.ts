@@ -73,6 +73,11 @@ export async function middleware(req: NextRequest) {
   }
 
   if (isGuestOnlyRoute && isAuthenticated) {
+    // If the user explicitly wants to switch accounts or force login, allow access
+    if (req.nextUrl.searchParams.get('switch') === 'true' || req.nextUrl.searchParams.get('force') === 'true') {
+      const response = NextResponse.next();
+      return applySecurityHeaders(response);
+    }
     const destination = tokenPayload?.onboardingCompleted ? '/workspace' : '/onboarding';
     const response = NextResponse.redirect(new URL(destination, req.url));
     return applySecurityHeaders(response);

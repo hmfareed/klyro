@@ -557,6 +557,94 @@ export async function requestToJoinViaTeamLink(rawToken: string, userId: string)
   };
 }
 
+/**
+ * Direct request to join a team (from team overview / detail page).
+ * Emits notification to team owner and admins to accept.
+ */
+export async function requestToJoinTeam(teamId: string, userId: string, message?: string) {
+  const team = await loadTeam(teamId);
+  if (!team) throw new Error('Team not found.');
+  const tid = toId(team._id || team.id);
+  const teamName = team.name || 'this team';
+  const orgId = toId(team.organizationId);
+
+  if (orgId) {
+    const orgMem = await getOrganizationMembership(orgId, userId);
+    if (!orgMem) {
+      throw new Error('You must be a member of this organization to request to join its teams.');
+    }
+  }
+
+  const existing = await loadTeamMember(tid, userId);
+  if (existing) return { success: true, alreadyMember: true, teamId: tid };
+
+  const pending = await findPendingRequest(tid, userId);
+  if (pending) {
+    return { success: true, alreadyPending: true, teamId: tid, requestId: toId(pending._id || pending.id) };
+  }
+
+  const doc = {
+    teamId: tid,
+    organizationId: orgId || null,
+    invitedUserId: userId,
+    type: 'REQUEST' as const,
+    invitedByUserId: userId,
+    role: 'member' as const,
+    message: message || '',
+    status: 'pending' as const,
+    expiresAt: null,
+  };
+
+  const mongoOk = await isMongoAvailable();
+  let record: any;
+  if (mongoOk) {
+    await connectDB();
+    const created = await TeamInvitation.create({
+      teamId: oid(tid),
+      organizationId: orgId && isOid(orgId) ? oid(orgId) : null,
+      invitedUserId: oid(userId),
+      type: 'REQUEST',
+      invitedByUserId: oid(userId),
+      role: doc.role,
+      message: doc.message,
+      status: 'pending',
+    });
+    record = created.toObject();
+  } else {
+    const id = new mongoose.Types.ObjectId().toString();
+    record = { _id: id, id, ...doc, createdAt: new Date(), updatedAt: new Date() };
+    devStore.teamInvitations.set(id, record);
+  }
+
+  await recordAuditEvent({
+    userId,
+    event: 'TEAM_JOIN_REQUEST_CREATED',
+    target: { type: 'team', id: tid, name: teamName },
+    metadata: { requestId: toId(record._id || record.id) },
+  });
+  await notifyTeamAdmins(tid, teamName, userId);
+  return {
+    success: true,
+    alreadyPending: false,
+    teamId: tid,
+    requestId: toId(record._id || record.id),
+  };
+}
+
+/**
+ * Checks current join request status for a specific user.
+ */
+export async function getUserTeamJoinRequestStatus(teamId: string, userId: string) {
+  const existing = await loadTeamMember(teamId, userId);
+  if (existing) return { isMember: true, isPending: false, role: existing.role };
+  const pending = await findPendingRequest(teamId, userId);
+  return {
+    isMember: false,
+    isPending: Boolean(pending),
+    requestId: pending ? toId(pending._id || pending.id) : null,
+  };
+}
+
 async function findPendingRequest(teamId: string, userId: string): Promise<any | null> {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {

@@ -1,15 +1,13 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Container } from './Container';
-
-/*
- * Section 4 — Final CTA Banner (Source of Truth: Main landing page.jpg)
- * Soft light-blue container card with headline on left, right-side pill CTA button,
- * and subtle diagonal gradient ribbons.
- */
+import { useAuth } from '@/lib/auth-context';
 
 export function FinalCTA() {
+  const { user } = useAuth();
   return (
     <section className="bg-white py-14 lg:py-20" aria-labelledby="cta-heading">
       <Container>
@@ -41,10 +39,11 @@ export function FinalCTA() {
             </div>
 
             <Link
-              href="/workspace"
+              href={user ? '/workspace' : '/auth/register'}
               className="inline-flex items-center justify-center gap-2 h-[46px] px-8 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] font-semibold shadow-[0_8px_20px_rgba(37,99,235,0.18)] transition-all shrink-0"
             >
-              Get Started Free <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              {user ? 'Open Workspace' : 'Get Started Free'}{' '}
+              <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
             </Link>
           </div>
         </div>

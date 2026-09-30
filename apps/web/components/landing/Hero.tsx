@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Play, Check, Sparkles } from 'lucide-react';
 import { Container } from './Container';
 import { ProductPreview } from './ProductPreview';
+import { useAuth } from '@/lib/auth-context';
 
 /*
  * Hero Section — Exact reproduction of media_1790262529985.png:
@@ -31,13 +32,14 @@ export function HeroBadge() {
 }
 
 export function HeroActions() {
+  const { user } = useAuth();
   return (
     <div className="flex flex-wrap items-center gap-3.5">
       <Link
-        href="/auth/register"
+        href={user ? '/workspace' : '/auth/register'}
         className="inline-flex w-auto items-center justify-center gap-2 h-[42px] px-6 rounded-full font-semibold text-white text-[13.5px] bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_4px_14px_rgba(37,99,235,0.2)] transition-all duration-200 shrink-0"
       >
-        <span>Get Started Free</span>
+        <span>{user ? 'Open Workspace' : 'Get Started Free'}</span>
         <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
       </Link>
       <button

@@ -27,9 +27,17 @@ import {
   ArrowRight,
   LogOut,
   User as UserIcon,
+  UserCircle2,
+  PanelLeft,
+  LayoutGrid,
+  Plus,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { Logo } from '@/components/Logo';
+import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
+import { ProfileTeamsView } from './ProfileTeamsView';
+import { ProfilePeopleView } from './ProfilePeopleView';
+import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 import { KlyroAvatar } from './KlyroAvatar';
 import { SocialIconRow, SocialLinksManager } from './SocialLinks';
 import { FollowButton } from './FollowButton';
@@ -96,6 +104,50 @@ export function ProfileClient({ username }: { username: string }) {
   const [showAddToTeam, setShowAddToTeam] = useState(false);
   const [teamsRefreshKey, setTeamsRefreshKey] = useState(0);
   const [relVersion, setRelVersion] = useState(0);
+  const [sidebarSection, setSidebarSection] = useState<'foryou' | 'teams' | 'people'>('foryou');
+  const [initialTeamId, setInitialTeamId] = useState<string | null>(null);
+  const [showGlobalCreateTeam, setShowGlobalCreateTeam] = useState(false);
+  const [userOrgs, setUserOrgs] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const sec = sp.get('section');
+      if (sec === 'teams' || sec === 'people' || sec === 'foryou') {
+        setSidebarSection(sec as any);
+      }
+      const tid = sp.get('teamId');
+      if (tid) setInitialTeamId(tid);
+    }
+  }, []);
+
+  useEffect(() => {
+    async function loadOrgs() {
+      try {
+        const res = await fetch('/api/v1/organizations');
+        const json = await res.json();
+        if (res.ok && json.data?.length > 0) setUserOrgs(json.data);
+      } catch {
+        // orgs fallback
+      }
+    }
+    loadOrgs();
+  }, []);
+
+  function handleSectionChange(sec: 'foryou' | 'teams' | 'people') {
+    setSidebarSection(sec);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (sec === 'foryou') {
+        url.searchParams.delete('section');
+        url.searchParams.delete('teamId');
+      } else {
+        url.searchParams.set('section', sec);
+        url.searchParams.delete('teamId');
+      }
+      window.history.pushState(null, '', url.toString());
+    }
+  }
 
   async function refreshRelationship(targetUsername: string) {
     try {
@@ -177,96 +229,163 @@ export function ProfileClient({ username }: { username: string }) {
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
-      {/* Sidebar (mirrors workspace nav) */}
-      <aside className="w-60 flex-shrink-0 bg-[#0B1526] text-slate-300 hidden md:flex flex-col justify-between select-none">
-        <div className="flex flex-col h-full overflow-y-auto">
-          <div className="px-5 py-4 flex items-center">
+      {/* Sidebar (Only For you, Teams, People - matching reference design) */}
+      <aside className="w-56 flex-shrink-0 bg-white border-r border-[#EDF1F7] hidden md:flex flex-col justify-between select-none">
+        <div className="flex flex-col h-full">
+          <div className="px-4 py-3.5 border-b border-[#EDF1F7] flex items-center justify-between">
             <Link href="/workspace" className="flex items-center gap-2">
-              <Logo size="sm" theme="dark" showTagline={false} />
+              <Logo size="sm" theme="light" showTagline={false} />
             </Link>
           </div>
-          <nav className="p-3 space-y-5 text-[13px]">
-            <div className="space-y-1">
-              {[
-                { name: 'Home', icon: Home, href: '/workspace' },
-                { name: 'Projects', icon: FolderKanban, href: '/workspace' },
-                { name: 'Roadmaps', icon: GitBranch, href: '/workspace' },
-                { name: 'Tasks', icon: CheckSquare, href: '/workspace' },
-                { name: 'Calendar', icon: Calendar, href: '/workspace' },
-              ].map((item) => (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-white/5 transition"
-                >
-                  <item.icon className="w-4 h-4 text-slate-400" />
-                  <span>{item.name}</span>
-                </Link>
-              ))}
-            </div>
-            <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Collaborate</div>
-              <Link
-                href="/people"
-                className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-white/5 transition"
-              >
-                <Users className="w-4 h-4 text-slate-400" />
-                <span>People</span>
-              </Link>
-              {[
-                { name: 'Team', icon: Users },
-                { name: 'Chat', icon: MessageSquare },
-                { name: 'Files', icon: HardDrive },
-              ].map((item) => (
-                <span key={item.name} className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium text-slate-400 cursor-not-allowed" title="Coming in a later profile step">
-                  <item.icon className="w-4 h-4" />
-                  <span>{item.name}</span>
-                </span>
-              ))}
-            </div>
+          <nav className="p-2 space-y-1 text-sm font-medium">
+            <button
+              type="button"
+              onClick={() => handleSectionChange('foryou')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition ${
+                sidebarSection === 'foryou'
+                  ? 'bg-[#EBF3FF] text-[#2563EB] font-medium border-l-4 border-[#2563EB]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <UserCircle2 className="w-4 h-4" />
+              <span>For you</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSectionChange('teams')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition ${
+                sidebarSection === 'teams'
+                  ? 'bg-[#EBF3FF] text-[#2563EB] font-medium border-l-4 border-[#2563EB]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Teams</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSectionChange('people')}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition ${
+                sidebarSection === 'people'
+                  ? 'bg-[#EBF3FF] text-[#2563EB] font-medium border-l-4 border-[#2563EB]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <UserIcon className="w-4 h-4" />
+              <span>People</span>
+            </button>
           </nav>
-        </div>
-        <div className="p-3 border-t border-white/10 relative">
-          <button type="button" onClick={() => setUserMenuOpen(!userMenuOpen)} className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 transition text-left">
-            <KlyroAvatar user={{ name: user?.name, avatarUrl: user?.avatarUrl }} size="sm" />
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-white truncate">{user?.name || 'User'}</div>
-              <div className="text-[11px] text-slate-400 truncate">{user?.email || ''}</div>
-            </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-          </button>
-          {userMenuOpen && (
-            <div className="absolute bottom-16 left-3 right-3 bg-white text-slate-700 border border-slate-200 rounded-2xl shadow-xl p-2 z-50 space-y-1">
-              <Link href="/u/me" className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium hover:bg-slate-50 rounded-xl">
-                <UserIcon className="w-3.5 h-3.5 text-slate-400" />
-                <span>My Profile</span>
-              </Link>
-              <button type="button" onClick={() => logout()} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl">
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          )}
         </div>
       </aside>
 
-      {/* Main */}
+      {/* Main Layout */}
       <div className="flex-1 flex flex-col h-full overflow-hidden">
-        <header className="h-16 border-b border-[#EDF1F7] px-6 hidden sm:flex items-center justify-between flex-shrink-0 bg-white">
-          <div className="relative w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input disabled placeholder="Search anything… (⌘K)" className="w-full bg-[#F1F5F9] rounded-xl pl-10 pr-4 py-2 text-xs text-slate-500 cursor-not-allowed" />
+        {/* Top Header matching reference screenshots */}
+        <header className="h-14 border-b border-[#EDF1F7] px-4 sm:px-6 flex items-center justify-between flex-shrink-0 bg-white">
+          {/* Left Controls */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="p-1.5 text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition"
+              title="Toggle sidebar"
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              className="p-1.5 text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition"
+              title="App switcher"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+              {sidebarSection === 'teams' ? (
+                <>
+                  <div className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center">
+                    <Users className="w-3 h-3" />
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">Teams</span>
+                </>
+              ) : sidebarSection === 'people' ? (
+                <>
+                  <div className="w-5 h-5 rounded bg-indigo-600 text-white flex items-center justify-center">
+                    <UserIcon className="w-3 h-3" />
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">People</span>
+                </>
+              ) : (
+                <>
+                  <div className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center">
+                    <UserCircle2 className="w-3 h-3" />
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">For you</span>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+
+          {/* Search Input in Center */}
+          <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search"
+                className="w-full bg-[#F8FAFC] border border-slate-200 rounded-lg pl-9 pr-8 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#2563EB]"
+              />
+              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-medium">⌘K</span>
+            </div>
+          </div>
+
+          {/* Right Actions: + Create, Notification, Help, Settings, AccountSwitcher */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (userOrgs.length > 0) setShowGlobalCreateTeam(true);
+                else handleSectionChange('teams');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create</span>
+            </button>
+
             <NotificationCenter />
-            <span className="p-2 text-slate-300" title="Coming later"><HelpCircle className="w-5 h-5" /></span>
-            <Link href="/u/me" className="pl-3 border-l border-slate-100">
-              <KlyroAvatar user={{ name: user?.name, avatarUrl: user?.avatarUrl }} size="sm" />
-            </Link>
+
+            <button
+              type="button"
+              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+              title="Help"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openSettings('general')}
+              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            {/* Profile Avatar & Account Switcher in Top Right */}
+            <div className="pl-1 border-l border-slate-200">
+              <AccountSwitcher />
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+        <main className="flex-1 overflow-y-auto bg-[#F8FAFC]">
+          {sidebarSection === 'teams' ? (
+            <ProfileTeamsView initialTeamId={initialTeamId} />
+          ) : sidebarSection === 'people' ? (
+            <ProfilePeopleView />
+          ) : (
+            <div className="px-4 sm:px-6 py-6">
           {loading ? (
             <div className="flex h-64 items-center justify-center">
               <div className="flex flex-col items-center gap-3">
@@ -526,8 +645,21 @@ export function ProfileClient({ username }: { username: string }) {
               </div>
             </div>
           )}
+            </div>
+          )}
         </main>
       </div>
+
+      {showGlobalCreateTeam && userOrgs[0] && (
+        <CreateOrgTeamDialog
+          organizationId={userOrgs[0].id || userOrgs[0]._id}
+          onClose={() => setShowGlobalCreateTeam(false)}
+          onCreated={() => {
+            setShowGlobalCreateTeam(false);
+            handleSectionChange('teams');
+          }}
+        />
+      )}
 
       {settingsSection && profile && (
         <ProfileSettingsModal

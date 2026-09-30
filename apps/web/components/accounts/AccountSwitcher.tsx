@@ -147,7 +147,7 @@ export function AccountSwitcher() {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-300 transition"
+        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-white hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
         aria-label="Switch account"
         aria-expanded={open}
       >
@@ -156,14 +156,14 @@ export function AccountSwitcher() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={user.avatarUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
           ) : (
-            <span className="w-5 h-5 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[9px] font-bold">
+            <span className="w-5 h-5 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-[9px] font-bold">
               {userInitials}
             </span>
           )}
           <span className="truncate">{userDisplayName}</span>
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${
+          className={`w-3.5 h-3.5 text-slate-400 dark:text-zinc-400 flex-shrink-0 transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -171,12 +171,12 @@ export function AccountSwitcher() {
 
       {/* Switch Account Dropdown */}
       {open && (
-        <div className="absolute left-0 right-0 mt-1 bg-white border border-[#EDF1F7] rounded-xl shadow-xl z-40 py-1 text-xs">
-          <div className="px-3 py-1.5 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+        <div className="absolute left-0 right-0 mt-1 border border-[#EDF1F7] dark:border-zinc-800 bg-white dark:bg-black rounded-xl shadow-xl z-40 py-1 text-xs text-slate-700 dark:text-white">
+          <div className="px-3 py-1.5 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
               Switch account
             </span>
-            <span className="text-[10px] text-slate-400 truncate max-w-[120px]">
+            <span className="text-[10px] text-slate-400 dark:text-zinc-500 truncate max-w-[120px]">
               {userHandle}
             </span>
           </div>
@@ -193,8 +193,8 @@ export function AccountSwitcher() {
                   onClick={() => !isActive && !isSwitching && handleSwitch(acc)}
                   className={`group flex items-center justify-between px-3 py-2 transition ${
                     isActive
-                      ? 'bg-blue-50/60 text-slate-900 cursor-default'
-                      : 'hover:bg-slate-50 text-slate-700 cursor-pointer'
+                      ? 'bg-blue-50/60 dark:bg-zinc-900 text-slate-900 dark:text-white cursor-default'
+                      : 'hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-700 dark:text-zinc-300 cursor-pointer'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -203,18 +203,18 @@ export function AccountSwitcher() {
                       <img
                         src={acc.avatarUrl}
                         alt=""
-                        className="w-6 h-6 rounded-full object-cover border border-slate-200 shrink-0"
+                        className="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
                       />
                     ) : (
-                      <span className="w-6 h-6 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
                         {getInitials(acc.name)}
                       </span>
                     )}
                     <div className="min-w-0 text-left">
-                      <div className="font-semibold text-slate-800 truncate leading-tight">
+                      <div className="font-semibold text-slate-800 dark:text-white truncate leading-tight">
                         {acc.name}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate leading-tight">
+                      <div className="text-[10px] text-slate-400 dark:text-zinc-500 truncate leading-tight">
                         @{acc.username || acc.email}
                       </div>
                     </div>
@@ -222,10 +222,10 @@ export function AccountSwitcher() {
 
                   <div className="flex items-center gap-1.5 shrink-0 ml-2">
                     {isSwitching ? (
-                      <Loader2 className="w-3.5 h-3.5 text-[#2563EB] animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 text-[#0C66E4] animate-spin" />
                     ) : isActive ? (
                       <span
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-100/70 text-[#2563EB] text-[10px] font-bold"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100/70 dark:bg-[#0C66E4]/20 text-[#0C66E4] dark:text-[#579DFF]"
                         title="Active account"
                       >
                         <Check className="w-3 h-3 stroke-[3]" />
@@ -235,7 +235,7 @@ export function AccountSwitcher() {
                       <button
                         type="button"
                         onClick={(e) => handleRemoveAccount(e, acc.id)}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md transition text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:text-zinc-500 dark:hover:text-rose-400 dark:hover:bg-zinc-800"
                         title="Remove from switch list"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -247,7 +247,7 @@ export function AccountSwitcher() {
             })}
           </div>
 
-          <div className="border-t border-slate-100 my-1" />
+          <div className="border-t border-slate-100 dark:border-zinc-800 my-1" />
 
           {/* Add account button */}
           <button
@@ -256,9 +256,9 @@ export function AccountSwitcher() {
               setOpen(false);
               setShowAddModal(true);
             }}
-            className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 font-medium transition"
+            className="w-full px-3 py-2 text-left flex items-center gap-2 font-medium transition text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
           >
-            <Plus className="w-3.5 h-3.5 text-slate-400" />
+            <Plus className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
             <span>Add account</span>
           </button>
         </div>
@@ -400,17 +400,17 @@ function AddAccountModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="relative bg-white dark:bg-black rounded-2xl shadow-2xl border border-slate-100 dark:border-zinc-800 w-full max-w-md p-6 space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-[#0C66E4]/20 text-[#0C66E4] flex items-center justify-center">
               <UserPlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 leading-tight">Add account</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">Add account</h3>
+              <p className="text-xs text-slate-400 dark:text-zinc-500">
                 Sign in to switch between accounts just like GitHub
               </p>
             </div>
@@ -418,14 +418,14 @@ function AddAccountModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {error && (
-          <div className="p-3 bg-rose-50 border border-rose-100 rounded-xl flex items-center gap-2.5 text-xs text-rose-600">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/60 rounded-xl flex items-center gap-2.5 text-xs text-rose-600 dark:text-rose-400">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -434,35 +434,35 @@ function AddAccountModal({
         {/* Credentials Form */}
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
               Email or Username
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com or @username"
                 required
-                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-white dark:bg-zinc-900 text-slate-900 dark:text-white border border-slate-200 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-[#0C66E4] focus:ring-1 focus:ring-[#0C66E4] transition"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
-                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-white dark:bg-zinc-900 text-slate-900 dark:text-white border border-slate-200 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-[#0C66E4] focus:ring-1 focus:ring-[#0C66E4] transition"
               />
             </div>
           </div>
@@ -470,7 +470,7 @@ function AddAccountModal({
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm"
+            className="w-full py-2.5 bg-[#0C66E4] hover:bg-[#0052CC] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm"
           >
             {loading ? (
               <>
@@ -485,8 +485,8 @@ function AddAccountModal({
 
         {/* Quick-add available accounts in dev/system */}
         {unaddedUsers.length > 0 && (
-          <div className="pt-2 border-t border-slate-100">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+          <div className="pt-2 border-t border-slate-100 dark:border-zinc-800">
+            <div className="text-[11px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-2">
               Available accounts on this system
             </div>
             <div className="space-y-1 max-h-36 overflow-y-auto">
@@ -496,7 +496,7 @@ function AddAccountModal({
                   type="button"
                   onClick={() => handleQuickAdd(u)}
                   disabled={loading}
-                  className="w-full flex items-center justify-between p-2 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50 transition text-left"
+                  className="w-full flex items-center justify-between p-2 rounded-xl border border-slate-100 dark:border-zinc-800 hover:border-slate-200 dark:hover:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {u.avatarUrl ? (
@@ -504,19 +504,19 @@ function AddAccountModal({
                       <img
                         src={u.avatarUrl}
                         alt=""
-                        className="w-6 h-6 rounded-full object-cover shrink-0"
+                        className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200 dark:border-zinc-700"
                       />
                     ) : (
-                      <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-bold shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
                         {getInitials(u.name)}
                       </span>
                     )}
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-800 truncate">{u.name}</div>
-                      <div className="text-[10px] text-slate-400 truncate">@{u.username}</div>
+                      <div className="text-xs font-semibold text-slate-800 dark:text-white truncate">{u.name}</div>
+                      <div className="text-[10px] text-slate-400 dark:text-zinc-500 truncate">@{u.username}</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] shrink-0 ml-2">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-[#0C66E4] shrink-0 ml-2">
                     <span>Add</span>
                     <ArrowRight className="w-3 h-3" />
                   </div>

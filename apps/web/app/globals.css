@@ -1,4 +1,73 @@
-@import './design-tokens.css';
+/*
+ * KLYRO LANDING — centralized design tokens.
+ * Source of truth per MASTER DESIGN SPECIFICATION.
+ */
+:root {
+  --background: #ffffff;
+  --background-soft: #f8fafc;
+  --background-blue: #f5f8ff;
+
+  --text-primary: #0b1730;
+  --text-secondary: #42526b;
+  --text-muted: #718096;
+
+  --nav-text: #26354d;
+
+  --border: #e5eaf2;
+  --border-soft: #edf1f7;
+  --border-strong: #dfe5ee;
+  --dashboard-border: #e3e9f2;
+
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --primary-border: #dbeafe;
+
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  --accent-blue: #3b82f6;
+  --accent-indigo: #6366f1;
+
+  --white: #ffffff;
+
+  --container: 1560px;
+
+  --radius-btn: 12px;
+  --radius-input: 10px;
+  --radius-card: 16px;
+  --radius-preview: 18px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-preview: 0 20px 60px rgba(15, 23, 42, 0.08);
+  --shadow-cta: 0 8px 20px rgba(37, 99, 235, 0.16);
+}
+
+.dark {
+  --background: #000000;
+  --background-soft: #000000;
+  --background-blue: #000000;
+
+  --text-primary: #ffffff;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --nav-text: #ffffff;
+
+  --border: #27272a;
+  --border-soft: #18181b;
+  --border-strong: #3f3f46;
+  --dashboard-border: #27272a;
+
+  --primary: #0C66E4;
+  --primary-hover: #0052CC;
+  --primary-soft: rgba(12, 102, 228, 0.15);
+  --primary-border: #0C66E4;
+
+  --white: #000000;
+}
 
 @tailwind base;
 @tailwind components;

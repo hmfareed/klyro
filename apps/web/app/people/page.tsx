@@ -1,5 +1,5 @@
-import { PeopleClient } from '@/components/people/PeopleClient';
+import { redirect } from 'next/navigation';
 
 export default function PeoplePage() {
-  return <PeopleClient />;
+  redirect('/u/me?section=people');
 }

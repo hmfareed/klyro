@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Home,
@@ -18,6 +18,7 @@ import {
   Settings,
   Search,
   ChevronDown,
+  ChevronRight,
   Plus,
   ArrowRight,
   Check,
@@ -25,9 +26,12 @@ import {
   UserPlus,
   X,
   LogOut,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
+import { useTheme } from '@/lib/theme-context';
 import { KanbanBoard } from '@/components/workspace/KanbanBoard';
 import { TaskDetailModal } from '@/components/workspace/TaskDetailModal';
 import { CreateTaskModal } from '@/components/workspace/CreateTaskModal';
@@ -48,7 +52,9 @@ import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
+  const { theme, resolvedTheme, setTheme, toggleTheme } = useTheme();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -57,6 +63,7 @@ export default function WorkspaceDashboard() {
     function handleClickOutside(e: MouseEvent) {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
+        setThemeMenuOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -91,9 +98,14 @@ export default function WorkspaceDashboard() {
   const [selectedOrg, setSelectedOrg] = useState<any | null>(null);
   const [orgTeams, setOrgTeams] = useState<any[]>([]);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
+  const [orgReloadTrigger, setOrgReloadTrigger] = useState(0);
 
-  // Data States
+  const handleOrgSelect = useCallback((id: string | null) => {
+    setSelectedOrgId(id);
+    setSelectedTeamId(null);
+  }, []);
   const [workspaces, setWorkspaces] = useState<any[]>([]);
+  const [organizations, setOrganizations] = useState<any[]>([]);
   const [currentWorkspace, setCurrentWorkspace] = useState<any | null>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [currentProject, setCurrentProject] = useState<any | null>(null);
@@ -155,28 +167,35 @@ export default function WorkspaceDashboard() {
     loadOrgData();
   }, [selectedOrgId]);
 
-  // 1. Fetch initial workspaces
+  // 1. Fetch initial workspaces and organizations concurrently (§62)
   useEffect(() => {
-    async function loadWorkspaces() {
+    async function loadInitialData() {
       try {
         setLoading(true);
-        const res = await fetch('/api/v1/workspaces');
-        if (res.ok) {
-          const json = await res.json();
+        const [wsRes, orgsRes] = await Promise.all([
+          fetch('/api/v1/workspaces'),
+          fetch('/api/v1/organizations'),
+        ]);
+        if (wsRes.ok) {
+          const json = await wsRes.json();
           const wsList = json.data || [];
           setWorkspaces(wsList);
           if (wsList.length > 0) {
             setCurrentWorkspace(wsList[0]);
           }
         }
+        if (orgsRes.ok) {
+          const orgsJson = await orgsRes.json();
+          setOrganizations(orgsJson.data || []);
+        }
       } catch (err) {
-        console.error('Failed to load workspaces:', err);
+        console.error('Failed to load initial workspace data:', err);
       } finally {
         setLoading(false);
       }
     }
-    loadWorkspaces();
-  }, []);
+    loadInitialData();
+  }, [orgReloadTrigger]);
 
   // 2. Fetch projects & members when current workspace changes
   useEffect(() => {
@@ -624,14 +643,14 @@ export default function WorkspaceDashboard() {
   }
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
+    <div className="flex h-screen bg-[#F8FAFC] dark:bg-black text-slate-900 dark:text-white font-sans antialiased overflow-hidden">
       {/* ---------------- LEFT SIDEBAR ---------------- */}
-      <aside className="w-64 flex-shrink-0 bg-white border-r border-[#EDF1F7] flex flex-col justify-between select-none">
+      <aside className="w-64 flex-shrink-0 bg-white dark:bg-black border-r border-[#EDF1F7] dark:border-zinc-800 flex flex-col justify-between select-none">
         <div className="flex flex-col h-full overflow-y-auto">
           {/* Brand Logo Header */}
-          <div className="px-5 py-4 border-b border-[#EDF1F7] flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-[#EDF1F7] dark:border-zinc-800 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2">
-              <Logo size="sm" theme="light" showTagline={false} />
+              <Logo size="sm" theme={resolvedTheme === 'dark' ? 'dark' : 'light'} showTagline={false} />
             </Link>
           </div>
 
@@ -639,11 +658,10 @@ export default function WorkspaceDashboard() {
           <div className="px-3 pt-3">
             <OrganizationSwitcher
               selectedId={selectedOrgId}
-              onSelect={(id) => {
-                setSelectedOrgId(id);
-                setSelectedTeamId(null);
-              }}
+              onSelect={handleOrgSelect}
               onCreateRequested={() => setShowCreateOrg(true)}
+              organizations={organizations}
+              reloadTrigger={orgReloadTrigger}
             />
           </div>
 
@@ -661,8 +679,8 @@ export default function WorkspaceDashboard() {
                 onClick={() => setActiveNav('Home')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition ${
                   activeNav === 'Home'
-                    ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
                 }`}
               >
                 <Home className="w-4 h-4" />
@@ -672,7 +690,7 @@ export default function WorkspaceDashboard() {
 
             {/* Group: WORK */}
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Work
               </div>
               {[
@@ -687,11 +705,11 @@ export default function WorkspaceDashboard() {
                   onClick={() => setActiveNav(item.name)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
                   }`}
                 >
-                  <item.icon className="w-4 h-4 text-slate-400" />
+                  <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
                   <span>{item.name}</span>
                 </button>
               ))}
@@ -699,7 +717,7 @@ export default function WorkspaceDashboard() {
 
             {/* Group: COLLABORATE */}
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Collaborate
               </div>
               {[
@@ -718,11 +736,11 @@ export default function WorkspaceDashboard() {
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
                   }`}
                 >
-                  <item.icon className="w-4 h-4 text-slate-400" />
+                  <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
                   <span>{item.name}</span>
                 </button>
               ))}
@@ -735,35 +753,67 @@ export default function WorkspaceDashboard() {
                 onClick={() => setActiveNav('AI Assistant')}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg font-medium transition ${
                   activeNav === 'AI Assistant'
-                    ? 'bg-[#EFF6FF] text-[#2563EB]'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <Sparkles className="w-4 h-4 text-slate-400" />
+                  <Sparkles className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
                   <span>AI Assistant</span>
                 </span>
               </button>
             </div>
           </nav>
         </div>
+
+        {/* Bottom Sidebar User Profile Bar (as in Image 2) */}
+        <div className="p-3 border-t border-[#EDF1F7] dark:border-zinc-800 mt-auto">
+          <button
+            type="button"
+            onClick={() => setProfileMenuOpen((prev) => !prev)}
+            className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-900 transition text-left"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={userDisplayName}
+                  className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                  {userInitials}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  {userDisplayName}
+                </div>
+                <div className="text-[10px] text-slate-400 dark:text-zinc-500 truncate">
+                  {userHandle}
+                </div>
+              </div>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1" />
+          </button>
+        </div>
       </aside>
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC] dark:bg-black">
         {/* Top Navbar */}
-        <header className="h-16 border-b border-[#EDF1F7] px-6 flex items-center justify-between flex-shrink-0 bg-white">
+        <header className="h-16 border-b border-[#EDF1F7] dark:border-zinc-800 px-6 flex items-center justify-between flex-shrink-0 bg-white dark:bg-black">
           {/* Quick Search */}
           <div className="relative w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
             <input
               type="text"
               placeholder="Search anything..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#F1F5F9] border border-transparent rounded-xl pl-10 pr-16 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] transition"
+              className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl pl-10 pr-16 py-2 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-[#0C66E4] dark:focus:border-[#0C66E4] transition"
             />
-            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 bg-white border border-slate-200 rounded-md px-1.5 py-0.5">
+            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-zinc-400 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-md px-1.5 py-0.5">
               ⌘K
             </kbd>
           </div>
@@ -772,7 +822,7 @@ export default function WorkspaceDashboard() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
               aria-label="Help"
             >
               <HelpCircle className="w-5 h-5" />
@@ -780,18 +830,18 @@ export default function WorkspaceDashboard() {
             <NotificationCenter />
             <button
               type="button"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
               aria-label="Settings"
             >
               <Settings className="w-5 h-5" />
             </button>
 
             {/* User Profile Menu (functions as the former sidebar bottom menu) */}
-            <div ref={profileMenuRef} className="relative pl-3 border-l border-slate-100">
+            <div ref={profileMenuRef} className="relative pl-3 border-l border-slate-100 dark:border-zinc-800">
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
-                className="flex items-center rounded-full hover:ring-2 hover:ring-slate-200 transition focus:outline-none"
+                className="flex items-center rounded-full hover:ring-2 hover:ring-slate-200 dark:hover:ring-slate-700 transition focus:outline-none"
                 aria-label="User profile menu"
                 aria-expanded={profileMenuOpen}
               >
@@ -799,7 +849,7 @@ export default function WorkspaceDashboard() {
                   <img
                     src={user.avatarUrl}
                     alt={userDisplayName}
-                    className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                    className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
                   />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[11px] font-bold">
@@ -809,46 +859,200 @@ export default function WorkspaceDashboard() {
               </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-2 z-50 space-y-1">
-                  <div className="px-3 py-2 border-b border-slate-100">
-                    <div className="text-xs font-bold text-slate-900 truncate">{userDisplayName}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{user?.email || userHandle}</div>
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-[#0A0A0A] border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl shadow-xl dark:shadow-2xl dark:shadow-black/70 p-2 z-50 space-y-1">
+                  {/* User Profile Header (matching Jira Image 3) */}
+                  <div className="px-3 py-2.5 flex items-center gap-3 border-b border-slate-100 dark:border-zinc-800">
+                    {user?.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={userDisplayName}
+                        className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-[#0C66E4] text-white flex items-center justify-center text-sm font-bold shrink-0">
+                        {userInitials}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{userDisplayName}</div>
+                      <div className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">{user?.email || userHandle}</div>
+                    </div>
                   </div>
+
                   <Link
                     href="/u/me"
                     onClick={() => setProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
                   >
-                    <User className="w-4 h-4 text-slate-400" />
-                    <span>View Profile</span>
+                    <User className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                    <span>Profile</span>
                   </Link>
-                  <Link
-                    href="/onboarding"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
-                  >
-                    <User className="w-4 h-4 text-slate-400" />
-                    <span>Edit Profile</span>
-                  </Link>
+
                   <Link
                     href="/profile"
                     onClick={() => setProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
                   >
-                    <Settings className="w-4 h-4 text-slate-400" />
-                    <span>Profile & Settings</span>
+                    <Settings className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                    <span>Account settings</span>
                   </Link>
-                  <div className="border-t border-slate-100 my-1" />
+
+                  {/* Theme Selector with Flyout Submenu to the LEFT (matching Jira Image 2) */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setThemeMenuOpen((v) => !v);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-xl transition select-none ${
+                        themeMenuOpen
+                          ? 'bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white font-semibold'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {/* Half-moon / theme contrast icon in Jira blue */}
+                        <span className="w-4 h-4 flex items-center justify-center shrink-0 text-[#0C66E4]">
+                          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor">
+                            <circle cx="12" cy="12" r="9" strokeWidth="2" />
+                            <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+                          </svg>
+                        </span>
+                        <span>Theme</span>
+                      </div>
+                      <ChevronRight className={`w-3.5 h-3.5 ${themeMenuOpen ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400'}`} />
+                    </button>
+
+                    {/* Flyout Submenu to the LEFT (matching Jira Image 2) */}
+                    {themeMenuOpen && (
+                      <div
+                        className="absolute right-full mr-2 top-0 w-64 bg-white dark:bg-[#0A0A0A] border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl shadow-2xl p-2 z-50 space-y-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {/* Option 1: Light */}
+                        <button
+                          type="button"
+                          onClick={() => setTheme('light')}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition text-left ${
+                            theme === 'light'
+                              ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15 text-slate-900 dark:text-white font-semibold'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                              theme === 'light'
+                                ? 'border-2 border-[#0C66E4] bg-white dark:bg-black'
+                                : 'border-2 border-slate-300 dark:border-zinc-600 bg-transparent'
+                            }`}
+                          >
+                            {theme === 'light' && <span className="w-2 h-2 rounded-full bg-[#0C66E4]" />}
+                          </span>
+
+                          {/* Mini Window Preview: Light */}
+                          <div className="w-12 h-8 rounded-md border border-slate-200 dark:border-zinc-700 bg-white p-1 flex flex-col justify-between shrink-0 shadow-xs">
+                            <div className="h-1.5 w-full bg-slate-200 rounded-xs" />
+                            <div className="space-y-0.5">
+                              <div className="h-1 w-3/4 bg-slate-200 rounded-xs" />
+                              <div className="h-1 w-1/2 bg-slate-100 rounded-xs" />
+                            </div>
+                          </div>
+
+                          <span className="flex-1 font-semibold">Light</span>
+                        </button>
+
+                        {/* Option 2: Dark */}
+                        <button
+                          type="button"
+                          onClick={() => setTheme('dark')}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition text-left ${
+                            theme === 'dark'
+                              ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15 text-slate-900 dark:text-white font-semibold'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                              theme === 'dark'
+                                ? 'border-2 border-[#0C66E4] bg-white dark:bg-black'
+                                : 'border-2 border-slate-300 dark:border-zinc-600 bg-transparent'
+                            }`}
+                          >
+                            {theme === 'dark' && <span className="w-2 h-2 rounded-full bg-[#0C66E4]" />}
+                          </span>
+
+                          {/* Mini Window Preview: Dark */}
+                          <div className="w-12 h-8 rounded-md border border-zinc-700 bg-black p-1 flex flex-col justify-between shrink-0 shadow-xs">
+                            <div className="h-1.5 w-full bg-zinc-800 rounded-xs" />
+                            <div className="space-y-0.5">
+                              <div className="h-1 w-3/4 bg-zinc-800 rounded-xs" />
+                              <div className="h-1 w-1/2 bg-zinc-900 rounded-xs" />
+                            </div>
+                          </div>
+
+                          <span className="flex-1 font-semibold">Dark</span>
+                        </button>
+
+                        {/* Option 3: Match browser */}
+                        <button
+                          type="button"
+                          onClick={() => setTheme('system')}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition text-left ${
+                            theme === 'system'
+                              ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15 text-slate-900 dark:text-white font-semibold'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                              theme === 'system'
+                                ? 'border-2 border-[#0C66E4] bg-white dark:bg-black'
+                                : 'border-2 border-slate-300 dark:border-zinc-600 bg-transparent'
+                            }`}
+                          >
+                            {theme === 'system' && <span className="w-2 h-2 rounded-full bg-[#0C66E4]" />}
+                          </span>
+
+                          {/* Mini Window Preview: Match browser (50/50 split) */}
+                          <div className="w-12 h-8 rounded-md border border-slate-300 dark:border-zinc-700 overflow-hidden flex shrink-0 shadow-xs">
+                            <div className="w-1/2 h-full bg-black p-1 flex flex-col justify-between border-r border-zinc-800">
+                              <div className="h-1.5 w-full bg-zinc-800 rounded-xs" />
+                              <div className="h-1 w-full bg-zinc-700 rounded-xs" />
+                            </div>
+                            <div className="w-1/2 h-full bg-white p-1 flex flex-col justify-between">
+                              <div className="h-1.5 w-full bg-slate-200 rounded-xs" />
+                              <div className="h-1 w-full bg-slate-100 rounded-xs" />
+                            </div>
+                          </div>
+
+                          <span className="flex-1 font-semibold">Match browser</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-slate-100 dark:border-zinc-800 my-1" />
+
+                  <Link
+                    href="/onboarding"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 rounded-xl transition"
+                  >
+                    <UserPlus className="w-4 h-4 text-slate-400 dark:text-slate-400" />
+                    <span>Switch account</span>
+                  </Link>
+
                   <button
                     type="button"
                     onClick={() => {
                       setProfileMenuOpen(false);
                       logout();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition"
                   >
                     <LogOut className="w-4 h-4 text-rose-500" />
-                    <span>Sign Out</span>
+                    <span>Log out</span>
                   </button>
                 </div>
               )}
@@ -1089,31 +1293,34 @@ export default function WorkspaceDashboard() {
             <>
               {/* 1. Welcome Banner */}
               <div>
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                <h1 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
                   Good morning, {user?.name ? user.name.split(' ')[0] : 'there'} <span>👋</span>
                 </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {selectedOrgId
                     ? `Here's what's happening across ${selectedOrg?.name || 'your organization'} today.`
                     : "Here's what's happening across your personal workspace today."}
                 </p>
               </div>
 
-              {/* 2. Key Metrics Row */}
+              {/* 2. Key Metrics Row (matching Image 2) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {/* Active Projects */}
                 <div
                   onClick={() => setActiveNav('Projects')}
-                  className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
+                  className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 hover:border-[#0C66E4]/40 dark:hover:border-zinc-700 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none cursor-pointer transition"
                 >
-                  <div className="flex items-center gap-1.5">
-                    <FolderKanban className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="text-[11px] font-medium text-slate-500">Active Projects</span>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <FolderKanban className="w-3.5 h-3.5 text-[#0C66E4]" />
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Active Projects</span>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
                   </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
+                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">
                     {activeProjectsCount}
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
                     <span>{displayProjects.length} total</span>
                   </div>
                 </div>
@@ -1121,40 +1328,49 @@ export default function WorkspaceDashboard() {
                 {/* Open Tasks */}
                 <div
                   onClick={() => setActiveNav('Tasks')}
-                  className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
+                  className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 hover:border-[#0C66E4]/40 dark:hover:border-zinc-700 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none cursor-pointer transition"
                 >
-                  <div className="flex items-center gap-1.5">
-                    <CheckSquare className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="text-[11px] font-medium text-slate-500">Open Tasks</span>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <CheckSquare className="w-3.5 h-3.5 text-[#0C66E4]" />
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Open Tasks</span>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
                   </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
+                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">
                     {openTasksCount}
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
                     <span>{displayTasks.filter((t) => t.status === 'done').length} completed</span>
                   </div>
                 </div>
 
                 {/* Upcoming Meetings */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                  <div className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="text-[11px] font-medium text-slate-500">Upcoming Meetings</span>
+                <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#0C66E4]" />
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Upcoming Meetings</span>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
                   </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">0</div>
-                  <div className="text-[11px] font-medium text-slate-400 mt-0.5">None scheduled</div>
+                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">0</div>
+                  <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">None scheduled</div>
                 </div>
 
                 {/* Team Members */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                  <div className="flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span className="text-[11px] font-medium text-slate-500">Team Members</span>
+                <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-[#0C66E4]" />
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Team Members</span>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
                   </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
+                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">
                     {teamMembersCount}
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 mt-0.5">
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
                     <span>{selectedOrgId ? 'Organization members' : 'Personal (Solo)'}</span>
                   </div>
                 </div>
@@ -1252,13 +1468,13 @@ export default function WorkspaceDashboard() {
                 {/* Left (8 cols) */}
                 <div className="lg:col-span-8 space-y-6">
                   {/* Project Overview Card */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
                     <div className="flex items-center justify-between pb-3">
-                      <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">Project Overview</h2>
+                      <h2 className="text-[16px] font-bold text-slate-900 dark:text-white tracking-tight">Project Overview</h2>
                       <button
                         type="button"
                         onClick={() => setActiveNav('Projects')}
-                        className="text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                        className="text-[13px] font-semibold text-[#0C66E4] hover:text-[#0052CC] dark:text-[#579DFF] flex items-center gap-1 transition"
                       >
                         <span>View all</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1267,7 +1483,7 @@ export default function WorkspaceDashboard() {
 
                     {/* Projects Table */}
                     {displayProjects.length > 0 ? (
-                      <div className="divide-y divide-slate-100">
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         {displayProjects.slice(0, 6).map((project) => {
                           const progress = project.progress?.percent ?? 0;
                           const color = project.color || '#2563EB';
@@ -1279,7 +1495,7 @@ export default function WorkspaceDashboard() {
                                 setCurrentProject(project);
                                 setActiveNav('Tasks');
                               }}
-                              className="flex items-center gap-3 py-3 hover:bg-slate-50/60 px-2 rounded-xl transition cursor-pointer"
+                              className="flex items-center gap-3 py-3 hover:bg-slate-50/60 dark:hover:bg-slate-900/50 px-2 rounded-xl transition cursor-pointer"
                             >
                               {/* Icon + Title */}
                               <div className="flex items-center gap-3 w-[228px] flex-shrink-0 min-w-0">
@@ -1290,10 +1506,10 @@ export default function WorkspaceDashboard() {
                                   {project.name?.slice(0, 1).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
-                                  <h4 className="text-xs font-semibold text-slate-900 truncate leading-tight">
+                                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white truncate leading-tight">
                                     {project.name}
                                   </h4>
-                                  <p className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate leading-tight mt-0.5">
                                     {project.description || 'Project deliverables'}
                                   </p>
                                 </div>
@@ -1301,20 +1517,20 @@ export default function WorkspaceDashboard() {
 
                               {/* Progress bar */}
                               <div className="flex items-center gap-2.5 flex-1 min-w-[120px]">
-                                <div className="w-full max-w-[190px] bg-[#E9EEF5] rounded-full h-[7px] overflow-hidden">
+                                <div className="w-full max-w-[190px] bg-[#E9EEF5] dark:bg-slate-800 rounded-full h-[7px] overflow-hidden">
                                   <div
                                     className="h-[7px] rounded-full transition-all"
                                     style={{ width: `${progress}%`, backgroundColor: color }}
                                   />
                                 </div>
-                                <span className="text-xs font-medium text-slate-500 w-9 text-right flex-shrink-0 tabular-nums">
+                                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-9 text-right flex-shrink-0 tabular-nums">
                                   {progress}%
                                 </span>
                               </div>
 
                               {/* Status pill */}
                               <div className="w-[88px] flex-shrink-0 flex justify-center">
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-blue-100 bg-blue-50 text-blue-600 whitespace-nowrap capitalize">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-blue-100 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 whitespace-nowrap capitalize">
                                   {project.status || 'Active'}
                                 </span>
                               </div>
@@ -1329,9 +1545,9 @@ export default function WorkspaceDashboard() {
                       </div>
                     ) : (
                       <div className="py-12 text-center space-y-3">
-                        <FolderKanban className="w-10 h-10 text-slate-300 mx-auto" />
-                        <h4 className="text-sm font-bold text-slate-800">No projects yet</h4>
-                        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                        <FolderKanban className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                        <h4 className="text-sm font-bold text-slate-800 dark:text-white">No projects yet</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                           Create your first project to start tracking tasks, roadmaps, and team deliverables.
                         </p>
                         <button
@@ -1349,27 +1565,27 @@ export default function WorkspaceDashboard() {
                   {/* Subgrid: Health & Quick Actions */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Health Card */}
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
                       <div>
-                        <h3 className="text-[13px] font-bold text-slate-900">Project Health</h3>
-                        <p className="text-[11px] text-slate-500">Overall workspace health</p>
+                        <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Project Health</h3>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">Overall workspace health</p>
                       </div>
 
                       <div className="flex items-center justify-between pt-1">
                         <div className="space-y-2 text-xs">
                           <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                            <span className="text-slate-700 font-medium">On Track</span>
+                            <span className="text-slate-700 dark:text-zinc-300 font-medium">On Track</span>
                             <span className="text-slate-400 ml-2">{activeProjectsCount} projects</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                            <span className="text-slate-700 font-medium">At Risk</span>
+                            <span className="text-slate-700 dark:text-zinc-300 font-medium">At Risk</span>
                             <span className="text-slate-400 ml-2">0 projects</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                            <span className="text-slate-700 font-medium">Blocked</span>
+                            <span className="text-slate-700 dark:text-zinc-300 font-medium">Blocked</span>
                             <span className="text-slate-400 ml-2">0 projects</span>
                           </div>
                         </div>
@@ -1378,7 +1594,7 @@ export default function WorkspaceDashboard() {
                         <div className="relative w-24 h-24 flex items-center justify-center">
                           <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                             <path
-                              className="text-slate-100"
+                              className="text-slate-100 dark:text-zinc-800"
                               strokeWidth="3.5"
                               stroke="currentColor"
                               fill="none"
@@ -1395,7 +1611,7 @@ export default function WorkspaceDashboard() {
                             />
                           </svg>
                           <div className="absolute flex flex-col items-center justify-center text-center">
-                            <span className="text-base font-extrabold text-slate-900">{progressPercent}%</span>
+                            <span className="text-base font-extrabold text-slate-900 dark:text-white">{progressPercent}%</span>
                             <span className="text-[8px] text-slate-400 uppercase">Progress</span>
                           </div>
                         </div>
@@ -1403,21 +1619,21 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     {/* Quick Actions Shortcuts */}
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
                       <div>
-                        <h3 className="text-[13px] font-bold text-slate-900">Quick Actions</h3>
-                        <p className="text-[11px] text-slate-500">Common shortcuts</p>
+                        <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Quick Actions</h3>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">Common shortcuts</p>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5 text-xs">
                         <button
                           type="button"
                           onClick={() => setActiveModal('create-project')}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-[#0C66E4]/40 hover:bg-[#EFF6FF] dark:hover:bg-zinc-800 transition text-left space-y-1"
                         >
-                          <FolderKanban className="w-4 h-4 text-[#2563EB]" />
-                          <div className="font-semibold text-slate-900">Create Project</div>
-                          <div className="text-[10px] text-slate-500">Start a project &gt;</div>
+                          <FolderKanban className="w-4 h-4 text-[#0C66E4]" />
+                          <div className="font-semibold text-slate-900 dark:text-white">Create Project</div>
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Start a project &gt;</div>
                         </button>
 
                         <button
@@ -1426,47 +1642,47 @@ export default function WorkspaceDashboard() {
                             setCreateDefaultStatus('backlog');
                             setShowCreateTask(true);
                           }}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 hover:bg-emerald-50 transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-emerald-500/40 hover:bg-emerald-50 dark:hover:bg-zinc-800 transition text-left space-y-1"
                         >
-                          <CheckSquare className="w-4 h-4 text-emerald-600" />
-                          <div className="font-semibold text-slate-900">Add Task</div>
-                          <div className="text-[10px] text-slate-500">Create task &gt;</div>
+                          <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                          <div className="font-semibold text-slate-900 dark:text-white">Add Task</div>
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Create task &gt;</div>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setActiveModal('schedule-meeting')}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-purple-500/40 hover:bg-purple-50 transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-purple-500/40 hover:bg-purple-50 dark:hover:bg-zinc-800 transition text-left space-y-1"
                         >
-                          <Calendar className="w-4 h-4 text-purple-600" />
-                          <div className="font-semibold text-slate-900">Schedule Meeting</div>
-                          <div className="text-[10px] text-slate-500">Book meeting &gt;</div>
+                          <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                          <div className="font-semibold text-slate-900 dark:text-white">Schedule Meeting</div>
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Book meeting &gt;</div>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setActiveModal('invite-members')}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-500/40 hover:bg-blue-50 transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-[#0C66E4]/40 hover:bg-blue-50 dark:hover:bg-zinc-800 transition text-left space-y-1"
                         >
-                          <UserPlus className="w-4 h-4 text-blue-600" />
-                          <div className="font-semibold text-slate-900">Invite Members</div>
-                          <div className="text-[10px] text-slate-500">Add team &gt;</div>
+                          <UserPlus className="w-4 h-4 text-[#0C66E4]" />
+                          <div className="font-semibold text-slate-900 dark:text-white">Invite Members</div>
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Add team &gt;</div>
                         </button>
                       </div>
                     </div>
                   </div>
 
                   {/* Roadmap Visualizer Preview Card */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-[15px] font-bold text-slate-900">Project Roadmap</h3>
-                        <p className="text-[11px] text-slate-500">Delivery timeline across quarters</p>
+                        <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Project Roadmap</h3>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">Delivery timeline across quarters</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActiveNav('Roadmaps')}
-                        className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                        className="text-xs font-semibold text-[#0C66E4] hover:text-[#0052CC] dark:text-[#579DFF] flex items-center gap-1 transition"
                       >
                         <span>View full roadmap</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1485,13 +1701,13 @@ export default function WorkspaceDashboard() {
                 {/* Right Column (4 cols) */}
                 <div className="lg:col-span-4 space-y-6">
                   {/* Today's Tasks Interactive Checklist */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-[15px] font-bold text-slate-900">Today&apos;s Tasks</h3>
+                      <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Today&apos;s Tasks</h3>
                       <button
                         type="button"
                         onClick={() => setActiveNav('Tasks')}
-                        className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                        className="text-xs font-semibold text-[#0C66E4] hover:text-[#0052CC] dark:text-[#579DFF] flex items-center gap-1 transition"
                       >
                         <span>View all</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1504,10 +1720,10 @@ export default function WorkspaceDashboard() {
                           const isDone = t.status === 'done';
                           const priorityClass =
                             t.priority === 'urgent'
-                              ? 'bg-red-50 text-red-600 border-red-100'
+                              ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/50'
                               : t.priority === 'high'
-                              ? 'bg-rose-50 text-rose-600 border-rose-100'
-                              : 'bg-amber-50 text-amber-600 border-amber-100';
+                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/50'
+                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900/50';
 
                           return (
                             <div
@@ -1515,15 +1731,15 @@ export default function WorkspaceDashboard() {
                               onClick={() => toggleTask(t.id || t._id)}
                               className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
                                 isDone
-                                  ? 'bg-slate-50 border-slate-100 opacity-60'
-                                  : 'bg-white border-slate-100 hover:border-[#2563EB]/40 hover:shadow-sm'
+                                  ? 'bg-slate-50 dark:bg-zinc-900/60 border-slate-100 dark:border-zinc-800 opacity-60'
+                                  : 'bg-white dark:bg-zinc-900 border-slate-100 dark:border-zinc-800 hover:border-[#0C66E4]/40'
                               }`}
                             >
                               <span
                                 className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center transition flex-shrink-0 ${
                                   isDone
                                     ? 'bg-emerald-500 border-emerald-500 text-white'
-                                    : 'border-slate-300 hover:border-[#2563EB]'
+                                    : 'border-slate-300 dark:border-zinc-700 hover:border-[#0C66E4]'
                                 }`}
                               >
                                 {isDone && <Check className="w-3 h-3 stroke-[3]" />}
@@ -1532,7 +1748,7 @@ export default function WorkspaceDashboard() {
                               <div className="flex-1 min-w-0">
                                 <p
                                   className={`text-[13px] font-medium leading-snug ${
-                                    isDone ? 'line-through text-slate-400' : 'text-slate-900'
+                                    isDone ? 'line-through text-slate-400 dark:text-zinc-500' : 'text-slate-900 dark:text-white'
                                   }`}
                                 >
                                   {t.title}
@@ -1543,7 +1759,7 @@ export default function WorkspaceDashboard() {
                                   >
                                     {t.priority || 'medium'}
                                   </span>
-                                  <span className="text-[11px] text-slate-400">
+                                  <span className="text-[11px] text-slate-400 dark:text-zinc-500">
                                     {t.dueDate ? 'Today' : 'No date'}
                                   </span>
                                 </div>
@@ -1554,15 +1770,15 @@ export default function WorkspaceDashboard() {
                       </div>
                     ) : (
                       <div className="py-8 text-center space-y-2">
-                        <CheckSquare className="w-8 h-8 text-slate-300 mx-auto" />
-                        <p className="text-xs text-slate-500 font-medium">No tasks assigned for today</p>
+                        <CheckSquare className="w-8 h-8 text-slate-300 dark:text-[#0C66E4] mx-auto" />
+                        <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">No tasks assigned for today</p>
                         <button
                           type="button"
                           onClick={() => {
                             setCreateDefaultStatus('backlog');
                             setShowCreateTask(true);
                           }}
-                          className="text-xs font-semibold text-[#2563EB] hover:underline"
+                          className="text-xs font-semibold text-[#0C66E4] hover:underline"
                         >
                           + Create a task
                         </button>
@@ -1571,13 +1787,13 @@ export default function WorkspaceDashboard() {
                   </div>
 
                   {/* Upcoming Meetings Card */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-[15px] font-bold text-slate-900">Upcoming Meetings</h3>
+                      <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Upcoming Meetings</h3>
                       <button
                         type="button"
                         onClick={() => setActiveModal('schedule-meeting')}
-                        className="text-xs font-semibold text-[#2563EB] hover:underline"
+                        className="text-xs font-semibold text-[#0C66E4] hover:underline"
                       >
                         + Schedule
                       </button>
@@ -1589,13 +1805,13 @@ export default function WorkspaceDashboard() {
                           <div
                             key={m.id || m._id}
                             onClick={() => setActiveNav('Meetings')}
-                            className="p-3 bg-slate-50 border border-slate-100 hover:border-purple-300 rounded-xl transition cursor-pointer flex items-center justify-between gap-3 group"
+                            className="p-3 bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-purple-300 dark:hover:border-purple-800 rounded-xl transition cursor-pointer flex items-center justify-between gap-3 group"
                           >
                             <div className="min-w-0">
-                              <h4 className="text-xs font-bold text-slate-800 group-hover:text-purple-600 truncate">
+                              <h4 className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 truncate">
                                 {m.title}
                               </h4>
-                              <p className="text-[11px] text-slate-400 mt-0.5">
+                              <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">
                                 {new Date(m.scheduledStart).toLocaleDateString(undefined, {
                                   month: 'short',
                                   day: 'numeric',
@@ -1610,8 +1826,8 @@ export default function WorkspaceDashboard() {
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                                 m.status === 'live'
-                                  ? 'bg-rose-50 border-rose-200 text-rose-600 animate-pulse'
-                                  : 'bg-white border-purple-200 text-purple-700'
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 animate-pulse'
+                                  : 'bg-white dark:bg-slate-800 border-purple-200 dark:border-purple-900/50 text-purple-700 dark:text-purple-300'
                               }`}
                             >
                               {m.status}
@@ -1621,9 +1837,9 @@ export default function WorkspaceDashboard() {
                       </div>
                     ) : (
                       <div className="py-8 text-center space-y-2">
-                        <Video className="w-8 h-8 text-slate-300 mx-auto" />
-                        <p className="text-xs text-slate-500 font-medium">No upcoming meetings scheduled</p>
-                        <p className="text-[11px] text-slate-400">
+                        <Video className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">No upcoming meetings scheduled</p>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500">
                           Book video syncs or planning meetings with your team.
                         </p>
                       </div>
@@ -1930,6 +2146,7 @@ export default function WorkspaceDashboard() {
         <CreateOrganizationDialog
           onClose={() => setShowCreateOrg(false)}
           onCreated={(org) => {
+            setOrgReloadTrigger((v) => v + 1);
             setSelectedOrgId(org?.id ?? null);
             setSelectedTeamId(null);
             setActiveNav('Organization');

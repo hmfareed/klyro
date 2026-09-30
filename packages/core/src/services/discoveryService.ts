@@ -6,6 +6,8 @@ import {
   ProjectMember,
   Team,
   TeamMember,
+  Organization,
+  OrganizationMember,
 } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { shareWorkspace, shareTeam } from './activityService';
@@ -517,3 +519,215 @@ export async function listWorkspaceTeams(viewerId: string, workspaceId: string) 
   out.sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }
+
+export interface PeopleFilters {
+  q?: string;
+  role?: string;
+  teamId?: string;
+  jobTitle?: string;
+  department?: string;
+  location?: string;
+  organizationId?: string;
+  workspaceId?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+/**
+ * List people across user's organizations and workspaces with rich filtering.
+ */
+export async function listPeople(viewerId: string, filters: PeopleFilters = {}) {
+  const mongoOk = await isMongoAvailable();
+  const candidateUserIds = new Set<string>();
+  const userRoles = new Map<string, string>();
+
+  if (filters.organizationId) {
+    if (mongoOk) {
+      await connectDB();
+      const rows = await OrganizationMember.find({ organizationId: oid(filters.organizationId), status: 'active' }).select('userId role').lean();
+      for (const r of rows as any[]) {
+        const uid = toId(r.userId);
+        candidateUserIds.add(uid);
+        userRoles.set(uid, r.role);
+      }
+    } else {
+      for (const m of devStore.organizationMembers.values()) {
+        if (toId(m.organizationId) === filters.organizationId && m.status === 'active') {
+          const uid = toId(m.userId);
+          candidateUserIds.add(uid);
+          userRoles.set(uid, m.role);
+        }
+      }
+    }
+  } else if (filters.workspaceId) {
+    if (mongoOk) {
+      await connectDB();
+      const rows = await WorkspaceMember.find({ workspaceId: oid(filters.workspaceId), status: 'active' }).select('userId role').lean();
+      for (const r of rows as any[]) {
+        const uid = toId(r.userId);
+        candidateUserIds.add(uid);
+        userRoles.set(uid, r.role);
+      }
+    } else {
+      for (const m of devStore.workspaceMembers.values()) {
+        if (toId(m.workspaceId) === filters.workspaceId && m.status === 'active') {
+          const uid = toId(m.userId);
+          candidateUserIds.add(uid);
+          userRoles.set(uid, m.role);
+        }
+      }
+    }
+  } else {
+    // Viewer's organizations
+    const { listMyOrganizations } = await import('./organizationService');
+    const myOrgs = await listMyOrganizations(viewerId);
+    const orgIds = myOrgs.map((o: any) => toId(o.organizationId || o.id || o._id)).filter(Boolean);
+
+    if (orgIds.length > 0) {
+      if (mongoOk) {
+        await connectDB();
+        const rows = await OrganizationMember.find({ organizationId: { $in: orgIds.map(oid) }, status: 'active' }).select('userId role').lean();
+        for (const r of rows as any[]) {
+          const uid = toId(r.userId);
+          candidateUserIds.add(uid);
+          userRoles.set(uid, r.role);
+        }
+      } else {
+        for (const m of devStore.organizationMembers.values()) {
+          if (orgIds.includes(toId(m.organizationId)) && m.status === 'active') {
+            const uid = toId(m.userId);
+            candidateUserIds.add(uid);
+            userRoles.set(uid, m.role);
+          }
+        }
+      }
+    }
+
+    // Also include viewer's workspaces
+    if (mongoOk) {
+      await connectDB();
+      const wms = await WorkspaceMember.find({ userId: oid(viewerId), status: 'active' }).select('workspaceId').lean();
+      const wsIds = wms.map((w: any) => oid(w.workspaceId));
+      if (wsIds.length > 0) {
+        const rows = await WorkspaceMember.find({ workspaceId: { $in: wsIds }, status: 'active' }).select('userId role').lean();
+        for (const r of rows as any[]) {
+          const uid = toId(r.userId);
+          candidateUserIds.add(uid);
+          if (!userRoles.has(uid)) userRoles.set(uid, r.role);
+        }
+      }
+    } else {
+      const wsIds: string[] = [];
+      for (const m of devStore.workspaceMembers.values()) {
+        if (toId(m.userId) === viewerId && m.status === 'active') wsIds.push(toId(m.workspaceId));
+      }
+      for (const m of devStore.workspaceMembers.values()) {
+        if (wsIds.includes(toId(m.workspaceId)) && m.status === 'active') {
+          const uid = toId(m.userId);
+          candidateUserIds.add(uid);
+          if (!userRoles.has(uid)) userRoles.set(uid, m.role);
+        }
+      }
+    }
+
+    // Always include viewer
+    candidateUserIds.add(viewerId);
+  }
+
+  // Remove blocked users
+  const blocked = await blockedIdSet(viewerId);
+  for (const b of blocked) {
+    if (b !== viewerId) candidateUserIds.delete(b);
+  }
+
+  // Load user records
+  const userMap = new Map<string, any>();
+  const idArray = Array.from(candidateUserIds);
+  if (mongoOk) {
+    await connectDB();
+    const users = await User.find({ _id: { $in: idArray.filter(isOid).map(oid) }, status: 'active' })
+      .select('username name headline jobTitle avatarUrl location skills isVerified')
+      .lean();
+    for (const u of users as any[]) userMap.set(toId(u._id), u);
+  } else {
+    for (const uid of idArray) {
+      const u = devStore.users.get(uid);
+      if (u && (u.status || 'active') === 'active') userMap.set(uid, u);
+    }
+  }
+
+  // Load team memberships
+  const userTeams = new Map<string, { id: string; name: string }[]>();
+  if (mongoOk) {
+    const tms = await TeamMember.find({ userId: { $in: idArray.filter(isOid).map(oid) } }).select('userId teamId').lean();
+    const tIds = [...new Set(tms.map((t: any) => toId(t.teamId)))];
+    const teamDocs = await Team.find({ _id: { $in: tIds.filter(isOid).map(oid) }, deletedAt: null }).select('name').lean();
+    const teamDocMap = new Map(teamDocs.map((td: any) => [toId(td._id), td.name]));
+    for (const tm of tms as any[]) {
+      const uid = toId(tm.userId);
+      const tid = toId(tm.teamId);
+      const name = teamDocMap.get(tid);
+      if (name) {
+        const arr = userTeams.get(uid) || [];
+        arr.push({ id: tid, name });
+        userTeams.set(uid, arr);
+      }
+    }
+  } else {
+    for (const m of devStore.teamMembers.values()) {
+      const uid = toId(m.userId);
+      if (!candidateUserIds.has(uid)) continue;
+      const tid = toId(m.teamId);
+      const t = devStore.teams.get(tid);
+      if (t && !t.deletedAt) {
+        const arr = userTeams.get(uid) || [];
+        arr.push({ id: tid, name: t.name });
+        userTeams.set(uid, arr);
+      }
+    }
+  }
+
+  const list: any[] = [];
+  const q = (filters.q || '').trim().toLowerCase();
+  for (const uid of candidateUserIds) {
+    const u = userMap.get(uid);
+    if (!u) continue;
+    const teams = userTeams.get(uid) || [];
+    const teamIds = teams.map((t) => t.id);
+    const teamNames = teams.map((t) => t.name);
+
+    if (filters.teamId && !teamIds.includes(filters.teamId)) continue;
+    if (filters.jobTitle && !(u.jobTitle || '').toLowerCase().includes(filters.jobTitle.toLowerCase())) continue;
+    if (filters.department && !(u.headline || '').toLowerCase().includes(filters.department.toLowerCase())) continue;
+    if (filters.location && !(u.location || '').toLowerCase().includes(filters.location.toLowerCase())) continue;
+    if (filters.role && userRoles.get(uid) !== filters.role) continue;
+
+    if (q) {
+      const hay = `${u.name || ''} ${u.username || ''} ${u.headline || ''} ${u.jobTitle || ''} ${teamNames.join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+
+    list.push({
+      ...personShape(u, {
+        teams: teamNames,
+        teamIds,
+        role: userRoles.get(uid) || 'member',
+      }),
+    });
+  }
+
+  list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const lim = Math.min(Math.max(filters.limit || 30, 1), 50);
+  let start = 0;
+  if (filters.cursor) {
+    const idx = list.findIndex((item) => item.id === filters.cursor);
+    start = idx >= 0 ? idx + 1 : 0;
+  }
+  const page = list.slice(start, start + lim);
+  return {
+    data: page,
+    total: list.length,
+    nextCursor: start + lim < list.length ? page[page.length - 1].id : null,
+  };
+}
+
