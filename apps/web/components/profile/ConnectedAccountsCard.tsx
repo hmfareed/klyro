@@ -25,7 +25,7 @@ export function ConnectedAccountsCard() {
   }, []);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold">Connected Accounts</h3>
       <p className="text-[11px] text-slate-400 mt-0.5 mb-3">OAuth/API access — different from profile link URLs.</p>
       {loading ? (

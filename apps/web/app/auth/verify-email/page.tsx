@@ -282,7 +282,7 @@ function VerifyEmailForm() {
       </div>
 
       {/* Icon badge */}
-      <div className="mx-auto w-14 h-14 rounded-2xl bg-blue-50 text-[#2563EB] flex items-center justify-center mb-5 shadow-sm border border-blue-100">
+      <div className="mx-auto w-14 h-14 rounded-2xl bg-blue-50 text-primary flex items-center justify-center mb-5 shadow-sm border border-blue-100">
         <Mail className="w-7 h-7" />
       </div>
 
@@ -356,8 +356,8 @@ function VerifyEmailForm() {
               disabled={loading}
               className={`w-12 h-14 sm:w-14 sm:h-16 text-center text-xl sm:text-2xl font-bold rounded-xl border bg-white transition duration-150 focus:outline-none focus:ring-2 ${
                 digit
-                  ? 'border-[#2563EB] text-[#2563EB] bg-blue-50/20'
-                  : 'border-slate-200 text-slate-900 focus:border-[#2563EB] focus:ring-[#2563EB]/15'
+                  ? 'border-primary text-primary bg-blue-50/20'
+                  : 'border-slate-200 text-slate-900 focus:border-primary focus:ring-[#2563EB]/15'
               } disabled:opacity-50`}
             />
           ))}
@@ -369,7 +369,7 @@ function VerifyEmailForm() {
         type="button"
         onClick={() => submitCode()}
         disabled={loading || digits.some((d) => !d)}
-        className="mt-6 w-full h-12 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white text-sm font-semibold rounded-full flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(37,99,235,0.35)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.45)] transition-all duration-200"
+        className="mt-6 w-full h-12 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-sm font-semibold rounded-full flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(37,99,235,0.35)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.45)] transition-all duration-200"
       >
         {loading ? (
           <>
@@ -398,7 +398,7 @@ function VerifyEmailForm() {
             type="button"
             onClick={handleResend}
             disabled={resending}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-hover hover:underline transition disabled:opacity-50"
           >
             {resending ? (
               <>
@@ -420,14 +420,14 @@ function VerifyEmailForm() {
         Wrong email?{' '}
         <Link
           href="/auth/register"
-          className="font-semibold text-[#2563EB] hover:underline"
+          className="font-semibold text-primary hover:underline"
         >
           Sign up with another email
         </Link>{' '}
         or{' '}
         <Link
           href="/auth/login"
-          className="font-semibold text-[#2563EB] hover:underline"
+          className="font-semibold text-primary hover:underline"
         >
           sign in
         </Link>

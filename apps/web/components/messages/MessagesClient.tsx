@@ -144,7 +144,7 @@ export function MessagesClient() {
   const active = conversations.find((c) => c.id === activeId) || null;
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
+    <div className="flex h-screen bg-surface-sunken text-slate-900 font-sans antialiased overflow-hidden">
       {/* Slim sidebar */}
       <aside className="w-60 flex-shrink-0 bg-[#0B1526] text-slate-300 hidden md:flex flex-col select-none">
         <div className="px-5 py-4">
@@ -169,13 +169,13 @@ export function MessagesClient() {
       </aside>
 
       {/* Conversation list */}
-      <div className={`${activeId ? 'hidden md:flex' : 'flex'} w-full md:w-80 flex-shrink-0 bg-white border-r border-[#EDF1F7] flex-col`}>
+      <div className={`${activeId ? 'hidden md:flex' : 'flex'} w-full md:w-80 flex-shrink-0 bg-white border-r border-line-soft flex-col`}>
         <div className="px-4 py-4 border-b border-slate-100">
           <h1 className="text-sm font-bold">Chat</h1>
           <button type="button" onClick={() => setShowRequests(!showRequests)} className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-slate-100 transition">
             <Inbox className="w-3.5 h-3.5 text-slate-400" />
             Message Requests
-            {requests.length > 0 && <span className="ml-auto bg-[#2563EB] text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{requests.length}</span>}
+            {requests.length > 0 && <span className="ml-auto bg-primary text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{requests.length}</span>}
           </button>
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -195,7 +195,7 @@ export function MessagesClient() {
                     </div>
                     <p className="text-xs text-slate-600 mt-2 leading-relaxed">{r.body}</p>
                     <div className="flex gap-2 mt-2">
-                      <button type="button" onClick={() => actOnRequest(r.id, 'accept')} className="flex-1 py-1.5 bg-[#2563EB] text-white rounded-lg text-[11px] font-bold">Accept</button>
+                      <button type="button" onClick={() => actOnRequest(r.id, 'accept')} className="flex-1 py-1.5 bg-primary text-white rounded-lg text-[11px] font-bold">Accept</button>
                       <button type="button" onClick={() => actOnRequest(r.id, 'decline')} className="flex-1 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-500">Decline</button>
                     </div>
                   </div>
@@ -216,7 +216,7 @@ export function MessagesClient() {
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-1.5">
                     <span className="text-xs font-bold truncate">{c.otherUser?.name || 'User'}</span>
-                    {c.unread > 0 && <span className="bg-[#2563EB] text-white text-[10px] font-bold rounded-full px-1.5 py-px">{c.unread}</span>}
+                    {c.unread > 0 && <span className="bg-primary text-white text-[10px] font-bold rounded-full px-1.5 py-px">{c.unread}</span>}
                   </span>
                   <span className="block text-[11px] text-slate-400 truncate">{c.lastMessage?.body || 'No messages yet'}</span>
                 </span>
@@ -234,19 +234,19 @@ export function MessagesClient() {
           </div>
         ) : (
           <>
-            <div className="h-16 bg-white border-b border-[#EDF1F7] px-4 flex items-center gap-3 flex-shrink-0">
+            <div className="h-16 bg-white border-b border-line-soft px-4 flex items-center gap-3 flex-shrink-0">
               <button type="button" onClick={() => setActiveId(null)} className="md:hidden p-1.5 rounded-lg hover:bg-slate-100">
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <KlyroAvatar user={active.otherUser} size="sm" />
               <Link href={`/u/${active.otherUser?.username}`} className="min-w-0">
-                <div className="text-xs font-bold truncate hover:text-[#2563EB]">{active.otherUser?.name}</div>
+                <div className="text-xs font-bold truncate hover:text-primary">{active.otherUser?.name}</div>
                 <div className="text-[11px] text-slate-400 truncate">@{active.otherUser?.username}</div>
               </Link>
             </div>
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5">
               {cursor && (
-                <button type="button" onClick={() => loadThread(active.id, cursor, true)} className="mx-auto block text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 px-3 py-1.5 rounded-xl">
+                <button type="button" onClick={() => loadThread(active.id, cursor, true)} className="mx-auto block text-[11px] font-bold text-primary hover:bg-blue-50 px-3 py-1.5 rounded-xl">
                   Load older
                 </button>
               )}
@@ -254,7 +254,7 @@ export function MessagesClient() {
                 const mine = m.senderId === user?.id;
                 return (
                   <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[75%] px-3 py-2 rounded-2xl text-xs leading-relaxed ${mine ? 'bg-[#2563EB] text-white rounded-br-md' : 'bg-white border border-slate-100 rounded-bl-md'}`}>
+                    <div className={`max-w-[75%] px-3 py-2 rounded-2xl text-xs leading-relaxed ${mine ? 'bg-primary text-white rounded-br-md' : 'bg-white border border-slate-100 rounded-bl-md'}`}>
                       <p className="whitespace-pre-wrap break-words">{m.body}</p>
                       <p className={`text-[10px] mt-1 text-right ${mine ? 'text-blue-100' : 'text-slate-400'}`}>{timeHM(m.createdAt)}</p>
                     </div>
@@ -263,9 +263,9 @@ export function MessagesClient() {
               })}
               <div ref={bottomRef} />
             </div>
-            <form onSubmit={send} className="bg-white border-t border-[#EDF1F7] px-4 py-3 flex items-center gap-2 flex-shrink-0">
-              <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" maxLength={5000} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#2563EB]" />
-              <button type="submit" disabled={sending || !draft.trim()} className="p-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl transition" aria-label="Send">
+            <form onSubmit={send} className="bg-white border-t border-line-soft px-4 py-3 flex items-center gap-2 flex-shrink-0">
+              <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" maxLength={5000} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-primary" />
+              <button type="submit" disabled={sending || !draft.trim()} className="p-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl transition" aria-label="Send">
                 <Send className="w-4 h-4" />
               </button>
             </form>

@@ -131,7 +131,7 @@ export function OrganizationSwitcher({
       </button>
 
       {open && !loading && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-[#E5EAF2] rounded-xl shadow-xl py-1 max-h-80 overflow-y-auto">
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-line rounded-xl shadow-xl py-1 max-h-80 overflow-y-auto">
           {/* Pinned Personal Option at top (Doc 23 §3.1) */}
           <button
             type="button"
@@ -145,10 +145,10 @@ export function OrganizationSwitcher({
               <span className="block text-xs font-semibold text-slate-800 truncate">Personal</span>
               <span className="block text-[10px] text-slate-400">Solo projects · 1 member</span>
             </span>
-            {!selectedId && <Check className="w-3.5 h-3.5 text-[#2563EB] flex-shrink-0" />}
+            {!selectedId && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
           </button>
 
-          <div className="my-1 border-t border-[#EDF1F7]" />
+          <div className="my-1 border-t border-line-soft" />
 
           {/* Organizations List */}
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -180,12 +180,12 @@ export function OrganizationSwitcher({
                     {o.myRole ? ` · ${o.myRole}` : ''}
                   </span>
                 </span>
-                {o.id === selectedId && <Check className="w-3.5 h-3.5 text-[#2563EB] flex-shrink-0" />}
+                {o.id === selectedId && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
               </button>
             ))
           )}
 
-          <div className="my-1 border-t border-[#EDF1F7]" />
+          <div className="my-1 border-t border-line-soft" />
 
           {/* + Create organization pinned at bottom */}
           <button
@@ -194,7 +194,7 @@ export function OrganizationSwitcher({
               setOpen(false);
               onCreateRequested();
             }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-[#2563EB] hover:bg-[#EFF6FF] transition text-left"
+            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-primary hover:bg-primary-soft transition text-left"
           >
             <Plus className="w-3.5 h-3.5" /> Create organization
           </button>
@@ -333,7 +333,7 @@ export function CreateOrganizationDialog({
             <div className="p-6 space-y-4">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#2563EB] text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-primary text-[10px] font-bold">
                     Step 1 of 2
                   </span>
                   <span className="text-[11px] font-semibold text-slate-400">Organization Details</span>
@@ -353,13 +353,13 @@ export function CreateOrganizationDialog({
                   maxLength={80}
                   autoFocus
                   required
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
                 />
               </label>
 
               <label className="block text-xs font-semibold text-slate-700 space-y-1">
                 <span>Slug / URL Identifier</span>
-                <div className="flex items-center border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus-within:border-[#2563EB] focus-within:bg-white">
+                <div className="flex items-center border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus-within:border-primary focus-within:bg-white">
                   <span className="text-slate-400 text-xs font-normal">klyro.com/o/</span>
                   <input
                     value={slug}
@@ -380,7 +380,7 @@ export function CreateOrganizationDialog({
                   <select
                     value={size}
                     onChange={(e) => setSize(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
                   >
                     <option value="1-10">1-10 employees</option>
                     <option value="11-50">11-50 employees</option>
@@ -395,7 +395,7 @@ export function CreateOrganizationDialog({
                   <select
                     value={industry}
                     onChange={(e) => setIndustry(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
                   >
                     <option value="Software & Technology">Software & Technology</option>
                     <option value="Product & Design">Product & Design</option>
@@ -415,7 +415,7 @@ export function CreateOrganizationDialog({
                   rows={2}
                   maxLength={500}
                   placeholder="What does your company do?"
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none"
                 />
               </label>
 
@@ -437,7 +437,7 @@ export function CreateOrganizationDialog({
               <button
                 type="submit"
                 disabled={saving || name.trim().length < 2}
-                className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
               >
                 {saving ? (
                   <>
@@ -477,7 +477,7 @@ export function CreateOrganizationDialog({
                       onClick={() => toggleTemplate(tmpl.id)}
                       className={`p-3 rounded-xl border cursor-pointer transition flex flex-col justify-between ${
                         isSelected
-                          ? 'border-[#2563EB] bg-[#EFF6FF]'
+                          ? 'border-primary bg-primary-soft'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                       }`}
                     >
@@ -491,7 +491,7 @@ export function CreateOrganizationDialog({
                         <span
                           className={`w-4 h-4 rounded-md border flex items-center justify-center text-[10px] font-bold transition ${
                             isSelected
-                              ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                              ? 'bg-primary border-primary text-white'
                               : 'border-slate-300 bg-white'
                           }`}
                         >
@@ -532,7 +532,7 @@ export function CreateOrganizationDialog({
                 type="button"
                 onClick={handleFinish}
                 disabled={saving}
-                className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
               >
                 {saving ? (
                   <>

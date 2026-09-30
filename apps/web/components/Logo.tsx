@@ -4,7 +4,11 @@ interface LogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   showText?: boolean;
   showTagline?: boolean;
-  theme?: 'dark' | 'light';
+  /**
+   * Background the lockup sits on. 'auto' follows the active app theme
+   * (the `dark` class on <html>) and is preferred for themed surfaces.
+   */
+  theme?: 'dark' | 'light' | 'auto';
   className?: string;
 }
 
@@ -77,7 +81,7 @@ export function Logo({
   size = 'md',
   showText = true,
   showTagline = false,
-  theme = 'light',
+  theme = 'auto',
   className = '',
 }: LogoProps) {
   // Official Klyro lockup, rendered from vector geometry:
@@ -107,10 +111,16 @@ export function Logo({
 
   // Full lockup: vector K + wordmark. Avoids the header/lockup PNGs whose
   // bottom row is hard-clipped flat (fully opaque pixels at y = h-1).
-  const textColor = theme === 'dark' ? 'text-white' : 'text-[#0B1730]';
+  // `slate` resolves through app/design-tokens.css, so 'auto' follows the active
+  // theme with no extra dark: variant. 'dark' means a permanently dark backdrop
+  // (auth panel, chat rail), so it must not depend on the theme at all.
+  const textColor =
+    theme === 'auto' ? 'text-slate-900' : theme === 'dark' ? 'text-white' : 'text-ink-primary';
   const gap = Math.max(6, Math.round(h * 0.28));
   const wordmarkSize = Math.round(h * 0.95);
   const taglineSize = Math.max(8, Math.round(h * 0.24));
+  const taglineColor =
+    theme === 'auto' ? 'text-slate-400' : theme === 'dark' ? 'text-[#94A3B8]' : 'text-slate-500';
 
   return (
     <div className={`relative inline-flex items-center overflow-visible ${className}`}>
@@ -125,7 +135,7 @@ export function Logo({
           </span>
           {showTagline && (
             <span
-              className={`mt-1 font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-[#5B6B82]'}`}
+              className={`mt-1 font-medium ${taglineColor}`}
               style={{ fontSize: taglineSize, letterSpacing: '0.08em' }}
             >
               Plan&nbsp;&nbsp;•&nbsp;&nbsp;Collaborate&nbsp;&nbsp;•&nbsp;&nbsp;Build

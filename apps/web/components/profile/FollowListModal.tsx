@@ -66,7 +66,7 @@ export function FollowListModal({
               key={t}
               type="button"
               onClick={() => setActiveTab(t)}
-              className={`py-2.5 border-b-2 capitalize transition ${activeTab === t ? 'border-[#2563EB] text-[#2563EB]' : 'border-transparent text-slate-400 hover:text-slate-700'}`}
+              className={`py-2.5 border-b-2 capitalize transition ${activeTab === t ? 'border-primary text-primary' : 'border-transparent text-slate-400 hover:text-slate-700'}`}
             >
               {t}
             </button>
@@ -103,7 +103,7 @@ export function FollowListModal({
               type="button"
               onClick={() => load(activeTab, cursor, true)}
               disabled={loadingMore}
-              className="w-full py-2 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 rounded-xl transition disabled:opacity-60"
+              className="w-full py-2 text-[11px] font-bold text-primary hover:bg-blue-50 rounded-xl transition disabled:opacity-60"
             >
               {loadingMore ? 'Loading…' : 'Load more'}
             </button>

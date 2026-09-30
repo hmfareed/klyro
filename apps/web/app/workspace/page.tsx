@@ -37,8 +37,10 @@ import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
+import { ChannelChat } from '@/components/chat/ChannelChat';
 import { CalendarView } from '@/components/workspace/CalendarView';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { TeamsPage } from '@/components/teams/TeamsPage';
 import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
@@ -614,9 +616,9 @@ export default function WorkspaceDashboard() {
 
   if (authLoading && !user) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#F8FAFC]">
+      <div className="flex h-screen items-center justify-center bg-surface-sunken">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-medium text-slate-500">Loading your workspace...</span>
         </div>
       </div>
@@ -624,14 +626,14 @@ export default function WorkspaceDashboard() {
   }
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden">
+    <div className="flex h-screen bg-surface-sunken text-slate-900 font-sans antialiased overflow-hidden">
       {/* ---------------- LEFT SIDEBAR ---------------- */}
-      <aside className="w-64 flex-shrink-0 bg-white border-r border-[#EDF1F7] flex flex-col justify-between select-none">
+      <aside className="w-64 flex-shrink-0 bg-background border-r border-line-soft flex flex-col justify-between select-none">
         <div className="flex flex-col h-full overflow-y-auto">
           {/* Brand Logo Header */}
-          <div className="px-5 py-4 border-b border-[#EDF1F7] flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-line-soft flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2">
-              <Logo size="sm" theme="light" showTagline={false} />
+              <Logo size="sm" theme="auto" showTagline={false} />
             </Link>
           </div>
 
@@ -661,8 +663,8 @@ export default function WorkspaceDashboard() {
                 onClick={() => setActiveNav('Home')}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition ${
                   activeNav === 'Home'
-                    ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white font-semibold shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 <Home className="w-4 h-4" />
@@ -687,11 +689,11 @@ export default function WorkspaceDashboard() {
                   onClick={() => setActiveNav(item.name)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white font-semibold shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <item.icon className="w-4 h-4 text-slate-400" />
+                  <item.icon className={`w-4 h-4 ${activeNav === item.name ? '' : 'text-slate-400'}`} />
                   <span>{item.name}</span>
                 </button>
               ))}
@@ -718,11 +720,11 @@ export default function WorkspaceDashboard() {
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
                     activeNav === item.name
-                      ? 'bg-[#EFF6FF] text-[#2563EB] font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white font-semibold shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <item.icon className="w-4 h-4 text-slate-400" />
+                  <item.icon className={`w-4 h-4 ${activeNav === item.name ? '' : 'text-slate-400'}`} />
                   <span>{item.name}</span>
                 </button>
               ))}
@@ -735,12 +737,12 @@ export default function WorkspaceDashboard() {
                 onClick={() => setActiveNav('AI Assistant')}
                 className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg font-medium transition ${
                   activeNav === 'AI Assistant'
-                    ? 'bg-[#EFF6FF] text-[#2563EB]'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <Sparkles className="w-4 h-4 text-slate-400" />
+                  <Sparkles className={`w-4 h-4 ${activeNav === 'AI Assistant' ? '' : 'text-slate-400'}`} />
                   <span>AI Assistant</span>
                 </span>
               </button>
@@ -750,9 +752,9 @@ export default function WorkspaceDashboard() {
       </aside>
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC]">
+      <div className="flex-1 flex flex-col h-full overflow-hidden bg-surface-sunken">
         {/* Top Navbar */}
-        <header className="h-16 border-b border-[#EDF1F7] px-6 flex items-center justify-between flex-shrink-0 bg-white">
+        <header className="h-16 border-b border-line-soft px-6 flex items-center justify-between flex-shrink-0 bg-background">
           {/* Quick Search */}
           <div className="relative w-96">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -761,7 +763,7 @@ export default function WorkspaceDashboard() {
               placeholder="Search anything..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#F1F5F9] border border-transparent rounded-xl pl-10 pr-16 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] transition"
+              className="w-full bg-slate-100 border border-transparent rounded-xl pl-10 pr-16 py-2 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-primary transition"
             />
             <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 bg-white border border-slate-200 rounded-md px-1.5 py-0.5">
               ⌘K
@@ -778,6 +780,7 @@ export default function WorkspaceDashboard() {
               <HelpCircle className="w-5 h-5" />
             </button>
             <NotificationCenter />
+            <ThemeToggle />
             <button
               type="button"
               className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
@@ -872,7 +875,7 @@ export default function WorkspaceDashboard() {
                   <select
                     value={projectFilter}
                     onChange={(e) => setProjectFilter(e.target.value)}
-                    className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#2563EB]"
+                    className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary"
                     title="Filter by project"
                   >
                     <option value="all">All projects + personal</option>
@@ -888,7 +891,7 @@ export default function WorkspaceDashboard() {
                       setCreateDefaultStatus('backlog');
                       setShowCreateTask(true);
                     }}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                    className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Task</span>
@@ -896,7 +899,7 @@ export default function WorkspaceDashboard() {
                   <button
                     type="button"
                     onClick={() => setShowJoin(true)}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-[#2563EB]/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+                    className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-primary/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
                   >
                     <UserPlus className="w-4 h-4" />
                     <span>Join Project</span>
@@ -921,7 +924,7 @@ export default function WorkspaceDashboard() {
                     onClick={() => setMyTasksFilter(f.id)}
                     className={`px-3 py-1.5 rounded-xl border transition ${
                       myTasksFilter === f.id
-                        ? 'bg-[#EFF6FF] border-[#2563EB]/40 text-[#2563EB]'
+                        ? 'bg-primary-soft border-primary/40 text-primary'
                         : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -942,7 +945,7 @@ export default function WorkspaceDashboard() {
                 />
               ) : (
                 <div className="py-20 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
-                  <CheckSquare className="w-10 h-10 text-slate-300 mx-auto" />
+                  <CheckSquare className="w-10 h-10 text-primary mx-auto" />
                   <h4 className="text-sm font-bold text-slate-700">
                     {myTasksFilter === 'shared_with_me'
                       ? 'No shared tasks yet'
@@ -959,7 +962,7 @@ export default function WorkspaceDashboard() {
                     <button
                       type="button"
                       onClick={() => setShowCreateTask(true)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Create Task</span>
@@ -1020,6 +1023,54 @@ export default function WorkspaceDashboard() {
                 setShowCreateTask(true);
               }}
             />
+          )}
+
+          {/* TAB: NATIVE CHAT */}
+          {activeNav === 'Chat' && currentWorkspace && (
+            <div className="h-[calc(100vh-8.5rem)] -m-4 sm:-m-8 rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+              <ChannelChat
+                workspaceId={currentWorkspace.id || currentWorkspace._id}
+                projectId={currentProject?.id || currentProject?._id}
+                projects={projects}
+                teams={orgTeams}
+                members={members}
+                onStartMeeting={(params) => {
+                  setActiveNav('Meetings');
+                  if (params?.title) {
+                    const wsId = currentWorkspace.id || currentWorkspace._id;
+                    fetch('/api/v1/meetings/instant', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        workspaceId: wsId,
+                        projectId: params.projectId,
+                        title: params.title,
+                      }),
+                    })
+                      .then((r) => r.json())
+                      .then((res) => {
+                        if (res.data) {
+                          setMeetings((prev) => [res.data, ...prev]);
+                        }
+                      })
+                      .catch(() => {});
+                  }
+                }}
+                onSelectTask={(taskKeyOrId) => {
+                  const found = tasks.find(
+                    (t) =>
+                      (t.taskKey && t.taskKey.toLowerCase() === taskKeyOrId.toLowerCase()) ||
+                      t.id === taskKeyOrId ||
+                      t._id === taskKeyOrId
+                  );
+                  if (found) {
+                    setSelectedTask(found);
+                  } else {
+                    setActiveNav('Tasks');
+                  }
+                }}
+              />
+            </div>
           )}
 
           {/* TAB 5: MEETINGS VIEW */}
@@ -1104,10 +1155,10 @@ export default function WorkspaceDashboard() {
                 {/* Active Projects */}
                 <div
                   onClick={() => setActiveNav('Projects')}
-                  className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
+                  className="bg-white border border-line-soft hover:border-primary/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
                 >
                   <div className="flex items-center gap-1.5">
-                    <FolderKanban className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <FolderKanban className="w-3.5 h-3.5 text-primary" />
                     <span className="text-[11px] font-medium text-slate-500">Active Projects</span>
                   </div>
                   <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
@@ -1121,10 +1172,10 @@ export default function WorkspaceDashboard() {
                 {/* Open Tasks */}
                 <div
                   onClick={() => setActiveNav('Tasks')}
-                  className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
+                  className="bg-white border border-line-soft hover:border-primary/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] cursor-pointer transition"
                 >
                   <div className="flex items-center gap-1.5">
-                    <CheckSquare className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <CheckSquare className="w-3.5 h-3.5 text-primary" />
                     <span className="text-[11px] font-medium text-slate-500">Open Tasks</span>
                   </div>
                   <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
@@ -1136,9 +1187,9 @@ export default function WorkspaceDashboard() {
                 </div>
 
                 {/* Upcoming Meetings */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <div className="bg-white border border-line-soft rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                   <div className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <Calendar className="w-3.5 h-3.5 text-primary" />
                     <span className="text-[11px] font-medium text-slate-500">Upcoming Meetings</span>
                   </div>
                   <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">0</div>
@@ -1146,9 +1197,9 @@ export default function WorkspaceDashboard() {
                 </div>
 
                 {/* Team Members */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <div className="bg-white border border-line-soft rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                   <div className="flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <Users className="w-3.5 h-3.5 text-primary" />
                     <span className="text-[11px] font-medium text-slate-500">Team Members</span>
                   </div>
                   <div className="text-2xl leading-8 font-bold text-slate-900 tracking-tight mt-1.5">
@@ -1162,7 +1213,7 @@ export default function WorkspaceDashboard() {
 
               {/* Org Setup Checklist (Doc 23 §4) */}
               {selectedOrgId && (
-                <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white border border-[#BFDBFE]/60 rounded-2xl p-5 shadow-sm">
+                <div className="bg-primary-soft border border-primary-border rounded-2xl p-5 shadow-sm">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                     <div>
                       <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -1175,9 +1226,9 @@ export default function WorkspaceDashboard() {
                   </div>
                   <div className="grid sm:grid-cols-3 gap-2.5">
                     {/* Item 1: First Team */}
-                    <div className="flex items-center gap-2.5 p-2.5 bg-white/80 border border-slate-200/70 rounded-xl">
+                    <div className="flex items-center gap-2.5 p-2.5 bg-surface/80 border border-slate-200/70 rounded-xl">
                       <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                        orgTeams.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                        orgTeams.length > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-100 text-slate-400'
                       }`}>
                         {orgTeams.length > 0 ? <Check className="w-3 h-3 stroke-[3]" /> : '1'}
                       </span>
@@ -1191,7 +1242,7 @@ export default function WorkspaceDashboard() {
                           onClick={() => {
                             setActiveNav('Organization');
                           }}
-                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                          className="text-[11px] font-bold text-primary hover:underline"
                         >
                           Create
                         </button>
@@ -1199,9 +1250,9 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     {/* Item 2: Invite Teammates */}
-                    <div className="flex items-center gap-2.5 p-2.5 bg-white/80 border border-slate-200/70 rounded-xl">
+                    <div className="flex items-center gap-2.5 p-2.5 bg-surface/80 border border-slate-200/70 rounded-xl">
                       <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                        members.length > 1 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                        members.length > 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-100 text-slate-400'
                       }`}>
                         {members.length > 1 ? <Check className="w-3 h-3 stroke-[3]" /> : '2'}
                       </span>
@@ -1215,7 +1266,7 @@ export default function WorkspaceDashboard() {
                           onClick={() => {
                             setActiveNav('Organization');
                           }}
-                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                          className="text-[11px] font-bold text-primary hover:underline"
                         >
                           Invite
                         </button>
@@ -1223,9 +1274,9 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     {/* Item 3: Create Project */}
-                    <div className="flex items-center gap-2.5 p-2.5 bg-white/80 border border-slate-200/70 rounded-xl">
+                    <div className="flex items-center gap-2.5 p-2.5 bg-surface/80 border border-slate-200/70 rounded-xl">
                       <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${
-                        displayProjects.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                        displayProjects.length > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-100 text-slate-400'
                       }`}>
                         {displayProjects.length > 0 ? <Check className="w-3 h-3 stroke-[3]" /> : '3'}
                       </span>
@@ -1237,7 +1288,7 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setActiveModal('create-project')}
-                          className="text-[11px] font-bold text-[#2563EB] hover:underline"
+                          className="text-[11px] font-bold text-primary hover:underline"
                         >
                           Create
                         </button>
@@ -1252,13 +1303,13 @@ export default function WorkspaceDashboard() {
                 {/* Left (8 cols) */}
                 <div className="lg:col-span-8 space-y-6">
                   {/* Project Overview Card */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white border border-line-soft rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                     <div className="flex items-center justify-between pb-3">
                       <h2 className="text-[16px] font-bold text-slate-900 tracking-tight">Project Overview</h2>
                       <button
                         type="button"
                         onClick={() => setActiveNav('Projects')}
-                        className="text-[13px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                        className="text-[13px] font-semibold text-primary hover:text-primary-hover flex items-center gap-1 transition"
                       >
                         <span>View all</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1301,7 +1352,7 @@ export default function WorkspaceDashboard() {
 
                               {/* Progress bar */}
                               <div className="flex items-center gap-2.5 flex-1 min-w-[120px]">
-                                <div className="w-full max-w-[190px] bg-[#E9EEF5] rounded-full h-[7px] overflow-hidden">
+                                <div className="w-full max-w-[190px] bg-slate-200 rounded-full h-[7px] overflow-hidden">
                                   <div
                                     className="h-[7px] rounded-full transition-all"
                                     style={{ width: `${progress}%`, backgroundColor: color }}
@@ -1314,13 +1365,13 @@ export default function WorkspaceDashboard() {
 
                               {/* Status pill */}
                               <div className="w-[88px] flex-shrink-0 flex justify-center">
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-blue-100 bg-blue-50 text-blue-600 whitespace-nowrap capitalize">
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-primary-border bg-primary-soft text-primary whitespace-nowrap capitalize">
                                   {project.status || 'Active'}
                                 </span>
                               </div>
 
                               {/* User Avatar */}
-                              <div className="w-6 h-6 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[9px] font-bold flex-shrink-0">
+                              <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-[9px] font-bold flex-shrink-0">
                                 {userInitials}
                               </div>
                             </div>
@@ -1329,7 +1380,7 @@ export default function WorkspaceDashboard() {
                       </div>
                     ) : (
                       <div className="py-12 text-center space-y-3">
-                        <FolderKanban className="w-10 h-10 text-slate-300 mx-auto" />
+                        <FolderKanban className="w-10 h-10 text-primary mx-auto" />
                         <h4 className="text-sm font-bold text-slate-800">No projects yet</h4>
                         <p className="text-xs text-slate-500 max-w-sm mx-auto">
                           Create your first project to start tracking tasks, roadmaps, and team deliverables.
@@ -1337,7 +1388,7 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setActiveModal('create-project')}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#1D4ED8] transition"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-primary-hover transition"
                         >
                           <Plus className="w-4 h-4" />
                           <span>Create Project</span>
@@ -1349,7 +1400,7 @@ export default function WorkspaceDashboard() {
                   {/* Subgrid: Health & Quick Actions */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Health Card */}
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                       <div>
                         <h3 className="text-[13px] font-bold text-slate-900">Project Health</h3>
                         <p className="text-[11px] text-slate-500">Overall workspace health</p>
@@ -1403,7 +1454,7 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     {/* Quick Actions Shortcuts */}
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                       <div>
                         <h3 className="text-[13px] font-bold text-slate-900">Quick Actions</h3>
                         <p className="text-[11px] text-slate-500">Common shortcuts</p>
@@ -1413,9 +1464,9 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setActiveModal('create-project')}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-primary/40 hover:bg-primary-soft transition text-left space-y-1"
                         >
-                          <FolderKanban className="w-4 h-4 text-[#2563EB]" />
+                          <FolderKanban className="w-4 h-4 text-primary" />
                           <div className="font-semibold text-slate-900">Create Project</div>
                           <div className="text-[10px] text-slate-500">Start a project &gt;</div>
                         </button>
@@ -1426,9 +1477,9 @@ export default function WorkspaceDashboard() {
                             setCreateDefaultStatus('backlog');
                             setShowCreateTask(true);
                           }}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 hover:bg-emerald-50 transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-emerald-500/40 dark:hover:border-emerald-500/50 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition text-left space-y-1"
                         >
-                          <CheckSquare className="w-4 h-4 text-emerald-600" />
+                          <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           <div className="font-semibold text-slate-900">Add Task</div>
                           <div className="text-[10px] text-slate-500">Create task &gt;</div>
                         </button>
@@ -1436,9 +1487,9 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setActiveModal('schedule-meeting')}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-purple-500/40 hover:bg-purple-50 transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-purple-500/40 dark:hover:border-purple-500/50 hover:bg-purple-50 dark:hover:bg-purple-500/10 transition text-left space-y-1"
                         >
-                          <Calendar className="w-4 h-4 text-purple-600" />
+                          <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                           <div className="font-semibold text-slate-900">Schedule Meeting</div>
                           <div className="text-[10px] text-slate-500">Book meeting &gt;</div>
                         </button>
@@ -1446,9 +1497,9 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setActiveModal('invite-members')}
-                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-500/40 hover:bg-blue-50 transition text-left space-y-1"
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-100 hover:border-blue-500/40 dark:hover:border-blue-500/50 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition text-left space-y-1"
                         >
-                          <UserPlus className="w-4 h-4 text-blue-600" />
+                          <UserPlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                           <div className="font-semibold text-slate-900">Invite Members</div>
                           <div className="text-[10px] text-slate-500">Add team &gt;</div>
                         </button>
@@ -1457,7 +1508,7 @@ export default function WorkspaceDashboard() {
                   </div>
 
                   {/* Roadmap Visualizer Preview Card */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white border border-line-soft rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-[15px] font-bold text-slate-900">Project Roadmap</h3>
@@ -1466,7 +1517,7 @@ export default function WorkspaceDashboard() {
                       <button
                         type="button"
                         onClick={() => setActiveNav('Roadmaps')}
-                        className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                        className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1 transition"
                       >
                         <span>View full roadmap</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1485,13 +1536,13 @@ export default function WorkspaceDashboard() {
                 {/* Right Column (4 cols) */}
                 <div className="lg:col-span-4 space-y-6">
                   {/* Today's Tasks Interactive Checklist */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white border border-line-soft rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                     <div className="flex items-center justify-between">
                       <h3 className="text-[15px] font-bold text-slate-900">Today&apos;s Tasks</h3>
                       <button
                         type="button"
                         onClick={() => setActiveNav('Tasks')}
-                        className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition"
+                        className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1 transition"
                       >
                         <span>View all</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1504,10 +1555,10 @@ export default function WorkspaceDashboard() {
                           const isDone = t.status === 'done';
                           const priorityClass =
                             t.priority === 'urgent'
-                              ? 'bg-red-50 text-red-600 border-red-100'
+                              ? 'bg-red-50 text-red-600 border-red-100 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/30'
                               : t.priority === 'high'
-                              ? 'bg-rose-50 text-rose-600 border-rose-100'
-                              : 'bg-amber-50 text-amber-600 border-amber-100';
+                              ? 'bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:border-rose-500/30'
+                              : 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30';
 
                           return (
                             <div
@@ -1516,14 +1567,14 @@ export default function WorkspaceDashboard() {
                               className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
                                 isDone
                                   ? 'bg-slate-50 border-slate-100 opacity-60'
-                                  : 'bg-white border-slate-100 hover:border-[#2563EB]/40 hover:shadow-sm'
+                                  : 'bg-white border-slate-100 hover:border-primary/40 hover:shadow-sm'
                               }`}
                             >
                               <span
                                 className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center transition flex-shrink-0 ${
                                   isDone
                                     ? 'bg-emerald-500 border-emerald-500 text-white'
-                                    : 'border-slate-300 hover:border-[#2563EB]'
+                                    : 'border-slate-300 hover:border-primary'
                                 }`}
                               >
                                 {isDone && <Check className="w-3 h-3 stroke-[3]" />}
@@ -1554,7 +1605,7 @@ export default function WorkspaceDashboard() {
                       </div>
                     ) : (
                       <div className="py-8 text-center space-y-2">
-                        <CheckSquare className="w-8 h-8 text-slate-300 mx-auto" />
+                        <CheckSquare className="w-8 h-8 text-primary mx-auto" />
                         <p className="text-xs text-slate-500 font-medium">No tasks assigned for today</p>
                         <button
                           type="button"
@@ -1562,7 +1613,7 @@ export default function WorkspaceDashboard() {
                             setCreateDefaultStatus('backlog');
                             setShowCreateTask(true);
                           }}
-                          className="text-xs font-semibold text-[#2563EB] hover:underline"
+                          className="text-xs font-semibold text-primary hover:underline"
                         >
                           + Create a task
                         </button>
@@ -1571,13 +1622,13 @@ export default function WorkspaceDashboard() {
                   </div>
 
                   {/* Upcoming Meetings Card */}
-                  <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                  <div className="bg-white border border-line-soft rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                     <div className="flex items-center justify-between">
                       <h3 className="text-[15px] font-bold text-slate-900">Upcoming Meetings</h3>
                       <button
                         type="button"
                         onClick={() => setActiveModal('schedule-meeting')}
-                        className="text-xs font-semibold text-[#2563EB] hover:underline"
+                        className="text-xs font-semibold text-primary hover:underline"
                       >
                         + Schedule
                       </button>
@@ -1589,10 +1640,10 @@ export default function WorkspaceDashboard() {
                           <div
                             key={m.id || m._id}
                             onClick={() => setActiveNav('Meetings')}
-                            className="p-3 bg-slate-50 border border-slate-100 hover:border-purple-300 rounded-xl transition cursor-pointer flex items-center justify-between gap-3 group"
+                            className="p-3 bg-slate-50 border border-slate-100 hover:border-purple-300 dark:hover:border-purple-500/40 rounded-xl transition cursor-pointer flex items-center justify-between gap-3 group"
                           >
                             <div className="min-w-0">
-                              <h4 className="text-xs font-bold text-slate-800 group-hover:text-purple-600 truncate">
+                              <h4 className="text-xs font-bold text-slate-800 group-hover:text-purple-600 dark:group-hover:text-purple-400 truncate">
                                 {m.title}
                               </h4>
                               <p className="text-[11px] text-slate-400 mt-0.5">
@@ -1610,8 +1661,8 @@ export default function WorkspaceDashboard() {
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                                 m.status === 'live'
-                                  ? 'bg-rose-50 border-rose-200 text-rose-600 animate-pulse'
-                                  : 'bg-white border-purple-200 text-purple-700'
+                                  ? 'bg-rose-50 border-rose-200 text-rose-600 animate-pulse dark:bg-rose-500/10 dark:border-rose-500/40 dark:text-rose-400'
+                                  : 'bg-white border-purple-200 text-purple-700 dark:bg-surface-hover dark:border-purple-500/40 dark:text-purple-300'
                               }`}
                             >
                               {m.status}
@@ -1621,7 +1672,7 @@ export default function WorkspaceDashboard() {
                       </div>
                     ) : (
                       <div className="py-8 text-center space-y-2">
-                        <Video className="w-8 h-8 text-slate-300 mx-auto" />
+                        <Video className="w-8 h-8 text-primary mx-auto" />
                         <p className="text-xs text-slate-500 font-medium">No upcoming meetings scheduled</p>
                         <p className="text-[11px] text-slate-400">
                           Book video syncs or planning meetings with your team.
@@ -1664,7 +1715,7 @@ export default function WorkspaceDashboard() {
                     placeholder="e.g. Acme Studio"
                     value={modalForm.name}
                     onChange={(e) => setModalForm((prev) => ({ ...prev, name: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                   />
                 </div>
               )}
@@ -1689,7 +1740,7 @@ export default function WorkspaceDashboard() {
                           return { ...prev, name, key: suggest.replace(/[^A-Za-z]/g, '').toUpperCase() };
                         });
                       }}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                   </div>
 
@@ -1702,7 +1753,7 @@ export default function WorkspaceDashboard() {
                         maxLength={5}
                         value={modalForm.key}
                         onChange={(e) => setModalForm((prev) => ({ ...prev, key: e.target.value.toUpperCase() }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 uppercase focus:outline-none focus:border-[#2563EB]"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 uppercase focus:outline-none focus:border-primary"
                       />
                     </div>
                     <div>
@@ -1710,7 +1761,7 @@ export default function WorkspaceDashboard() {
                       <select
                         value={modalForm.visibility}
                         onChange={(e) => setModalForm((prev) => ({ ...prev, visibility: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                       >
                         <option value="workspace">Workspace</option>
                         <option value="public">Public</option>
@@ -1726,7 +1777,7 @@ export default function WorkspaceDashboard() {
                       placeholder="Project goals, scope, and deliverables..."
                       value={modalForm.description}
                       onChange={(e) => setModalForm((prev) => ({ ...prev, description: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                   </div>
 
@@ -1737,7 +1788,7 @@ export default function WorkspaceDashboard() {
                       <select
                         value={modalForm.ownerTeamId}
                         onChange={(e) => setModalForm((prev) => ({ ...prev, ownerTeamId: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                       >
                         <option value="">No team (org-wide)</option>
                         {orgTeams.map((t) => (
@@ -1747,7 +1798,7 @@ export default function WorkspaceDashboard() {
                         ))}
                       </select>
                       {modalForm.ownerTeamId && orgTeams.find((t) => t.id === modalForm.ownerTeamId)?.autoAddMembersToProjects && (
-                        <p className="text-[10px] text-[#2563EB] font-medium mt-1">
+                        <p className="text-[10px] text-primary font-medium mt-1">
                           ℹ️ Members of this team will be automatically added as project contributors.
                         </p>
                       )}
@@ -1767,7 +1818,7 @@ export default function WorkspaceDashboard() {
                       placeholder="collaborator@company.com"
                       value={modalForm.email}
                       onChange={(e) => setModalForm((prev) => ({ ...prev, email: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                   </div>
                   <div>
@@ -1775,7 +1826,7 @@ export default function WorkspaceDashboard() {
                     <select
                       value={modalForm.role}
                       onChange={(e) => setModalForm((prev) => ({ ...prev, role: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                     >
                       <option value="member">Member</option>
                       <option value="admin">Admin</option>
@@ -1796,7 +1847,7 @@ export default function WorkspaceDashboard() {
                       placeholder="e.g. Architecture Sync"
                       value={modalForm.title}
                       onChange={(e) => setModalForm((prev) => ({ ...prev, title: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                   </div>
 
@@ -1808,7 +1859,7 @@ export default function WorkspaceDashboard() {
                         required
                         value={modalForm.meetingDate}
                         onChange={(e) => setModalForm((prev) => ({ ...prev, meetingDate: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                       />
                     </div>
                     <div>
@@ -1818,7 +1869,7 @@ export default function WorkspaceDashboard() {
                         required
                         value={modalForm.meetingTime}
                         onChange={(e) => setModalForm((prev) => ({ ...prev, meetingTime: e.target.value }))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                       />
                     </div>
                   </div>
@@ -1830,7 +1881,7 @@ export default function WorkspaceDashboard() {
                       placeholder="Topics to discuss..."
                       value={modalForm.description}
                       onChange={(e) => setModalForm((prev) => ({ ...prev, description: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                   </div>
                 </>
@@ -1847,7 +1898,7 @@ export default function WorkspaceDashboard() {
                 <button
                   type="submit"
                   disabled={modalSubmitting}
-                  className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 shadow-md transition"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 shadow-md transition"
                 >
                   {modalSubmitting ? 'Saving...' : 'Confirm'}
                 </button>

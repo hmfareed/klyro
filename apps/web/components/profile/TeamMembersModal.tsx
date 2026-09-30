@@ -7,7 +7,7 @@ import { KlyroAvatar } from './KlyroAvatar';
 
 const ROLE_BADGE: Record<string, string> = {
   owner: 'bg-violet-50 text-violet-600 border-violet-100',
-  admin: 'bg-blue-50 text-[#2563EB] border-blue-100',
+  admin: 'bg-blue-50 text-primary border-blue-100',
   member: 'bg-slate-100 text-slate-500 border-slate-200',
 };
 

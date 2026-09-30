@@ -47,13 +47,13 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-surface-sunken flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link href="/" className="inline-block hover:opacity-90 transition">
           <Logo size="md" theme="light" showTagline={false} />
         </Link>
         <div className="mt-6 flex justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#2563EB]">
+          <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-primary">
             <KeyRound className="w-6 h-6" />
           </div>
         </div>
@@ -66,7 +66,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-10 border border-[#EDF1F7] rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+        <div className="bg-white py-8 px-6 sm:px-10 border border-line-soft rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
           {error && (
             <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-700">
               <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
@@ -88,7 +88,7 @@ export default function ForgotPasswordPage() {
 
               {testResetLink && (
                 <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-2xl space-y-2 text-xs text-blue-900">
-                  <div className="font-semibold flex items-center gap-1.5 text-[#2563EB]">
+                  <div className="font-semibold flex items-center gap-1.5 text-primary">
                     <span>⚡ Development Quick Link</span>
                   </div>
                   <p className="text-slate-600 text-[11px]">
@@ -96,7 +96,7 @@ export default function ForgotPasswordPage() {
                   </p>
                   <Link
                     href={testResetLink}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#2563EB] hover:underline break-all"
+                    className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline break-all"
                   >
                     <span>Click here to test Reset Password</span>
                     <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" />
@@ -128,7 +128,7 @@ export default function ForgotPasswordPage() {
                     placeholder="name@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#2563EB] focus:bg-white focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition"
+                    className="w-full bg-surface-sunken border border-[#E2E8F0] focus:border-primary focus:bg-white focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition"
                   />
                 </div>
               </div>
@@ -136,7 +136,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 h-11 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(37,99,235,0.2)] transition duration-200"
+                className="w-full mt-2 h-11 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(37,99,235,0.2)] transition duration-200"
               >
                 {loading ? (
                   <>

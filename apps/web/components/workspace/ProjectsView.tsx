@@ -92,14 +92,14 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
               placeholder="Filter projects..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2563EB] w-56"
+              className="bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary w-56"
             />
           </div>
 
           <button
             type="button"
             onClick={onCreateProject}
-            className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+            className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>New Project</span>
@@ -109,7 +109,7 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
             <button
               type="button"
               onClick={onJoinProject}
-              className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-white border border-slate-200 hover:border-[#2563EB]/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
+              className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-white border border-slate-200 hover:border-primary/50 text-slate-700 rounded-xl text-xs font-semibold shadow-sm transition"
             >
               <KeyRound className="w-4 h-4 shrink-0" />
               <span>Join Project</span>
@@ -184,7 +184,7 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
               className={`bg-white border rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between space-y-4 group ${
                 selectMode && selected.includes(projectIdOf(p))
                   ? 'border-rose-400 ring-1 ring-rose-200'
-                  : 'border-[#EDF1F7] hover:border-[#2563EB]/40'
+                  : 'border-line-soft hover:border-primary/40'
               }`}
             >
               <div className="space-y-3">
@@ -228,7 +228,7 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                           e.stopPropagation();
                           onShareProject(p);
                         }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 transition"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-blue-50 transition"
                         title="Share project"
                       >
                         <Share2 className="w-3.5 h-3.5" />
@@ -264,7 +264,7 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
 
                 {/* Name & Desc */}
                 <div>
-                  <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-[#2563EB] transition leading-snug">
+                  <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-primary transition leading-snug">
                     {p.name}
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
@@ -302,7 +302,7 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                     </span>
                   </div>
 
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-transform">
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-primary group-hover:translate-x-0.5 transition-transform">
                     <span>Open</span>
                     <ArrowRight className="w-3 h-3" />
                   </span>
@@ -320,7 +320,7 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
             <button
               type="button"
               onClick={onCreateProject}
-              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm"
+              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>Create Project</span>

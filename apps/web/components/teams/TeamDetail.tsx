@@ -121,7 +121,7 @@ export function TeamDetail({
   return (
     <div className="flex-1 min-w-0 flex flex-col">
       {/* §16 — team page header */}
-      <div className="px-8 pt-6 pb-4 border-b border-[#EDF1F7] bg-white">
+      <div className="px-8 pt-6 pb-4 border-b border-line-soft bg-white">
         <button
           type="button"
           onClick={onBack}
@@ -166,7 +166,7 @@ export function TeamDetail({
               <button
                 type="button"
                 onClick={() => setShowInvite(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
               >
                 <UserPlus className="w-3.5 h-3.5" /> Invite Members
               </button>
@@ -184,7 +184,7 @@ export function TeamDetail({
                 onClick={() => setTab(t.key)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-bold border-b-2 transition ${
                   tab === t.key
-                    ? 'border-[#2563EB] text-[#2563EB]'
+                    ? 'border-primary text-primary'
                     : 'border-transparent text-slate-500 hover:text-slate-700'
                 }`}
               >

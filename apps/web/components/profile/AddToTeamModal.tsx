@@ -85,7 +85,7 @@ export function AddToTeamModal({
             <p className="text-[11px] text-slate-400 max-w-[280px] mx-auto">
               {displayName} will be added to the team only after accepting the invitation.
             </p>
-            <button type="button" onClick={onClose} className="mt-2 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-bold">Done</button>
+            <button type="button" onClick={onClose} className="mt-2 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold">Done</button>
           </div>
         ) : loading ? (
           <p className="text-xs text-slate-400 text-center py-6">Loading your teams…</p>
@@ -100,7 +100,7 @@ export function AddToTeamModal({
           <form onSubmit={send} className="space-y-3">
             <label className="text-xs font-semibold text-slate-600 space-y-1 block">
               <span>Select team</span>
-              <select value={teamId} onChange={(e) => setTeamId(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]">
+              <select value={teamId} onChange={(e) => setTeamId(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary">
                 {teams.map((t: any) => (
                   <option key={t.id} value={t.id}>{t.name} · {t.workspaceName} ({t.myRole})</option>
                 ))}
@@ -108,17 +108,17 @@ export function AddToTeamModal({
             </label>
             <label className="text-xs font-semibold text-slate-600 space-y-1 block">
               <span>Role</span>
-              <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]">
+              <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary">
                 <option value="member">Member</option>
                 <option value="admin">Admin</option>
               </select>
             </label>
             <label className="text-xs font-semibold text-slate-600 space-y-1 block">
               <span>Message (optional)</span>
-              <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} maxLength={300} placeholder="Would you like to join our team?" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+              <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} maxLength={300} placeholder="Would you like to join our team?" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
             </label>
             {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>}
-            <button type="submit" disabled={sending || !teamId} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
+            <button type="submit" disabled={sending || !teamId} className="w-full py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
               {sending ? 'Sending…' : 'Send Request'}
             </button>
           </form>

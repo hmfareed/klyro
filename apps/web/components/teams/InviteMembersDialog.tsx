@@ -138,7 +138,7 @@ export function InviteMembersDialog({
               type="button"
               onClick={submit}
               disabled={busy || Object.keys(selected).length === 0}
-              className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+              className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
             >
               {busy ? (
                 <span className="inline-flex items-center gap-1.5">
@@ -166,7 +166,7 @@ export function InviteMembersDialog({
             type="button"
             onClick={() => setTab(t.k)}
             className={`flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
-              tab === t.k ? 'bg-white text-[#2563EB] shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              tab === t.k ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
             {t.label}
@@ -182,7 +182,7 @@ export function InviteMembersDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people…"
-              className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -191,7 +191,7 @@ export function InviteMembersDialog({
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as 'admin' | 'member')}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             >
               <option value="member">Member</option>
               <option value="admin">Admin</option>
@@ -206,11 +206,11 @@ export function InviteMembersDialog({
               rows={2}
               maxLength={300}
               placeholder="Optional message…"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none"
             />
           </label>
 
-          <div className="border border-[#E5EAF2] rounded-xl max-h-56 overflow-y-auto">
+          <div className="border border-line rounded-xl max-h-56 overflow-y-auto">
             {loading ? (
               <div className="flex items-center justify-center py-8 text-slate-400">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -231,7 +231,7 @@ export function InviteMembersDialog({
                   >
                     <span
                       className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition ${
-                        checked ? 'bg-[#2563EB] border-[#2563EB]' : 'border-slate-300'
+                        checked ? 'bg-primary border-primary' : 'border-slate-300'
                       }`}
                     >
                       {checked && (

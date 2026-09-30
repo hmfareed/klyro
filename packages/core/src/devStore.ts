@@ -108,6 +108,24 @@ function purgeSeededDemoData(store: DevStore) {
       store.projectMembers.delete(id);
     }
   }
+
+  // Deduplicate any duplicate DM channels
+  const seenDms = new Set<string>();
+  for (const [id, ch] of Array.from(store.channels.entries())) {
+    if (ch.type === 'dm') {
+      const key = `${ch.workspaceId}:${(ch.name || ch.slug || '').toLowerCase()}`;
+      if (seenDms.has(key)) {
+        store.channels.delete(id);
+        for (const [memKey, m] of Array.from(store.channelMembers.entries())) {
+          if (m.channelId === id) {
+            store.channelMembers.delete(memKey);
+          }
+        }
+      } else {
+        seenDms.add(key);
+      }
+    }
+  }
 }
 
 let isLoadingFromDisk = false;

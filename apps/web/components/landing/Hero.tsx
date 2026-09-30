@@ -22,10 +22,10 @@ import { ProductPreview } from './ProductPreview';
 
 export function HeroBadge() {
   return (
-    <div className="inline-flex items-center gap-2 h-[30px] px-3.5 rounded-full text-[12px] font-medium bg-[#EFF6FF] border border-[#DBEAFE] text-[#2563EB]">
-      <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" strokeWidth={2} aria-hidden="true" />
+    <div className="inline-flex items-center gap-2 h-[30px] px-3.5 rounded-full text-[12px] font-medium bg-primary-soft border border-primary-border text-primary">
+      <Sparkles className="w-3.5 h-3.5 text-primary" strokeWidth={2} aria-hidden="true" />
       <span>The all-in-one platform for modern software teams</span>
-      <ArrowRight className="w-3.5 h-3.5 text-[#2563EB]" strokeWidth={2} aria-hidden="true" />
+      <ArrowRight className="w-3.5 h-3.5 text-primary" strokeWidth={2} aria-hidden="true" />
     </div>
   );
 }
@@ -35,7 +35,7 @@ export function HeroActions() {
     <div className="flex flex-wrap items-center gap-3.5">
       <Link
         href="/auth/register"
-        className="inline-flex w-auto items-center justify-center gap-2 h-[42px] px-6 rounded-full font-semibold text-white text-[13.5px] bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_4px_14px_rgba(37,99,235,0.2)] transition-all duration-200 shrink-0"
+        className="inline-flex w-auto items-center justify-center gap-2 h-[42px] px-6 rounded-full font-semibold text-white text-[13.5px] bg-primary hover:bg-primary-hover shadow-[0_4px_14px_rgba(37,99,235,0.2)] transition-all duration-200 shrink-0"
       >
         <span>Get Started Free</span>
         <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
@@ -43,9 +43,9 @@ export function HeroActions() {
       <button
         type="button"
         aria-label="Watch demo"
-        className="inline-flex w-auto items-center justify-center gap-2.5 h-[42px] px-6 rounded-full font-semibold text-[13.5px] text-[#26354D] bg-white hover:bg-[#F8FAFC] border border-[#DFE5EE] transition-all duration-200 shadow-2xs shrink-0"
+        className="inline-flex w-auto items-center justify-center gap-2.5 h-[42px] px-6 rounded-full font-semibold text-[13.5px] text-ink-nav bg-white hover:bg-surface-sunken border border-line-strong transition-all duration-200 shadow-2xs shrink-0"
       >
-        <Play className="w-3.5 h-3.5 text-[#26354D] fill-current" strokeWidth={0} aria-hidden="true" />
+        <Play className="w-3.5 h-3.5 text-ink-nav fill-current" strokeWidth={0} aria-hidden="true" />
         <span>Watch Demo</span>
       </button>
     </div>
@@ -56,7 +56,7 @@ export function TrustIndicators() {
   const items = ['No credit card required', 'Free forever plan', 'Enterprise ready'];
   return (
     <ul
-      className="flex flex-wrap items-center gap-x-6 sm:gap-x-7 gap-y-2 text-[12px] font-medium text-[#42526B]"
+      className="flex flex-wrap items-center gap-x-6 sm:gap-x-7 gap-y-2 text-[12px] font-medium text-ink-secondary"
       aria-label="Trust indicators"
     >
       {items.map((t) => (
@@ -89,7 +89,7 @@ export function Hero() {
             <HeroBadge />
             <h1
               id="hero-heading"
-              className="mt-4 text-[32px] sm:text-[36px] md:text-[40px] lg:text-[40px] xl:text-[44px] font-extrabold text-[#0B1730] leading-[1.08] tracking-[-0.035em]"
+              className="mt-4 text-[32px] sm:text-[36px] md:text-[40px] lg:text-[40px] xl:text-[44px] font-extrabold text-ink-primary leading-[1.08] tracking-[-0.035em]"
             >
               <span className="block whitespace-nowrap">Plan. Collaborate. Build.</span>
               <span className="hero-accent block mt-0.5">Ship Faster.</span>
@@ -97,7 +97,7 @@ export function Hero() {
 
             {/* Paragraph: 13.5px with natural stair-step cascading */}
             <div className="mt-4 max-w-[390px]">
-              <p className="text-[13.5px] leading-[1.65] text-[#42526B]">
+              <p className="text-[13.5px] leading-[1.65] text-ink-secondary">
                 <span className="block whitespace-nowrap">
                   Klyro connects your projects, people, code, and tools into one
                 </span>

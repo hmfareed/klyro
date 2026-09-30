@@ -123,7 +123,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#2563EB] tracking-wide uppercase">
+            <span className="text-xs font-bold text-primary tracking-wide uppercase">
               {task.key || `KLY-${task.number || '0'}`}
             </span>
             <span className="text-xs text-slate-400">•</span>
@@ -144,7 +144,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               <button
                 type="button"
                 onClick={() => onShare(task)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#2563EB] hover:bg-blue-50 transition"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-blue-50 transition"
               >
                 Share
               </button>
@@ -170,7 +170,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full text-base font-bold text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2 focus:outline-none focus:border-[#2563EB]"
+              className="w-full text-base font-bold text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2 focus:outline-none focus:border-primary"
               placeholder="What needs to be done?"
             />
           </div>
@@ -183,7 +183,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-primary"
               >
                 <option value="backlog">Backlog</option>
                 <option value="planned">Planned</option>
@@ -203,7 +203,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-primary"
               >
                 <option value="urgent">Urgent</option>
                 <option value="high">High</option>
@@ -222,7 +222,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
                 value={estimateHours}
                 onChange={(e) => setEstimateHours(e.target.value === '' ? '' : Number(e.target.value))}
                 placeholder="e.g. 4"
-                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold text-slate-800 focus:outline-none focus:border-primary"
               />
             </div>
 
@@ -269,7 +269,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-[#2563EB] leading-relaxed"
+              className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-primary leading-relaxed"
               placeholder="Add details, acceptance criteria, or context..."
             />
           </div>
@@ -277,7 +277,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
           {/* Activity / Comments Stream */}
           <div className="border-t border-slate-100 pt-5 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
-              <MessageSquare className="w-3.5 h-3.5 text-[#2563EB]" />
+              <MessageSquare className="w-3.5 h-3.5 text-primary" />
               <span>Discussion &amp; Activity</span>
               <span className="text-slate-400 font-normal">({comments.length})</span>
             </h4>
@@ -307,12 +307,12 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder="Write a comment or mention @team..."
-                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-primary focus:bg-white"
               />
               <button
                 type="submit"
                 disabled={!newComment.trim()}
-                className="px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition"
+                className="px-3 py-2 bg-primary hover:bg-primary-hover disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Send</span>
@@ -407,7 +407,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 shadow-md transition"
+              className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 shadow-md transition"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </button>

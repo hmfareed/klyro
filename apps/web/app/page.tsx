@@ -21,7 +21,7 @@ import { Footer } from '@/components/landing/Footer';
  */
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white text-[#0B1730] antialiased selection:bg-[#DBEAFE] selection:text-[#2563EB]">
+    <div className="min-h-screen bg-white text-ink-primary antialiased selection:bg-primary-border selection:text-primary">
       <Navbar />
       <main>
         <Hero />

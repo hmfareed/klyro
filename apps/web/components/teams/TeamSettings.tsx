@@ -48,7 +48,7 @@ export function TransferOwnershipDialog({
               type="button"
               onClick={() => setConfirming(true)}
               disabled={!newOwnerId || members.length === 0}
-              className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+              className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
             >
               Continue
             </button>
@@ -68,7 +68,7 @@ export function TransferOwnershipDialog({
                 onClick={() => setNewOwnerId(m.user?.id)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border transition text-left ${
                   newOwnerId === m.user?.id
-                    ? 'border-[#2563EB] bg-[#EFF6FF]'
+                    ? 'border-primary bg-primary-soft'
                     : 'border-transparent hover:bg-slate-50'
                 }`}
               >
@@ -180,7 +180,7 @@ export function TeamSettings({
 
   return (
     <div className="max-w-2xl space-y-6">
-      <form onSubmit={save} className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-4">
+      <form onSubmit={save} className="bg-white border border-line rounded-2xl p-5 space-y-4">
         <div>
           <h3 className="text-sm font-bold text-slate-900">General</h3>
           <p className="text-[11px] text-slate-400 mt-0.5">Team settings, visibility and member project policies.</p>
@@ -193,7 +193,7 @@ export function TeamSettings({
             onChange={(e) => setName(e.target.value)}
             disabled={!canEdit}
             maxLength={80}
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] disabled:bg-slate-50 disabled:text-slate-400"
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400"
           />
         </label>
 
@@ -205,7 +205,7 @@ export function TeamSettings({
             disabled={!canEdit}
             rows={3}
             maxLength={500}
-            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none disabled:bg-slate-50 disabled:text-slate-400"
+            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary resize-none disabled:bg-slate-50 disabled:text-slate-400"
           />
         </label>
 
@@ -220,7 +220,7 @@ export function TeamSettings({
                   disabled={!canEdit}
                   onClick={() => setIcon(k)}
                   className={`w-7 h-7 rounded-lg border text-[10px] font-bold uppercase transition disabled:opacity-40 ${
-                    icon === k ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]' : 'border-slate-200 text-slate-400'
+                    icon === k ? 'border-primary bg-primary-soft text-primary' : 'border-slate-200 text-slate-400'
                   }`}
                 >
                   {k[0]}
@@ -260,7 +260,7 @@ export function TeamSettings({
               key={opt.v}
               className={`flex items-start gap-2.5 border rounded-xl px-3 py-2.5 transition ${
                 canEdit ? 'cursor-pointer' : 'opacity-60'
-              } ${visibility === opt.v || (visibility === 'workspace' && opt.v === 'open') || (visibility === 'private' && opt.v === 'invite_only') ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-slate-200'}`}
+              } ${visibility === opt.v || (visibility === 'workspace' && opt.v === 'open') || (visibility === 'private' && opt.v === 'invite_only') ? 'border-primary bg-primary-soft' : 'border-slate-200'}`}
             >
               <input
                 type="radio"
@@ -305,7 +305,7 @@ export function TeamSettings({
           <button
             type="submit"
             disabled={!canEdit || saving}
-            className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+            className="px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
           >
             {saving ? (
               <span className="inline-flex items-center gap-1.5">
@@ -320,7 +320,7 @@ export function TeamSettings({
       </form>
 
       {canEdit && (
-        <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5 space-y-3">
+        <section className="bg-white border border-line rounded-2xl p-5 space-y-3">
           <TeamJoinLinkPanel teamId={team.id} teamName={team.name} />
         </section>
       )}
