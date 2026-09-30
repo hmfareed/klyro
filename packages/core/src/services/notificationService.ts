@@ -315,7 +315,7 @@ export async function notifyOrganizationAccepted(
     entityId: orgId,
     title: `${a.name} accepted your invitation to join ${orgName}`,
     body: `${a.name} is now a member of ${orgName}.`,
-    url: `/workspace?view=Organizations&org=${orgId}`,
+    url: `/organizations/${orgId}/admin`,
     groupKey: `ORGANIZATION_INVITATION_ACCEPTED:${orgId}:${inviteeId}`,
   });
 }
@@ -337,7 +337,7 @@ export async function notifyOrganizationDeclined(
     entityId: orgId,
     title: `${a.name} declined your invitation to join ${orgName}`,
     body: `${a.name} declined the invitation to join ${orgName}.`,
-    url: `/workspace?view=Organizations&org=${orgId}`,
+    url: `/organizations/${orgId}/admin`,
     groupKey: `ORGANIZATION_INVITATION_DECLINED:${orgId}:${inviteeId}`,
   });
 }
@@ -456,7 +456,7 @@ export async function notifyTeamJoinRequest(adminId: string, requesterId: string
     entityType: 'team',
     title: `${a.name} requested to join ${teamName}`,
     body: 'Approve or reject this request.',
-    url: '/workspace?view=Teams',
+    url: '/workspace',
   });
 }
 
@@ -478,7 +478,7 @@ export async function notifyTeamJoinRequestResolved(
       ? `${a.name} approved your request to join ${teamName}`
       : `${a.name} declined your request to join ${teamName}`,
     body: approved ? `You are now a member of ${teamName}.` : '',
-    url: '/workspace?view=Teams',
+    url: '/workspace',
   });
 }
 
@@ -501,7 +501,7 @@ export async function notifyAchievement(userId: string, key: string, name: strin
 export async function notifyMention(
   userId: string,
   actorId: string,
-  context: { entityType: string; entityTitle: string; projectId?: string; workspaceId?: string }
+  context: { entityType: string; entityTitle: string; projectId?: string; workspaceId?: string; entityId?: string }
 ) {
   const a = await actorName(actorId);
   await notify({
@@ -512,7 +512,11 @@ export async function notifyMention(
     entityType: context.entityType,
     title: `${a.name} mentioned you`,
     body: context.entityTitle,
-    url: '/workspace',
+    url: context.projectId
+      ? context.entityType === 'task'
+        ? `/spaces/${context.projectId}/work-items/${context.entityId ?? ''}`
+        : `/spaces/${context.projectId}`
+      : '/spaces',
     groupKey: `PROFILE_MENTIONED:${actorId}:${context.entityTitle}`,
   });
 }
@@ -534,7 +538,7 @@ export async function notifyTaskCompleted(
     workspaceId: task.workspaceId,
     title: `Task completed: ${task.title}`,
     body: '',
-    url: '/workspace',
+    url: task.projectId ? `/spaces/${task.projectId}/work-items/${task.id}` : '/spaces',
     groupKey: `TASK_COMPLETED:${task.id}`,
   });
 }
@@ -556,7 +560,7 @@ export async function notifyComment(
     workspaceId: task.workspaceId,
     title: `${a.name} commented on ${task.title}`,
     body: '',
-    url: '/workspace',
+    url: task.projectId ? `/spaces/${task.projectId}/work-items/${task.id}` : '/spaces',
     groupKey: `COMMENT_CREATED:${authorId}:${task.id}`,
   });
 }
@@ -579,7 +583,7 @@ export async function notifyRoadmap(
     workspaceId: roadmap.workspaceId,
     title: verb === 'created' ? `${a.name} created ${roadmap.name}` : `${a.name} updated ${roadmap.name}`,
     body: '',
-    url: '/workspace',
+    url: roadmap.projectId ? `/spaces/${roadmap.projectId}` : '/workspace',
     groupKey: `ROADMAP_${verb === 'created' ? 'CREATED' : 'UPDATED'}:${roadmap.id}`,
   });
 }

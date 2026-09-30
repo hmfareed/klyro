@@ -24,14 +24,20 @@ function oid(id: string): mongoose.Types.ObjectId {
   return new mongoose.Types.ObjectId(id);
 }
 
+/**
+ * Static navigation + action entries. URLs target the Spaces shell
+ * (`/spaces/**`); features not yet ported out of the legacy `/workspace` shell
+ * fall back to `/workspace` rather than a deep link that silently no-ops.
+ */
 const STATIC_NAV_ITEMS: GlobalSearchResultItem[] = [
-  { id: 'nav-dashboard', title: 'Dashboard', subtitle: 'Overview & recent updates', url: '/workspace', category: 'navigation' },
-  { id: 'nav-projects', title: 'Projects', subtitle: 'All active and archived projects', url: '/workspace/projects', category: 'navigation' },
-  { id: 'nav-tasks', title: 'Tasks & Backlog', subtitle: 'Board, list, and sprint views', url: '/workspace/tasks', category: 'navigation' },
-  { id: 'nav-channels', title: 'Channels & Chat', subtitle: 'Real-time team communication', url: '/workspace/chat', category: 'navigation' },
-  { id: 'nav-roadmaps', title: 'Roadmaps', subtitle: 'Strategic timelines and milestones', url: '/workspace/roadmaps', category: 'navigation' },
-  { id: 'nav-meetings', title: 'Meetings & Huddles', subtitle: 'Video calls and schedules', url: '/workspace/meetings', category: 'navigation' },
-  { id: 'nav-settings', title: 'Settings', subtitle: 'Workspace, team, and account settings', url: '/workspace/settings', category: 'navigation' },
+  { id: 'nav-dashboard', title: 'Home', subtitle: 'Overview & recent updates', url: '/spaces', category: 'navigation' },
+  { id: 'nav-spaces', title: 'Spaces', subtitle: 'All your spaces', url: '/spaces', category: 'navigation' },
+  { id: 'nav-projects', title: 'Projects', subtitle: 'Cross-space portfolio', url: '/projects', category: 'navigation' },
+  { id: 'nav-people', title: 'People', subtitle: 'Everyone you work with', url: '/people', category: 'navigation' },
+  { id: 'nav-settings', title: 'Settings', subtitle: 'Account, workspace and space settings', url: '/settings', category: 'navigation' },
+  { id: 'nav-channels', title: 'Channels & Chat', subtitle: 'Real-time team communication', url: '/workspace', category: 'navigation' },
+  { id: 'nav-roadmaps', title: 'Roadmaps', subtitle: 'Strategic timelines and milestones', url: '/workspace', category: 'navigation' },
+  { id: 'nav-meetings', title: 'Meetings & Huddles', subtitle: 'Video calls and schedules', url: '/workspace', category: 'navigation' },
 ];
 
 const STATIC_ACTIONS: GlobalSearchResultItem[] = [
@@ -105,7 +111,7 @@ export async function globalSearch(
       key: t.key,
       title: t.title,
       subtitle: `${t.key ? t.key + ' · ' : ''}${t.status || 'todo'} · ${t.priority || 'medium'}`,
-      url: `/workspace/projects/${t.projectId}/tasks/${t._id}`,
+      url: `/spaces/${toId(t.projectId)}/work-items/${toId(t._id)}`,
       category: 'task' as const,
       meta: { status: t.status, priority: t.priority },
     }));
@@ -123,7 +129,7 @@ export async function globalSearch(
       key: p.key,
       title: p.name,
       subtitle: p.key ? `Project ${p.key}` : p.description || 'Project',
-      url: `/workspace/projects/${p._id}`,
+      url: `/spaces/${toId(p._id)}`,
       category: 'project' as const,
     }));
 
@@ -139,7 +145,7 @@ export async function globalSearch(
       id: toId(c._id),
       title: `#${c.name}`,
       subtitle: c.topic || 'Channel',
-      url: `/workspace/chat?channelId=${c._id}`,
+      url: `/workspace`,
       category: 'channel' as const,
       meta: { isPrivate: c.isPrivate },
     }));
@@ -163,7 +169,7 @@ export async function globalSearch(
       id: toId(u._id),
       title: u.name || u.username,
       subtitle: `@${u.username}${u.jobTitle ? ' · ' + u.jobTitle : ''}`,
-      url: `/profile/${u.username}`,
+      url: `/u/${u.username}`,
       category: 'person' as const,
       meta: { avatarUrl: u.avatarUrl },
     }));
@@ -180,7 +186,7 @@ export async function globalSearch(
       id: toId(m._id),
       title: m.title,
       subtitle: m.dueDate ? `Due ${new Date(m.dueDate).toLocaleDateString()}` : 'Milestone',
-      url: `/workspace/roadmaps`,
+      url: `/workspace`,
       category: 'roadmap' as const,
     }));
   } else {
@@ -198,7 +204,7 @@ export async function globalSearch(
           key: t.key,
           title: t.title,
           subtitle: `${t.key ? t.key + ' · ' : ''}${t.status || 'todo'}`,
-          url: `/workspace/projects/${t.projectId}/tasks/${t.id}`,
+          url: `/spaces/${toId(t.projectId)}/work-items/${toId(t._id || t.id)}`,
           category: 'task',
         });
       }
@@ -214,7 +220,7 @@ export async function globalSearch(
           key: p.key,
           title: p.name,
           subtitle: p.key ? `Project ${p.key}` : 'Project',
-          url: `/workspace/projects/${p.id}`,
+          url: `/spaces/${toId(p._id || p.id)}`,
           category: 'project',
         });
       }
@@ -229,7 +235,7 @@ export async function globalSearch(
           id: toId(c._id || c.id),
           title: `#${c.name}`,
           subtitle: c.topic || 'Channel',
-          url: `/workspace/chat?channelId=${c.id}`,
+          url: `/workspace`,
           category: 'channel',
         });
       }
@@ -243,7 +249,7 @@ export async function globalSearch(
           id: toId(u._id || u.id),
           title: u.name || u.username,
           subtitle: `@${u.username}`,
-          url: `/profile/${u.username}`,
+          url: `/u/${u.username}`,
           category: 'person',
         });
       }

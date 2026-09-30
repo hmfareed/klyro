@@ -2,8 +2,9 @@ import type { Config } from 'tailwindcss';
 
 /**
  * Colors resolve to `rgb(var(--token) / <alpha-value>)` so the neutral scale,
- * brand and border tokens defined in app/design-tokens.css can be swapped
- * wholesale by the `.dark` block. See app/design-tokens.css.
+ * brand and border tokens defined in app/globals.css can be swapped wholesale
+ * by the `.dark` block. app/globals.css is the single source of truth — every
+ * token referenced below MUST be declared in its `:root` and `.dark` blocks.
  */
 const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
@@ -48,6 +49,7 @@ const config: Config = {
         success: 'var(--success)',
         warning: 'var(--warning)',
         danger: 'var(--danger)',
+        overlay: token('overlay'),
         accent: {
           blue: 'var(--accent-blue)',
           indigo: 'var(--accent-indigo)',
@@ -78,8 +80,11 @@ const config: Config = {
         'klyro-preview': 'var(--shadow-preview)',
         'klyro-cta': 'var(--shadow-cta)',
         card: 'var(--shadow-card)',
+        md: 'var(--shadow-md)',
+        lg: 'var(--shadow-lg)',
       },
       borderRadius: {
+        input: 'var(--radius-input)',
         btn: '12px',
         card: '16px',
         preview: '18px',

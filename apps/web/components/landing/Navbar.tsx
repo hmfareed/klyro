@@ -27,6 +27,11 @@ export function Navbar() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const { user, logout } = useAuth();
 
+  React.useEffect(() => {
+    document.documentElement.classList.remove('dark');
+    document.documentElement.style.colorScheme = 'light';
+  }, []);
+
   return (
     <header className="sticky top-0 z-50 bg-white border-b border-line-soft">
       <Container>

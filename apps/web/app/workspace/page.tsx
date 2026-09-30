@@ -31,6 +31,8 @@ import {
   Moon,
   Code2,
   Zap,
+  LayoutGrid,
+  MoreHorizontal,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -57,6 +59,17 @@ import { NoOrganization } from '@/components/teams/NoOrganization';
 import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
 import { OrganizationView } from '@/components/organizations/OrganizationView';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
+import { AiAssistantPanel } from '@/components/ai/AiAssistantPanel';
+
+const SPACE_PALETTE = ['#0C66E4', '#F97316', '#0284C7', '#E11D48', '#059669', '#7C3AED', '#D97706'];
+function getSpaceColor(name: string): string {
+  if (!name) return SPACE_PALETTE[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return SPACE_PALETTE[Math.abs(hash) % SPACE_PALETTE.length];
+}
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -108,6 +121,12 @@ export default function WorkspaceDashboard() {
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const [orgReloadTrigger, setOrgReloadTrigger] = useState(0);
 
+  // Space View State (Revamp Jira-inspired workspace)
+  const [spaceTab, setSpaceTab] = useState<'overview' | 'list' | 'board' | 'calendar' | 'files' | 'settings'>('list');
+  const [spaceSearchQuery, setSpaceSearchQuery] = useState('');
+  const [spaceStatusFilter, setSpaceStatusFilter] = useState('all');
+  const [spaceSortBy, setSpaceSortBy] = useState('last_activity');
+
   const handleOrgSelect = useCallback((id: string | null) => {
     setSelectedOrgId(id);
     setSelectedTeamId(null);
@@ -151,10 +170,11 @@ export default function WorkspaceDashboard() {
     }
     async function loadOrgData() {
       try {
-        const [oRes, tRes, mRes] = await Promise.all([
+        const [oRes, tRes, mRes, pRes] = await Promise.all([
           fetch(`/api/v1/organizations/${selectedOrgId}`),
           fetch(`/api/v1/organizations/${selectedOrgId}/teams`),
           fetch(`/api/v1/organizations/${selectedOrgId}/members`),
+          fetch(`/api/v1/organizations/${selectedOrgId}/projects`),
         ]);
         if (oRes.ok) {
           const json = await oRes.json();
@@ -167,6 +187,23 @@ export default function WorkspaceDashboard() {
         if (mRes.ok) {
           const json = await mRes.json();
           setMembers(json.data || []);
+        }
+        if (pRes && pRes.ok) {
+          const pJson = await pRes.json();
+          const orgProjects = pJson.data || [];
+          if (orgProjects.length > 0) {
+            setProjects((prev) => {
+              const seen = new Set(orgProjects.map((p: any) => p.id || p._id));
+              const remaining = prev.filter((p: any) => !seen.has(p.id || p._id));
+              return [...orgProjects, ...remaining];
+            });
+            setCurrentProject((prevCurr: any) => {
+              if (prevCurr && orgProjects.some((p: any) => (p.id || p._id) === (prevCurr.id || prevCurr._id))) {
+                return prevCurr;
+              }
+              return orgProjects[0];
+            });
+          }
         }
       } catch (err) {
         console.error('Failed to load organization data:', err);
@@ -673,108 +710,236 @@ export default function WorkspaceDashboard() {
             />
           </div>
 
-          {/* Account Switcher Row (GitHub-style multi-account switcher) */}
-          <div className="px-3 pt-2">
-            <AccountSwitcher />
-          </div>
-
           {/* Navigation Items */}
-          <nav className="p-3 space-y-5 text-[13px]">
-            {/* Top Home Link */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setActiveNav('Home')}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition ${
-                  activeNav === 'Home'
-                    ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                }`}
-              >
-                <Home className="w-4 h-4" />
-                <span>Home</span>
-              </button>
-            </div>
+          {selectedOrgId ? (
+            /* Revamp Sidebar Navigation (When Organization is Selected) */
+            <div className="flex flex-col flex-1 min-h-0 pt-2">
+              {/* Primary Navigation matching @[Klyro revamp] + milestones, roadmap, and Ai */}
+              <nav className="px-3 space-y-1 text-[13px]">
+                {[
+                  { name: 'Home', icon: Home },
+                  { name: 'Spaces', icon: LayoutGrid },
+                  { name: 'Projects', icon: FolderKanban },
+                  { name: 'Milestones', icon: Flag },
+                  { name: 'Roadmaps', icon: GitBranch },
+                  { name: 'People', icon: Users },
+                  { name: 'AI Assistant', label: 'AI Assistant', icon: Sparkles },
+                  { name: 'Settings', icon: Settings },
+                ].map((item) => {
+                  const active = activeNav === item.name || (item.name === 'Spaces' && activeNav === 'Spaces');
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => {
+                        if (item.name === 'People') {
+                          setSelectedTeamId(null);
+                        }
+                        setActiveNav(item.name);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-[13px] font-medium transition ${
+                        active
+                          ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      <item.icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#0C66E4] dark:text-white' : 'text-slate-400 dark:text-zinc-400'}`} />
+                      <span className="truncate">{item.label || item.name}</span>
+                    </button>
+                  );
+                })}
+              </nav>
 
-            {/* Group: WORK */}
-            <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Work
+              {/* Your Spaces Section (§4.2) */}
+              <div className="mt-3 flex min-h-0 flex-1 flex-col px-3">
+                <div className="flex shrink-0 items-center justify-between px-2 pb-2 pt-1">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    Your Spaces
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalForm({
+                        name: '',
+                        key: '',
+                        description: '',
+                        visibility: 'workspace',
+                        color: '#0C66E4',
+                      });
+                      setActiveModal('create-project');
+                    }}
+                    aria-label="Create space"
+                    title="Create space"
+                    className="rounded-md p-1 text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+
+                {/* Spaces List */}
+                <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-3">
+                  {displayProjects.length === 0 ? (
+                    <div className="px-2 py-3 text-center">
+                      <p className="text-[11px] text-slate-400 dark:text-zinc-500">
+                        No spaces yet in this organization.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalForm({
+                            name: '',
+                            key: '',
+                            description: '',
+                            visibility: 'workspace',
+                            color: '#0C66E4',
+                          });
+                          setActiveModal('create-project');
+                        }}
+                        className="mt-2 text-xs font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:underline"
+                      >
+                        + Create space
+                      </button>
+                    </div>
+                  ) : (
+                    displayProjects.map((proj) => {
+                      const isSelected =
+                        (currentProject?.id || currentProject?._id) === (proj.id || proj._id) &&
+                        activeNav === 'Spaces';
+                      return (
+                        <button
+                          key={proj.id || proj._id}
+                          type="button"
+                          onClick={() => {
+                            setCurrentProject(proj);
+                            setProjectFilter(proj.id || proj._id);
+                            setActiveNav('Spaces');
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13px] font-medium transition text-left ${
+                            isSelected
+                              ? 'bg-[#E9F2FF] text-[#0C66E4] font-semibold dark:bg-[#0C66E4] dark:text-white'
+                              : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                          }`}
+                        >
+                          <div
+                            className="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-sm"
+                            style={{ backgroundColor: proj.color || getSpaceColor(proj.name || proj.key || 'S') }}
+                          >
+                            {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
+                          </div>
+                          <span className="truncate flex-1">{proj.name}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-              {[
-                { name: 'Projects', icon: FolderKanban },
-                { name: 'Tasks', icon: CheckSquare },
-                { name: 'Milestones', icon: Flag },
-                { name: 'Roadmaps', icon: GitBranch },
-                { name: 'Development', icon: Code2 },
-                { name: 'Automations', icon: Zap },
-                { name: 'Calendar', icon: Calendar },
-              ].map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  onClick={() => setActiveNav(item.name)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
-                    activeNav === item.name
-                      ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                  }`}
-                >
-                  <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-                  <span>{item.name}</span>
-                </button>
-              ))}
             </div>
-
-            {/* Group: COLLABORATE */}
-            <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Collaborate
+          ) : (
+            <>
+              {/* Account Switcher Row (GitHub-style multi-account switcher) */}
+              <div className="px-3 pt-2">
+                <AccountSwitcher />
               </div>
-              {[
-                { name: 'Organization', icon: Building2 },
-                { name: 'Teams', icon: Users },
-                { name: 'Chat', icon: MessageSquare },
-                { name: 'Meetings', icon: Video },
-                { name: 'Drive', icon: HardDrive },
-              ].map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  onClick={() => {
-                    setSelectedTeamId(null);
-                    setActiveNav(item.name);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
-                    activeNav === item.name
-                      ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                  }`}
-                >
-                  <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-                  <span>{item.name}</span>
-                </button>
-              ))}
-            </div>
 
-            {/* AI Assistant */}
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => setActiveNav('AI Assistant')}
-                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg font-medium transition ${
-                  activeNav === 'AI Assistant'
-                    ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Sparkles className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-                  <span>AI Assistant</span>
-                </span>
-              </button>
-            </div>
-          </nav>
+              {/* Personal Workspace Navigation Items */}
+              <nav className="p-3 space-y-5 text-[13px]">
+                {/* Top Home Link */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('Home')}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition ${
+                      activeNav === 'Home'
+                        ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <Home className="w-4 h-4" />
+                    <span>Home</span>
+                  </button>
+                </div>
+
+                {/* Group: WORK */}
+                <div className="space-y-1">
+                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Work
+                  </div>
+                  {[
+                    { name: 'Projects', icon: FolderKanban },
+                    { name: 'Tasks', icon: CheckSquare },
+                    { name: 'Milestones', icon: Flag },
+                    { name: 'Roadmaps', icon: GitBranch },
+                    { name: 'Development', icon: Code2 },
+                    { name: 'Automations', icon: Zap },
+                    { name: 'Calendar', icon: Calendar },
+                  ].map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => setActiveNav(item.name)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
+                        activeNav === item.name
+                          ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                      <span>{item.name}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Group: COLLABORATE */}
+                <div className="space-y-1">
+                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Collaborate
+                  </div>
+                  {[
+                    { name: 'Organization', icon: Building2 },
+                    { name: 'Teams', icon: Users },
+                    { name: 'Chat', icon: MessageSquare },
+                    { name: 'Meetings', icon: Video },
+                    { name: 'Drive', icon: HardDrive },
+                  ].map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTeamId(null);
+                        setActiveNav(item.name);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
+                        activeNav === item.name
+                          ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                      <span>{item.name}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* AI Assistant */}
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('AI Assistant')}
+                    className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg font-medium transition ${
+                      activeNav === 'AI Assistant'
+                        ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Sparkles className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                      <span>AI Assistant</span>
+                    </span>
+                  </button>
+                </div>
+              </nav>
+            </>
+          )}
         </div>
 
         {/* Bottom Sidebar User Profile Bar (as in Image 2) */}
@@ -1334,8 +1499,366 @@ export default function WorkspaceDashboard() {
             />
           )}
 
+          {/* TAB: SPACES VIEW (matching @[Klyro revamp]) */}
+          {activeNav === 'Spaces' && (
+            currentProject ? (
+              <div className="space-y-5">
+                {/* 1. Space Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl text-white shadow-sm shrink-0"
+                      style={{
+                        backgroundColor: currentProject.color || getSpaceColor(currentProject.name || currentProject.key || 'S'),
+                      }}
+                    >
+                      {(currentProject.key ? currentProject.key.slice(0, 2) : currentProject.name ? currentProject.name.slice(0, 1) : 'S').toUpperCase()}
+                    </div>
+                    <div>
+                      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                        {currentProject.name}
+                      </h1>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                        {currentProject.description || 'Core platform development and infrastructure.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreateDefaultStatus('backlog');
+                        setShowCreateTask(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>+ Create</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShareProject(currentProject)}
+                      className="p-2 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-500 dark:text-zinc-400 transition"
+                      title="Space options"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. Space Horizontal Tabs */}
+                <div className="flex items-center gap-6 border-b border-[#EDF1F7] dark:border-zinc-800 text-[13px] font-medium">
+                  {[
+                    { id: 'overview', label: 'Overview' },
+                    { id: 'list', label: 'List' },
+                    { id: 'board', label: 'Board' },
+                    { id: 'calendar', label: 'Calendar' },
+                    { id: 'files', label: 'Files' },
+                    { id: 'settings', label: 'Settings' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSpaceTab(tab.id as any)}
+                      className={`pb-2.5 transition relative ${
+                        spaceTab === tab.id
+                          ? 'text-[#0C66E4] dark:text-white font-semibold'
+                          : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                      {spaceTab === tab.id && (
+                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0C66E4] dark:bg-white rounded-full" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 3. Space Tab Content */}
+                {spaceTab === 'list' && (
+                  <div className="space-y-4">
+                    {/* Toolbar */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="relative flex-1 max-w-md">
+                        <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                        <input
+                          type="text"
+                          placeholder="Search in this space..."
+                          value={spaceSearchQuery}
+                          onChange={(e) => setSpaceSearchQuery(e.target.value)}
+                          className="w-full pl-9 pr-3 py-1.5 bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={spaceStatusFilter}
+                          onChange={(e) => setSpaceStatusFilter(e.target.value)}
+                          className="bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-[#0C66E4]"
+                        >
+                          <option value="all">All items</option>
+                          <option value="backlog">Backlog</option>
+                          <option value="todo">To Do</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="in_review">In Review</option>
+                          <option value="done">Done</option>
+                        </select>
+                        <select
+                          value={spaceSortBy}
+                          onChange={(e) => setSpaceSortBy(e.target.value)}
+                          className="bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-300 focus:outline-none focus:border-[#0C66E4]"
+                        >
+                          <option value="last_activity">Last activity</option>
+                          <option value="due_date">Due date</option>
+                          <option value="priority">Priority</option>
+                          <option value="title">Title</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Table View (matching revamp screenshot) */}
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-[#EDF1F7] dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 text-slate-400 dark:text-zinc-500 font-semibold">
+                              <th className="py-3 px-4 w-10">
+                                <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" />
+                              </th>
+                              <th className="py-3 px-4 font-medium">Title</th>
+                              <th className="py-3 px-4 font-medium w-48">Assignee</th>
+                              <th className="py-3 px-4 font-medium w-32">Status</th>
+                              <th className="py-3 px-4 font-medium w-28">Updated</th>
+                              <th className="py-3 px-4 w-10"></th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#EDF1F7] dark:divide-zinc-800">
+                            {tasks
+                              .filter((t) => {
+                                const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                                const cid = currentProject.id || currentProject._id;
+                                if (pid && cid && pid !== cid) return false;
+                                if (spaceStatusFilter !== 'all' && t.status !== spaceStatusFilter) return false;
+                                if (spaceSearchQuery && !t.title?.toLowerCase().includes(spaceSearchQuery.toLowerCase())) return false;
+                                return true;
+                              })
+                              .map((task) => {
+                                const statusMap: Record<string, { label: string; bg: string; text: string }> = {
+                                  backlog: { label: 'Backlog', bg: 'bg-slate-100 dark:bg-zinc-800', text: 'text-slate-600 dark:text-zinc-400' },
+                                  todo: { label: 'To Do', bg: 'bg-slate-100 dark:bg-zinc-800', text: 'text-slate-700 dark:text-zinc-300' },
+                                  in_progress: { label: 'In Progress', bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-600 dark:text-blue-400' },
+                                  in_review: { label: 'Review', bg: 'bg-purple-50 dark:bg-purple-950/40', text: 'text-purple-600 dark:text-purple-400' },
+                                  done: { label: 'Done', bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-600 dark:text-emerald-400' },
+                                };
+                                const st = statusMap[task.status] || { label: task.status || 'To Do', bg: 'bg-slate-100', text: 'text-slate-700' };
+                                return (
+                                  <tr
+                                    key={task.id || task._id}
+                                    onClick={() => setSelectedTask(task)}
+                                    className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 cursor-pointer transition"
+                                  >
+                                    <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                                      <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" />
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="flex items-center gap-2.5">
+                                        <div className="w-6 h-6 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#0C66E4] flex items-center justify-center shrink-0">
+                                          <CheckSquare className="w-3.5 h-3.5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                          <div className="font-semibold text-slate-900 dark:text-white truncate">
+                                            {task.title}
+                                          </div>
+                                          {task.description && (
+                                            <div className="text-[11px] text-slate-400 dark:text-zinc-500 truncate max-w-md">
+                                              {task.description}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <div className="flex items-center gap-2">
+                                        <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 flex items-center justify-center font-bold text-[10px]">
+                                          {task.assignee?.name ? task.assignee.name.slice(0, 1) : 'U'}
+                                        </div>
+                                        <span className="text-slate-700 dark:text-zinc-300 font-medium truncate">
+                                          {task.assignee?.name || 'Unassigned'}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.bg} ${st.text}`}>
+                                        {st.label}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4 text-slate-400 dark:text-zinc-500 text-[11px]">
+                                      {task.updatedAt ? new Date(task.updatedAt).toLocaleDateString() : 'Recently'}
+                                    </td>
+                                    <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                      <button type="button" className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded">
+                                        <MoreHorizontal className="w-3.5 h-3.5" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {tasks.filter((t) => {
+                        const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                        const cid = currentProject.id || currentProject._id;
+                        return !pid || !cid || pid === cid;
+                      }).length === 0 && (
+                        <div className="py-12 text-center">
+                          <CheckSquare className="w-8 h-8 text-slate-300 dark:text-zinc-700 mx-auto mb-2" />
+                          <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">No items in this space yet</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCreateDefaultStatus('backlog');
+                              setShowCreateTask(true);
+                            }}
+                            className="mt-2 text-xs font-semibold text-[#0C66E4] hover:underline"
+                          >
+                            + Create work item
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {spaceTab === 'board' && (
+                  <KanbanBoard
+                    tasks={tasks.filter((t) => {
+                      const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                      const cid = currentProject.id || currentProject._id;
+                      return !pid || !cid || pid === cid;
+                    })}
+                    onAddTask={(status) => {
+                      setCreateDefaultStatus(status || 'backlog');
+                      setShowCreateTask(true);
+                    }}
+                    onSelectTask={(task) => setSelectedTask(task)}
+                    onMoveTask={handleMoveTask}
+                  />
+                )}
+
+                {spaceTab === 'calendar' && (
+                  <CalendarView
+                    tasks={tasks.filter((t) => {
+                      const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                      const cid = currentProject.id || currentProject._id;
+                      return !pid || !cid || pid === cid;
+                    })}
+                    meetings={meetings}
+                    onSelectTask={(t) => setSelectedTask(t)}
+                    onSelectMeeting={() => setActiveNav('Meetings')}
+                    onScheduleMeeting={() => setActiveModal('schedule-meeting')}
+                    onAddTask={() => {
+                      setCreateDefaultStatus('backlog');
+                      setShowCreateTask(true);
+                    }}
+                  />
+                )}
+
+                {spaceTab === 'overview' && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                      <div className="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Total Tasks</div>
+                      <div className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
+                        {tasks.filter((t) => {
+                          const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                          const cid = currentProject.id || currentProject._id;
+                          return !pid || !cid || pid === cid;
+                        }).length}
+                      </div>
+                    </div>
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                      <div className="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Completed</div>
+                      <div className="text-3xl font-bold text-emerald-600 mt-2">
+                        {tasks.filter((t) => {
+                          const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                          const cid = currentProject.id || currentProject._id;
+                          return (!pid || !cid || pid === cid) && t.status === 'done';
+                        }).length}
+                      </div>
+                    </div>
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                      <div className="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Members</div>
+                      <div className="text-3xl font-bold text-[#0C66E4] mt-2">
+                        {members.length || 1}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {spaceTab === 'files' && (
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-8 text-center shadow-sm">
+                    <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">Files and Attachments</p>
+                    <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1">Upload and organize documents for {currentProject.name}.</p>
+                  </div>
+                )}
+
+                {spaceTab === 'settings' && (
+                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Space Settings</h3>
+                    <div className="space-y-3 max-w-md text-xs">
+                      <div>
+                        <label className="font-semibold text-slate-700 dark:text-zinc-300">Name</label>
+                        <input
+                          type="text"
+                          value={currentProject.name}
+                          readOnly
+                          className="w-full mt-1 p-2 bg-slate-50 dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-semibold text-slate-700 dark:text-zinc-300">Key</label>
+                        <input
+                          type="text"
+                          value={currentProject.key || 'PRJ'}
+                          readOnly
+                          className="w-full mt-1 p-2 bg-slate-50 dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl font-mono uppercase"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="py-16 text-center space-y-3">
+                <LayoutGrid className="w-12 h-12 text-[#0C66E4] mx-auto opacity-70" />
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Your Spaces</h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Spaces are dedicated workspaces for projects, teams, or products in {selectedOrg?.name || 'this organization'}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalForm({
+                      name: '',
+                      key: '',
+                      description: '',
+                      visibility: 'workspace',
+                      color: '#0C66E4',
+                    });
+                    setActiveModal('create-project');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#0052CC] transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Create space</span>
+                </button>
+              </div>
+            )
+          )}
+
           {/* TAB: TEAMS DIRECTORY + TEAM DETAIL (organization-scoped) */}
-          {activeNav === 'Teams' && (
+          {(activeNav === 'Teams' || activeNav === 'People') && (
             !selectedOrgId ? (
               <NoOrganization
                 onCreate={() => setShowCreateOrg(true)}
@@ -1364,6 +1887,32 @@ export default function WorkspaceDashboard() {
                 organizationId={selectedOrgId}
                 onOpenTeam={(t) => setSelectedTeamId(t?.id || t?._id || null)}
               />
+            )
+          )}
+
+          {/* TAB: AI ASSISTANT */}
+          {(activeNav === 'AI Assistant' || activeNav === 'Ai') && (
+            <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
+              <AiAssistantPanel
+                workspaceId={currentWorkspace?.id || currentWorkspace?._id || ''}
+                projectId={currentProject?.id || currentProject?._id}
+                onClose={() => setActiveNav('Home')}
+              />
+            </div>
+          )}
+
+          {/* TAB: SETTINGS */}
+          {activeNav === 'Settings' && (
+            selectedOrgId && selectedOrgId !== '__workspace__' ? (
+              <OrganizationView
+                organizationId={selectedOrgId}
+                onOpenTeam={(tid) => setSelectedTeamId(tid)}
+              />
+            ) : (
+              <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Settings</h2>
+                <p className="text-xs text-slate-500 mt-1">Configure your workspace preferences and appearance.</p>
+              </div>
             )
           )}
 

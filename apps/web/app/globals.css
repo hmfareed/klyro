@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /*
  * KLYRO LANDING — centralized design tokens.
  * Source of truth per MASTER DESIGN SPECIFICATION.
@@ -26,6 +30,7 @@
   --primary-hover: #1d4ed8;
   --primary-soft: #eff6ff;
   --primary-border: #dbeafe;
+  --on-primary: #ffffff;
 
   --success: #10b981;
   --warning: #f59e0b;
@@ -57,8 +62,16 @@
   --radius-pill: 999px;
 
   --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+  --shadow-lg: 0 20px 60px rgba(15, 23, 42, 0.14);
   --shadow-preview: 0 20px 60px rgba(15, 23, 42, 0.08);
   --shadow-cta: 0 8px 20px rgba(37, 99, 235, 0.16);
+
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+
+  --overlay: 15 23 42;
 }
 
 .dark {
@@ -85,6 +98,7 @@
   --primary-hover: #0052CC;
   --primary-soft: rgba(12, 102, 228, 0.15);
   --primary-border: #0C66E4;
+  --on-primary: #ffffff;
 
   --slate-50: 15 15 17;
   --slate-100: 26 26 29;
@@ -99,11 +113,17 @@
   --slate-950: 10 10 11;
 
   --white: #000000;
-}
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.65);
+  --shadow-preview: 0 20px 60px rgba(0, 0, 0, 0.6);
+  --shadow-cta: 0 8px 20px rgba(0, 0, 0, 0.5);
+
+  --scrollbar-thumb: #3f3f46;
+  --scrollbar-thumb-hover: #52525b;
+}
 
 html {
   scroll-behavior: smooth;

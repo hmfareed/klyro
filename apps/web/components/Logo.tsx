@@ -111,7 +111,7 @@ export function Logo({
 
   // Full lockup: vector K + wordmark. Avoids the header/lockup PNGs whose
   // bottom row is hard-clipped flat (fully opaque pixels at y = h-1).
-  // `slate` resolves through app/design-tokens.css, so 'auto' follows the active
+  // `slate` resolves through app/globals.css, so 'auto' follows the active
   // theme with no extra dark: variant. 'dark' means a permanently dark backdrop
   // (auth panel, chat rail), so it must not depend on the theme at all.
   const textColor =
