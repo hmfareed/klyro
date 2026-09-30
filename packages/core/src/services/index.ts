@@ -34,5 +34,6 @@ export * from './searchService';
 export * from './sprintService';
 export * from './webhookService';
 export * from './vcsService';
+export * from './attachmentService';
 
 

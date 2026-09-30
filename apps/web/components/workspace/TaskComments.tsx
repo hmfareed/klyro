@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Trash2, MessageSquare, Loader2 } from 'lucide-react';
+import { Send, Trash2, MessageSquare, Loader2, Paperclip } from 'lucide-react';
 
 interface TaskCommentsProps {
   taskId: string;
@@ -43,7 +43,9 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
   const [loading, setLoading] = useState(true);
   const [newComment, setNewComment] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchComments();
@@ -130,11 +132,55 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
     }
   };
 
+  const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    setAttaching(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('category', 'attachment');
+
+      const res = await fetch(`/api/v1/tasks/${taskId}/attachments`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        const att = json.data;
+        const linkMarkdown = ` [📎 ${att.name}](${att.url}) `;
+        setNewComment((prev) => prev ? `${prev.trimEnd()}${linkMarkdown}` : linkMarkdown.trimStart());
+      }
+    } catch {
+      // best-effort
+    } finally {
+      setAttaching(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   const renderCommentBody = (text: string) => {
-    const parts = text.split(/(@\w+)/g);
+    const parts = text.split(/(@\w+|\[[^\]]+\]\([^\s)]+\))/g);
     return parts.map((part, i) => {
       if (part.startsWith('@')) {
         return <span key={i} className="text-blue-600 font-medium">{part}</span>;
+      }
+      const match = /^\[([^\]]+)\]\((.+)\)$/.exec(part);
+      if (match) {
+        return (
+          <a
+            key={i}
+            href={match[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline font-semibold inline-flex items-center gap-1"
+          >
+            {match[1]}
+          </a>
+        );
       }
       return <span key={i}>{part}</span>;
     });
@@ -227,8 +273,28 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
               }}
               onKeyDown={handleKeyDown}
               placeholder="Add a comment... use @username to mention"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-primary focus:bg-white resize-none min-h-[40px] max-h-[100px]"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-primary focus:bg-white resize-none min-h-[40px] max-h-[100px]"
               rows={1}
+            />
+            <button
+              type="button"
+              disabled={attaching}
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute right-2 top-2.5 p-1 text-slate-400 hover:text-primary transition rounded-lg hover:bg-slate-200/50"
+              title="Attach file or screenshot"
+            >
+              {attaching ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+              ) : (
+                <Paperclip className="w-3.5 h-3.5" />
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              onChange={handleAttachFile}
+              className="hidden"
+              accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
             />
           </div>
           <button

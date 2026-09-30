@@ -28,6 +28,9 @@ export interface EmitActivityInput {
   verb:
     | 'project.created'
     | 'task.completed'
+    | 'task.updated'
+    | 'attachment.created'
+    | 'attachment.removed'
     | 'comment.created'
     | 'roadmap.created'
     | 'roadmap.updated'

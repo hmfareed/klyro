@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
+  Paperclip,
 } from 'lucide-react';
 import type { Task, TaskPriority, TaskStatus } from '@klyro/types';
 
@@ -141,6 +142,15 @@ export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: Kanb
                           {!t.projectId && (
                             <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
                               Personal
+                            </span>
+                          )}
+                          {(t.attachments?.length ?? 0) > 0 && (
+                            <span
+                              className="ml-1 flex items-center gap-0.5 text-slate-400 hover:text-slate-600 transition"
+                              title={`${t.attachments.length} attachment${t.attachments.length > 1 ? 's' : ''}`}
+                            >
+                              <Paperclip className="w-3 h-3 text-slate-400" />
+                              <span className="text-[10px]">{t.attachments.length}</span>
                             </span>
                           )}
                         </span>

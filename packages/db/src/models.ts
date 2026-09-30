@@ -357,6 +357,16 @@ export interface ITaskDocument extends Document {
   estimateHours?: number;
   spentSeconds: number;
   checklist: Array<{ id: string; text: string; done: boolean }>;
+  attachments?: Array<{
+    id: string;
+    name: string;
+    size: number;
+    mimeType: string;
+    key: string;
+    url: string;
+    uploadedBy?: string;
+    createdAt?: Date;
+  }>;
   version: number;
   completedAt?: Date;
   archivedAt?: Date | null;
@@ -440,6 +450,18 @@ const TaskSchema = new Schema<ITaskDocument>(
         id: { type: String, required: true },
         text: { type: String, required: true },
         done: { type: Boolean, default: false },
+      },
+    ],
+    attachments: [
+      {
+        id: { type: String, required: true },
+        name: { type: String, required: true },
+        size: { type: Number, required: true },
+        mimeType: { type: String, required: true },
+        key: { type: String, required: true },
+        url: { type: String, required: true },
+        uploadedBy: { type: String },
+        createdAt: { type: Date, default: Date.now },
       },
     ],
     version: { type: Number, default: 1 },
@@ -2771,5 +2793,66 @@ WebhookDeliverySchema.index({ status: 1, nextRetryAt: 1 });
 export const WebhookDelivery: Model<IWebhookDeliveryDocument> =
   mongoose.models.WebhookDelivery ||
   mongoose.model<IWebhookDeliveryDocument>('WebhookDelivery', WebhookDeliverySchema);
+
+// ==========================================
+// 23. FileAsset & Attachment Models (§5)
+// ==========================================
+export interface IFileAssetDocument extends Document {
+  organizationId?: mongoose.Types.ObjectId;
+  workspaceId?: mongoose.Types.ObjectId;
+  uploadedBy: mongoose.Types.ObjectId;
+  name: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  storageKey: string;
+  checksum?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt?: Date | null;
+}
+
+const FileAssetSchema = new Schema<IFileAssetDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true, sparse: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', index: true, sparse: true },
+    uploadedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    originalName: { type: String, required: true, trim: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true },
+    storageKey: { type: String, required: true, unique: true },
+    checksum: { type: String },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+export const FileAsset: Model<IFileAssetDocument> =
+  mongoose.models.FileAsset || mongoose.model<IFileAssetDocument>('FileAsset', FileAssetSchema);
+
+export interface IAttachmentDocument extends Document {
+  fileId: mongoose.Types.ObjectId;
+  resourceType: 'task' | 'project' | 'comment' | 'meeting';
+  resourceId: string;
+  createdBy: mongoose.Types.ObjectId;
+  createdAt: Date;
+}
+
+const AttachmentSchema = new Schema<IAttachmentDocument>(
+  {
+    fileId: { type: Schema.Types.ObjectId, ref: 'FileAsset', required: true, index: true },
+    resourceType: { type: String, enum: ['task', 'project', 'comment', 'meeting'], required: true, index: true },
+    resourceId: { type: String, required: true, index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+AttachmentSchema.index({ resourceType: 1, resourceId: 1 });
+
+export const Attachment: Model<IAttachmentDocument> =
+  mongoose.models.Attachment || mongoose.model<IAttachmentDocument>('Attachment', AttachmentSchema);
+
 
 

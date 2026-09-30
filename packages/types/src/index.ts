@@ -1322,6 +1322,18 @@ export const TaskSchema = z.object({
     text: z.string(),
     done: z.boolean(),
   })).default([]),
+  attachments: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      size: z.number(),
+      mimeType: z.string(),
+      key: z.string(),
+      url: z.string(),
+      uploadedBy: z.string().optional(),
+      createdAt: z.coerce.date().optional(),
+    })
+  ).default([]),
   // Optimistic concurrency for §26 conflict handling
   version: z.number().default(1),
   completedAt: z.date().optional(),
@@ -1331,6 +1343,17 @@ export const TaskSchema = z.object({
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
+export const TaskAttachmentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  size: z.number(),
+  mimeType: z.string(),
+  key: z.string(),
+  url: z.string(),
+  uploadedBy: z.string().optional(),
+  createdAt: z.coerce.date().optional(),
+});
+export type TaskAttachment = z.infer<typeof TaskAttachmentSchema>;
 export type Task = z.infer<typeof TaskSchema>;
 
 // Spec §54: TaskAccess — one canonical task, many viewers (§74)

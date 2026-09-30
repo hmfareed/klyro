@@ -16,6 +16,7 @@ import {
 import type { TaskPriority, TaskStatus } from '@klyro/types';
 import { useAuth } from '@/lib/auth-context';
 import { TaskComments } from './TaskComments';
+import { TaskAttachments } from './TaskAttachments';
 
 interface TaskDetailModalProps {
   task: any | null;
@@ -38,7 +39,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
   const [collaborators, setCollaborators] = useState<any[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
   const { user } = useAuth();
-  const currentUserId = user?.id || user?._id || '';
+  const currentUserId = user?.id || (user as any)?._id || '';
 
   useEffect(() => {
     if (task) {
@@ -237,6 +238,11 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
               className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-primary leading-relaxed"
               placeholder="Add details, acceptance criteria, or context..."
             />
+          </div>
+
+          {/* Attachments Section */}
+          <div className="border-t border-slate-100 pt-5">
+            <TaskAttachments taskId={task.id || task._id} initialAttachments={task.attachments} />
           </div>
 
           {/* Activity / Comments Stream */}
