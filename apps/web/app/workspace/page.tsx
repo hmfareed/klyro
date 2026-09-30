@@ -6,6 +6,7 @@ import {
   Home,
   FolderKanban,
   CheckSquare,
+  Flag,
   GitBranch,
   Calendar,
   Users,
@@ -39,6 +40,7 @@ import { JoinModal } from '@/components/workspace/JoinModal';
 import { ShareTaskModal } from '@/components/workspace/ShareTaskModal';
 import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
+import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
 import { ChannelChat } from '@/components/chat/ChannelChat';
@@ -698,6 +700,7 @@ export default function WorkspaceDashboard() {
               {[
                 { name: 'Projects', icon: FolderKanban },
                 { name: 'Tasks', icon: CheckSquare },
+                { name: 'Milestones', icon: Flag },
                 { name: 'Roadmaps', icon: GitBranch },
                 { name: 'Calendar', icon: Calendar },
               ].map((item) => (
@@ -1201,6 +1204,16 @@ export default function WorkspaceDashboard() {
               onJoinProject={() => setShowJoin(true)}
               onDeleteProjects={handleDeleteProjects}
               currentWorkspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+            />
+          )}
+
+          {/* TAB: MILESTONES VIEW */}
+          {activeNav === 'Milestones' && currentWorkspace && (
+            <MilestonesView
+              workspaceId={currentWorkspace.id || currentWorkspace._id}
+              projects={projects}
+              onSelectTask={(t) => setSelectedTask(t)}
+              onRefreshTasks={refreshTasks}
             />
           )}
 

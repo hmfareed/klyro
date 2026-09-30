@@ -39,6 +39,8 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
   const [saving, setSaving] = useState(false);
   const [collaborators, setCollaborators] = useState<any[]>([]);
   const [actionBusy, setActionBusy] = useState(false);
+  const [milestoneId, setMilestoneId] = useState<string>('');
+  const [projectMilestones, setProjectMilestones] = useState<any[]>([]);
   const { user } = useAuth();
   const currentUserId = user?.id || (user as any)?._id || '';
 
@@ -49,7 +51,17 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
       setStatus(task.status || 'todo');
       setPriority(task.priority || 'medium');
       setEstimateHours(task.estimateHours ?? '');
+      setMilestoneId(task.milestoneId ? String(task.milestoneId) : '');
       fetchCollaborators(task.id || task._id);
+
+      if (task.projectId) {
+        fetch(`/api/v1/projects/${task.projectId}/milestones`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => setProjectMilestones(j?.data || []))
+          .catch(() => {});
+      } else {
+        setProjectMilestones([]);
+      }
     }
   }, [task]);
 
@@ -74,6 +86,7 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
         description,
         status,
         priority,
+        milestoneId: milestoneId ? milestoneId : null,
         estimateHours: estimateHours === '' ? undefined : Number(estimateHours),
       });
       onClose();
@@ -205,6 +218,25 @@ export function TaskDetailModal({ task, onClose, onUpdate, onDelete, onShare, on
                   : 'None'}
               </div>
             </div>
+
+            {/* Milestone */}
+            {task.projectId && (
+              <div className="col-span-2 sm:col-span-4 border-t border-slate-200/60 pt-2.5 mt-0.5 flex items-center justify-between">
+                <span className="text-slate-400 font-medium">Milestone</span>
+                <select
+                  value={milestoneId}
+                  onChange={(e) => setMilestoneId(e.target.value)}
+                  className="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary max-w-[240px]"
+                >
+                  <option value="">No milestone</option>
+                  {projectMilestones.map((m: any) => (
+                    <option key={m.id || m._id} value={m.id || m._id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Collaborators (§12, §21: source indicator) */}
