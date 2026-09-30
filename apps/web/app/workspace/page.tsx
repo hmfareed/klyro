@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Home,
@@ -44,11 +44,24 @@ import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
 import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
 import { OrganizationView } from '@/components/organizations/OrganizationView';
+import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close top-right profile menu on outside click
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Redirect if unauthenticated once auth check settles
   useEffect(() => {
@@ -634,55 +647,9 @@ export default function WorkspaceDashboard() {
             />
           </div>
 
-          {/* Account Context Row (§3.3 — distinct from org switcher) */}
-          <div className="px-3 pt-2 relative">
-            <button
-              type="button"
-              onClick={() => setUserMenuOpen(!userMenuOpen)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:border-slate-300 transition"
-            >
-              <span className="flex items-center gap-2 truncate">
-                {user?.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.avatarUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
-                ) : (
-                  <span className="w-5 h-5 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[9px] font-bold">
-                    {userInitials}
-                  </span>
-                )}
-                <span className="truncate">{userDisplayName}</span>
-              </span>
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 flex-shrink-0 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-
-            {userMenuOpen && (
-              <div className="absolute left-3 right-3 mt-1 bg-white border border-[#EDF1F7] rounded-xl shadow-lg z-30 py-1 text-xs">
-                <div className="px-3 py-1.5 border-b border-slate-100">
-                  <div className="font-bold text-slate-800 truncate">{userDisplayName}</div>
-                  <div className="text-[10px] text-slate-400 truncate">{userHandle}</div>
-                </div>
-                <Link
-                  href="/profile"
-                  onClick={() => setUserMenuOpen(false)}
-                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-slate-700 hover:bg-slate-50 transition"
-                >
-                  <User className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Profile & Settings</span>
-                </Link>
-                <div className="border-t border-slate-100 my-1" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    logout();
-                  }}
-                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 font-semibold transition"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            )}
+          {/* Account Switcher Row (GitHub-style multi-account switcher) */}
+          <div className="px-3 pt-2">
+            <AccountSwitcher />
           </div>
 
           {/* Navigation Items */}
@@ -780,68 +747,6 @@ export default function WorkspaceDashboard() {
             </div>
           </nav>
         </div>
-
-        {/* Bottom User Card */}
-        <div className="p-3 border-t border-[#EDF1F7] relative">
-          <button
-            type="button"
-            onClick={() => setUserMenuOpen(!userMenuOpen)}
-            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition text-left"
-          >
-            {user?.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt={userDisplayName}
-                className="w-8 h-8 rounded-full object-cover border flex-shrink-0"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
-                {userInitials}
-              </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-slate-900 truncate">
-                {userDisplayName}
-              </div>
-              <div className="text-[11px] text-slate-500 truncate">
-                {userHandle}
-              </div>
-            </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-          </button>
-
-          {/* User Popup Menu */}
-          {userMenuOpen && (
-            <div className="absolute bottom-16 left-3 right-3 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-2 z-50 space-y-1">
-              <div className="px-3 py-2 border-b border-slate-100">
-                <div className="text-xs font-bold text-slate-900">{userDisplayName}</div>
-                <div className="text-[11px] text-slate-400">{user?.email || ''}</div>
-              </div>
-              <Link
-                href="/u/me"
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
-              >
-                <User className="w-3.5 h-3.5 text-slate-400" />
-                <span>View Profile</span>
-              </Link>
-              <Link
-                href="/onboarding"
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
-              >
-                <User className="w-3.5 h-3.5 text-slate-400" />
-                <span>Edit Profile</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => logout()}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition"
-              >
-                <LogOut className="w-3.5 h-3.5 text-rose-500" />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          )}
-        </div>
       </aside>
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
@@ -881,17 +786,70 @@ export default function WorkspaceDashboard() {
               <Settings className="w-5 h-5" />
             </button>
 
-            {/* User Profile Avatar */}
-            <div className="flex items-center pl-3 border-l border-slate-100">
-              {user?.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={userDisplayName}
-                  className="w-7 h-7 rounded-full object-cover border border-slate-200"
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[10px] font-bold">
-                  {userInitials}
+            {/* User Profile Menu (functions as the former sidebar bottom menu) */}
+            <div ref={profileMenuRef} className="relative pl-3 border-l border-slate-100">
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                className="flex items-center rounded-full hover:ring-2 hover:ring-slate-200 transition focus:outline-none"
+                aria-label="User profile menu"
+                aria-expanded={profileMenuOpen}
+              >
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={userDisplayName}
+                    className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[11px] font-bold">
+                    {userInitials}
+                  </div>
+                )}
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-[#EDF1F7] rounded-2xl shadow-xl p-2 z-50 space-y-1">
+                  <div className="px-3 py-2 border-b border-slate-100">
+                    <div className="text-xs font-bold text-slate-900 truncate">{userDisplayName}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{user?.email || userHandle}</div>
+                  </div>
+                  <Link
+                    href="/u/me"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+                  >
+                    <User className="w-4 h-4 text-slate-400" />
+                    <span>View Profile</span>
+                  </Link>
+                  <Link
+                    href="/onboarding"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+                  >
+                    <User className="w-4 h-4 text-slate-400" />
+                    <span>Edit Profile</span>
+                  </Link>
+                  <Link
+                    href="/profile"
+                    onClick={() => setProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl transition"
+                  >
+                    <Settings className="w-4 h-4 text-slate-400" />
+                    <span>Profile & Settings</span>
+                  </Link>
+                  <div className="border-t border-slate-100 my-1" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      logout();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                  >
+                    <LogOut className="w-4 h-4 text-rose-500" />
+                    <span>Sign Out</span>
+                  </button>
                 </div>
               )}
             </div>
