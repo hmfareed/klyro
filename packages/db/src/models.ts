@@ -2903,6 +2903,110 @@ RepositorySchema.index({ projectId: 1, fullName: 1 });
 export const Repository: Model<IRepositoryDocument> =
   mongoose.models.Repository || mongoose.model<IRepositoryDocument>('Repository', RepositorySchema);
 
+// ==========================================
+// 25. AutomationRule Model (§2.3)
+// ==========================================
+export interface IAutomationRuleDocument extends Document {
+  organizationId?: mongoose.Types.ObjectId;
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  name: string;
+  description?: string;
+  trigger: string;
+  conditions: Array<{
+    field: string;
+    operator: 'equals' | 'not_equals' | 'contains' | 'in';
+    value: any;
+  }>;
+  actions: Array<{
+    type: string;
+    params: Record<string, any>;
+  }>;
+  enabled: boolean;
+  runCount: number;
+  lastRunAt?: Date;
+  createdBy?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const AutomationRuleSchema = new Schema<IAutomationRuleDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true, sparse: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    trigger: { type: String, required: true, index: true },
+    conditions: [
+      {
+        field: { type: String, required: true },
+        operator: { type: String, enum: ['equals', 'not_equals', 'contains', 'in'], default: 'equals' },
+        value: { type: Schema.Types.Mixed },
+      },
+    ],
+    actions: [
+      {
+        type: { type: String, required: true },
+        params: { type: Schema.Types.Mixed, default: {} },
+      },
+    ],
+    enabled: { type: Boolean, default: true, index: true },
+    runCount: { type: Number, default: 0 },
+    lastRunAt: { type: Date },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true }
+);
+
+AutomationRuleSchema.index({ workspaceId: 1, trigger: 1, enabled: 1 });
+
+export const AutomationRule: Model<IAutomationRuleDocument> =
+  mongoose.models.AutomationRule || mongoose.model<IAutomationRuleDocument>('AutomationRule', AutomationRuleSchema);
+
+// ==========================================
+// 26. AutomationExecution Model (§2.2, §2.8)
+// ==========================================
+export interface IAutomationExecutionDocument extends Document {
+  ruleId: mongoose.Types.ObjectId;
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  ruleName: string;
+  trigger: string;
+  status: 'success' | 'failed' | 'skipped';
+  eventData?: any;
+  actionsExecuted?: any[];
+  error?: string;
+  executedAt: Date;
+  durationMs: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const AutomationExecutionSchema = new Schema<IAutomationExecutionDocument>(
+  {
+    ruleId: { type: Schema.Types.ObjectId, ref: 'AutomationRule', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
+    ruleName: { type: String, required: true },
+    trigger: { type: String, required: true, index: true },
+    status: { type: String, enum: ['success', 'failed', 'skipped'], required: true },
+    eventData: { type: Schema.Types.Mixed },
+    actionsExecuted: { type: [Schema.Types.Mixed], default: [] },
+    error: { type: String },
+    executedAt: { type: Date, default: Date.now },
+    durationMs: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+AutomationExecutionSchema.index({ workspaceId: 1, executedAt: -1 });
+
+export const AutomationExecution: Model<IAutomationExecutionDocument> =
+  mongoose.models.AutomationExecution ||
+  mongoose.model<IAutomationExecutionDocument>('AutomationExecution', AutomationExecutionSchema);
+
+
 
 
 

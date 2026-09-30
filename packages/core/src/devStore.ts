@@ -50,6 +50,8 @@ export interface DevStore {
   webhookDeliveries: Map<string, any>;
   repositories: Map<string, any>;
   auditLogs: Map<string, any>;
+  automationRules: Map<string, any>;
+  automationExecutions: Map<string, any>;
   activityEvents: any[];
 }
 
@@ -453,6 +455,8 @@ if (!g.__klyro_dev_store) {
     webhookDeliveries: autoPersistMap(new Map()),
     repositories: autoPersistMap(new Map()),
     auditLogs: autoPersistMap(new Map()),
+    automationRules: autoPersistMap(new Map()),
+    automationExecutions: autoPersistMap(new Map()),
     activityEvents: [],
   };
 
@@ -566,6 +570,12 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.auditLogs = autoPersistMap(
     (g.__klyro_dev_store as any).auditLogs ?? new Map()
+  );
+  g.__klyro_dev_store.automationRules = autoPersistMap(
+    (g.__klyro_dev_store as any).automationRules ?? new Map()
+  );
+  g.__klyro_dev_store.automationExecutions = autoPersistMap(
+    (g.__klyro_dev_store as any).automationExecutions ?? new Map()
   );
   if (!Array.isArray(g.__klyro_dev_store.activityEvents)) {
     g.__klyro_dev_store.activityEvents = [];

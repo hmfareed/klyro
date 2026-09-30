@@ -5,6 +5,7 @@ import { resolveUserId } from './followService';
 import { viewerProjectAccess, projectVisible } from './profileContentService';
 import { getTeam } from './teamService';
 import { dispatchWebhookEvent } from './webhookService';
+import { triggerAutomations } from './automationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -129,6 +130,20 @@ export async function emitActivity(input: EmitActivityInput): Promise<void> {
       undefined,
       input.workspaceId
     ).catch(() => {});
+
+    // Trigger Automation Engine (§2)
+    triggerAutomations({
+      type: input.verb,
+      workspaceId: input.workspaceId,
+      projectId: input.projectId,
+      actorId: input.actorId,
+      data: {
+        taskId: input.entityType === 'task' ? input.entityId : undefined,
+        projectId: input.projectId,
+        workspaceId: input.workspaceId,
+        ...input.meta,
+      },
+    }).catch((err) => console.error('[activity] automation trigger failed:', err));
   } catch (err) {
     console.error('[activity] emit failed:', err);
   }

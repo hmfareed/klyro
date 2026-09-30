@@ -2829,6 +2829,98 @@ export interface TaskVcsResponse {
   commits: TaskCommitInfo[];
 }
 
+// ==========================================
+// Automation Engine Types (§2)
+// ==========================================
+
+export type AutomationTrigger =
+  | 'task.created'
+  | 'task.updated'
+  | 'task.completed'
+  | 'task.status_changed'
+  | 'task.priority_changed'
+  | 'task.assigned'
+  | 'task.overdue'
+  | 'project.created'
+  | 'project.completed'
+  | 'github.pr.opened'
+  | 'github.pr.merged'
+  | 'github.pr.closed'
+  | 'meeting.action_item_created'
+  | 'deployment.failed';
+
+export interface AutomationCondition {
+  field: string;
+  operator: 'equals' | 'not_equals' | 'contains' | 'in';
+  value: any;
+}
+
+export type AutomationActionType =
+  | 'update_task_status'
+  | 'assign_task'
+  | 'add_label'
+  | 'add_comment'
+  | 'send_notification'
+  | 'trigger_webhook';
+
+export interface AutomationAction {
+  type: AutomationActionType;
+  params: Record<string, any>;
+}
+
+export interface AutomationRule {
+  id: string;
+  workspaceId: string;
+  organizationId?: string;
+  projectId?: string;
+  name: string;
+  description?: string;
+  trigger: AutomationTrigger;
+  conditions: AutomationCondition[];
+  actions: AutomationAction[];
+  enabled: boolean;
+  runCount: number;
+  lastRunAt?: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AutomationExecution {
+  id: string;
+  ruleId: string;
+  workspaceId: string;
+  projectId?: string;
+  ruleName: string;
+  trigger: string;
+  status: 'success' | 'failed' | 'skipped';
+  eventData?: any;
+  actionsExecuted?: any[];
+  error?: string;
+  executedAt: string;
+  durationMs: number;
+}
+
+export interface CreateAutomationRuleInput {
+  name: string;
+  description?: string;
+  projectId?: string;
+  trigger: AutomationTrigger;
+  conditions?: AutomationCondition[];
+  actions: AutomationAction[];
+  enabled?: boolean;
+}
+
+export interface UpdateAutomationRuleInput {
+  name?: string;
+  description?: string;
+  projectId?: string | null;
+  trigger?: AutomationTrigger;
+  conditions?: AutomationCondition[];
+  actions?: AutomationAction[];
+  enabled?: boolean;
+}
+
 
 
 

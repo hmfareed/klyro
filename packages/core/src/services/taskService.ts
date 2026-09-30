@@ -3,6 +3,7 @@ import { connectDB, Project, Task, TaskAccess, Workspace } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
 import { notifyTaskCompleted } from './notificationService';
+import { triggerAutomations } from './automationService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -178,6 +179,13 @@ export async function createTask(
           );
         }
       });
+      triggerAutomations({
+        type: 'task.created',
+        workspaceId,
+        projectId: effectiveProjectId || undefined,
+        actorId: userId,
+        data: { taskId: toId(task._id), task: toJSON(task) },
+      }).catch(() => {});
       return toJSON(task);
     } finally {
       await session.endSession();
@@ -248,6 +256,13 @@ export async function createTask(
     createdAt: new Date(),
     updatedAt: new Date(),
   });
+  triggerAutomations({
+    type: 'task.created',
+    workspaceId,
+    projectId: effectiveProjectId || undefined,
+    actorId: userId,
+    data: { taskId: id, task: toJSON(task) },
+  }).catch(() => {});
   return toJSON(task);
 }
 
@@ -582,6 +597,24 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
     }).lean();
     if (task) {
       await maybeEmitTaskCompleted(beforeStatus, task, opts?.actorId);
+      if (normalized.status) {
+        triggerAutomations({
+          type: 'task.status_changed',
+          workspaceId: toId((task as any).workspaceId),
+          projectId: (task as any).projectId ? toId((task as any).projectId) : undefined,
+          actorId: opts?.actorId,
+          data: { taskId, task: toJSON(task), status: normalized.status },
+        }).catch(() => {});
+      }
+      if (normalized.priority) {
+        triggerAutomations({
+          type: 'task.priority_changed',
+          workspaceId: toId((task as any).workspaceId),
+          projectId: (task as any).projectId ? toId((task as any).projectId) : undefined,
+          actorId: opts?.actorId,
+          data: { taskId, task: toJSON(task), priority: normalized.priority },
+        }).catch(() => {});
+      }
       return toJSON(task);
     }
     return null;
@@ -603,6 +636,24 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
   };
   devStore.tasks.set(taskId, updated);
   await maybeEmitTaskCompleted(t.status, updated, opts?.actorId);
+  if (normalized.status) {
+    triggerAutomations({
+      type: 'task.status_changed',
+      workspaceId: toId(updated.workspaceId),
+      projectId: updated.projectId ? toId(updated.projectId) : undefined,
+      actorId: opts?.actorId,
+      data: { taskId, task: toJSON(updated), status: normalized.status },
+    }).catch(() => {});
+  }
+  if (normalized.priority) {
+    triggerAutomations({
+      type: 'task.priority_changed',
+      workspaceId: toId(updated.workspaceId),
+      projectId: updated.projectId ? toId(updated.projectId) : undefined,
+      actorId: opts?.actorId,
+      data: { taskId, task: toJSON(updated), priority: normalized.priority },
+    }).catch(() => {});
+  }
   return toJSON(updated);
 }
 

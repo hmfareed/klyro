@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDB, Task, Project, Repository } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
+import { triggerAutomations } from './automationService';
 import {
   TaskVcsResponse,
   TaskBranchInfo,
@@ -189,6 +190,24 @@ export async function handleGitHubWebhook(
           }
 
           await task.save();
+
+          const prEventType = pr.merged
+            ? 'github.pr.merged'
+            : pr.state === 'closed'
+            ? 'github.pr.closed'
+            : 'github.pr.opened';
+
+          triggerAutomations({
+            type: prEventType,
+            workspaceId: toId(task.workspaceId),
+            projectId: task.projectId ? toId(task.projectId) : undefined,
+            actorId: toId(task.ownerId),
+            data: {
+              taskId: toId(task._id),
+              task,
+              pr,
+            },
+          }).catch(() => {});
         }
       } else {
         // devStore
@@ -211,6 +230,24 @@ export async function handleGitHubWebhook(
               task.completedAt = new Date();
             }
             task.updatedAt = new Date();
+
+            const prEventType = pr.merged
+              ? 'github.pr.merged'
+              : pr.state === 'closed'
+              ? 'github.pr.closed'
+              : 'github.pr.opened';
+
+            triggerAutomations({
+              type: prEventType,
+              workspaceId: toId(task.workspaceId),
+              projectId: task.projectId ? toId(task.projectId) : undefined,
+              actorId: toId(task.ownerId),
+              data: {
+                taskId: toId(task._id || task.id),
+                task,
+                pr,
+              },
+            }).catch(() => {});
           }
         }
       }

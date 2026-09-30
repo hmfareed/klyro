@@ -30,6 +30,7 @@ import {
   Sun,
   Moon,
   Code2,
+  Zap,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -44,6 +45,7 @@ import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { DevelopmentView } from '@/components/workspace/DevelopmentView';
+import { AutomationsView } from '@/components/workspace/AutomationsView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
 import { ChannelChat } from '@/components/chat/ChannelChat';
 import { CalendarView } from '@/components/workspace/CalendarView';
@@ -705,6 +707,7 @@ export default function WorkspaceDashboard() {
                 { name: 'Milestones', icon: Flag },
                 { name: 'Roadmaps', icon: GitBranch },
                 { name: 'Development', icon: Code2 },
+                { name: 'Automations', icon: Zap },
                 { name: 'Calendar', icon: Calendar },
               ].map((item) => (
                 <button
@@ -1230,6 +1233,14 @@ export default function WorkspaceDashboard() {
               projects={projects}
               initialProjectId={currentProject?.id || currentProject?._id}
               onCreateProject={() => setActiveModal('create-project')}
+            />
+          )}
+
+          {/* TAB: AUTOMATION ENGINE VIEW */}
+          {activeNav === 'Automations' && currentWorkspace && (
+            <AutomationsView
+              workspaceId={currentWorkspace.id || currentWorkspace._id}
+              projects={projects}
             />
           )}
 
