@@ -100,15 +100,15 @@ export default function AcceptOrgInvitePage() {
 
   if (loading || authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
-        <Loader2 className="w-6 h-6 text-[#2563EB] animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-surface-sunken">
+        <Loader2 className="w-6 h-6 text-primary animate-spin" />
       </div>
     );
   }
 
   if (error && !preview) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+      <div className="min-h-screen flex items-center justify-center bg-surface-sunken p-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-8 max-w-md w-full text-center shadow-xl space-y-4">
           <span className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-6 h-6" />
@@ -117,7 +117,7 @@ export default function AcceptOrgInvitePage() {
           <p className="text-xs text-slate-500 leading-relaxed">{error}</p>
           <Link
             href="/workspace"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold hover:bg-[#1D4ED8] transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary-hover transition"
           >
             Go to Workspace
           </Link>
@@ -131,10 +131,10 @@ export default function AcceptOrgInvitePage() {
   const inviterName = preview?.invitedBy?.name || preview?.invitedBy?.username || 'A team member';
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4 font-sans antialiased text-slate-900">
-      <div className="bg-white border border-[#E5EAF2] rounded-3xl p-8 max-w-md w-full shadow-xl space-y-6 text-center">
+    <div className="min-h-screen flex items-center justify-center bg-surface-sunken p-4 font-sans antialiased text-slate-900">
+      <div className="bg-white border border-line rounded-3xl p-8 max-w-md w-full shadow-xl space-y-6 text-center">
         {/* Organization Badge */}
-        <div className="w-16 h-16 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center font-bold text-2xl mx-auto shadow-md">
+        <div className="w-16 h-16 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-2xl mx-auto shadow-md">
           {preview?.organization?.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview.organization.logoUrl} alt="" className="w-full h-full object-cover rounded-2xl" />
@@ -162,7 +162,7 @@ export default function AcceptOrgInvitePage() {
                   key={t.id || t._id}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 shadow-sm"
                 >
-                  <Users className="w-3 h-3 text-[#2563EB]" />
+                  <Users className="w-3 h-3 text-primary" />
                   <span>{t.name}</span>
                 </span>
               ))}
@@ -204,7 +204,7 @@ export default function AcceptOrgInvitePage() {
             <p className="text-[11px] text-emerald-600">You are a member of {orgName}.</p>
             <Link
               href="/workspace"
-              className="inline-flex items-center gap-1 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold hover:bg-[#1D4ED8] transition mt-1"
+              className="inline-flex items-center gap-1 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary-hover transition mt-1"
             >
               Go to Workspace
             </Link>
@@ -215,7 +215,7 @@ export default function AcceptOrgInvitePage() {
               type="button"
               onClick={handleAccept}
               disabled={accepting || declining}
-              className="w-full py-3 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
+              className="w-full py-3 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
             >
               {accepting ? (
                 <>
@@ -251,13 +251,13 @@ export default function AcceptOrgInvitePage() {
           <div className="space-y-3">
             <Link
               href={`/auth/login?redirect=/invite/${token}`}
-              className="w-full py-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
+              className="w-full py-3 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
             >
               Sign In to Accept
             </Link>
             <p className="text-[11px] text-slate-400">
               Don&apos;t have an account?{' '}
-              <Link href={`/auth/signup?redirect=/invite/${token}`} className="text-[#2563EB] font-semibold hover:underline">
+              <Link href={`/auth/signup?redirect=/invite/${token}`} className="text-primary font-semibold hover:underline">
                 Create one
               </Link>
             </p>

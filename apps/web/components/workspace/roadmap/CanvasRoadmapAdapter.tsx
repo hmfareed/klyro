@@ -404,7 +404,7 @@ function VersionHistoryModal({
             type="button"
             onClick={handleCreateSnapshot}
             disabled={creatingSnapshot}
-            className="px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold rounded-lg transition disabled:opacity-50 shrink-0"
+            className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-lg transition disabled:opacity-50 shrink-0"
           >
             {creatingSnapshot ? 'Saving…' : 'Save snapshot'}
           </button>

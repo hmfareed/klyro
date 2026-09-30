@@ -47,7 +47,7 @@ export function ProfileVisibilityCard({
   }
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h4 className="text-xs font-bold">Profile Visibility</h4>
       <p className="text-[11px] text-slate-400 mt-0.5 mb-2">Who can open your profile.</p>
       <div className="space-y-1">
@@ -59,8 +59,8 @@ export function ProfileVisibilityCard({
             disabled={saving}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${value === o.id ? 'bg-blue-50/60' : 'hover:bg-slate-50'}`}
           >
-            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-[#2563EB]' : 'border-slate-200'}`}>
-              {value === o.id && <span className="w-2 h-2 rounded-full bg-[#2563EB]" />}
+            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-primary' : 'border-slate-200'}`}>
+              {value === o.id && <span className="w-2 h-2 rounded-full bg-primary" />}
             </span>
             <span>
               <span className="block text-xs font-semibold">{o.label}</span>
@@ -108,7 +108,7 @@ export function ProfileSectionsCard({
   }
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h4 className="text-xs font-bold">Show on Profile</h4>
       <p className="text-[11px] text-slate-400 mt-0.5 mb-2">Each section can be hidden from everyone but you.</p>
       <div className="space-y-1">
@@ -119,7 +119,7 @@ export function ProfileSectionsCard({
             onClick={() => toggle(m.id)}
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-slate-50 transition"
           >
-            <span className={`relative w-8 h-[18px] rounded-full transition flex-shrink-0 ${values[m.id] ? 'bg-[#2563EB]' : 'bg-slate-200'}`}>
+            <span className={`relative w-8 h-[18px] rounded-full transition flex-shrink-0 ${values[m.id] ? 'bg-primary' : 'bg-slate-200'}`}>
               <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${values[m.id] ? 'left-[16px]' : 'left-[2px]'}`} />
             </span>
             <span>
@@ -213,7 +213,7 @@ export function UsernameEditor({
               value={value}
               onChange={(e) => setValue(e.target.value)}
               maxLength={30}
-              className="w-full border border-slate-200 rounded-xl pl-7 pr-9 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl pl-7 pr-9 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             />
             {state === 'ok' && <Check className="w-4 h-4 text-emerald-500 absolute right-2.5 top-1/2 -translate-y-1/2" />}
             {state === 'checking' && <span className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-slate-300 border-t-[#2563EB] rounded-full animate-spin" />}
@@ -222,7 +222,7 @@ export function UsernameEditor({
             type="button"
             onClick={save}
             disabled={saving || state !== 'ok'}
-            className="px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+            className="px-3.5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
           >
             {saving ? 'Saving…' : 'Change'}
           </button>

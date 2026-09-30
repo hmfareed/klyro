@@ -105,7 +105,7 @@ export function CreateTaskModal({
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What needs to be done?"
               autoFocus
-              className="w-full text-sm font-semibold text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#2563EB]"
+              className="w-full text-sm font-semibold text-slate-900 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-primary"
             />
           </div>
 
@@ -118,7 +118,7 @@ export function CreateTaskModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Add context, acceptance criteria…"
-              className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-[#2563EB] leading-relaxed"
+              className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-primary leading-relaxed"
             />
           </div>
 
@@ -128,7 +128,7 @@ export function CreateTaskModal({
               <select
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
               >
                 <option value="">No project (personal)</option>
                 {projects.map((p) => (
@@ -143,7 +143,7 @@ export function CreateTaskModal({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
               >
                 <option value="backlog">Backlog</option>
                 <option value="planned">Planned</option>
@@ -159,7 +159,7 @@ export function CreateTaskModal({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
               >
                 <option value="none">No Priority</option>
                 <option value="low">Low</option>
@@ -174,7 +174,7 @@ export function CreateTaskModal({
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
               />
             </div>
           </div>
@@ -197,7 +197,7 @@ export function CreateTaskModal({
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 shadow-md transition flex items-center gap-1.5"
+            className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 shadow-md transition flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{submitting ? 'Creating…' : 'Create Task'}</span>

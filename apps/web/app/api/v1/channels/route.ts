@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
     const type = (searchParams.get('type') as any) || undefined;
 
     const channels = await getChannels(session.sub, workspaceId, {
-      projectId,
-      teamId,
+      projectId: projectId || undefined,
+      teamId: teamId || undefined,
       type,
     });
 

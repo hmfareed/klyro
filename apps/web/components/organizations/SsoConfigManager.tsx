@@ -126,7 +126,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
     <div className="space-y-6 max-w-4xl">
       {/* Header */}
       <div>
-        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+        <h3 className="text-base font-bold text-slate-900 dark:text-ink-primary flex items-center gap-2">
           <Shield className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           Single Sign-On (SAML 2.0 / SSO)
         </h3>
@@ -145,8 +145,8 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
       {!loading && (
         <>
           {/* SP Metadata box */}
-          <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-3">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+          <div className="p-4 bg-slate-50 dark:bg-surface/50 border border-slate-200 dark:border-line-soft rounded-2xl space-y-3">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-500 uppercase tracking-wide">
               1. Klyro Service Provider (SP) Details
             </span>
             <p className="text-xs text-slate-500">
@@ -155,10 +155,10 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               {/* SP Entity ID */}
-              <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
+              <div className="p-3 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-xl space-y-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">SP Entity ID (Audience URI)</span>
                 <div className="flex items-center justify-between gap-2">
-                  <code className="text-xs font-mono text-slate-800 dark:text-slate-200 truncate">{spEntityId}</code>
+                  <code className="text-xs font-mono text-slate-800 dark:text-slate-600 truncate">{spEntityId}</code>
                   <button
                     onClick={() => copyToClipboard(spEntityId, 'spEntityId')}
                     className="p-1 text-slate-400 hover:text-slate-600 rounded"
@@ -170,10 +170,10 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
               </div>
 
               {/* ACS URL */}
-              <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1">
+              <div className="p-3 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-xl space-y-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">Assertion Consumer Service (ACS) URL</span>
                 <div className="flex items-center justify-between gap-2">
-                  <code className="text-xs font-mono text-slate-800 dark:text-slate-200 truncate">{spAcsUrl}</code>
+                  <code className="text-xs font-mono text-slate-800 dark:text-slate-600 truncate">{spAcsUrl}</code>
                   <button
                     onClick={() => copyToClipboard(spAcsUrl, 'spAcsUrl')}
                     className="p-1 text-slate-400 hover:text-slate-600 rounded"
@@ -200,13 +200,13 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
 
           {/* Configuration Form */}
           <form onSubmit={handleSave} className="space-y-4">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide block">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-500 uppercase tracking-wide block">
               2. Identity Provider (IdP) Configuration
             </span>
 
             {/* Provider Preset */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1.5">
                 Identity Provider
               </label>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -220,7 +220,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                       className={`p-3 rounded-xl border text-left transition ${
                         isSelected
                           ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200 ring-2 ring-indigo-500/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                          : 'border-slate-200 dark:border-line-soft bg-white dark:bg-surface text-slate-700 dark:text-slate-500 hover:border-slate-300'
                       }`}
                     >
                       <span className="text-xs font-bold block">{p.label}</span>
@@ -233,7 +233,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
 
             {/* Domain */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                 Corporate Email Domain
               </label>
               <input
@@ -242,7 +242,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                 placeholder="acme.corp"
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-indigo-500"
               />
               <p className="text-[11px] text-slate-500 mt-1">
                 Employees logging in with this email domain will be routed to your identity provider.
@@ -251,7 +251,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
 
             {/* SSO URL */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                 IdP Single Sign-On URL (Sign-In Endpoint)
               </label>
               <input
@@ -260,13 +260,13 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                 placeholder="https://dev-12345.okta.com/app/klyro/sso/saml"
                 value={entryPoint}
                 onChange={(e) => setEntryPoint(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono"
+                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono"
               />
             </div>
 
             {/* Entity ID */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                 IdP Issuer / Entity ID
               </label>
               <input
@@ -275,13 +275,13 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                 placeholder="http://www.okta.com/exk123456789"
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono"
+                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono"
               />
             </div>
 
             {/* X.509 Certificate */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                 IdP Public X.509 Certificate (PEM format)
               </label>
               <textarea
@@ -290,7 +290,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                 placeholder="-----BEGIN CERTIFICATE-----&#10;MIIDpDCCAoygAwIBAgIGAX...&#10;-----END CERTIFICATE-----"
                 value={cert}
                 onChange={(e) => setCert(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono resize-none"
+                className="w-full text-xs px-3.5 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-mono resize-none"
               />
               {config?.certFingerprint && (
                 <p className="text-[10px] text-slate-400 font-mono mt-1">
@@ -301,7 +301,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
 
             {/* Toggles */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-              <label className="flex items-start gap-3 p-3.5 border border-slate-200 dark:border-slate-800 rounded-xl cursor-pointer">
+              <label className="flex items-start gap-3 p-3.5 border border-slate-200 dark:border-line-soft rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={enforceSso}
@@ -309,14 +309,14 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                   className="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
                 />
                 <div>
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">Enforce SSO</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-600 block">Enforce SSO</span>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
                     Block password login for users with this domain.
                   </span>
                 </div>
               </label>
 
-              <label className="flex items-start gap-3 p-3.5 border border-slate-200 dark:border-slate-800 rounded-xl cursor-pointer">
+              <label className="flex items-start gap-3 p-3.5 border border-slate-200 dark:border-line-soft rounded-xl cursor-pointer">
                 <input
                   type="checkbox"
                   checked={jitProvisioning}
@@ -324,7 +324,7 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
                   className="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
                 />
                 <div>
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">Just-In-Time (JIT)</span>
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-600 block">Just-In-Time (JIT)</span>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
                     Automatically create accounts for new users on their first SSO login.
                   </span>
@@ -335,13 +335,13 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
             {/* Status & Default Role */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                   Environment Status
                 </label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as any)}
-                  className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none"
+                  className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary focus:outline-none"
                 >
                   <option value="testing">Testing (SSO enabled alongside password)</option>
                   <option value="active">Active (Enforced across organization)</option>
@@ -350,13 +350,13 @@ export function SsoConfigManager({ organizationId }: SsoConfigManagerProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-500 mb-1">
                   Default Role for JIT Provisioned Users
                 </label>
                 <select
                   value={defaultRole}
                   onChange={(e) => setDefaultRole(e.target.value as any)}
-                  className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none"
+                  className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary focus:outline-none"
                 >
                   <option value="member">Member</option>
                   <option value="guest">Guest</option>

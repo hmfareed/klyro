@@ -137,7 +137,7 @@ export default function RegisterPage() {
                   placeholder="Mohammed Fareed"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full border border-slate-200 bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
+                  className="w-full border border-slate-200 bg-white focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
                 />
               </div>
             </div>
@@ -158,7 +158,7 @@ export default function RegisterPage() {
                   placeholder="you@example.com (personal or work)"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full border border-slate-200 bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
+                  className="w-full border border-slate-200 bg-white focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
                 />
               </div>
               <p className="mt-1.5 text-xs text-slate-400">
@@ -179,7 +179,7 @@ export default function RegisterPage() {
                   placeholder="At least 8 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full border border-slate-200 bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-10 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
+                  className="w-full border border-slate-200 bg-white focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-10 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
                 />
                 <button
                   type="button"
@@ -221,7 +221,7 @@ export default function RegisterPage() {
                   placeholder="Repeat your password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full border border-slate-200 bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-10 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
+                  className="w-full border border-slate-200 bg-white focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-10 pr-10 py-3 text-sm text-slate-900 placeholder-slate-400 transition"
                 />
                 <button
                   type="button"
@@ -240,13 +240,13 @@ export default function RegisterPage() {
                 type="checkbox"
                 checked={agreedToTerms}
                 onChange={(e) => setAgreedToTerms(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#2563EB] accent-[#2563EB] cursor-pointer shrink-0"
+                className="mt-0.5 w-4 h-4 rounded border-slate-300 text-primary accent-[#2563EB] cursor-pointer shrink-0"
               />
               <span className="text-sm text-slate-600 leading-relaxed">
                 I agree to the{' '}
-                <Link href="#" className="text-[#2563EB] hover:underline font-medium">Terms of Use</Link>{' '}
+                <Link href="#" className="text-primary hover:underline font-medium">Terms of Use</Link>{' '}
                 and{' '}
-                <Link href="#" className="text-[#2563EB] hover:underline font-medium">Privacy Policy</Link>.
+                <Link href="#" className="text-primary hover:underline font-medium">Privacy Policy</Link>.
               </span>
             </label>
 
@@ -254,7 +254,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-semibold rounded-full flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(37,99,235,0.35)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.45)] transition-all duration-200"
+              className="w-full h-12 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold rounded-full flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(37,99,235,0.35)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.45)] transition-all duration-200"
             >
               {loading ? (
                 <>
@@ -283,7 +283,7 @@ export default function RegisterPage() {
             Already have an account?{' '}
             <Link
               href="/auth/login"
-              className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition"
+              className="font-semibold text-primary hover:text-primary-hover transition"
             >
               Sign in
             </Link>

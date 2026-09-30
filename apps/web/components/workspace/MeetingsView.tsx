@@ -20,7 +20,10 @@ import {
   Trash2,
   CheckSquare,
   Sparkles,
+  Zap,
 } from 'lucide-react';
+import { MeetingLobby } from '@/components/meetings/MeetingLobby';
+import { LiveMeetingRoom } from '@/components/meetings/LiveMeetingRoom';
 
 interface MeetingsViewProps {
   currentWorkspace?: any;
@@ -40,6 +43,14 @@ export function MeetingsView({
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterProject, setFilterProject] = useState<string>('all');
   const [selectedMeeting, setSelectedMeeting] = useState<any | null>(null);
+
+  // Live call & lobby states
+  const [inLobbyMeeting, setInLobbyMeeting] = useState<any | null>(null);
+  const [activeMeetingInCall, setActiveMeetingInCall] = useState<{
+    meeting: any;
+    settings: { isMuted: boolean; isVideoOff: boolean };
+  } | null>(null);
+  const [creatingInstant, setCreatingInstant] = useState(false);
 
   // New agenda and action item local inputs in drawer
   const [newAgendaText, setNewAgendaText] = useState('');
@@ -245,12 +256,72 @@ export function MeetingsView({
     }
   };
 
+  // Start Instant Huddle
+  const handleStartInstantMeeting = async () => {
+    if (!wsId) return;
+    try {
+      setCreatingInstant(true);
+      const res = await fetch('/api/v1/meetings/instant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspaceId: wsId,
+          title: `Instant Huddle (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setMeetings((prev) => [json.data, ...prev]);
+        setInLobbyMeeting(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to create instant meeting:', err);
+    } finally {
+      setCreatingInstant(false);
+    }
+  };
+
   // Filter meetings
   const filtered = meetings.filter((m) => {
     const matchStatus = filterStatus === 'all' || m.status === filterStatus;
     const matchProject = filterProject === 'all' || m.projectId === filterProject;
     return matchStatus && matchProject;
   });
+
+  // 1. If currently in live meeting call, render the immersive LiveMeetingRoom
+  if (activeMeetingInCall) {
+    const mId = activeMeetingInCall.meeting.id || activeMeetingInCall.meeting._id;
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950">
+        <LiveMeetingRoom
+          meetingId={mId}
+          projectId={activeMeetingInCall.meeting.projectId}
+          initialSettings={activeMeetingInCall.settings}
+          onLeave={() => {
+            setActiveMeetingInCall(null);
+            fetchMeetings();
+            onRefreshMeetings?.();
+          }}
+        />
+      </div>
+    );
+  }
+
+  // 2. If in pre-join meeting lobby, render MeetingLobby
+  if (inLobbyMeeting) {
+    return (
+      <div className="bg-slate-950 rounded-3xl overflow-hidden shadow-2xl p-4 sm:p-6 min-h-[580px]">
+        <MeetingLobby
+          meeting={inLobbyMeeting}
+          onJoin={(settings) => {
+            setActiveMeetingInCall({ meeting: inLobbyMeeting, settings });
+            setInLobbyMeeting(null);
+          }}
+          onCancel={() => setInLobbyMeeting(null)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -263,14 +334,25 @@ export function MeetingsView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onScheduleMeeting}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Schedule Meeting</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={creatingInstant}
+            onClick={handleStartInstantMeeting}
+            className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition disabled:opacity-50"
+          >
+            <Zap className="w-3.5 h-3.5 fill-white" />
+            <span>{creatingInstant ? 'Starting...' : 'Instant Huddle'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onScheduleMeeting}
+            className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-semibold shadow-xs transition"
+          >
+            <Plus className="w-4 h-4 text-slate-500" />
+            <span>Schedule Meeting</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Filter Pills */}
@@ -282,7 +364,7 @@ export function MeetingsView({
               onClick={() => setFilterStatus(status)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition ${
                 filterStatus === status
-                  ? 'bg-[#2563EB] text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-xs'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -295,7 +377,7 @@ export function MeetingsView({
           <select
             value={filterProject}
             onChange={(e) => setFilterProject(e.target.value)}
-            className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-[#2563EB] shadow-xs"
+            className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-primary shadow-xs"
           >
             <option value="all">All Projects</option>
             {projects.map((p) => (
@@ -319,7 +401,7 @@ export function MeetingsView({
             <div
               key={m.id || m._id}
               onClick={() => setSelectedMeeting(m)}
-              className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] hover:shadow-md transition cursor-pointer flex flex-col justify-between space-y-4 group"
+              className="bg-white border border-line-soft hover:border-primary/40 rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,40,0.03)] hover:shadow-md transition cursor-pointer flex flex-col justify-between space-y-4 group"
             >
               <div className="space-y-3">
                 {/* Header Badge */}
@@ -330,12 +412,12 @@ export function MeetingsView({
                         ? 'bg-rose-50 border-rose-200 text-rose-600 animate-pulse'
                         : isEnded
                         ? 'bg-slate-50 border-slate-200 text-slate-500'
-                        : 'bg-blue-50 border-blue-200 text-[#2563EB]'
+                        : 'bg-blue-50 border-blue-200 text-primary'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        isLive ? 'bg-rose-500' : isEnded ? 'bg-slate-400' : 'bg-[#2563EB]'
+                        isLive ? 'bg-rose-500' : isEnded ? 'bg-slate-400' : 'bg-primary'
                       }`}
                     />
                     <span>{m.status}</span>
@@ -350,7 +432,7 @@ export function MeetingsView({
 
                 {/* Meeting Title */}
                 <div>
-                  <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-[#2563EB] transition leading-snug">
+                  <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-primary transition leading-snug">
                     {m.title}
                   </h3>
                   <div className="flex items-center gap-3 text-xs text-slate-400 mt-2">
@@ -382,7 +464,7 @@ export function MeetingsView({
 
               {/* Bottom Actions */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#2563EB] group-hover:underline flex items-center gap-1">
+                <span className="text-xs font-semibold text-primary group-hover:underline flex items-center gap-1">
                   <span>View Details</span>
                   <ArrowRight className="w-3 h-3" />
                 </span>
@@ -391,7 +473,7 @@ export function MeetingsView({
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      alert(`Joining LiveKit room: ${m.roomName || 'default-room'}`);
+                      setInLobbyMeeting(m);
                     }}
                     className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
                   >
@@ -403,8 +485,9 @@ export function MeetingsView({
                     onClick={(e) => {
                       e.stopPropagation();
                       handleUpdateStatus(m.id || m._id, 'live');
+                      setInLobbyMeeting(m);
                     }}
-                    className="px-3 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
+                    className="px-3 py-1 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
                   >
                     <Play className="w-3 h-3" />
                     <span>Start</span>
@@ -425,7 +508,7 @@ export function MeetingsView({
             <button
               type="button"
               onClick={onScheduleMeeting}
-              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#1D4ED8] transition"
+              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-primary-hover transition"
             >
               <Plus className="w-4 h-4" />
               <span>Schedule First Meeting</span>
@@ -462,7 +545,7 @@ export function MeetingsView({
                         ? 'bg-rose-50 border-rose-200 text-rose-600 animate-pulse'
                         : selectedMeeting.status === 'ended'
                         ? 'bg-slate-50 border-slate-200 text-slate-500'
-                        : 'bg-blue-50 border-blue-200 text-[#2563EB]'
+                        : 'bg-blue-50 border-blue-200 text-primary'
                     }`}
                   >
                     {selectedMeeting.status}
@@ -493,7 +576,10 @@ export function MeetingsView({
                   {selectedMeeting.status === 'live' ? (
                     <>
                       <button
-                        onClick={() => alert(`Connecting to room ${selectedMeeting.roomName}...`)}
+                        onClick={() => {
+                          setInLobbyMeeting(selectedMeeting);
+                          setSelectedMeeting(null);
+                        }}
                         className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
                       >
                         <Video className="w-3.5 h-3.5" />
@@ -509,8 +595,12 @@ export function MeetingsView({
                     </>
                   ) : (
                     <button
-                      onClick={() => handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live')}
-                      className="px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
+                      onClick={() => {
+                        handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live');
+                        setInLobbyMeeting(selectedMeeting);
+                        setSelectedMeeting(null);
+                      }}
+                      className="px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
                     >
                       <Play className="w-3 h-3" />
                       <span>Start Meeting Now</span>
@@ -523,7 +613,7 @@ export function MeetingsView({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <ListTodo className="w-4 h-4 text-[#2563EB]" />
+                    <ListTodo className="w-4 h-4 text-primary" />
                     <span>Meeting Agenda</span>
                   </h3>
                   <span className="text-[11px] text-slate-400 font-medium">
@@ -556,12 +646,12 @@ export function MeetingsView({
                       placeholder="Add agenda topic..."
                       value={newAgendaText}
                       onChange={(e) => setNewAgendaText(e.target.value)}
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                     <button
                       type="submit"
                       disabled={!newAgendaText.trim()}
-                      className="px-3 py-1.5 bg-[#2563EB] text-white rounded-xl font-semibold disabled:opacity-50"
+                      className="px-3 py-1.5 bg-primary text-white rounded-xl font-semibold disabled:opacity-50"
                     >
                       Add
                     </button>
@@ -596,7 +686,7 @@ export function MeetingsView({
                         ) : (
                           <button
                             onClick={() => handleConvertToTask(ai.id)}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 hover:bg-blue-100 text-[#2563EB] border border-blue-200 flex items-center gap-1 flex-shrink-0 transition"
+                            className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200 flex items-center gap-1 flex-shrink-0 transition"
                           >
                             <Sparkles className="w-3 h-3" />
                             <span>Create Task</span>
@@ -612,7 +702,7 @@ export function MeetingsView({
                       placeholder="Add agreed deliverable or action item..."
                       value={newActionItemText}
                       onChange={(e) => setNewActionItemText(e.target.value)}
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                     />
                     <button
                       type="submit"
@@ -639,7 +729,7 @@ export function MeetingsView({
                   placeholder="Record key decisions, debate points, or context..."
                   defaultValue={selectedMeeting.notes || ''}
                   onBlur={(e) => handleSaveNotes(selectedMeeting.id || selectedMeeting._id, e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary"
                 />
               </div>
             </div>

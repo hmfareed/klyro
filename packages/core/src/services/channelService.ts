@@ -213,11 +213,11 @@ export async function getChannels(
     const membershipMap = new Map(memberships.map((m) => [toId(m.channelId), m]));
 
     const query: any = { workspaceId: oid(workspaceId) };
-    if (filters?.projectId !== undefined) {
-      query.projectId = filters.projectId ? oid(filters.projectId) : null;
+    if (filters?.projectId) {
+      query.projectId = oid(filters.projectId);
     }
-    if (filters?.teamId !== undefined) {
-      query.teamId = filters.teamId ? oid(filters.teamId) : null;
+    if (filters?.teamId) {
+      query.teamId = oid(filters.teamId);
     }
     if (filters?.type) {
       query.type = filters.type;
@@ -246,12 +246,26 @@ export async function getChannels(
 
       const memberCount = await ChannelMember.countDocuments({ channelId: ch._id });
 
+      let displayName = ch.name;
+      if (ch.type === 'dm') {
+        const otherMember = await ChannelMember.findOne({
+          channelId: ch._id,
+          userId: { $ne: oid(userId) },
+        }).lean();
+        if (otherMember) {
+          const otherUser = await User.findById(otherMember.userId).select('name username').lean();
+          if (otherUser) {
+            displayName = (otherUser as any).name || (otherUser as any).username || ch.name;
+          }
+        }
+      }
+
       results.push({
         id: chId,
         workspaceId: toId(ch.workspaceId),
         projectId: ch.projectId ? toId(ch.projectId) : null,
         teamId: ch.teamId ? toId(ch.teamId) : null,
-        name: ch.name,
+        name: displayName,
         slug: ch.slug,
         topic: ch.topic || '',
         description: ch.description || '',
@@ -268,10 +282,37 @@ export async function getChannels(
       });
     }
 
-    return results;
+    const seenDms = new Set<string>();
+    const deduplicated: ChannelResponse[] = [];
+    for (const ch of results) {
+      if (ch.type === 'dm') {
+        const key = ch.name.trim().toLowerCase();
+        if (seenDms.has(key)) continue;
+        seenDms.add(key);
+      }
+      deduplicated.push(ch);
+    }
+    return deduplicated;
   }
 
-  // DevStore fallback
+  // DevStore fallback: prune any duplicate DM channels across workspace in memory
+  const seenDmChannels = new Map<string, string>();
+  for (const [chId, ch] of Array.from(devStore.channels.entries())) {
+    if (toId(ch.workspaceId) === workspaceId && ch.type === 'dm') {
+      const key = (ch.slug || ch.name || '').toLowerCase();
+      if (seenDmChannels.has(key)) {
+        devStore.channels.delete(chId);
+        for (const [memKey, m] of Array.from(devStore.channelMembers.entries())) {
+          if (toId(m.channelId) === chId) {
+            devStore.channelMembers.delete(memKey);
+          }
+        }
+      } else {
+        seenDmChannels.set(key, chId);
+      }
+    }
+  }
+
   const userMemberships = new Map<string, any>();
   for (const m of devStore.channelMembers.values()) {
     if (toId(m.userId) === userId) {
@@ -282,8 +323,8 @@ export async function getChannels(
   const results: ChannelResponse[] = [];
   for (const ch of devStore.channels.values()) {
     if (toId(ch.workspaceId) !== workspaceId) continue;
-    if (filters?.projectId !== undefined && toId(ch.projectId) !== filters.projectId) continue;
-    if (filters?.teamId !== undefined && toId(ch.teamId) !== filters.teamId) continue;
+    if (filters?.projectId && toId(ch.projectId) !== filters.projectId) continue;
+    if (filters?.teamId && toId(ch.teamId) !== filters.teamId) continue;
     if (filters?.type && ch.type !== filters.type) continue;
 
     const chId = toId(ch._id || ch.id);
@@ -295,12 +336,23 @@ export async function getChannels(
       if (toId(m.channelId) === chId) memberCount++;
     }
 
+    let displayName = ch.name;
+    if (ch.type === 'dm') {
+      for (const m of devStore.channelMembers.values()) {
+        if (toId(m.channelId) === chId && toId(m.userId) !== userId) {
+          const u = devStore.users.get(toId(m.userId));
+          if (u?.name) displayName = u.name;
+          break;
+        }
+      }
+    }
+
     results.push({
       id: chId,
       workspaceId: toId(ch.workspaceId),
       projectId: ch.projectId ? toId(ch.projectId) : null,
       teamId: ch.teamId ? toId(ch.teamId) : null,
-      name: ch.name,
+      name: displayName,
       slug: ch.slug,
       topic: ch.topic || '',
       description: ch.description || '',
@@ -317,7 +369,17 @@ export async function getChannels(
     });
   }
 
-  return results.sort((a, b) => a.name.localeCompare(b.name));
+  const seenDms = new Set<string>();
+  const deduplicated: ChannelResponse[] = [];
+  for (const ch of results) {
+    if (ch.type === 'dm') {
+      const key = ch.name.trim().toLowerCase();
+      if (seenDms.has(key)) continue;
+      seenDms.add(key);
+    }
+    deduplicated.push(ch);
+  }
+  return deduplicated.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
@@ -347,12 +409,26 @@ export async function getChannelById(
 
     const memberCount = await ChannelMember.countDocuments({ channelId: oid(channelId) });
 
+    let displayName = ch.name;
+    if (ch.type === 'dm') {
+      const otherMember = await ChannelMember.findOne({
+        channelId: oid(channelId),
+        userId: { $ne: oid(userId) },
+      }).lean();
+      if (otherMember) {
+        const otherUser = await User.findById(otherMember.userId).select('name username').lean();
+        if (otherUser) {
+          displayName = (otherUser as any).name || (otherUser as any).username || ch.name;
+        }
+      }
+    }
+
     return {
       id: toId(ch._id),
       workspaceId: toId(ch.workspaceId),
       projectId: ch.projectId ? toId(ch.projectId) : null,
       teamId: ch.teamId ? toId(ch.teamId) : null,
-      name: ch.name,
+      name: displayName,
       slug: ch.slug,
       topic: ch.topic || '',
       description: ch.description || '',
@@ -376,12 +452,23 @@ export async function getChannelById(
     throw new Error('Forbidden: this channel is private.');
   }
 
+  let displayName = ch.name;
+  if (ch.type === 'dm') {
+    for (const m of devStore.channelMembers.values()) {
+      if (toId(m.channelId) === channelId && toId(m.userId) !== userId) {
+        const u = devStore.users.get(toId(m.userId));
+        if (u?.name) displayName = u.name;
+        break;
+      }
+    }
+  }
+
   return {
     id: channelId,
     workspaceId: toId(ch.workspaceId),
     projectId: ch.projectId ? toId(ch.projectId) : null,
     teamId: ch.teamId ? toId(ch.teamId) : null,
-    name: ch.name,
+    name: displayName,
     slug: ch.slug,
     topic: ch.topic || '',
     description: ch.description || '',
@@ -411,12 +498,50 @@ export async function createChannel(
 
   if (mongoOk) {
     await connectDB();
+
+    // If opening a 1:1 DM, check if a DM channel already exists between these 2 users
+    if (input.type === 'dm' && input.memberIds?.length === 1) {
+      const targetId = input.memberIds[0];
+      if (isOid(targetId)) {
+        const userMemberships = await ChannelMember.find({ userId: oid(userId) }).select('channelId').lean();
+        const userChannelIds = userMemberships.map((m) => m.channelId);
+
+        const targetMemberships = await ChannelMember.find({
+          channelId: { $in: userChannelIds },
+          userId: oid(targetId),
+        }).select('channelId').lean();
+
+        for (const tm of targetMemberships) {
+          const dmCh = await Channel.findOne({
+            _id: tm.channelId,
+            workspaceId: oid(input.workspaceId),
+            type: 'dm',
+          });
+          if (dmCh) {
+            return (await getChannelById(userId, toId(dmCh._id)))!;
+          }
+        }
+      }
+    }
+
     const existing = await Channel.findOne({
       workspaceId: oid(input.workspaceId),
       slug,
       projectId: input.projectId ? oid(input.projectId) : null,
     });
     if (existing) {
+      if (input.type === 'dm' || input.type === 'group') {
+        const memberIds = [userId, ...(input.memberIds || [])];
+        for (const mid of memberIds) {
+          if (isOid(mid)) {
+            const mExists = await ChannelMember.findOne({ channelId: existing._id, userId: oid(mid) });
+            if (!mExists) {
+              await ChannelMember.create({ channelId: existing._id, userId: oid(mid), role: 'member' });
+            }
+          }
+        }
+        return (await getChannelById(userId, toId(existing._id)))!;
+      }
       throw new Error(`A channel with the name '#${slug}' already exists in this scope.`);
     }
 
@@ -458,6 +583,50 @@ export async function createChannel(
   }
 
   // devStore
+  if (input.type === 'dm' && input.memberIds?.length === 1) {
+    const targetId = input.memberIds[0];
+    for (const c of devStore.channels.values()) {
+      if (toId(c.workspaceId) === input.workspaceId && c.type === 'dm') {
+        const cId = toId(c._id || c.id);
+        const hasUser = devStore.channelMembers.has(`${cId}:${userId}`);
+        const hasTarget = devStore.channelMembers.has(`${cId}:${targetId}`);
+        if (hasUser && hasTarget) {
+          return (await getChannelById(userId, cId))!;
+        }
+      }
+    }
+  }
+
+  for (const c of devStore.channels.values()) {
+    if (toId(c.workspaceId) === input.workspaceId && c.slug === slug) {
+      if (input.type === 'dm' || input.type === 'group') {
+        const cId = toId(c._id || c.id);
+        devStore.channelMembers.set(`${cId}:${userId}`, {
+          _id: `${cId}:${userId}`,
+          id: `${cId}:${userId}`,
+          channelId: cId,
+          userId,
+          role: 'owner',
+          joinedAt: new Date(),
+        });
+        if (input.memberIds?.length) {
+          for (const mid of input.memberIds) {
+            devStore.channelMembers.set(`${cId}:${mid}`, {
+              _id: `${cId}:${mid}`,
+              id: `${cId}:${mid}`,
+              channelId: cId,
+              userId: mid,
+              role: 'member',
+              joinedAt: new Date(),
+            });
+          }
+        }
+        return (await getChannelById(userId, cId))!;
+      }
+      throw new Error(`A channel with the name '#${slug}' already exists in this scope.`);
+    }
+  }
+
   const chId = new mongoose.Types.ObjectId().toString();
   const ch = {
     _id: chId,
@@ -485,6 +654,21 @@ export async function createChannel(
     role: 'owner',
     joinedAt: new Date(),
   });
+
+  if (input.isPrivate && input.memberIds?.length) {
+    for (const mid of input.memberIds) {
+      if (mid !== userId) {
+        devStore.channelMembers.set(`${chId}:${mid}`, {
+          _id: `${chId}:${mid}`,
+          id: `${chId}:${mid}`,
+          channelId: chId,
+          userId: mid,
+          role: 'member',
+          joinedAt: new Date(),
+        });
+      }
+    }
+  }
 
   return (await getChannelById(userId, chId))!;
 }

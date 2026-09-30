@@ -153,10 +153,10 @@ export function CalendarView({
               type="checkbox"
               checked={showTasks}
               onChange={(e) => setShowTasks(e.target.checked)}
-              className="rounded text-[#2563EB] focus:ring-0"
+              className="rounded text-primary focus:ring-0"
             />
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-primary" />
               <span>Task Deadlines ({tasks.filter((t) => t.dueDate).length})</span>
             </span>
           </label>
@@ -191,7 +191,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={onScheduleMeeting}
-              className="flex items-center gap-1 px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-xs transition"
+              className="flex items-center gap-1 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-xs transition"
             >
               <Video className="w-3.5 h-3.5" />
               <span>Schedule Sync</span>
@@ -201,7 +201,7 @@ export function CalendarView({
       </div>
 
       {/* 3. Calendar Grid */}
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl shadow-sm overflow-hidden">
+      <div className="bg-white border border-line-soft rounded-2xl shadow-sm overflow-hidden">
         {/* Days of week header */}
         <div className="grid grid-cols-7 border-b border-slate-200 text-center text-xs font-bold text-slate-500 py-3 bg-slate-50">
           <div>Sun</div>
@@ -243,7 +243,7 @@ export function CalendarView({
                   <span
                     className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold ${
                       todayClass
-                        ? 'bg-[#2563EB] text-white shadow-xs'
+                        ? 'bg-primary text-white shadow-xs'
                         : cell.isCurrentMonth
                         ? 'text-slate-800'
                         : 'text-slate-300'
@@ -283,7 +283,7 @@ export function CalendarView({
                         e.stopPropagation();
                         onSelectTask?.(t);
                       }}
-                      className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#2563EB] truncate flex items-center gap-1 transition"
+                      className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-primary truncate flex items-center gap-1 transition"
                       title={t.title}
                     >
                       <CheckSquare className="w-2.5 h-2.5 flex-shrink-0" />
@@ -375,7 +375,7 @@ export function CalendarView({
               {/* Tasks due on this day */}
               <div className="space-y-3 pt-3 border-t border-slate-100">
                 <h4 className="font-bold text-slate-800 flex items-center gap-1.5 text-xs">
-                  <CheckSquare className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <CheckSquare className="w-3.5 h-3.5 text-primary" />
                   <span>Tasks Due ({selectedDayEvents.tasks.length})</span>
                 </h4>
 
@@ -390,7 +390,7 @@ export function CalendarView({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-bold text-slate-900">{t.title}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-blue-200 text-[#2563EB] uppercase">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-blue-200 text-primary uppercase">
                         {t.status}
                       </span>
                     </div>

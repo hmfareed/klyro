@@ -75,6 +75,11 @@
 
 html {
   scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
@@ -84,6 +89,30 @@ body {
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/*
+ * `white` is the most-used surface color in the app and always means "card /
+ * panel / input", never literally-white. `text-white` is deliberately NOT
+ * remapped — it always sits on a colored fill and must stay white.
+ *
+ * Scoped to the exact opacities used as surfaces so the translucent white
+ * overlays on permanently-dark rails (bg-white/5, bg-white/10) keep working.
+ */
+.dark .bg-white {
+  background-color: rgb(var(--surface));
+}
+
+.dark .bg-white\/80 {
+  background-color: rgb(var(--surface-raised) / 0.8);
+}
+
+.dark .bg-white\/20 {
+  background-color: rgb(var(--surface-raised) / 0.2);
+}
+
+.dark .border-white\/10 {
+  border-color: rgb(255 255 255 / 0.1);
 }
 
 /* Hero accent — the ONLY allowed headline gradient */
@@ -133,7 +162,7 @@ body {
   }
 }
 
-/* Light subtle scrollbar */
+/* Subtle scrollbar — themed via tokens so it follows light/dark */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -144,10 +173,14 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--scrollbar-thumb-hover);
+}
+
+html.dark {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }

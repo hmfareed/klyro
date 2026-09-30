@@ -18,8 +18,8 @@ export function NoOrganization({
   return (
     <div className="flex-1 flex items-center justify-center p-8">
       <div className="max-w-md text-center">
-        <span className="inline-flex w-12 h-12 rounded-2xl bg-[#EFF6FF] items-center justify-center mb-3">
-          <Building2 className="w-5 h-5 text-[#2563EB]" />
+        <span className="inline-flex w-12 h-12 rounded-2xl bg-primary-soft items-center justify-center mb-3">
+          <Building2 className="w-5 h-5 text-primary" />
         </span>
         <h1 className="text-base font-bold text-slate-900">No organization selected</h1>
         <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -30,7 +30,7 @@ export function NoOrganization({
           <button
             type="button"
             onClick={onCreate}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
           >
             <Plus className="w-3.5 h-3.5" /> Create organization
           </button>

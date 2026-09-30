@@ -11,7 +11,7 @@ export function FinalCTA() {
   return (
     <section className="bg-white py-14 lg:py-20" aria-labelledby="cta-heading">
       <Container>
-        <div className="relative overflow-hidden rounded-[20px] border border-[#DBEAFE] bg-[#EFF6FF] px-8 py-9 lg:px-12 lg:py-11 shadow-sm">
+        <div className="relative overflow-hidden rounded-[20px] border border-primary-border bg-primary-soft px-8 py-9 lg:px-12 lg:py-11 shadow-sm">
           
           {/* Subtle diagonal gradient ribbons on the right, matching reference image */}
           <div
@@ -29,11 +29,11 @@ export function FinalCTA() {
             <div>
               <h2
                 id="cta-heading"
-                className="text-[24px] sm:text-[28px] lg:text-[30px] font-extrabold text-[#0B1730] tracking-tight leading-tight"
+                className="text-[24px] sm:text-[28px] lg:text-[30px] font-extrabold text-ink-primary tracking-tight leading-tight"
               >
                 Ready to bring your team together?
               </h2>
-              <p className="mt-1.5 text-[14.5px] text-[#42526B] leading-relaxed">
+              <p className="mt-1.5 text-[14.5px] text-ink-secondary leading-relaxed">
                 Start your free trial today and experience the future of team collaboration.
               </p>
             </div>

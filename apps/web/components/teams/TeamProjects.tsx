@@ -54,8 +54,8 @@ export function TeamProjects({
   if (projects.length === 0) {
     return (
       <div className="max-w-md mx-auto mt-10 text-center">
-        <span className="inline-flex w-12 h-12 rounded-2xl bg-[#EFF6FF] items-center justify-center mb-3">
-          <FolderKanban className="w-5 h-5 text-[#2563EB]" />
+        <span className="inline-flex w-12 h-12 rounded-2xl bg-primary-soft items-center justify-center mb-3">
+          <FolderKanban className="w-5 h-5 text-primary" />
         </span>
         <p className="text-sm font-bold text-slate-900">No projects linked yet</p>
         <p className="text-xs text-slate-500 mt-1">
@@ -65,7 +65,7 @@ export function TeamProjects({
           <button
             type="button"
             onClick={onLinkTeam}
-            className="mt-4 px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition"
+            className="mt-4 px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
           >
             Link a project
           </button>
@@ -80,7 +80,7 @@ export function TeamProjects({
         {projects.map((p) => (
           <div
             key={p.id}
-            className="group bg-white border border-[#E5EAF2] rounded-2xl p-4 hover:border-[#CBD5E1] hover:shadow-sm transition-all duration-150"
+            className="group bg-white border border-line rounded-2xl p-4 hover:border-line-strong hover:shadow-sm transition-all duration-150"
           >
             <div className="flex items-start gap-3">
               <button
@@ -120,7 +120,7 @@ export function TeamProjects({
                 <CheckSquare className="w-3 h-3" /> {p.progress?.counts?.total ?? 0} tasks
               </span>
               {p.isPrimaryTeam && (
-                <span className="ml-auto text-[10px] font-bold text-[#2563EB] bg-[#EFF6FF] rounded-full px-2 py-0.5">
+                <span className="ml-auto text-[10px] font-bold text-primary bg-primary-soft rounded-full px-2 py-0.5">
                   Primary team
                 </span>
               )}

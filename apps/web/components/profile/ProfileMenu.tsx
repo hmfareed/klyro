@@ -61,7 +61,7 @@ function ReportModal({
           <div className="text-center py-6 space-y-2">
             <p className="text-xs font-bold">Report submitted</p>
             <p className="text-[11px] text-slate-400 max-w-[300px] mx-auto">Thanks — our team will review this profile.</p>
-            <button type="button" onClick={onClose} className="mt-2 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-bold">Done</button>
+            <button type="button" onClick={onClose} className="mt-2 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold">Done</button>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-3">
@@ -71,18 +71,18 @@ function ReportModal({
                   key={r.id}
                   type="button"
                   onClick={() => setReason(r.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold transition ${reason === r.id ? 'bg-blue-50/60 text-[#2563EB]' : 'hover:bg-slate-50'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold transition ${reason === r.id ? 'bg-blue-50/60 text-primary' : 'hover:bg-slate-50'}`}
                 >
-                  <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${reason === r.id ? 'border-[#2563EB]' : 'border-slate-200'}`}>
-                    {reason === r.id && <span className="w-2 h-2 rounded-full bg-[#2563EB]" />}
+                  <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${reason === r.id ? 'border-primary' : 'border-slate-200'}`}>
+                    {reason === r.id && <span className="w-2 h-2 rounded-full bg-primary" />}
                   </span>
                   {r.label}
                 </button>
               ))}
             </div>
-            <textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} maxLength={2000} placeholder="Details (optional)" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#2563EB]" />
+            <textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} maxLength={2000} placeholder="Details (optional)" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-primary" />
             {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>}
-            <button type="submit" disabled={sending} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
+            <button type="submit" disabled={sending} className="w-full py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
               {sending ? 'Submitting…' : 'Submit Report'}
             </button>
           </form>
@@ -160,7 +160,7 @@ function ShareProfileModal({
                   type="button"
                   onClick={() => share(c.id)}
                   disabled={sendingId === c.id || sentId === c.id}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-lg text-[11px] font-bold"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-lg text-[11px] font-bold"
                 >
                   {sentId === c.id ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
                   {sentId === c.id ? 'Sent' : sendingId === c.id ? '…' : 'Send'}

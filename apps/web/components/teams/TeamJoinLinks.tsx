@@ -108,7 +108,7 @@ export function TeamJoinLinkPanel({ teamId, teamName }: { teamId: string; teamNa
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition"
+          className="inline-flex items-center gap-1.5 px-3 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
         >
           <Plus className="w-3.5 h-3.5" /> Create link
         </button>
@@ -121,8 +121,8 @@ export function TeamJoinLinkPanel({ teamId, teamName }: { teamId: string; teamNa
       )}
 
       {freshUrl && (
-        <div className="border border-[#2563EB]/30 bg-[#EFF6FF] rounded-xl p-3">
-          <p className="text-[11px] font-bold text-[#2563EB] mb-2">
+        <div className="border border-primary/30 bg-primary-soft rounded-xl p-3">
+          <p className="text-[11px] font-bold text-primary mb-2">
             Copy this now — it is shown only once and cannot be recovered.
           </p>
           <div className="flex items-center gap-2">
@@ -132,7 +132,7 @@ export function TeamJoinLinkPanel({ teamId, teamName }: { teamId: string; teamNa
             <button
               type="button"
               onClick={copy}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] text-white rounded-lg text-[11px] font-bold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-primary text-white rounded-lg text-[11px] font-bold transition"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy'}
@@ -154,7 +154,7 @@ export function TeamJoinLinkPanel({ teamId, teamName }: { teamId: string; teamNa
           {links.map((l) => (
             <li
               key={l.id}
-              className="flex items-center gap-3 px-3 py-2.5 border border-[#E5EAF2] rounded-xl"
+              className="flex items-center gap-3 px-3 py-2.5 border border-line rounded-xl"
             >
               <span className="flex-shrink-0 text-slate-400">
                 {l.mode === 'REQUEST' ? <Users className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
@@ -246,7 +246,7 @@ function CreateJoinLinkDialog({
             type="button"
             onClick={() => onCreate(mode, role, expiry)}
             disabled={busy}
-            className="flex-1 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+            className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
           >
             {busy ? 'Creating…' : 'Create link'}
           </button>
@@ -269,7 +269,7 @@ function CreateJoinLinkDialog({
             <label
               key={o.v}
               className={`flex items-start gap-2.5 border rounded-xl px-3 py-2.5 cursor-pointer transition ${
-                mode === o.v ? 'border-[#2563EB] bg-[#EFF6FF]' : 'border-slate-200'
+                mode === o.v ? 'border-primary bg-primary-soft' : 'border-slate-200'
               }`}
             >
               <input
@@ -293,7 +293,7 @@ function CreateJoinLinkDialog({
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as 'admin' | 'member')}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             >
               <option value="member">Member</option>
               <option value="admin">Admin</option>
@@ -304,7 +304,7 @@ function CreateJoinLinkDialog({
             <select
               value={expiry}
               onChange={(e) => setExpiry(e.target.value as any)}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary"
             >
               <option value="never">Never</option>
               <option value="7d">7 days</option>
@@ -420,7 +420,7 @@ export function TeamJoinRequests({ teamId }: { teamId: string }) {
               type="button"
               onClick={() => review(r.id, 'approve')}
               disabled={busy !== null}
-              className="px-2.5 py-1.5 bg-[#2563EB] text-white rounded-lg text-[11px] font-bold disabled:opacity-50"
+              className="px-2.5 py-1.5 bg-primary text-white rounded-lg text-[11px] font-bold disabled:opacity-50"
             >
               Approve
             </button>

@@ -40,11 +40,11 @@ export function SkillsSection({
   }, [username]);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-xs font-bold">{isSelf ? 'Skills & Expertise' : 'Skills'}</h3>
         {isSelf && (
-          <button type="button" onClick={() => setShowManager(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8]">
+          <button type="button" onClick={() => setShowManager(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-hover">
             <Pencil className="w-3 h-3" /> Manage
           </button>
         )}
@@ -59,7 +59,7 @@ export function SkillsSection({
             {isSelf ? 'Add skills with your proficiency — endorsements from teammates arrive later.' : 'Skills will appear here once added.'}
           </p>
           {isSelf && (
-            <button type="button" onClick={() => setShowManager(true)} className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-[#2563EB] text-white rounded-xl text-[11px] font-bold">
+            <button type="button" onClick={() => setShowManager(true)} className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-primary text-white rounded-xl text-[11px] font-bold">
               <Plus className="w-3.5 h-3.5" /> Add Skill
             </button>
           )}
@@ -67,7 +67,7 @@ export function SkillsSection({
       ) : isSelf ? (
         <div className="flex flex-wrap gap-2">
           {skills.map((s: any) => (
-            <span key={s.id} className="text-[11px] font-semibold bg-blue-50 text-[#2563EB] rounded-full px-2.5 py-1" title={s.proficiency !== null && s.proficiency !== undefined ? `${s.proficiency}% proficiency` : s.name}>
+            <span key={s.id} className="text-[11px] font-semibold bg-blue-50 text-primary rounded-full px-2.5 py-1" title={s.proficiency !== null && s.proficiency !== undefined ? `${s.proficiency}% proficiency` : s.name}>
               {s.name}{s.proficiency !== null && s.proficiency !== undefined ? ` · ${s.proficiency}%` : ''}
             </span>
           ))}
@@ -215,14 +215,14 @@ export function SkillsManagerContent({ onChanged }: { onChanged?: () => void }) 
             <li key={s.id} className="border border-slate-100 rounded-xl px-2.5 py-2 text-xs">
               {editingId === s.id ? (
                 <div className="space-y-2">
-                  <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} maxLength={40} className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:outline-none focus:border-[#2563EB]" />
+                  <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} maxLength={40} className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold focus:outline-none focus:border-primary" />
                   <label className="flex items-center gap-2 text-[11px] text-slate-500">
                     <span className="w-20">Proficiency</span>
                     <input type="range" min={0} max={100} value={edit.proficiency} onChange={(e) => setEdit({ ...edit, proficiency: Number(e.target.value) })} className="flex-1 accent-[#2563EB]" />
                     <span className="w-10 text-right tabular-nums font-bold">{edit.proficiency}%</span>
                   </label>
                   <div className="flex gap-2">
-                    <input value={edit.experience} onChange={(e) => setEdit({ ...edit, experience: e.target.value })} placeholder="Experience" maxLength={60} className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-[#2563EB]" />
+                    <input value={edit.experience} onChange={(e) => setEdit({ ...edit, experience: e.target.value })} placeholder="Experience" maxLength={60} className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-primary" />
                     <button type="button" onClick={() => saveEdit(s)} className="p-1.5 rounded-lg hover:bg-emerald-50 text-emerald-600" title="Save"><Check className="w-3.5 h-3.5" /></button>
                     <button type="button" onClick={() => setEditingId(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400" title="Cancel"><X className="w-3.5 h-3.5" /></button>
                   </div>
@@ -246,8 +246,8 @@ export function SkillsManagerContent({ onChanged }: { onChanged?: () => void }) 
 
       <form onSubmit={add} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
         <div className="flex gap-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Skill name" maxLength={40} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
-          <button type="submit" disabled={saving || !name.trim()} className="inline-flex items-center gap-1 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-[11px] font-bold transition">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Skill name" maxLength={40} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
+          <button type="submit" disabled={saving || !name.trim()} className="inline-flex items-center gap-1 px-3 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-[11px] font-bold transition">
             <Plus className="w-3.5 h-3.5" /> Add
           </button>
         </div>
@@ -258,8 +258,8 @@ export function SkillsManagerContent({ onChanged }: { onChanged?: () => void }) 
           <span className="w-10 text-right tabular-nums font-bold">{useProficiency ? `${proficiency}%` : '—'}</span>
         </label>
         <div className="flex gap-2">
-          <input value={experience} onChange={(e) => setExperience(e.target.value)} placeholder="Experience (e.g. 4 years)" maxLength={60} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-[#2563EB]" />
-          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Note (optional)" maxLength={300} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-[#2563EB]" />
+          <input value={experience} onChange={(e) => setExperience(e.target.value)} placeholder="Experience (e.g. 4 years)" maxLength={60} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-primary" />
+          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Note (optional)" maxLength={300} className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none focus:border-primary" />
         </div>
         {error && <p className="text-[11px] text-rose-600">{error}</p>}
       </form>

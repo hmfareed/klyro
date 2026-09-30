@@ -75,23 +75,23 @@ const INTEGRATIONS = [
 
 export function FeaturesSection() {
   return (
-    <section id="product" className="bg-white border-t border-[#EDF1F7]" aria-labelledby="features-heading">
+    <section id="product" className="bg-white border-t border-line-soft" aria-labelledby="features-heading">
       <Container>
         <div className="py-16 lg:py-24">
           {/* Header */}
           <div className="max-w-[700px]">
-            <p className="text-[12px] font-bold uppercase tracking-[0.15em] text-[#2563EB]">
+            <p className="text-[12px] font-bold uppercase tracking-[0.15em] text-primary">
               Built for modern teams
             </p>
             <h2
               id="features-heading"
-              className="mt-2.5 text-[32px] sm:text-[38px] lg:text-[44px] font-extrabold text-[#0B1730] leading-[1.1] tracking-[-0.035em]"
+              className="mt-2.5 text-[32px] sm:text-[38px] lg:text-[44px] font-extrabold text-ink-primary leading-[1.1] tracking-[-0.035em]"
             >
               Everything your team needs,
               <br />
               connected in one place.
             </h2>
-            <p className="mt-3.5 text-[15px] leading-[1.65] text-[#64748B]">
+            <p className="mt-3.5 text-[15px] leading-[1.65] text-slate-500">
               From planning to deployment, Klyro brings together the tools you already use — so you
               can focus on building, not context switching.
             </p>
@@ -107,16 +107,16 @@ export function FeaturesSection() {
                 return (
                   <div
                     key={feat.title}
-                    className="group rounded-[16px] border border-[#E5EAF2] bg-white p-5 flex flex-col justify-between transition duration-200 hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-[0_8px_20px_rgba(15,23,42,0.04)]"
+                    className="group rounded-[16px] border border-line bg-white p-5 flex flex-col justify-between transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_8px_20px_rgba(15,23,42,0.04)]"
                   >
                     <div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EFF6FF] text-[#2563EB]">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary">
                         <IconComponent className="w-4.5 h-4.5" strokeWidth={2} aria-hidden="true" />
                       </div>
-                      <h3 className="mt-4 text-[16px] font-bold text-[#0B1730] tracking-tight">
+                      <h3 className="mt-4 text-[16px] font-bold text-ink-primary tracking-tight">
                         {feat.title}
                       </h3>
-                      <p className="mt-2 text-[13px] leading-[1.55] text-[#64748B]">
+                      <p className="mt-2 text-[13px] leading-[1.55] text-slate-500">
                         {feat.description}
                       </p>
                     </div>
@@ -126,14 +126,14 @@ export function FeaturesSection() {
             </div>
 
             {/* Right: Smaller compact KPI container for integrations */}
-            <div className="lg:col-span-4 xl:col-span-3 rounded-[16px] border border-[#E5EAF2] bg-[#F8FAFC] p-5 flex flex-col justify-between">
+            <div className="lg:col-span-4 xl:col-span-3 rounded-[16px] border border-line bg-surface-sunken p-5 flex flex-col justify-between">
               <div>
-                <h3 className="text-[20px] font-bold text-[#0B1730] leading-[1.25] tracking-tight">
+                <h3 className="text-[20px] font-bold text-ink-primary leading-[1.25] tracking-tight">
                   Works with the tools
                   <br />
                   you already love
                 </h3>
-                <p className="mt-2 text-[12.5px] leading-[1.55] text-[#64748B]">
+                <p className="mt-2 text-[12.5px] leading-[1.55] text-slate-500">
                   Klyro integrates with your existing ecosystem — so you can keep using the tools you
                   trust, while getting more from them.
                 </p>
@@ -145,12 +145,12 @@ export function FeaturesSection() {
                     return (
                       <div
                         key={tool.name}
-                        className="rounded-[10px] border border-[#E5EAF2] bg-white p-2.5 flex flex-col items-center justify-center text-center gap-1.5 hover:border-[#CBD5E1] hover:shadow-xs transition duration-150"
+                        className="rounded-[10px] border border-line bg-white p-2.5 flex flex-col items-center justify-center text-center gap-1.5 hover:border-line-strong hover:shadow-xs transition duration-150"
                       >
                         <div className="h-6 flex items-center justify-center">
                           <LogoComponent className="w-5 h-5 object-contain" />
                         </div>
-                        <span className="text-[11px] font-semibold text-[#26354D] leading-tight truncate w-full">
+                        <span className="text-[11px] font-semibold text-ink-nav leading-tight truncate w-full">
                           {tool.name}
                         </span>
                       </div>
@@ -160,10 +160,10 @@ export function FeaturesSection() {
               </div>
 
               {/* Bottom Link */}
-              <div className="mt-5 pt-3 border-t border-[#EDF1F7]">
+              <div className="mt-5 pt-3 border-t border-line-soft">
                 <Link
                   href="#integrations"
-                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:text-primary-hover transition"
                 >
                   View all integrations <ArrowRight className="w-3.5 h-3.5" />
                 </Link>

@@ -67,49 +67,49 @@ export function EditProfileModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Display Name</span>
-            <input value={form.name} onChange={(e) => set('name', e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.name} onChange={(e) => set('name', e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Headline</span>
-            <input value={form.headline} onChange={(e) => set('headline', e.target.value)} placeholder="e.g. Product Designer" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.headline} onChange={(e) => set('headline', e.target.value)} placeholder="e.g. Product Designer" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Job Title</span>
-            <input value={form.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Company</span>
-            <input value={form.company} onChange={(e) => set('company', e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.company} onChange={(e) => set('company', e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1 sm:col-span-2">
             <span>Bio</span>
-            <textarea value={form.bio} onChange={(e) => set('bio', e.target.value)} rows={3} maxLength={500} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <textarea value={form.bio} onChange={(e) => set('bio', e.target.value)} rows={3} maxLength={500} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Location</span>
-            <input value={form.location} onChange={(e) => set('location', e.target.value)} placeholder="Lagos, Nigeria" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.location} onChange={(e) => set('location', e.target.value)} placeholder="Lagos, Nigeria" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Timezone</span>
-            <input value={form.timezone} onChange={(e) => set('timezone', e.target.value)} placeholder="GMT +1" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.timezone} onChange={(e) => set('timezone', e.target.value)} placeholder="GMT +1" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Website</span>
-            <input value={form.website} onChange={(e) => set('website', e.target.value)} placeholder="https://…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.website} onChange={(e) => set('website', e.target.value)} placeholder="https://…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1">
             <span>Avatar URL</span>
-            <input value={form.avatarUrl} onChange={(e) => set('avatarUrl', e.target.value)} placeholder="https://…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.avatarUrl} onChange={(e) => set('avatarUrl', e.target.value)} placeholder="https://…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1 sm:col-span-2">
             <span>Cover Image URL</span>
-            <input value={form.coverImageUrl} onChange={(e) => set('coverImageUrl', e.target.value)} placeholder="https://…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input value={form.coverImageUrl} onChange={(e) => set('coverImageUrl', e.target.value)} placeholder="https://…" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
         </div>
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition"
+          className="w-full py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-xl text-xs font-bold transition"
         >
           {saving ? 'Saving…' : 'Save Changes'}
         </button>

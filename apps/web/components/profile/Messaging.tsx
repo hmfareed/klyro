@@ -56,8 +56,8 @@ export function MessagePermissionCard({
             disabled={saving}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${value === o.id ? 'bg-blue-50/60' : 'hover:bg-slate-50'}`}
           >
-            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-[#2563EB]' : 'border-slate-200'}`}>
-              {value === o.id && <span className="w-2 h-2 rounded-full bg-[#2563EB]" />}
+            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-primary' : 'border-slate-200'}`}>
+              {value === o.id && <span className="w-2 h-2 rounded-full bg-primary" />}
             </span>
             <span>
               <span className="block text-xs font-semibold">{o.label}</span>
@@ -122,8 +122,8 @@ export function MessageButton({
 
   const cls =
     variant === 'primary'
-      ? 'px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl'
-      : 'w-full py-2.5 border border-slate-200 hover:border-[#2563EB]/50 hover:text-[#2563EB] rounded-xl text-slate-700';
+      ? 'px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl'
+      : 'w-full py-2.5 border border-slate-200 hover:border-primary/50 hover:text-primary rounded-xl text-slate-700';
 
   if (!gate) {
     return (
@@ -145,7 +145,7 @@ export function MessageButton({
   if (gate.channel === 'request') {
     return (
       <>
-        <button type="button" onClick={() => setShowRequest(true)} title="Send a message request" className={`inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition ${variant === 'primary' ? 'px-3.5 py-2 border border-slate-200 rounded-xl hover:border-[#2563EB]/50 hover:text-[#2563EB]' : `${cls}`}`}>
+        <button type="button" onClick={() => setShowRequest(true)} title="Send a message request" className={`inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition ${variant === 'primary' ? 'px-3.5 py-2 border border-slate-200 rounded-xl hover:border-primary/50 hover:text-primary' : `${cls}`}`}>
           {variant === 'primary' ? <MessageSquare className="w-3.5 h-3.5" /> : <Mail className="w-4 h-4" />}
           Message
         </button>
@@ -215,16 +215,16 @@ export function MessageRequestModal({
             <p className="text-[11px] text-slate-400 max-w-[280px] mx-auto">
               {displayName} will see your message once they accept the request.
             </p>
-            <button type="button" onClick={onClose} className="mt-2 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-bold">Done</button>
+            <button type="button" onClick={onClose} className="mt-2 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold">Done</button>
           </div>
         ) : (
           <form onSubmit={send} className="space-y-3">
             <p className="text-[11px] text-slate-500">
               {displayName} accepts chats from a limited circle — write an opener and they can accept or decline.
             </p>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000} placeholder={`Hi ${displayName}, I'd like to discuss…`} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#2563EB]" />
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000} placeholder={`Hi ${displayName}, I'd like to discuss…`} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-primary" />
             {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>}
-            <button type="submit" disabled={sending || !body.trim()} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
+            <button type="submit" disabled={sending || !body.trim()} className="w-full py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
               {sending ? 'Sending…' : 'Send Request'}
             </button>
           </form>

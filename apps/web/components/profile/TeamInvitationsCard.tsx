@@ -42,9 +42,9 @@ export function TeamInvitationsCard({ onChanged }: { onChanged?: () => void }) {
   if (invites.length === 0) return null;
 
   return (
-    <div className="bg-white border border-[#DBEAFE] rounded-2xl p-5">
+    <div className="bg-white border border-primary-border rounded-2xl p-5">
       <h3 className="text-xs font-bold mb-1 flex items-center gap-1.5">
-        <Users className="w-3.5 h-3.5 text-[#2563EB]" /> Team Invitations
+        <Users className="w-3.5 h-3.5 text-primary" /> Team Invitations
       </h3>
       <p className="text-[11px] text-slate-400 mb-3">Accept to join — nothing is added until you do.</p>
       <ul className="space-y-3">
@@ -65,7 +65,7 @@ export function TeamInvitationsCard({ onChanged }: { onChanged?: () => void }) {
             <div className="flex items-center gap-2 mt-2">
               <KlyroAvatar user={i.invitedByUser} size="xs" />
               <span className="flex-1" />
-              <button type="button" onClick={() => act(i.id, 'accept')} className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-[11px] font-bold">Accept</button>
+              <button type="button" onClick={() => act(i.id, 'accept')} className="px-3 py-1.5 bg-primary text-white rounded-lg text-[11px] font-bold">Accept</button>
               <button type="button" onClick={() => act(i.id, 'decline')} className="px-3 py-1.5 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-500">Decline</button>
             </div>
           </li>

@@ -496,7 +496,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
   if (!currentProject) {
     return (
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-12 text-center space-y-4 max-w-lg mx-auto mt-8 shadow-sm">
+      <div className="bg-white border border-line-soft rounded-2xl p-12 text-center space-y-4 max-w-lg mx-auto mt-8 shadow-sm">
         <GitBranch className="w-12 h-12 text-blue-500 mx-auto" />
         <h3 className="text-base font-bold text-slate-800">Select or Create a Project</h3>
         <p className="text-xs text-slate-500">
@@ -508,7 +508,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               <button
                 key={p.id || p._id}
                 onClick={() => onSelectProject?.(p)}
-                className="px-3.5 py-1.5 rounded-xl border border-slate-200 hover:border-[#2563EB] hover:bg-blue-50 text-xs font-semibold text-slate-700 transition"
+                className="px-3.5 py-1.5 rounded-xl border border-slate-200 hover:border-primary hover:bg-blue-50 text-xs font-semibold text-slate-700 transition"
               >
                 {p.name}
               </button>
@@ -518,7 +518,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           <button
             type="button"
             onClick={onCreateProject}
-            className="px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold hover:bg-[#1D4ED8] transition shadow-sm"
+            className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold hover:bg-primary-hover transition shadow-sm"
           >
             Create Project
           </button>
@@ -579,7 +579,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               type="button"
               onClick={() => setViewMode('timeline')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
-                viewMode === 'timeline' ? 'bg-[#2563EB] text-white' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'timeline' ? 'bg-primary text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
@@ -589,7 +589,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               type="button"
               onClick={() => setViewMode('board')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
-                viewMode === 'board' ? 'bg-[#2563EB] text-white' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'board' ? 'bg-primary text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Columns className="w-3.5 h-3.5" />
@@ -599,7 +599,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               type="button"
               onClick={() => setViewMode('list')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
-                viewMode === 'list' ? 'bg-[#2563EB] text-white' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'list' ? 'bg-primary text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <ListIcon className="w-3.5 h-3.5" />
@@ -715,7 +715,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           <button
             type="button"
             onClick={() => setCreateModalOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+            className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
           >
             <Plus className="w-4 h-4" />
             <span>Add Item</span>
@@ -726,19 +726,19 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* 2. KPI Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white border border-[#EDF1F7] rounded-xl p-3.5 shadow-sm">
+        <div className="bg-white border border-line-soft rounded-xl p-3.5 shadow-sm">
           <span className="text-[11px] font-medium text-slate-500">Total Deliverables</span>
           <div className="text-xl font-bold text-slate-900 mt-1">{totalCount}</div>
         </div>
-        <div className="bg-white border border-[#EDF1F7] rounded-xl p-3.5 shadow-sm">
+        <div className="bg-white border border-line-soft rounded-xl p-3.5 shadow-sm">
           <span className="text-[11px] font-medium text-amber-600">In Progress</span>
           <div className="text-xl font-bold text-amber-700 mt-1">{inProgressCount}</div>
         </div>
-        <div className="bg-white border border-[#EDF1F7] rounded-xl p-3.5 shadow-sm">
+        <div className="bg-white border border-line-soft rounded-xl p-3.5 shadow-sm">
           <span className="text-[11px] font-medium text-emerald-600">Completed</span>
           <div className="text-xl font-bold text-emerald-700 mt-1">{doneCount}</div>
         </div>
-        <div className="bg-white border border-[#EDF1F7] rounded-xl p-3.5 shadow-sm">
+        <div className="bg-white border border-line-soft rounded-xl p-3.5 shadow-sm">
           <span className="text-[11px] font-medium text-rose-600">At Risk / Blocked</span>
           <div className="text-xl font-bold text-rose-700 mt-1">{atRiskCount}</div>
         </div>
@@ -753,7 +753,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             <button
               onClick={() => setLaneFilter('all')}
               className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                laneFilter === 'all' ? 'bg-[#2563EB] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                laneFilter === 'all' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               All Tracks
@@ -763,7 +763,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 key={l.id}
                 onClick={() => setLaneFilter(l.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                  laneFilter === l.id ? 'bg-[#2563EB] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  laneFilter === l.id ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {l.name}
@@ -777,13 +777,13 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           placeholder="Filter deliverables..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2563EB] w-48 shadow-sm"
+          className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary w-48 shadow-sm"
         />
       </div>
 
       {/* 4. MAIN CONTENT VIEW */}
       {viewMode === 'timeline' && (
-        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,24,40,0.03)] space-y-6 overflow-x-auto">
+        <div className="bg-white border border-line-soft rounded-2xl p-6 shadow-[0_1px_3px_rgba(16,24,40,0.03)] space-y-6 overflow-x-auto">
           {/* Quarters Bar */}
           <div className="grid grid-cols-4 text-center text-xs font-bold text-slate-600 pb-3 border-b border-slate-200 min-w-[700px]">
             <div className="border-r border-slate-100">Q1 (Jan - Mar)</div>
@@ -794,7 +794,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
           {filteredItems.length === 0 ? (
             <div className="py-16 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#2563EB] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-primary flex items-center justify-center mx-auto">
                 <GitBranch className="w-6 h-6" />
               </div>
               <h4 className="text-sm font-bold text-slate-800">No deliverables scheduled</h4>
@@ -804,7 +804,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               <button
                 type="button"
                 onClick={() => setCreateModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create First Roadmap Item</span>
@@ -841,7 +841,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                                 <span className="truncate">{item.title}</span>
                               </div>
                               <div className="flex items-center gap-2 flex-shrink-0">
-                                <span className="text-[10px] font-bold bg-white/20 px-1.5 py-0.5 rounded-full tabular-nums">
+                                <span className="text-[10px] font-bold bg-surface/20 px-1.5 py-0.5 rounded-full tabular-nums">
                                   {item.progress || 0}%
                                 </span>
                               </div>
@@ -876,7 +876,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             return (
               <div
                 key={quarter}
-                className="bg-white border border-[#EDF1F7] rounded-2xl p-4 space-y-3 shadow-sm min-h-[300px]"
+                className="bg-white border border-line-soft rounded-2xl p-4 space-y-3 shadow-sm min-h-[300px]"
               >
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">{quarter}</h3>
@@ -890,10 +890,10 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     <div
                       key={item.id || item._id}
                       onClick={() => setSelectedItem(item)}
-                      className="p-3 bg-slate-50 border border-slate-200/70 hover:border-[#2563EB] rounded-xl cursor-pointer transition shadow-xs space-y-2 group"
+                      className="p-3 bg-slate-50 border border-slate-200/70 hover:border-primary rounded-xl cursor-pointer transition shadow-xs space-y-2 group"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-xs font-bold text-slate-800 group-hover:text-[#2563EB] line-clamp-2">
+                        <h4 className="text-xs font-bold text-slate-800 group-hover:text-primary line-clamp-2">
                           {item.title}
                         </h4>
                         <span className="text-[10px] font-bold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded-md flex-shrink-0">
@@ -921,7 +921,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* 6. LIST VIEW */}
       {viewMode === 'list' && (
-        <div className="bg-white border border-[#EDF1F7] rounded-2xl overflow-hidden shadow-sm divide-y divide-slate-100">
+        <div className="bg-white border border-line-soft rounded-2xl overflow-hidden shadow-sm divide-y divide-slate-100">
           <div className="px-6 py-3 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider grid grid-cols-12 gap-4">
             <span className="col-span-5">Deliverable</span>
             <span className="col-span-2">Lane</span>
@@ -963,7 +963,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 <div className="col-span-2 flex items-center gap-2">
                   <div className="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden">
                     <div
-                      className="h-1.5 rounded-full bg-[#2563EB]"
+                      className="h-1.5 rounded-full bg-primary"
                       style={{ width: `${item.progress || 0}%` }}
                     />
                   </div>
@@ -994,7 +994,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* 6c. VERSION HISTORY PANEL */}
       {showVersions && (
-        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5 shadow-sm space-y-3 text-xs">
+        <div className="bg-white border border-line-soft rounded-2xl p-5 shadow-sm space-y-3 text-xs">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900">Version history</h3>
             <button
@@ -1011,12 +1011,12 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               placeholder="Version note (e.g. Before Q4 reshuffle)"
               value={versionNote}
               onChange={(e) => setVersionNote(e.target.value)}
-              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+              className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
             />
             <button
               type="button"
               onClick={handleCreateVersion}
-              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl font-semibold shadow-sm transition"
+              className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl font-semibold shadow-sm transition"
             >
               Save version
             </button>
@@ -1035,7 +1035,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 <button
                   type="button"
                   onClick={() => handleRestoreVersion(v.version)}
-                  className="px-3 py-1.5 border border-slate-200 hover:border-[#2563EB] hover:bg-blue-50 rounded-lg font-semibold text-slate-700 transition"
+                  className="px-3 py-1.5 border border-slate-200 hover:border-primary hover:bg-blue-50 rounded-lg font-semibold text-slate-700 transition"
                 >
                   Restore
                 </button>
@@ -1074,7 +1074,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   placeholder="e.g. NextGen Microservices Migration"
                   value={itemForm.title}
                   onChange={(e) => setItemForm((prev) => ({ ...prev, title: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1084,7 +1084,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   <select
                     value={itemForm.laneId}
                     onChange={(e) => setItemForm((prev) => ({ ...prev, laneId: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   >
                     {DEFAULT_LANES.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -1098,7 +1098,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   <select
                     value={itemForm.status}
                     onChange={(e) => setItemForm((prev) => ({ ...prev, status: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   >
                     <option value="planned">Planned</option>
                     <option value="in_progress">In Progress</option>
@@ -1117,7 +1117,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     required
                     value={itemForm.start}
                     onChange={(e) => setItemForm((prev) => ({ ...prev, start: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div>
@@ -1126,7 +1126,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     type="date"
                     value={itemForm.end}
                     onChange={(e) => setItemForm((prev) => ({ ...prev, end: e.target.value }))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1152,7 +1152,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   placeholder="Objectives, deliverables, or dependencies..."
                   value={itemForm.description}
                   onChange={(e) => setItemForm((prev) => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1166,7 +1166,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] shadow-md transition"
+                  className="px-5 py-2 rounded-xl font-semibold text-white bg-primary hover:bg-primary-hover shadow-md transition"
                 >
                   Create Deliverable
                 </button>
@@ -1200,7 +1200,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   type="text"
                   value={selectedItem.title}
                   onChange={(e) => setSelectedItem({ ...selectedItem, title: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-900 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1210,7 +1210,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   <select
                     value={selectedItem.status}
                     onChange={(e) => setSelectedItem({ ...selectedItem, status: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   >
                     <option value="planned">Planned</option>
                     <option value="in_progress">In Progress</option>
@@ -1224,7 +1224,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   <select
                     value={selectedItem.laneId}
                     onChange={(e) => setSelectedItem({ ...selectedItem, laneId: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   >
                     {DEFAULT_LANES.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -1255,7 +1255,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   rows={4}
                   value={selectedItem.description || ''}
                   onChange={(e) => setSelectedItem({ ...selectedItem, description: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -1266,7 +1266,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   <select
                     value={selectedItem.type}
                     onChange={(e) => setSelectedItem({ ...selectedItem, type: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   >
                     {['milestone','epic','feature','release','checkpoint','note','shape','text','date','task','frame','goal','project','phase','decision','risk','event','meeting'].map((t) => (
                       <option key={t} value={t}>{t}</option>
@@ -1278,7 +1278,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                   <select
                     value={selectedItem.shapeKind || ''}
                     onChange={(e) => setSelectedItem({ ...selectedItem, shapeKind: e.target.value || undefined })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   >
                     <option value="">—</option>
                     {['rectangle','rounded-rectangle','circle','ellipse','triangle','diamond','hexagon','parallelogram','star','cloud','document','database','server','person','folder'].map((s) => (
@@ -1302,7 +1302,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                           position: { ...(selectedItem.position || { x: 0, y: 0 }), [axis]: Number(e.target.value) },
                         })
                       }
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 focus:outline-none focus:border-primary"
                     />
                   </div>
                 ))}
@@ -1313,7 +1313,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     value={selectedItem.width ?? ''}
                     placeholder="—"
                     onChange={(e) => setSelectedItem({ ...selectedItem, width: Number(e.target.value) || undefined })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div>
@@ -1323,7 +1323,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     value={selectedItem.height ?? ''}
                     placeholder="—"
                     onChange={(e) => setSelectedItem({ ...selectedItem, height: Number(e.target.value) || undefined })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1336,7 +1336,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     value={selectedItem.frameId || ''}
                     placeholder="e.g. Q4-auth"
                     onChange={(e) => setSelectedItem({ ...selectedItem, frameId: e.target.value || undefined })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div className="flex items-end gap-4 pb-2">
@@ -1419,7 +1419,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                     hidden: selectedItem.hidden,
                   })
                 }
-                className="px-5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl font-semibold shadow-md transition"
+                className="px-5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl font-semibold shadow-md transition"
               >
                 Save Changes
               </button>
@@ -1434,7 +1434,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 text-slate-900 shadow-2xl text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-[#2563EB]" />
+                <Share2 className="w-4 h-4 text-primary" />
                 <h3 className="text-sm font-bold">Public Share Link</h3>
               </div>
               <button
@@ -1460,7 +1460,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               <button
                 type="button"
                 onClick={() => copyToClipboard(shareLink)}
-                className="px-3.5 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm transition flex-shrink-0"
+                className="px-3.5 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm transition flex-shrink-0"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>

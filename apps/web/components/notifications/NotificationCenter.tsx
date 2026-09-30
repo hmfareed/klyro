@@ -225,19 +225,19 @@ export function NotificationCenter() {
       >
         <Bell className="w-5 h-5" />
         {unread > 0 && (
-          <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2563EB] text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[360px] max-w-[90vw] bg-white border border-[#EDF1F7] rounded-2xl shadow-xl z-50 flex flex-col overflow-hidden max-h-[70vh]">
+        <div className="absolute right-0 mt-2 w-[360px] max-w-[90vw] bg-white border border-line-soft rounded-2xl shadow-xl z-50 flex flex-col overflow-hidden max-h-[70vh]">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 flex-shrink-0">
             <span className="text-xs font-bold">Notifications</span>
             <span className="flex items-center gap-1">
               {unread > 0 && (
-                <button type="button" onClick={readAll} title="Mark all read" className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 transition">
+                <button type="button" onClick={readAll} title="Mark all read" className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-blue-50 transition">
                   <CheckCheck className="w-4 h-4" />
                 </button>
               )}
@@ -263,7 +263,7 @@ export function NotificationCenter() {
                           <KlyroAvatar user={n.actor} size="sm" />
                         ) : (
                           <span className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center flex-shrink-0">
-                            <Icon className="w-4 h-4 text-[#2563EB]" />
+                            <Icon className="w-4 h-4 text-primary" />
                           </span>
                         )}
                         <span className="flex-1 min-w-0">
@@ -289,7 +289,7 @@ export function NotificationCenter() {
                                     role="button"
                                     tabIndex={0}
                                     onClick={(e) => handleAcceptOrgInvite(e, n)}
-                                    className={`px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 shadow-sm cursor-pointer ${
+                                    className={`px-2.5 py-1 bg-primary hover:bg-primary-hover text-white rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 shadow-sm cursor-pointer ${
                                       loadingAction?.id === n.id ? 'pointer-events-none opacity-80' : ''
                                     }`}
                                   >
@@ -321,7 +321,7 @@ export function NotificationCenter() {
                           )}
                           <span className="block text-[10px] text-slate-400 mt-1">{timeAgo(n.createdAt)}</span>
                         </span>
-                        {!n.read && <span className="w-2 h-2 rounded-full bg-[#2563EB] flex-shrink-0 mt-1.5" />}
+                        {!n.read && <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0 mt-1.5" />}
                       </button>
                     );
                   })}
@@ -329,7 +329,7 @@ export function NotificationCenter() {
               ))
             )}
             {cursor && !loading && (
-              <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full py-2.5 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 transition disabled:opacity-60">
+              <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full py-2.5 text-[11px] font-bold text-primary hover:bg-blue-50 transition disabled:opacity-60">
                 {loadingMore ? 'Loading…' : 'Load more'}
               </button>
             )}

@@ -411,7 +411,7 @@ export default function OnboardingFlow() {
   );
 
   return (
-    <div className="h-screen max-h-screen w-screen bg-[#F8FAFC] text-slate-900 font-sans flex flex-col overflow-hidden select-none">
+    <div className="h-screen max-h-screen w-screen bg-surface-sunken text-slate-900 font-sans flex flex-col overflow-hidden select-none">
       {/* ─── Top Header (Seamless with page, no border) ─── */}
       <header className="h-14 px-8 flex items-center justify-between shrink-0">
         <Link href="/" className="inline-flex items-center">
@@ -426,7 +426,7 @@ export default function OnboardingFlow() {
             <div className="absolute left-0 right-0 h-[2px] bg-slate-200 rounded-full" />
             {/* Active blue line */}
             <div
-              className="absolute left-0 h-[2px] bg-[#2563EB] transition-all duration-300"
+              className="absolute left-0 h-[2px] bg-primary transition-all duration-300"
               style={{ width: `${((step - 1) / (totalSteps - 1)) * 100}%` }}
             />
             {/* 5 Dots */}
@@ -440,9 +440,9 @@ export default function OnboardingFlow() {
                     key={s}
                     className={`rounded-full transition-all duration-200 ${
                       isCurrent
-                        ? 'w-3.5 h-3.5 bg-[#2563EB] ring-2 ring-blue-100 shadow-xs'
+                        ? 'w-3.5 h-3.5 bg-primary ring-2 ring-blue-100 shadow-xs'
                         : isPassed
-                        ? 'w-2.5 h-2.5 bg-[#2563EB]'
+                        ? 'w-2.5 h-2.5 bg-primary'
                         : 'w-2.5 h-2.5 bg-slate-300'
                     }`}
                   />
@@ -475,7 +475,7 @@ export default function OnboardingFlow() {
                     <div
                       className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                         isActive
-                          ? 'bg-[#2563EB] text-white'
+                          ? 'bg-primary text-white'
                           : isCompleted
                           ? 'bg-[#EBF2FE] text-slate-700'
                           : 'bg-[#EEF2F6] text-slate-500'
@@ -492,7 +492,7 @@ export default function OnboardingFlow() {
                   <div className="min-w-0">
                     <p
                       className={`text-xs font-bold leading-tight truncate ${
-                        isActive ? 'text-[#2563EB]' : 'text-slate-800'
+                        isActive ? 'text-primary' : 'text-slate-800'
                       }`}
                     >
                       {label}
@@ -508,9 +508,9 @@ export default function OnboardingFlow() {
 
           {/* Need help? card */}
           <div className="p-3 bg-[#F0F5FF] rounded-2xl flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-bold text-[#2563EB]">Need help?</p>
+              <p className="text-xs font-bold text-primary">Need help?</p>
               <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
                 You can always update these settings later from your profile.
               </p>
@@ -535,7 +535,7 @@ export default function OnboardingFlow() {
               <div className="space-y-3">
                 {/* Badge & Title */}
                 <div>
-                  <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EFF6FF] text-[#2563EB] mb-1">
+                  <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-primary-soft text-primary mb-1">
                     Profile Setup
                   </span>
                   <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">
@@ -549,7 +549,7 @@ export default function OnboardingFlow() {
                 {/* Display Name */}
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1">
-                    <User className="w-3.5 h-3.5 text-[#2563EB]" /> Display Name
+                    <User className="w-3.5 h-3.5 text-primary" /> Display Name
                   </label>
                   <input
                     type="text"
@@ -557,14 +557,14 @@ export default function OnboardingFlow() {
                     placeholder="Mohammed Fareed"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 transition"
+                    className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 transition"
                   />
                 </div>
 
                 {/* Unique Username */}
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1">
-                    <span className="text-[#2563EB] font-bold text-xs">@</span> Unique Username
+                    <span className="text-primary font-bold text-xs">@</span> Unique Username
                   </label>
                   <div className="relative">
                     <input
@@ -573,7 +573,7 @@ export default function OnboardingFlow() {
                       placeholder="mohfareedtest1_4220"
                       value={username}
                       onChange={(e) => setUsername(e.target.value.toLowerCase().trim())}
-                      className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3.5 py-2 pr-9 text-xs text-slate-900 placeholder-slate-400 transition"
+                      className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3.5 py-2 pr-9 text-xs text-slate-900 placeholder-slate-400 transition"
                     />
                     <div className="absolute right-3 top-1/2 -translate-y-1/2">
                       {usernameStatus.checking ? (
@@ -632,7 +632,7 @@ export default function OnboardingFlow() {
                             onClick={() => handleSelectPreset(url)}
                             className={`relative aspect-square rounded-full overflow-hidden border-2 transition-transform hover:scale-110 ${
                               isSelected
-                                ? 'border-[#2563EB] ring-2 ring-blue-200 scale-105'
+                                ? 'border-primary ring-2 ring-blue-200 scale-105'
                                 : 'border-slate-200 hover:border-slate-300'
                             }`}
                           >
@@ -646,7 +646,7 @@ export default function OnboardingFlow() {
                         onClick={() => handleSelectPreset(AVATAR_PRESETS[29])}
                         className={`relative aspect-square rounded-full overflow-hidden border-2 transition-transform hover:scale-110 flex items-center justify-center bg-slate-100 ${
                           selectedPreset === AVATAR_PRESETS[29]
-                            ? 'border-[#2563EB] ring-2 ring-blue-200'
+                            ? 'border-primary ring-2 ring-blue-200'
                             : 'border-slate-200'
                         }`}
                       >
@@ -675,7 +675,7 @@ export default function OnboardingFlow() {
                       type="button"
                       onClick={handleShuffleSystemAvatar}
                       disabled={isShufflingAvatar}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#2563EB] font-semibold text-xs shadow-2xs transition disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-primary font-semibold text-xs shadow-2xs transition disabled:opacity-60"
                     >
                       <Shuffle className={`w-3.5 h-3.5 ${isShufflingAvatar ? 'animate-spin' : ''}`} />
                       <span>Shuffle Icon</span>
@@ -689,7 +689,7 @@ export default function OnboardingFlow() {
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="w-full h-11 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
+                  className="w-full h-11 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
                 >
                   <span>Next</span>
                   <ArrowRight className="w-4 h-4" />
@@ -706,7 +706,7 @@ export default function OnboardingFlow() {
               <div className="space-y-2.5">
                 {/* Badge & Title */}
                 <div>
-                  <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EFF6FF] text-[#2563EB] mb-1">
+                  <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-primary-soft text-primary mb-1">
                     <Compass className="w-3.5 h-3.5" /> Specializations
                   </span>
                   <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">
@@ -725,7 +725,7 @@ export default function OnboardingFlow() {
                     placeholder="Search for a domain or topic..."
                     value={interestSearch}
                     onChange={(e) => setInterestSearch(e.target.value)}
-                    className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-9 pr-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
+                    className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-9 pr-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
                   />
                 </div>
 
@@ -741,18 +741,18 @@ export default function OnboardingFlow() {
                         onClick={() => toggleInterest(item.id)}
                         className={`relative p-2.5 rounded-2xl text-left border transition-all ${
                           isSelected
-                            ? 'bg-[#F0F6FF] border-[#2563EB] shadow-xs'
+                            ? 'bg-[#F0F6FF] border-primary shadow-xs'
                             : 'bg-white border-slate-200 hover:border-slate-300'
                         }`}
                       >
                         {isSelected && (
-                          <div className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-[#2563EB] flex items-center justify-center">
+                          <div className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
                             <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
                           </div>
                         )}
                         <div
                           className={`w-7 h-7 rounded-xl flex items-center justify-center mb-1.5 ${
-                            isSelected ? 'bg-[#2563EB] text-white' : 'bg-slate-100 text-slate-600'
+                            isSelected ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -777,7 +777,7 @@ export default function OnboardingFlow() {
                     return (
                       <span
                         key={id}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-blue-200 text-[10px] font-medium"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-soft text-primary border border-blue-200 text-[10px] font-medium"
                       >
                         {item.name}
                         <button
@@ -795,7 +795,7 @@ export default function OnboardingFlow() {
                   <button
                     type="button"
                     onClick={() => setSelectedInterests([])}
-                    className="text-xs font-semibold text-[#2563EB] hover:underline shrink-0 ml-2"
+                    className="text-xs font-semibold text-primary hover:underline shrink-0 ml-2"
                   >
                     Clear all
                   </button>
@@ -813,7 +813,7 @@ export default function OnboardingFlow() {
                 {/* Badge, Title & Skip Button */}
                 <div className="flex items-start justify-between">
                   <div>
-                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EFF6FF] text-[#2563EB] mb-1">
+                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-primary-soft text-primary mb-1">
                       <Code2 className="w-3.5 h-3.5" /> Tech Stack
                     </span>
                     <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">
@@ -842,12 +842,12 @@ export default function OnboardingFlow() {
                       placeholder="Add custom language or tool (e.g. Bun, Elixir, Kafka)..."
                       value={customLanguage}
                       onChange={(e) => setCustomLanguage(e.target.value)}
-                      className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-9 pr-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
+                      className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-9 pr-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1 px-4 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-semibold shadow-xs transition"
+                    className="inline-flex items-center gap-1 px-4 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-xs transition"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add</span>
@@ -867,13 +867,13 @@ export default function OnboardingFlow() {
                           onClick={() => toggleLanguage(t.name)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${
                             isSelected
-                              ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
+                              ? 'border-primary bg-primary-soft text-primary'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                           }`}
                         >
                           <TechnologyIcon technology={t} size={14} tileSize={18} />
                           <span>{t.name}</span>
-                          {isSelected && <Check className="w-3 h-3 text-[#2563EB] stroke-[3]" />}
+                          {isSelected && <Check className="w-3 h-3 text-primary stroke-[3]" />}
                         </button>
                       );
                     })}
@@ -931,7 +931,7 @@ export default function OnboardingFlow() {
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex items-center gap-1.5 px-6 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold rounded-xl shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
+                  className="inline-flex items-center gap-1.5 px-6 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
                 >
                   <span>Continue</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -949,7 +949,7 @@ export default function OnboardingFlow() {
                 {/* Badge, Title & Skip Button */}
                 <div className="flex items-start justify-between">
                   <div>
-                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EFF6FF] text-[#2563EB] mb-1">
+                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-primary-soft text-primary mb-1">
                       <Sparkles className="w-3.5 h-3.5" /> Preferences
                     </span>
                     <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">
@@ -980,7 +980,7 @@ export default function OnboardingFlow() {
                         value={headline}
                         onChange={(e) => setHeadline(e.target.value)}
                         maxLength={120}
-                        className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
+                        className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
                       />
                     </div>
                     <div>
@@ -992,7 +992,7 @@ export default function OnboardingFlow() {
                           placeholder="e.g. San Francisco, CA or Remote"
                           value={location}
                           onChange={(e) => setLocation(e.target.value)}
-                          className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
+                          className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
                         />
                       </div>
                     </div>
@@ -1005,7 +1005,7 @@ export default function OnboardingFlow() {
                           placeholder="https://github.com/..."
                           value={website}
                           onChange={(e) => setWebsite(e.target.value)}
-                          className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
+                          className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
                         />
                       </div>
                     </div>
@@ -1020,7 +1020,7 @@ export default function OnboardingFlow() {
                         value={bio}
                         onChange={(e) => setBio(e.target.value)}
                         maxLength={250}
-                        className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl p-2 text-xs text-slate-900 placeholder-slate-400 transition resize-none"
+                        className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl p-2 text-xs text-slate-900 placeholder-slate-400 transition resize-none"
                       />
                     </div>
                     {/* Profile Visibility */}
@@ -1032,13 +1032,13 @@ export default function OnboardingFlow() {
                           onClick={() => setProfileVisibility('public')}
                           className={`p-1.5 rounded-xl border text-left transition ${
                             profileVisibility === 'public'
-                              ? 'border-[#2563EB] bg-[#EFF6FF]'
+                              ? 'border-primary bg-primary-soft'
                               : 'border-slate-200 bg-white hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-slate-800">Public</span>
-                            {profileVisibility === 'public' && <Check className="w-3 h-3 text-[#2563EB]" />}
+                            {profileVisibility === 'public' && <Check className="w-3 h-3 text-primary" />}
                           </div>
                           <p className="text-[9.5px] text-slate-500 leading-tight">Visible to community</p>
                         </button>
@@ -1047,13 +1047,13 @@ export default function OnboardingFlow() {
                           onClick={() => setProfileVisibility('private')}
                           className={`p-1.5 rounded-xl border text-left transition ${
                             profileVisibility === 'private'
-                              ? 'border-[#2563EB] bg-[#EFF6FF]'
+                              ? 'border-primary bg-primary-soft'
                               : 'border-slate-200 bg-white hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-slate-800">Private</span>
-                            {profileVisibility === 'private' && <Check className="w-3 h-3 text-[#2563EB]" />}
+                            {profileVisibility === 'private' && <Check className="w-3 h-3 text-primary" />}
                           </div>
                           <p className="text-[9.5px] text-slate-500 leading-tight">Followers only</p>
                         </button>
@@ -1075,7 +1075,7 @@ export default function OnboardingFlow() {
                   </div>
                   <div
                     className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 shrink-0 ${
-                      emailNotifications ? 'bg-[#2563EB]' : 'bg-slate-200'
+                      emailNotifications ? 'bg-primary' : 'bg-slate-200'
                     }`}
                   >
                     <div
@@ -1117,7 +1117,7 @@ export default function OnboardingFlow() {
                     placeholder="e.g. Mohammed's Workspace"
                     value={workspaceName}
                     onChange={(e) => setWorkspaceName(e.target.value)}
-                    className="w-full bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
+                    className="w-full bg-white border border-slate-200 focus:border-primary focus:ring-2 focus:ring-[#2563EB]/10 focus:outline-none rounded-xl px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 transition"
                   />
                 </div>
 
@@ -1127,7 +1127,7 @@ export default function OnboardingFlow() {
                   onClick={() => setCreateStarterProject((v) => !v)}
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-xl bg-blue-50 text-primary flex items-center justify-center shrink-0">
                       <FolderKanban className="w-3.5 h-3.5" />
                     </div>
                     <div>
@@ -1139,7 +1139,7 @@ export default function OnboardingFlow() {
                   </div>
                   <div
                     className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 shrink-0 ${
-                      createStarterProject ? 'bg-[#2563EB]' : 'bg-slate-200'
+                      createStarterProject ? 'bg-primary' : 'bg-slate-200'
                     }`}
                   >
                     <div
@@ -1157,21 +1157,21 @@ export default function OnboardingFlow() {
                     <span>Everything is ready!</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="p-2 bg-white/80 rounded-xl border border-emerald-100">
+                    <div className="p-2 bg-surface/80 rounded-xl border border-emerald-100">
                       <p className="text-[9.5px] text-emerald-600 font-semibold">Developer Handle</p>
                       <p className="text-slate-800 font-bold truncate">@{username || 'handle'}</p>
                     </div>
-                    <div className="p-2 bg-white/80 rounded-xl border border-emerald-100">
+                    <div className="p-2 bg-surface/80 rounded-xl border border-emerald-100">
                       <p className="text-[9.5px] text-emerald-600 font-semibold">Specializations</p>
                       <p className="text-slate-800 font-bold">{selectedInterests.length} areas chosen</p>
                     </div>
-                    <div className="p-2 bg-white/80 rounded-xl border border-emerald-100">
+                    <div className="p-2 bg-surface/80 rounded-xl border border-emerald-100">
                       <p className="text-[9.5px] text-emerald-600 font-semibold">Tech Stack</p>
                       <p className="text-slate-800 font-bold truncate">
                         {selectedLanguages.length > 0 ? selectedLanguages.join(', ') : 'General'}
                       </p>
                     </div>
-                    <div className="p-2 bg-white/80 rounded-xl border border-emerald-100">
+                    <div className="p-2 bg-surface/80 rounded-xl border border-emerald-100">
                       <p className="text-[9.5px] text-emerald-600 font-semibold">Primary Workspace</p>
                       <p className="text-slate-800 font-bold truncate">
                         {workspaceName || `${displayName || 'My'}'s Workspace`}
@@ -1192,7 +1192,7 @@ export default function OnboardingFlow() {
               {/* Card 1: Your Tech Stack */}
               <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-2xs space-y-2.5 flex-1 overflow-y-auto">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-xl bg-blue-50 text-primary flex items-center justify-center shrink-0">
                     <Code2 className="w-4 h-4" />
                   </div>
                   <div>
@@ -1207,7 +1207,7 @@ export default function OnboardingFlow() {
                   {selectedLanguages.map((l) => (
                     <div
                       key={l}
-                      className="flex items-center justify-between p-1.5 px-2 rounded-xl bg-[#F8FAFC] border border-slate-100"
+                      className="flex items-center justify-between p-1.5 px-2 rounded-xl bg-surface-sunken border border-slate-100"
                     >
                       <div className="flex items-center gap-2">
                         <TechnologyIcon technology={l} size={13} tileSize={18} />
@@ -1226,10 +1226,10 @@ export default function OnboardingFlow() {
               </div>
 
               {/* Card 2: Why this matters? */}
-              <div className="p-3 bg-[#EFF6FF] border border-blue-100 rounded-2xl flex items-start gap-2.5 shrink-0">
-                <Sparkles className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
+              <div className="p-3 bg-primary-soft border border-blue-100 rounded-2xl flex items-start gap-2.5 shrink-0">
+                <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-xs font-bold text-[#2563EB]">Why this matters?</p>
+                  <p className="text-xs font-bold text-primary">Why this matters?</p>
                   <p className="text-[10.5px] text-blue-700/80 mt-0.5 leading-snug">
                     Your tech stack helps us match you with the right projects, teams and opportunities across Klyro.
                   </p>
@@ -1289,7 +1289,7 @@ export default function OnboardingFlow() {
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
                     {displayName || 'Mohammed Fareed'}
                   </h3>
-                  <p className="text-xs text-[#2563EB] font-semibold mt-0.5">
+                  <p className="text-xs text-primary font-semibold mt-0.5">
                     @{username || 'mohfareedtest1_4220'}
                   </p>
                   <p className="text-[10px] text-slate-400 mt-0.5 truncate">
@@ -1307,19 +1307,19 @@ export default function OnboardingFlow() {
                 {/* 4-Stat Box */}
                 <div className="grid grid-cols-4 divide-x divide-slate-100 py-2.5 mt-3.5 bg-white border border-slate-100 rounded-2xl text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
                   <div>
-                    <div className="text-xs sm:text-sm font-extrabold text-[#2563EB]">0</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-primary">0</div>
                     <div className="text-[10px] text-slate-500 font-medium mt-0.5">Projects</div>
                   </div>
                   <div>
-                    <div className="text-xs sm:text-sm font-extrabold text-[#2563EB]">0</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-primary">0</div>
                     <div className="text-[10px] text-slate-500 font-medium mt-0.5">Tasks</div>
                   </div>
                   <div>
-                    <div className="text-xs sm:text-sm font-extrabold text-[#2563EB]">0</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-primary">0</div>
                     <div className="text-[10px] text-slate-500 font-medium mt-0.5">Roadmaps</div>
                   </div>
                   <div>
-                    <div className="text-xs sm:text-sm font-extrabold text-[#2563EB]">0</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-primary">0</div>
                     <div className="text-[10px] text-slate-500 font-medium mt-0.5">Teams</div>
                   </div>
                 </div>
@@ -1327,7 +1327,7 @@ export default function OnboardingFlow() {
                 {/* About Box */}
                 <div className="mt-3 p-3.5 border border-slate-100 rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 mb-1">
-                    <User className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <User className="w-3.5 h-3.5 text-primary" />
                     <span>About</span>
                   </div>
                   <p className="text-[10px] text-slate-500 leading-snug line-clamp-2">
@@ -1336,18 +1336,18 @@ export default function OnboardingFlow() {
 
                   {/* Social Icons Row */}
                   <div className="flex items-center gap-2 mt-2.5 pt-2 border-t border-slate-50">
-                    <div className="w-7 h-7 rounded-full bg-[#EFF6FF] text-[#0A66C2] flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-primary-soft text-[#0A66C2] flex items-center justify-center">
                       <Linkedin className="w-3.5 h-3.5 fill-current" />
                     </div>
                     <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-800 flex items-center justify-center">
                       <Github className="w-3.5 h-3.5 fill-current" />
                     </div>
-                    <div className="w-7 h-7 rounded-full bg-[#EFF6FF] text-slate-800 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-primary-soft text-slate-800 flex items-center justify-center">
                       <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                       </svg>
                     </div>
-                    <div className="w-7 h-7 rounded-full bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-primary-soft text-primary flex items-center justify-center">
                       <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="12" cy="12" r="10" />
                         <path d="M19.13 5.09C15.22 9.14 10 10.44 2.25 10.94" />
@@ -1355,7 +1355,7 @@ export default function OnboardingFlow() {
                         <path d="M8.56 2.75c4.37 6 6 9.42 8 17.72" />
                       </svg>
                     </div>
-                    <div className="w-7 h-7 rounded-full bg-[#EFF6FF] text-[#0057FF] flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-primary-soft text-[#0057FF] flex items-center justify-center">
                       <span className="text-[9.5px] font-extrabold font-sans">Bē</span>
                     </div>
                     <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
@@ -1383,7 +1383,7 @@ export default function OnboardingFlow() {
                       type="button"
                       onClick={() => handleFinishOnboarding(false)}
                       disabled={isSubmitting}
-                      className="inline-flex items-center gap-1.5 px-5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-xs font-semibold rounded-xl shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
+                      className="inline-flex items-center gap-1.5 px-5 py-1.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-xs font-semibold rounded-xl shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
                     >
                       {isSubmitting ? (
                         <>
@@ -1401,7 +1401,7 @@ export default function OnboardingFlow() {
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="inline-flex items-center gap-1.5 px-5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold rounded-xl shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
+                      className="inline-flex items-center gap-1.5 px-5 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl shadow-[0_4px_16px_rgba(37,99,235,0.28)] transition"
                     >
                       <span>Next</span>
                       <ArrowRight className="w-3.5 h-3.5" />

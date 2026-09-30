@@ -105,7 +105,7 @@ export function TeamActivity({ teamId }: { teamId: string }) {
       {groups.map((g) => (
         <section key={g.key}>
           <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">{g.key}</h3>
-          <ul className="bg-white border border-[#E5EAF2] rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
+          <ul className="bg-white border border-line rounded-2xl overflow-hidden divide-y divide-[#F4F7FB]">
             {g.items.map((e) => (
               <li key={e.id} className="px-4 py-3 flex items-start gap-3">
                 <KlyroAvatar user={e.actor} size="xs" className="mt-0.5" />

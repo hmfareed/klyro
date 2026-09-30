@@ -67,13 +67,13 @@ export function TeamOverview({
         <Stat label="Completed in view" value={doneThisWeek} icon={<CheckSquare className="w-3.5 h-3.5" />} />
       </div>
 
-      <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5">
+      <section className="bg-white border border-line rounded-2xl p-5">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold text-slate-900">Members</h3>
           <button
             type="button"
             onClick={() => onNavigate?.('Members')}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8]"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-hover"
           >
             View all <ArrowRight className="w-3 h-3" />
           </button>
@@ -94,13 +94,13 @@ export function TeamOverview({
         )}
       </section>
 
-      <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5">
+      <section className="bg-white border border-line rounded-2xl p-5">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold text-slate-900">Current work</h3>
           <button
             type="button"
             onClick={() => onNavigate?.('Tasks')}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8]"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-hover"
           >
             View all <ArrowRight className="w-3 h-3" />
           </button>
@@ -122,13 +122,13 @@ export function TeamOverview({
       </section>
 
       {projects.length > 0 && (
-        <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5">
+        <section className="bg-white border border-line rounded-2xl p-5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-bold text-slate-900">Active projects</h3>
             <button
               type="button"
               onClick={() => onNavigate?.('Projects')}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8]"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-hover"
             >
               View all <ArrowRight className="w-3 h-3" />
             </button>
@@ -153,13 +153,13 @@ export function TeamOverview({
       )}
 
       {activity.length > 0 && (
-        <section className="bg-white border border-[#E5EAF2] rounded-2xl p-5">
+        <section className="bg-white border border-line rounded-2xl p-5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-bold text-slate-900">Recent activity</h3>
             <button
               type="button"
               onClick={() => onNavigate?.('Activity')}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8]"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-hover"
             >
               View all <ArrowRight className="w-3 h-3" />
             </button>
@@ -198,7 +198,7 @@ function Stat({
     <div
       role={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`bg-white border border-[#E5EAF2] rounded-2xl p-4 ${onClick ? 'cursor-pointer hover:border-[#CBD5E1] hover:shadow-sm transition-all duration-150' : ''}`}
+      className={`bg-white border border-line rounded-2xl p-4 ${onClick ? 'cursor-pointer hover:border-line-strong hover:shadow-sm transition-all duration-150' : ''}`}
     >
       <div className="flex items-center gap-1.5 text-slate-400">
         {icon}

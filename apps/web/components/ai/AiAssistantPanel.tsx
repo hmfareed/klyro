@@ -214,15 +214,15 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
   ];
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-950 font-sans border-l border-slate-200 dark:border-slate-800">
+    <div className="flex flex-col h-full bg-white dark:bg-surface-sunken font-sans border-l border-slate-200 dark:border-line-soft">
       {/* Header */}
-      <div className="h-14 border-b border-slate-200 dark:border-slate-800 px-5 flex items-center justify-between shrink-0">
+      <div className="h-14 border-b border-slate-200 dark:border-line-soft px-5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-sm">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+            <h3 className="text-xs font-bold text-slate-900 dark:text-ink-primary flex items-center gap-1.5">
               Klyro AI Assistant
               <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50 px-1.5 py-0.2 rounded-full border border-purple-200 dark:border-purple-800">
                 Project-Aware
@@ -241,7 +241,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       </div>
 
       {/* Tabs navigation */}
-      <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30 overflow-x-auto shrink-0">
+      <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-100 dark:border-line-soft/80 bg-slate-50/50 dark:bg-surface/30 overflow-x-auto shrink-0">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -254,7 +254,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
                 isActive
-                  ? 'bg-white dark:bg-slate-800 text-purple-600 dark:text-purple-400 shadow-sm'
+                  ? 'bg-white dark:bg-surface-hover text-purple-600 dark:text-purple-400 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
@@ -280,7 +280,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Project Velocity & Progress</h4>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Project Velocity & Progress</h4>
                 <p className="text-[11px] text-slate-500">Real-time AI summary synthesized from project tasks.</p>
               </div>
               <button
@@ -308,16 +308,16 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                       style={{ width: `${summaryData.progressPercent}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed pt-1">
+                  <p className="text-xs text-slate-800 dark:text-slate-600 leading-relaxed pt-1">
                     {summaryData.summary}
                   </p>
                 </div>
 
                 {summaryData.nextMilestone && (
-                  <div className="p-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 dark:bg-surface/50 border border-slate-200 dark:border-line-soft rounded-xl flex items-center justify-between">
                     <div>
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Next Milestone</span>
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-600">
                         {summaryData.nextMilestone.title}
                       </p>
                     </div>
@@ -330,7 +330,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Highlights</span>
                   {summaryData.highlights.map((h, i) => (
-                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-500">
                       <ChevronRight className="w-3.5 h-3.5 text-purple-500 shrink-0 mt-0.5" />
                       <span>{h}</span>
                     </div>
@@ -346,7 +346,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Delivery Risks & Blockers</h4>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Delivery Risks & Blockers</h4>
                 <p className="text-[11px] text-slate-500">Detects overdue items, blocked dependencies, and stale tasks.</p>
               </div>
               <button
@@ -362,7 +362,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             {blockersData && (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Overall Risk Level:</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-500">Overall Risk Level:</span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
                       blockersData.riskLevel === 'high'
@@ -377,7 +377,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 </div>
 
                 {blockersData.blockers.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/40 rounded-xl">
+                  <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 dark:bg-surface/40 rounded-xl">
                     No active blockers detected. The sprint is healthy!
                   </div>
                 ) : (
@@ -387,7 +387,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                       className="p-3 bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-xl space-y-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        <span className="text-xs font-bold text-slate-900 dark:text-ink-primary">
                           {b.taskKey ? `${b.taskKey} — ` : ''}
                           {b.title}
                         </span>
@@ -396,7 +396,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                         </span>
                       </div>
                       <p className="text-[11px] text-red-800 dark:text-red-300">{b.reason}</p>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1.5 pt-0.5">
+                      <div className="text-[11px] text-slate-600 dark:text-slate-500 flex items-center gap-1.5 pt-0.5">
                         <ArrowRight className="w-3 h-3 text-red-500" />
                         <span className="italic">{b.suggestedAction}</span>
                       </div>
@@ -413,7 +413,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Daily Standup Digest</h4>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Daily Standup Digest</h4>
                 <p className="text-[11px] text-slate-500">Auto-generated from your completed and in-flight tasks.</p>
               </div>
               <button
@@ -428,10 +428,10 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
 
             {standupData && (
               <div className="space-y-3">
-                <div className="relative p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="relative p-4 bg-slate-50 dark:bg-surface/60 border border-slate-200 dark:border-line-soft rounded-xl font-mono text-xs text-slate-800 dark:text-slate-600 whitespace-pre-wrap leading-relaxed">
                   <button
                     onClick={() => copyToClipboard(standupData.summaryText)}
-                    className="absolute top-3 right-3 p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 shadow-sm"
+                    className="absolute top-3 right-3 p-1.5 bg-white dark:bg-surface-hover border border-slate-200 dark:border-line rounded-lg text-slate-600 dark:text-slate-500 hover:bg-slate-50 shadow-sm"
                     title="Copy Standup"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -447,7 +447,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
         {activeTab === 'breakdown' && (
           <div className="space-y-4">
             <div>
-              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Smart Task Breakdown</h4>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Smart Task Breakdown</h4>
               <p className="text-[11px] text-slate-500">
                 Transforms high-level features into subtasks, story points, and acceptance criteria.
               </p>
@@ -460,14 +460,14 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 value={breakdownTitle}
                 onChange={(e) => setBreakdownTitle(e.target.value)}
                 placeholder="Task title (e.g. Implement Webhook Dispatcher)"
-                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500"
+                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-purple-500"
               />
               <textarea
                 rows={2}
                 value={breakdownDesc}
                 onChange={(e) => setBreakdownDesc(e.target.value)}
                 placeholder="Optional description / requirements..."
-                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 resize-none"
+                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-purple-500 resize-none"
               />
               <div className="flex justify-end">
                 <button
@@ -482,13 +482,13 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             </form>
 
             {breakdownData && (
-              <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-line-soft/80">
                 <div className="flex items-center gap-3 text-xs">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">Story Points:</span>
+                  <span className="font-semibold text-slate-600 dark:text-slate-500">Story Points:</span>
                   <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-bold">
                     {breakdownData.estimatedStoryPoints} pts
                   </span>
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">Complexity:</span>
+                  <span className="font-semibold text-slate-600 dark:text-slate-500">Complexity:</span>
                   <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold capitalize">
                     {breakdownData.complexity}
                   </span>
@@ -500,10 +500,10 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                   {breakdownData.subtasks.map((st, i) => (
                     <div
                       key={i}
-                      className="p-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1"
+                      className="p-3 bg-slate-50 dark:bg-surface/50 border border-slate-200 dark:border-line-soft rounded-xl space-y-1"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{st.title}</span>
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-600">{st.title}</span>
                         {st.estimatedHours && (
                           <span className="text-[10px] text-slate-400 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
@@ -520,7 +520,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Acceptance Criteria</span>
                   {breakdownData.acceptanceCriteria.map((ac, i) => (
-                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
+                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-500">
                       <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
                       <span>{ac}</span>
                     </div>
@@ -535,7 +535,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
         {activeTab === 'writing' && (
           <div className="space-y-4">
             <div>
-              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Engineering Writing Assistant</h4>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Engineering Writing Assistant</h4>
               <p className="text-[11px] text-slate-500">Refine task descriptions, comments, or documentation.</p>
             </div>
 
@@ -544,7 +544,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 <select
                   value={writingAction}
                   onChange={(e) => setWritingAction(e.target.value)}
-                  className="text-xs px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none"
+                  className="text-xs px-2.5 py-1.5 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-lg text-slate-800 dark:text-slate-600 focus:outline-none"
                 >
                   <option value="improve">Improve clarity & tone</option>
                   <option value="summarize">Summarize in bullets</option>
@@ -560,7 +560,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 value={writingInput}
                 onChange={(e) => setWritingInput(e.target.value)}
                 placeholder="Paste your text here to rewrite..."
-                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-purple-500 resize-none"
+                className="w-full text-xs px-3 py-2 border border-slate-200 dark:border-line-soft bg-white dark:bg-surface rounded-xl text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none focus:border-purple-500 resize-none"
               />
 
               <div className="flex justify-end">
@@ -579,7 +579,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
               <div className="relative p-4 bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/60 rounded-xl space-y-2">
                 <button
                   onClick={() => copyToClipboard(writingResult)}
-                  className="absolute top-3 right-3 p-1.5 bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 shadow-sm"
+                  className="absolute top-3 right-3 p-1.5 bg-white dark:bg-surface-hover border border-purple-200 dark:border-purple-800 rounded-lg text-slate-600 dark:text-slate-500 hover:bg-slate-50 shadow-sm"
                   title="Copy result"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -587,7 +587,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                 <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wide">
                   Refined Output
                 </span>
-                <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed pr-8">
+                <p className="text-xs text-slate-800 dark:text-slate-600 whitespace-pre-wrap leading-relaxed pr-8">
                   {writingResult}
                 </p>
               </div>
@@ -600,7 +600,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Automated Release Notes</h4>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Automated Release Notes</h4>
                 <p className="text-[11px] text-slate-500">Compiles completed project tasks into Markdown release notes.</p>
               </div>
               <button
@@ -614,15 +614,15 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             </div>
 
             {releaseData && (
-              <div className="relative p-4 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+              <div className="relative p-4 bg-slate-50 dark:bg-surface/60 border border-slate-200 dark:border-line-soft rounded-xl space-y-2">
                 <button
                   onClick={() => copyToClipboard(releaseData.markdown)}
-                  className="absolute top-3 right-3 p-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 shadow-sm"
+                  className="absolute top-3 right-3 p-1.5 bg-white dark:bg-surface-hover border border-slate-200 dark:border-line rounded-lg text-slate-600 dark:text-slate-500 hover:bg-slate-50 shadow-sm"
                   title="Copy Markdown"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
-                <div className="font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed pr-8">
+                <div className="font-mono text-xs text-slate-800 dark:text-slate-600 whitespace-pre-wrap leading-relaxed pr-8">
                   {releaseData.markdown}
                 </div>
               </div>

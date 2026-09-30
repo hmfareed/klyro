@@ -389,7 +389,7 @@ export function ProfileClient({ username }: { username: string }) {
           {loading ? (
             <div className="flex h-64 items-center justify-center">
               <div className="flex flex-col items-center gap-3">
-                <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+                <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                 <span className="text-xs font-medium text-slate-500">Loading profile…</span>
               </div>
             </div>
@@ -397,7 +397,7 @@ export function ProfileClient({ username }: { username: string }) {
             <div className="max-w-lg mx-auto bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
               <h2 className="text-sm font-bold">{status === 404 ? 'Profile not found' : status === 403 ? 'This profile is private' : 'Could not load profile'}</h2>
               <p className="text-xs text-slate-500">{error}</p>
-              <Link href="/workspace" className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white rounded-xl text-xs font-semibold">
+              <Link href="/workspace" className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold">
                 <Home className="w-4 h-4" /> Back to workspace
               </Link>
             </div>
@@ -406,7 +406,7 @@ export function ProfileClient({ username }: { username: string }) {
               {/* Center column */}
               <div className="xl:col-span-8 space-y-4">
                 {/* Header card */}
-                <div className="bg-white border border-[#EDF1F7] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <div className="bg-white border border-line-soft rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                   <div className="h-36 sm:h-44 relative bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-400">
                     {profile.coverImageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -422,12 +422,12 @@ export function ProfileClient({ username }: { username: string }) {
                       <div className="flex-1 min-w-0 pt-1">
                         <div className="flex items-center gap-1.5">
                           <h1 className="text-lg font-bold tracking-tight truncate">{displayName}</h1>
-                          {profile.isVerified && <BadgeCheck className="w-4 h-4 text-[#2563EB]" />}
+                          {profile.isVerified && <BadgeCheck className="w-4 h-4 text-primary" />}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="text-xs text-slate-500">{handle}</span>
                           {isSelf ? (
-                            roleLabel && <span className="text-[10px] font-semibold bg-blue-50 text-[#2563EB] border border-blue-100 rounded-full px-2 py-0.5">{roleLabel}</span>
+                            roleLabel && <span className="text-[10px] font-semibold bg-blue-50 text-primary border border-blue-100 rounded-full px-2 py-0.5">{roleLabel}</span>
                           ) : (
                             <>
                               <span className={`text-[10px] font-semibold rounded-full px-2 py-0.5 border ${profile.onlineStatus === 'online' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
@@ -441,7 +441,7 @@ export function ProfileClient({ username }: { username: string }) {
                       <div className="flex items-center gap-2">
                         {isSelf ? (
                           <>
-                            <button type="button" onClick={() => openSettings('profile')} className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold hover:border-[#2563EB]/50 transition">
+                            <button type="button" onClick={() => openSettings('profile')} className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold hover:border-primary/50 transition">
                               <Pencil className="w-3.5 h-3.5" /> Edit Profile
                             </button>
                             <ProfileMenu username={profile.username} displayName={displayName} />
@@ -479,11 +479,11 @@ export function ProfileClient({ username }: { username: string }) {
                       {profile.company && <span className="inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />{profile.company}</span>}
                     </div>
                     <div className="flex items-center gap-4 mt-2.5 text-xs">
-                      <button type="button" onClick={() => setFollowListTab('followers')} className="hover:text-[#2563EB] transition">
+                      <button type="button" onClick={() => setFollowListTab('followers')} className="hover:text-primary transition">
                         <span className="font-bold">{profile.counters?.followers ?? 0}</span>{' '}
                         <span className="text-slate-500">Followers</span>
                       </button>
-                      <button type="button" onClick={() => setFollowListTab('following')} className="hover:text-[#2563EB] transition">
+                      <button type="button" onClick={() => setFollowListTab('following')} className="hover:text-primary transition">
                         <span className="font-bold">{profile.counters?.following ?? 0}</span>{' '}
                         <span className="text-slate-500">Following</span>
                       </button>
@@ -493,7 +493,7 @@ export function ProfileClient({ username }: { username: string }) {
                   {/* Tabs */}
                   <div className="px-5 border-t border-slate-100 flex items-center gap-5 text-xs font-semibold overflow-x-auto">
                     {TABS.map((t) => (
-                      <button key={t} type="button" onClick={() => setActiveTab(t)} className={`py-3 border-b-2 transition whitespace-nowrap ${activeTab === t ? 'border-[#2563EB] text-[#2563EB]' : 'border-transparent text-slate-400 hover:text-slate-700'}`}>
+                      <button key={t} type="button" onClick={() => setActiveTab(t)} className={`py-3 border-b-2 transition whitespace-nowrap ${activeTab === t ? 'border-primary text-primary' : 'border-transparent text-slate-400 hover:text-slate-700'}`}>
                         {t}
                       </button>
                     ))}
@@ -523,7 +523,7 @@ export function ProfileClient({ username }: { username: string }) {
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                        <div className="bg-white border border-line-soft rounded-2xl p-5">
                           <h3 className="text-xs font-bold mb-2">About</h3>
                           <p className="text-xs text-slate-600 leading-relaxed">{profile.bio || 'No bio added yet.'}</p>
                         </div>
@@ -573,7 +573,7 @@ export function ProfileClient({ username }: { username: string }) {
                       } : prev)}
                     />
                     <TeamInvitationsCard onChanged={() => setTeamsRefreshKey((k) => k + 1)} />
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Profile Settings</h3>
                       <div className="space-y-1 text-xs font-medium">
                         {[
@@ -589,7 +589,7 @@ export function ProfileClient({ username }: { username: string }) {
                         ))}
                       </div>
                     </div>
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Personal Information</h3>
                       <dl className="space-y-2.5 text-xs">
                         <div className="flex justify-between gap-3"><dt className="text-slate-400">Full Name</dt><dd className="font-semibold text-right">{displayName}</dd></div>
@@ -598,7 +598,7 @@ export function ProfileClient({ username }: { username: string }) {
                         <div className="flex justify-between gap-3"><dt className="text-slate-400">Location</dt><dd className="font-semibold text-right">{profile.location || '—'}</dd></div>
                       </dl>
                     </div>
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Social Links</h3>
                       <SocialLinksManager onChanged={() => profile?.username && refreshSocialLinks(profile.username)} />
                     </div>
@@ -609,7 +609,7 @@ export function ProfileClient({ username }: { username: string }) {
                       onChanged={(v) => setProfile((prev: any) => (prev ? { ...prev, activityVisibility: v } : prev))}
                     />
                     <AchievementsCard username={profile.username} />
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5">
                       <h3 className="text-xs font-bold">Member Since</h3>
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">{memberDuration(profile.memberSince)}</p>
@@ -617,11 +617,11 @@ export function ProfileClient({ username }: { username: string }) {
                   </>
                 ) : (
                   <>
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 space-y-2">
-                      <button type="button" onClick={() => setShowAddToTeam(true)} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Add to Team</button>
+                    <div className="bg-white border border-line-soft rounded-2xl p-4 space-y-2">
+                      <button type="button" onClick={() => setShowAddToTeam(true)} className="w-full py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5"><Users className="w-4 h-4" /> Add to Team</button>
                       <MessageButton key={`msg-rail-${relVersion}`} username={profile.username} displayName={displayName} variant="secondary" refreshKey={relVersion} />
                     </div>
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5">
                       <h3 className="text-xs font-bold mb-3">Contact Information</h3>
                       <div className="space-y-2.5 text-xs">
                         <div className="flex items-center gap-2 text-slate-500"><Globe className="w-3.5 h-3.5" />{profile.website || 'No website'}</div>
@@ -634,7 +634,7 @@ export function ProfileClient({ username }: { username: string }) {
                         </div>
                       )}
                     </div>
-                    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+                    <div className="bg-white border border-line-soft rounded-2xl p-5">
                       <h3 className="text-xs font-bold">Member Since</h3>
                       <p className="text-xs font-semibold mt-1.5">{formatDate(profile.memberSince)}</p>
                     </div>

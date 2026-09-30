@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Container } from './Container';
 
 /*
@@ -28,12 +29,12 @@ export function Navbar() {
   const { user, logout } = useAuth();
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-[#EDF1F7]">
+    <header className="sticky top-0 z-50 bg-white border-b border-line-soft">
       <Container>
         <div className="flex items-center justify-between h-[60px]">
           {/* Left: Klyro Logo */}
           <Link href="/" aria-label="Klyro home" className="flex items-center shrink-0">
-            <Logo size="sm" theme="light" showTagline={false} />
+            <Logo size="sm" theme="auto" showTagline={false} />
           </Link>
 
           {/* Center: Main Navigation */}
@@ -42,11 +43,11 @@ export function Navbar() {
               <Link
                 key={item.label}
                 href={item.href}
-                className="flex items-center gap-1 text-[13.5px] font-medium text-[#26354D] hover:text-[#2563EB] transition-colors duration-150"
+                className="flex items-center gap-1 text-[13.5px] font-medium text-ink-nav hover:text-primary transition-colors duration-150"
               >
                 {item.label}
                 {item.hasMenu && (
-                  <ChevronDown className="w-3 h-3 text-[#64748B]" strokeWidth={2} aria-hidden="true" />
+                  <ChevronDown className="w-3 h-3 text-slate-400" strokeWidth={2} aria-hidden="true" />
                 )}
               </Link>
             ))}
@@ -54,11 +55,12 @@ export function Navbar() {
 
           {/* Right: Actions */}
           <div className="hidden md:flex items-center gap-4">
+            <ThemeToggle />
             {user ? (
               <div className="flex items-center gap-3 relative">
                 <Link
                   href="/workspace"
-                  className="inline-flex items-center justify-center gap-1.5 h-[34px] px-4 rounded-full text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] transition shadow-sm"
+                  className="inline-flex items-center justify-center gap-1.5 h-[34px] px-4 rounded-full text-xs font-semibold text-white bg-primary hover:bg-primary-hover transition shadow-sm"
                 >
                   <span>Open Workspace</span>
                   <ArrowRight className="w-3 h-3" />
@@ -77,7 +79,7 @@ export function Navbar() {
                         className="w-8 h-8 rounded-full object-cover border border-slate-200"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-xs font-semibold">
+                      <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-xs font-semibold">
                         {user.name.slice(0, 2).toUpperCase()}
                       </div>
                     )}
@@ -129,13 +131,13 @@ export function Navbar() {
               <div className="flex items-center gap-4">
                 <Link
                   href="/auth/login"
-                  className="text-[13.5px] font-medium text-[#26354D] hover:text-[#2563EB] transition-colors"
+                  className="text-[13.5px] font-medium text-ink-nav hover:text-primary transition-colors"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/auth/register"
-                  className="inline-flex items-center justify-center gap-1.5 h-[36px] px-5 rounded-full text-[13.5px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_6px_18px_rgba(37,99,235,0.18)] transition-all duration-200"
+                  className="inline-flex items-center justify-center gap-1.5 h-[36px] px-5 rounded-full text-[13.5px] font-semibold text-white bg-primary hover:bg-primary-hover shadow-[0_6px_18px_rgba(37,99,235,0.18)] transition-all duration-200"
                 >
                   Get Started Free <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                 </Link>
@@ -149,7 +151,7 @@ export function Navbar() {
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#E5EAF2] text-[#26354D] hover:bg-[#F8FAFC]"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-line text-ink-nav hover:bg-slate-50"
           >
             {mobileOpen ? <X className="w-5 h-5" strokeWidth={2} /> : <Menu className="w-5 h-5" strokeWidth={2} />}
           </button>
@@ -158,7 +160,7 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#EDF1F7] bg-white shadow-lg">
+        <div className="md:hidden border-t border-line-soft bg-white shadow-lg">
           <Container>
             <div className="flex flex-col gap-4 py-5">
               {NAV.map((item) => (
@@ -166,13 +168,13 @@ export function Navbar() {
                   key={item.label}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-between text-left text-[15px] font-medium text-[#26354D] py-1"
+                  className="flex items-center justify-between text-left text-[15px] font-medium text-ink-nav py-1"
                 >
                   <span>{item.label}</span>
-                  {item.hasMenu && <ChevronDown className="w-4 h-4 text-[#94A3B8]" />}
+                  {item.hasMenu && <ChevronDown className="w-4 h-4 text-slate-400" />}
                 </Link>
               ))}
-              <div className="mt-2 flex flex-col gap-3 border-t border-[#EDF1F7] pt-4">
+              <div className="mt-2 flex flex-col gap-3 border-t border-line-soft pt-4">
                 {user ? (
                   <>
                     <div className="flex items-center gap-3 py-1">
@@ -183,7 +185,7 @@ export function Navbar() {
                           className="w-9 h-9 rounded-full object-cover border"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-xs font-semibold">
+                        <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xs font-semibold">
                           {user.name.slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -195,7 +197,7 @@ export function Navbar() {
                     <Link
                       href="/workspace"
                       onClick={() => setMobileOpen(false)}
-                      className="inline-flex items-center justify-center h-11 rounded-full bg-[#2563EB] font-semibold text-white gap-2 shadow-[0_6px_18px_rgba(37,99,235,0.18)]"
+                      className="inline-flex items-center justify-center h-11 rounded-full bg-primary font-semibold text-white gap-2 shadow-[0_6px_18px_rgba(37,99,235,0.18)]"
                     >
                       Open Workspace <ArrowRight className="w-4 h-4" />
                     </Link>
@@ -215,14 +217,14 @@ export function Navbar() {
                     <Link
                       href="/auth/login"
                       onClick={() => setMobileOpen(false)}
-                      className="text-left font-medium text-[#26354D] py-1 w-full"
+                      className="text-left font-medium text-ink-nav py-1 w-full"
                     >
                       Sign In
                     </Link>
                     <Link
                       href="/auth/register"
                       onClick={() => setMobileOpen(false)}
-                      className="inline-flex items-center justify-center h-11 rounded-full bg-[#2563EB] font-semibold text-white gap-2 shadow-[0_6px_18px_rgba(37,99,235,0.18)] w-full"
+                      className="inline-flex items-center justify-center h-11 rounded-full bg-primary font-semibold text-white gap-2 shadow-[0_6px_18px_rgba(37,99,235,0.18)] w-full"
                     >
                       Get Started Free <ArrowRight className="w-4 h-4" />
                     </Link>

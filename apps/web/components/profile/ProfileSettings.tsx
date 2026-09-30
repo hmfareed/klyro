@@ -14,6 +14,7 @@ import { MessagePermissionCard } from './Messaging';
 import { ConnectedAccountsCard } from './ConnectedAccountsCard';
 import { ProfileVisibilityCard, ProfileSectionsCard, UsernameEditor } from './PrivacySettings';
 import { NotificationSettingsCard } from './NotificationSettings';
+import { AppearanceSettingsCard } from './AppearanceSettings';
 import { SecuritySettingsCard } from './SecuritySettings';
 
 const SECTIONS = [
@@ -31,8 +32,7 @@ const SECTIONS = [
 
 /**
  * Profile settings shell (§41): one place for identity, links, skills,
- * achievements, privacy and account. Appearance / notifications /
- * security / sessions land in later steps.
+ * achievements, privacy and account. Sessions land in a later step.
  */
 export function ProfileSettingsModal({
   profile,
@@ -60,7 +60,7 @@ export function ProfileSettingsModal({
                 key={s.id}
                 type="button"
                 onClick={() => setSection(s.id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${section === s.id ? 'bg-blue-50 text-[#2563EB]' : 'text-slate-500 hover:bg-slate-50'}`}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${section === s.id ? 'bg-blue-50 text-primary' : 'text-slate-500 hover:bg-slate-50'}`}
               >
                 <s.icon className="w-3.5 h-3.5" />
                 {s.label}
@@ -90,7 +90,7 @@ export function ProfileSettingsModal({
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Location</span><span className="font-semibold text-right">{profile.location || '—'}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-slate-400">Bio</span><span className="font-semibold text-right truncate max-w-[220px]">{profile.bio || '—'}</span></div>
               </div>
-              <button type="button" onClick={() => setShowEdit(true)} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold transition">
+              <button type="button" onClick={() => setShowEdit(true)} className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition">
                 <Pencil className="w-3.5 h-3.5" /> Edit Profile
               </button>
               <p className="text-[11px] text-slate-400">Username changes arrive in a later step.</p>
@@ -122,7 +122,7 @@ export function ProfileSettingsModal({
               <ProfileVisibilityCard initial={profile.profileVisibility || 'workspace'} onChanged={(v) => onProfileChange?.({ ...profile, profileVisibility: v })} />
               <ProfileSectionsCard initial={profile.privacySections} onChanged={(s) => onProfileChange?.({ ...profile, privacySections: s })} />
               <ActivityPrivacyCard initial={profile.activityVisibility || 'workspace'} onChanged={(v) => onProfileChange?.({ ...profile, activityVisibility: v })} />
-              <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+              <div className="bg-white border border-line-soft rounded-2xl p-5">
                 <MessagePermissionCard initial={profile.messagePermission || 'workspace'} onChanged={(v) => onProfileChange?.({ ...profile, messagePermission: v })} />
               </div>
             </div>
@@ -148,7 +148,9 @@ export function ProfileSettingsModal({
 
           {section === 'security' && <SecuritySettingsCard />}
 
-          {['appearance', 'sessions'].includes(section) && (
+          {section === 'appearance' && <AppearanceSettingsCard />}
+
+          {section === 'sessions' && (
             <div className="text-center py-10">
               <p className="text-xs font-bold capitalize">{section}</p>
               <p className="text-[11px] text-slate-400 mt-1">Arrives in a later settings step.</p>

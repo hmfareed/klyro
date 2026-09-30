@@ -44,12 +44,12 @@ export function TeamsSection({
   }, [username]);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-xs font-bold">Teams</h3>
         <span className="flex items-center gap-2">
           {isSelf && (
-            <button type="button" onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8]">
+            <button type="button" onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-hover">
               <Plus className="w-3.5 h-3.5" /> New team
             </button>
           )}
@@ -68,7 +68,7 @@ export function TeamsSection({
               : `${displayName} will appear here once you share a team or workspace.`}
           </p>
           {isSelf && (
-            <button type="button" onClick={() => setShowCreate(true)} className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-[#2563EB] text-white rounded-xl text-[11px] font-bold">
+            <button type="button" onClick={() => setShowCreate(true)} className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 bg-primary text-white rounded-xl text-[11px] font-bold">
               <Plus className="w-3.5 h-3.5" /> Create Team
             </button>
           )}

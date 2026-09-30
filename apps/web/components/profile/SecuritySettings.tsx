@@ -92,21 +92,21 @@ export function SecuritySettingsCard() {
         <h4 className="text-xs font-bold">Change Password</h4>
         <label className="text-xs font-semibold text-slate-600 space-y-1 block">
           <span>Current password</span>
-          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <label className="text-xs font-semibold text-slate-600 space-y-1 block">
             <span>New password</span>
-            <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
           <label className="text-xs font-semibold text-slate-600 space-y-1 block">
             <span>Confirm new</span>
-            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
           </label>
         </div>
         {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>}
         {done && <p className="text-[11px] text-emerald-600 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">Password changed. Other sessions were signed out.</p>}
-        <button type="submit" disabled={saving || !current || next.length < 8 || !confirm} className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition">
+        <button type="submit" disabled={saving || !current || next.length < 8 || !confirm} className="px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition">
           {saving ? 'Changing…' : 'Change Password'}
         </button>
       </form>
@@ -330,12 +330,12 @@ function TwoFactorSettings() {
               placeholder="000000"
               value={verifyCode}
               onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
-              className="border border-slate-200 rounded-xl px-3 py-2 text-center text-sm font-bold tracking-widest bg-white w-32 focus:outline-none focus:border-[#2563EB]"
+              className="border border-slate-200 rounded-xl px-3 py-2 text-center text-sm font-bold tracking-widest bg-white w-32 focus:outline-none focus:border-primary"
             />
             <button
               type="submit"
               disabled={confirming || verifyCode.length !== 6}
-              className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+              className="px-4 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
             >
               {confirming ? 'Activating…' : 'Confirm & Enable 2FA'}
             </button>

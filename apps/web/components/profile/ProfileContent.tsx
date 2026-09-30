@@ -78,8 +78,8 @@ export function ProfileStats({
     return (
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {cards.map((s) => (
-          <button key={s.label} type="button" onClick={() => onNavigate(s.tab)} className="bg-white border border-[#EDF1F7] hover:border-[#2563EB]/40 rounded-2xl p-4 text-left transition">
-            <s.icon className="w-4 h-4 text-[#2563EB]" />
+          <button key={s.label} type="button" onClick={() => onNavigate(s.tab)} className="bg-white border border-line-soft hover:border-primary/40 rounded-2xl p-4 text-left transition">
+            <s.icon className="w-4 h-4 text-primary" />
             <div className="text-xl font-bold mt-2">{s.value}</div>
             <div className="text-[11px] text-slate-500">{s.label}</div>
           </button>
@@ -95,10 +95,10 @@ export function ProfileStats({
     { icon: BadgeCheck, label: 'Milestones', value: stats?.milestones ?? 0, tab: 'Projects' },
   ];
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div className="bg-white border border-line-soft rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
       {items.map((s) => (
         <button key={s.label} type="button" onClick={() => onNavigate(s.tab)} className="flex items-center gap-2.5 text-left rounded-xl px-1 py-0.5 hover:opacity-80 transition">
-          <span className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0"><s.icon className="w-4 h-4 text-[#2563EB]" /></span>
+          <span className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0"><s.icon className="w-4 h-4 text-primary" /></span>
           <span><span className="block text-sm font-bold leading-tight">{s.value}</span><span className="block text-[11px] text-slate-500">{s.label}</span></span>
         </button>
       ))}
@@ -141,10 +141,10 @@ export function RecentProjects({
   }, [username]);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-xs font-bold">Recent Projects</h3>
-        <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1D4ED8]">View all →</button>
+        <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-primary hover:text-primary-hover">View all →</button>
       </div>
       {loading ? (
         <p className="text-[11px] text-slate-400 py-6 text-center">Loading projects…</p>
@@ -225,14 +225,14 @@ export function ProjectsPanel({ username, isSelf = false }: { username: string; 
   if (loading) return <PanelLoading label="Loading projects…" />;
   if (projects.length === 0) {
     return (
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+      <div className="bg-white border border-line-soft rounded-2xl p-10 text-center">
         <h3 className="text-sm font-bold">Projects</h3>
         <p className="text-xs text-slate-500 mt-1">No projects visible here yet — they appear once activity exists.</p>
       </div>
     );
   }
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold mb-3">Projects</h3>
       <ul className="divide-y divide-slate-100">
         {projects.map((p: any) => (
@@ -282,7 +282,7 @@ export function ProjectsPanel({ username, isSelf = false }: { username: string; 
         ))}
       </ul>
       {cursor && (
-        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
+        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-primary hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
           {loadingMore ? 'Loading…' : 'Load more'}
         </button>
       )}
@@ -322,14 +322,14 @@ export function RoadmapsPanel({ username }: { username: string }) {
   if (loading) return <PanelLoading label="Loading roadmaps…" />;
   if (items.length === 0) {
     return (
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+      <div className="bg-white border border-line-soft rounded-2xl p-10 text-center">
         <h3 className="text-sm font-bold">Roadmaps</h3>
         <p className="text-xs text-slate-500 mt-1">No roadmaps visible here yet — created or contributed roadmaps will appear.</p>
       </div>
     );
   }
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold mb-3">Roadmaps</h3>
       <ul className="divide-y divide-slate-100">
         {items.map((r: any) => (
@@ -346,7 +346,7 @@ export function RoadmapsPanel({ username }: { username: string }) {
         ))}
       </ul>
       {cursor && (
-        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
+        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-primary hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
           {loadingMore ? 'Loading…' : 'Load more'}
         </button>
       )}
@@ -386,14 +386,14 @@ export function TasksPanel({ username }: { username: string }) {
   if (loading) return <PanelLoading label="Loading tasks…" />;
   if (items.length === 0) {
     return (
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+      <div className="bg-white border border-line-soft rounded-2xl p-10 text-center">
         <h3 className="text-sm font-bold">Tasks</h3>
         <p className="text-xs text-slate-500 mt-1">No tasks visible here yet — permitted tasks will appear.</p>
       </div>
     );
   }
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold mb-3">Tasks</h3>
       <ul className="divide-y divide-slate-100">
         {items.map((t: any) => (
@@ -410,7 +410,7 @@ export function TasksPanel({ username }: { username: string }) {
         ))}
       </ul>
       {cursor && (
-        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
+        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-primary hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
           {loadingMore ? 'Loading…' : 'Load more'}
         </button>
       )}
@@ -437,10 +437,10 @@ export function SharedProjectsCard({ username, onViewAll }: { username: string; 
   }, [username]);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-xs font-bold">Shared Projects</h3>
-        {items.length > 0 && <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-[#2563EB]">View all →</button>}
+        {items.length > 0 && <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-primary">View all →</button>}
       </div>
       {loading ? (
         <p className="text-[11px] text-slate-400">Loading…</p>
@@ -482,10 +482,10 @@ export function SharedRoadmapsCard({ username, onViewAll }: { username: string; 
   }, [username]);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-xs font-bold">Shared Roadmaps</h3>
-        {items.length > 0 && <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-[#2563EB]">View all →</button>}
+        {items.length > 0 && <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-primary">View all →</button>}
       </div>
       {loading ? (
         <p className="text-[11px] text-slate-400">Loading…</p>
@@ -512,8 +512,8 @@ export function SharedRoadmapsCard({ username, onViewAll }: { username: string; 
 
 function PanelLoading({ label }: { label: string }) {
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
-      <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto" />
+    <div className="bg-white border border-line-soft rounded-2xl p-10 text-center">
+      <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
       <p className="text-[11px] text-slate-400 mt-2">{label}</p>
     </div>
   );
@@ -584,7 +584,7 @@ function ActivityRow({
           </button>
         )}
         {canHide && event.hidden && (
-          <button type="button" onClick={unhide} disabled={busy} title="Show on your profile" className="p-1 rounded-lg text-slate-400 hover:text-[#2563EB] transition">
+          <button type="button" onClick={unhide} disabled={busy} title="Show on your profile" className="p-1 rounded-lg text-slate-400 hover:text-primary transition">
             <Eye className="w-3.5 h-3.5" />
           </button>
         )}
@@ -634,11 +634,11 @@ export function RecentActivity({
   }, [username]);
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-xs font-bold">Recent Activity</h3>
         {!isPrivate && items.length > 0 && (
-          <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1D4ED8]">View all →</button>
+          <button type="button" onClick={onViewAll} className="text-[11px] font-semibold text-primary hover:text-primary-hover">View all →</button>
         )}
       </div>
       {loading ? (
@@ -698,7 +698,7 @@ export function ActivityPanel({ username, isSelfViewer }: { username: string; is
   if (loading) return <PanelLoading label="Loading activity…" />;
   if (isPrivate) {
     return (
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+      <div className="bg-white border border-line-soft rounded-2xl p-10 text-center">
         <h3 className="text-sm font-bold">Activity</h3>
         <p className="text-xs text-slate-500 mt-1">This activity is private.</p>
       </div>
@@ -706,14 +706,14 @@ export function ActivityPanel({ username, isSelfViewer }: { username: string; is
   }
   if (items.length === 0) {
     return (
-      <div className="bg-white border border-[#EDF1F7] rounded-2xl p-10 text-center">
+      <div className="bg-white border border-line-soft rounded-2xl p-10 text-center">
         <h3 className="text-sm font-bold">Activity</h3>
         <p className="text-xs text-slate-500 mt-1">No activity yet — permitted actions will appear here.</p>
       </div>
     );
   }
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold mb-2">Activity</h3>
       <ul className="divide-y divide-slate-100">
         {items.map((e: any) => (
@@ -728,7 +728,7 @@ export function ActivityPanel({ username, isSelfViewer }: { username: string; is
         ))}
       </ul>
       {cursor && (
-        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-[#2563EB] hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
+        <button type="button" onClick={() => load(cursor, true)} disabled={loadingMore} className="w-full mt-3 py-2 text-[11px] font-bold text-primary hover:bg-blue-50 rounded-xl transition disabled:opacity-60">
           {loadingMore ? 'Loading…' : 'Load more'}
         </button>
       )}
@@ -775,7 +775,7 @@ export function ActivityPrivacyCard({
   }
 
   return (
-    <div className="bg-white border border-[#EDF1F7] rounded-2xl p-5">
+    <div className="bg-white border border-line-soft rounded-2xl p-5">
       <h3 className="text-xs font-bold">Activity Visibility</h3>
       <p className="text-[11px] text-slate-400 mt-0.5 mb-3">Who can see your profile activity.</p>
       <div className="space-y-1">
@@ -787,8 +787,8 @@ export function ActivityPrivacyCard({
             disabled={saving}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${value === o.id ? 'bg-blue-50/60' : 'hover:bg-slate-50'}`}
           >
-            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-[#2563EB]' : 'border-slate-200'}`}>
-              {value === o.id && <span className="w-2 h-2 rounded-full bg-[#2563EB]" />}
+            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${value === o.id ? 'border-primary' : 'border-slate-200'}`}>
+              {value === o.id && <span className="w-2 h-2 rounded-full bg-primary" />}
             </span>
             <span>
               <span className="block text-xs font-semibold">{o.label}</span>

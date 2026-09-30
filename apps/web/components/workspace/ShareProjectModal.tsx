@@ -222,7 +222,7 @@ export function ShareProjectModal({ project, onClose, onLeft, initialKey }: Shar
                       <select
                         value={m.role}
                         onChange={(e) => handleRoleChange(uid, e.target.value)}
-                        className="bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-[#2563EB] capitalize"
+                        className="bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-primary capitalize"
                         title="Change role"
                       >
                         <option value="owner">Owner</option>
@@ -279,7 +279,7 @@ export function ShareProjectModal({ project, onClose, onLeft, initialKey }: Shar
                   type="button"
                   onClick={handlePrimaryRotate}
                   disabled={loading}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 transition"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 transition"
                 >
                   {loading ? 'Working…' : 'Generate project key'}
                 </button>
@@ -321,7 +321,7 @@ export function ShareProjectModal({ project, onClose, onLeft, initialKey }: Shar
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-primary"
                 >
                   <option value="viewer">Viewer</option>
                   <option value="contributor">Contributor</option>
@@ -333,7 +333,7 @@ export function ShareProjectModal({ project, onClose, onLeft, initialKey }: Shar
                 <select
                   value={expiresInHours}
                   onChange={(e) => setExpiresInHours(Number(e.target.value))}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-primary"
                 >
                   <option value={0}>Never</option>
                   <option value={1}>1 hour</option>
@@ -346,7 +346,7 @@ export function ShareProjectModal({ project, onClose, onLeft, initialKey }: Shar
                 <select
                   value={maxUses}
                   onChange={(e) => setMaxUses(Number(e.target.value))}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-primary"
                 >
                   <option value={0}>Unlimited</option>
                   <option value={1}>1</option>
@@ -360,7 +360,7 @@ export function ShareProjectModal({ project, onClose, onLeft, initialKey }: Shar
                 type="button"
                 onClick={handleCreate}
                 disabled={loading}
-                className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 transition flex items-center justify-center gap-1.5"
+                className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 transition flex items-center justify-center gap-1.5"
               >
                 <Link2 className="w-3.5 h-3.5" />
                 <span>{loading ? 'Working…' : 'Generate Key'}</span>

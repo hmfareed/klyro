@@ -189,9 +189,9 @@ export function CommandPalette({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
+      <div className="w-full max-w-xl bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
         {/* Search input header */}
-        <div className="flex items-center px-4 py-3 border-b border-slate-200 dark:border-slate-800 gap-3">
+        <div className="flex items-center px-4 py-3 border-b border-slate-200 dark:border-line-soft gap-3">
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
           <input
             ref={inputRef}
@@ -200,18 +200,18 @@ export function CommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Type a command or search tasks, projects, channels, people..."
-            className="flex-1 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-slate-900 dark:text-ink-primary placeholder-slate-400 focus:outline-none"
           />
           {loading && <Loader2 className="w-4 h-4 text-slate-400 animate-spin shrink-0" />}
           <div className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded">
+            <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 dark:bg-surface-hover border border-slate-200 dark:border-line rounded">
               ESC
             </kbd>
           </div>
         </div>
 
         {/* Results Stream */}
-        <div className="flex-1 overflow-y-auto p-2 divide-y divide-slate-100 dark:divide-slate-800/60">
+        <div className="flex-1 overflow-y-auto p-2 divide-y divide-slate-100 dark:divide-line-soft/60">
           {flatItems.length === 0 && !loading && (
             <div className="py-12 text-center text-xs text-slate-400">
               No matching results found for "{query}".
@@ -251,7 +251,7 @@ export function CommandPalette({
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition ${
                           isSelected
                             ? 'bg-blue-600 text-white font-medium shadow-sm'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                            : 'text-slate-700 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/60'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -292,13 +292,13 @@ export function CommandPalette({
         </div>
 
         {/* Footer info */}
-        <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="px-4 py-2 border-t border-slate-100 dark:border-line-soft/80 bg-slate-50/50 dark:bg-surface/30 flex items-center justify-between text-[11px] text-slate-400">
           <div className="flex items-center gap-3">
             <span>
-              <kbd className="font-mono font-bold text-slate-600 dark:text-slate-300">↑↓</kbd> Navigate
+              <kbd className="font-mono font-bold text-slate-600 dark:text-slate-500">↑↓</kbd> Navigate
             </span>
             <span>
-              <kbd className="font-mono font-bold text-slate-600 dark:text-slate-300">↵</kbd> Open
+              <kbd className="font-mono font-bold text-slate-600 dark:text-slate-500">↵</kbd> Open
             </span>
           </div>
           <span className="flex items-center gap-1">

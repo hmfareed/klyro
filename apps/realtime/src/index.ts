@@ -16,6 +16,7 @@ import {
   deleteChannelMessage,
   toggleChannelReaction,
   markChannelRead,
+  updateMeeting,
 } from '@klyro/core';
 
 const PORT = process.env.PORT || 4000;
@@ -376,6 +377,156 @@ io.on('connection', (socket) => {
       }
     } catch (err) {
       console.error('[realtime:task:update] Error:', err);
+    }
+  });
+
+  // ── Meeting Realtime & WebRTC Signaling (§35, §39, §79) ───────────────────
+  socket.on('meeting:join', async (data: { meetingId: string; userName?: string }) => {
+    try {
+      if (isRateLimited()) return;
+      const { meetingId, userName } = data || {};
+      if (!meetingId) return;
+
+      const meeting = await getMeetingById(meetingId);
+      if (!meeting) return;
+      const allowed = await canReadMeeting(userId, meeting);
+      if (!allowed) {
+        socket.emit('error:forbidden', { message: 'No access to this meeting.' });
+        return;
+      }
+
+      const room = `meeting:${meetingId}`;
+      socket.join(room);
+      console.log(`[realtime] User ${userId} (${userName || socket.data.name}) joined meeting room ${room}`);
+
+      // Broadcast join to others in meeting
+      socket.to(room).emit('meeting:participant-joined', {
+        meetingId,
+        userId,
+        userName: userName || socket.data.name || 'Participant',
+        socketId: socket.id,
+        joinedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('[realtime:meeting:join] Error:', err);
+    }
+  });
+
+  socket.on('meeting:leave', (data: { meetingId: string }) => {
+    if (!data?.meetingId) return;
+    const room = `meeting:${data.meetingId}`;
+    socket.leave(room);
+    socket.to(room).emit('meeting:participant-left', {
+      meetingId: data.meetingId,
+      userId,
+      socketId: socket.id,
+    });
+  });
+
+  // WebRTC mesh signaling between participants (Offer / Answer / ICE Candidate)
+  socket.on(
+    'meeting:signal',
+    (data: { meetingId: string; targetUserId?: string; targetSocketId?: string; signal: any }) => {
+      if (!data?.meetingId || !data.signal) return;
+      if (data.targetSocketId) {
+        io.to(data.targetSocketId).emit('meeting:signal', {
+          meetingId: data.meetingId,
+          fromUserId: userId,
+          fromSocketId: socket.id,
+          signal: data.signal,
+        });
+      } else if (data.targetUserId) {
+        socket.to(`user:${data.targetUserId}`).emit('meeting:signal', {
+          meetingId: data.meetingId,
+          fromUserId: userId,
+          fromSocketId: socket.id,
+          signal: data.signal,
+        });
+      } else {
+        // Broadcast signal to everyone else in the meeting room
+        socket.to(`meeting:${data.meetingId}`).emit('meeting:signal', {
+          meetingId: data.meetingId,
+          fromUserId: userId,
+          fromSocketId: socket.id,
+          signal: data.signal,
+        });
+      }
+    }
+  );
+
+  // In-Meeting Chat (§39)
+  socket.on('meeting:chat', (data: { meetingId: string; text: string; userName?: string }) => {
+    try {
+      if (isRateLimited()) return;
+      if (!data?.meetingId || !data.text?.trim()) return;
+
+      const chatMsg = {
+        id: `mc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        meetingId: data.meetingId,
+        senderId: userId,
+        senderName: data.userName || socket.data.name || 'Participant',
+        text: data.text.trim(),
+        timestamp: new Date().toISOString(),
+      };
+
+      io.to(`meeting:${data.meetingId}`).emit('meeting:chat-message', chatMsg);
+    } catch (err) {
+      console.error('[realtime:meeting:chat] Error:', err);
+    }
+  });
+
+  // Hand Raise & Reactions
+  socket.on('meeting:raise-hand', (data: { meetingId: string; raised: boolean }) => {
+    if (!data?.meetingId) return;
+    io.to(`meeting:${data.meetingId}`).emit('meeting:hand-raised', {
+      meetingId: data.meetingId,
+      userId,
+      raised: Boolean(data.raised),
+    });
+  });
+
+  // Screen Share Status
+  socket.on('meeting:screen-share', (data: { meetingId: string; sharing: boolean }) => {
+    if (!data?.meetingId) return;
+    io.to(`meeting:${data.meetingId}`).emit('meeting:screen-share-changed', {
+      meetingId: data.meetingId,
+      userId,
+      sharing: Boolean(data.sharing),
+    });
+  });
+
+  // Live Notes Sync
+  socket.on('meeting:notes', async (data: { meetingId: string; notes: string }) => {
+    if (!data?.meetingId) return;
+    socket.to(`meeting:${data.meetingId}`).emit('meeting:notes-updated', {
+      meetingId: data.meetingId,
+      notes: data.notes,
+      updatedBy: userId,
+    });
+    try {
+      await updateMeeting(data.meetingId, { notes: data.notes });
+    } catch (err) {
+      console.error('[realtime:meeting:notes] Error updating notes:', err);
+    }
+  });
+
+  // Host Controls: End Meeting for All (§32)
+  socket.on('meeting:end', async (data: { meetingId: string }) => {
+    try {
+      if (!data?.meetingId) return;
+      const meeting = await getMeetingById(data.meetingId);
+      if (!meeting) return;
+
+      const hostId = meeting.hostId?.toString?.() || meeting.hostId;
+      if (hostId !== userId) {
+        socket.emit('error:forbidden', { message: 'Only the host can end the meeting for all.' });
+        return;
+      }
+
+      await updateMeeting(data.meetingId, { status: 'ended' });
+      io.to(`meeting:${data.meetingId}`).emit('meeting:ended', { meetingId: data.meetingId });
+    } catch (err) {
+      console.error('[realtime:meeting:end] Error:', err);
     }
   });
 

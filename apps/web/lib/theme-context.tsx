@@ -1,99 +1,85 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { isTheme, THEME_STORAGE_KEY } from '@/lib/theme';
+import type { ResolvedTheme, Theme } from '@/lib/theme';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export { THEME_STORAGE_KEY };
+export type { ResolvedTheme, Theme };
+// Backward-compat alias used across existing components
+export type ThemeMode = Theme;
 
 interface ThemeContextValue {
-  theme: ThemeMode;
-  resolvedTheme: 'light' | 'dark';
+  theme: Theme;
+  resolvedTheme: ResolvedTheme;
+  /** Convenience shorthand for resolvedTheme === 'dark' */
   isDark: boolean;
-  setTheme: (theme: ThemeMode) => void;
+  setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-export const THEME_STORAGE_KEY = 'klyro:theme';
-
-function getSystemTheme(): 'light' | 'dark' {
+function systemTheme(): ResolvedTheme {
   if (typeof window === 'undefined') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function applyTheme(resolved: ResolvedTheme) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.toggle('dark', resolved === 'dark');
+  root.style.colorScheme = resolved;
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>('system');
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
-  const [mounted, setMounted] = useState(false);
+  const [theme, setThemeState] = useState<Theme>('system');
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('light');
 
-  // Initialize theme from localStorage or default to system
+  // Initialize from localStorage on mount
   useEffect(() => {
-    let savedMode: ThemeMode = 'system';
+    let stored: unknown = null;
     try {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-      if (stored === 'light' || stored === 'dark' || stored === 'system') {
-        savedMode = stored;
-      }
+      stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     } catch {
-      // ignore
+      stored = null;
     }
+    const nextTheme: Theme = isTheme(stored) ? stored : 'system';
+    const nextResolved = nextTheme === 'system' ? systemTheme() : nextTheme;
 
-    setThemeState(savedMode);
-    const initialResolved = savedMode === 'system' ? getSystemTheme() : savedMode;
-    setResolvedTheme(initialResolved);
-
-    if (initialResolved === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    setMounted(true);
+    setThemeState(nextTheme);
+    setResolvedTheme(nextResolved);
+    applyTheme(nextResolved);
   }, []);
 
-  // Listen to system preference changes
+  // Track system preference changes when theme === 'system'
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const handleChange = (e: MediaQueryListEvent) => {
-      if (theme === 'system') {
-        const nextResolved = e.matches ? 'dark' : 'light';
-        setResolvedTheme(nextResolved);
-        if (nextResolved === 'dark') {
-          document.documentElement.classList.add('dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-        }
-      }
+    if (theme !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => {
+      const next = systemTheme();
+      setResolvedTheme(next);
+      applyTheme(next);
     };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
   }, [theme]);
 
-  const setTheme = (mode: ThemeMode) => {
-    setThemeState(mode);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, mode);
-    } catch {
-      // ignore
-    }
-
-    const nextResolved = mode === 'system' ? getSystemTheme() : mode;
+  const setTheme = useCallback((next: Theme) => {
+    const nextResolved = next === 'system' ? systemTheme() : next;
+    setThemeState(next);
     setResolvedTheme(nextResolved);
-
-    if (nextResolved === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
+    applyTheme(nextResolved);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Storage unavailable (private mode / blocked cookies) — theme still applies for this session.
     }
-  };
+  }, []);
 
-  const toggleTheme = () => {
-    // Quick toggle switches between light and dark (or dark to light)
-    const nextMode = resolvedTheme === 'dark' ? 'light' : 'dark';
-    setTheme(nextMode);
-  };
+  const toggleTheme = useCallback(() => {
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
 
   return (
     <ThemeContext.Provider
@@ -113,11 +99,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 export function useTheme() {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
+    // Safe fallback when called outside a ThemeProvider (e.g. in tests or SSR)
     return {
-      theme: 'system' as ThemeMode,
-      resolvedTheme: 'light' as const,
+      theme: 'system' as Theme,
+      resolvedTheme: 'light' as ResolvedTheme,
       isDark: false,
-      setTheme: () => {},
+      setTheme: (_: Theme) => {},
       toggleTheme: () => {},
     };
   }

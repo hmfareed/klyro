@@ -90,7 +90,7 @@ function ToggleSwitch({ enabled, onToggle, label }: ToggleSwitchProps) {
       aria-label={label}
       onClick={() => onToggle(!enabled)}
       className={`relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1 ${
-        enabled ? 'bg-[#2563EB]' : 'bg-slate-200'
+        enabled ? 'bg-primary' : 'bg-slate-200'
       }`}
     >
       <span
@@ -163,7 +163,7 @@ function TextInput({ className = '', ...props }: TextInputProps) {
   return (
     <input
       {...props}
-      className={`bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] w-full ${className}`}
+      className={`bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary w-full ${className}`}
     />
   );
 }
@@ -186,7 +186,7 @@ function NumberInput({ value, onChange, min, max, step = 1, className = '' }: Nu
       max={max}
       step={step}
       onChange={(e) => onChange(Number(e.target.value))}
-      className={`bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] w-full ${className}`}
+      className={`bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary w-full ${className}`}
     />
   );
 }
@@ -202,7 +202,7 @@ function SelectInput<T extends string>({ value, options, onChange }: SelectInput
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
-      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] w-full"
+      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary w-full"
     >
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
@@ -226,7 +226,7 @@ function IconButton({ onClick, title, children, variant = 'default', className =
     variant === 'danger'
       ? 'bg-red-50 text-red-500 hover:bg-red-100 border border-red-100'
       : variant === 'active'
-        ? 'bg-[#2563EB] text-white hover:bg-[#1d4ed8] border border-[#2563EB]'
+        ? 'bg-primary text-white hover:bg-primary-hover border border-primary'
         : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200';
 
   return (
@@ -402,7 +402,7 @@ function ObjectHeaderSection({
             value={obj.text ?? ''}
             onChange={(e) => onUpdateObject(obj.id, { text: e.target.value })}
             placeholder="Label…"
-            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] flex-1 min-w-0"
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary flex-1 min-w-0"
           />
         )}
       </div>
@@ -657,7 +657,7 @@ function TextSection({ obj, onUpdateObject }: TextSectionProps) {
                 onClick={() => updateStyle({ textAlign: value })}
                 className={`flex flex-1 items-center justify-center rounded-lg p-1.5 border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
                   isActive
-                    ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                    ? 'bg-primary border-primary text-white'
                     : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
                 }`}
               >
@@ -773,7 +773,7 @@ function KlyroLinkSection({ obj, onConvertToTask }: KlyroLinkSectionProps) {
         <Label>Linked Task</Label>
         <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 truncate">
           {linkedId ? (
-            <span className="text-[#2563EB] font-medium">{linkedId}</span>
+            <span className="text-primary font-medium">{linkedId}</span>
           ) : (
             <span className="text-slate-400 italic">Not linked</span>
           )}
@@ -784,7 +784,7 @@ function KlyroLinkSection({ obj, onConvertToTask }: KlyroLinkSectionProps) {
         <button
           type="button"
           onClick={() => onConvertToTask(obj.id)}
-          className="w-full bg-[#2563EB] hover:bg-[#1d4ed8] text-white rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1"
+          className="w-full bg-primary hover:bg-primary-hover text-white rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1"
         >
           Convert to Task
         </button>
@@ -1230,7 +1230,7 @@ function RoadmapPanel(props: {
           onChange={(e) => props.onRoadmapMeta?.({ description: e.target.value })}
           placeholder="From idea to launch — building together."
           rows={2}
-          className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#2563EB] w-full"
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary w-full"
         />
       </div>
       <div className="px-4 py-3 border-b border-slate-100 space-y-3">
@@ -1287,7 +1287,7 @@ function TaskElitePanel(props: {
         {linkedTaskId ? (
           <button type="button" onClick={() => props.onOpenTask?.(String(linkedTaskId))} className="w-full bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-700">Open Task ↗</button>
         ) : (
-          <button type="button" onClick={() => props.onLinkTask?.(obj.id) ?? props.onConvertToTask?.(obj.id)} className="w-full bg-[#2563EB] hover:bg-[#1d4ed8] text-white rounded-lg px-2 py-1.5 text-xs font-semibold">Link / Create task</button>
+          <button type="button" onClick={() => props.onLinkTask?.(obj.id) ?? props.onConvertToTask?.(obj.id)} className="w-full bg-primary hover:bg-primary-hover text-white rounded-lg px-2 py-1.5 text-xs font-semibold">Link / Create task</button>
         )}
         <div className="space-y-1">
           <Label>Assignee</Label>

@@ -27,7 +27,7 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
       onClick={onClick}
       role="switch"
       aria-checked={on}
-      className={`relative w-8 h-[18px] rounded-full transition flex-shrink-0 ${on ? 'bg-[#2563EB]' : 'bg-slate-200'}`}
+      className={`relative w-8 h-[18px] rounded-full transition flex-shrink-0 ${on ? 'bg-primary' : 'bg-slate-200'}`}
     >
       <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${on ? 'left-[16px]' : 'left-[2px]'}`} />
     </button>

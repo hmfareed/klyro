@@ -174,7 +174,7 @@ export function ShareTaskModal({ task, onClose }: ShareTaskModalProps) {
                 <select
                   value={permission}
                   onChange={(e) => setPermission(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-primary"
                 >
                   <option value="view">View</option>
                   <option value="comment">Comment</option>
@@ -186,7 +186,7 @@ export function ShareTaskModal({ task, onClose }: ShareTaskModalProps) {
                 <select
                   value={expiresInHours}
                   onChange={(e) => setExpiresInHours(Number(e.target.value))}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-primary"
                 >
                   <option value={0}>Never</option>
                   <option value={1}>1 hour</option>
@@ -199,7 +199,7 @@ export function ShareTaskModal({ task, onClose }: ShareTaskModalProps) {
                 <select
                   value={maxUses}
                   onChange={(e) => setMaxUses(Number(e.target.value))}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 font-semibold text-slate-800 focus:outline-none focus:border-primary"
                 >
                   <option value={0}>Unlimited</option>
                   <option value={1}>1</option>
@@ -213,7 +213,7 @@ export function ShareTaskModal({ task, onClose }: ShareTaskModalProps) {
                 type="button"
                 onClick={handleCreate}
                 disabled={loading}
-                className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 transition flex items-center justify-center gap-1.5"
+                className="flex-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 transition flex items-center justify-center gap-1.5"
               >
                 <Link2 className="w-3.5 h-3.5" />
                 <span>{loading ? 'Working…' : 'Generate Key'}</span>

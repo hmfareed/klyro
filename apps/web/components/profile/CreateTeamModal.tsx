@@ -73,7 +73,7 @@ export function CreateTeamModal({
           <>
             <label className="text-xs font-semibold text-slate-600 space-y-1 block">
               <span>Workspace</span>
-              <select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]">
+              <select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary">
                 {workspaces.map((w: any) => (
                   <option key={w.id || w._id} value={w.id || w._id}>{w.name}</option>
                 ))}
@@ -81,11 +81,11 @@ export function CreateTeamModal({
             </label>
             <label className="text-xs font-semibold text-slate-600 space-y-1 block">
               <span>Team name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Engineering" maxLength={80} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Engineering" maxLength={80} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
             </label>
             <label className="text-xs font-semibold text-slate-600 space-y-1 block">
               <span>Description (optional)</span>
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-[#2563EB]" />
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary" />
             </label>
             <div className="space-y-1">
               <span className="text-xs font-semibold text-slate-600">Color</span>
@@ -105,7 +105,7 @@ export function CreateTeamModal({
           </>
         )}
         {error && <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{error}</p>}
-        <button type="submit" disabled={saving || !workspaceId || name.trim().length < 2} className="w-full py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
+        <button type="submit" disabled={saving || !workspaceId || name.trim().length < 2} className="w-full py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white rounded-xl text-xs font-bold transition">
           {saving ? 'Creating…' : 'Create Team'}
         </button>
       </form>
