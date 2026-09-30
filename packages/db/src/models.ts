@@ -2854,5 +2854,55 @@ AttachmentSchema.index({ resourceType: 1, resourceId: 1 });
 export const Attachment: Model<IAttachmentDocument> =
   mongoose.models.Attachment || mongoose.model<IAttachmentDocument>('Attachment', AttachmentSchema);
 
+// ==========================================
+// 24. Repository Model (§1.4)
+// ==========================================
+export interface IRepositoryDocument extends Document {
+  organizationId?: mongoose.Types.ObjectId;
+  workspaceId?: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  provider: 'github' | 'gitlab' | 'bitbucket';
+  externalId: string;
+  name: string;
+  fullName: string;
+  description?: string;
+  defaultBranch: string;
+  htmlUrl: string;
+  cloneUrl?: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+  ownerName: string;
+  syncedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const RepositorySchema = new Schema<IRepositoryDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true, sparse: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', index: true, sparse: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
+    provider: { type: String, enum: ['github', 'gitlab', 'bitbucket'], default: 'github' },
+    externalId: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+    fullName: { type: String, required: true, trim: true, index: true },
+    description: { type: String, default: '' },
+    defaultBranch: { type: String, default: 'main' },
+    htmlUrl: { type: String, required: true },
+    cloneUrl: { type: String },
+    isPrivate: { type: Boolean, default: false },
+    isArchived: { type: Boolean, default: false },
+    ownerName: { type: String, required: true },
+    syncedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+RepositorySchema.index({ projectId: 1, fullName: 1 });
+
+export const Repository: Model<IRepositoryDocument> =
+  mongoose.models.Repository || mongoose.model<IRepositoryDocument>('Repository', RepositorySchema);
+
+
 
 

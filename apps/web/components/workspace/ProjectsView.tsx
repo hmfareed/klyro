@@ -16,6 +16,7 @@ import {
   KeyRound,
   Trash2,
   X,
+  Code2,
 } from 'lucide-react';
 
 interface ProjectsViewProps {
@@ -26,9 +27,19 @@ interface ProjectsViewProps {
   onJoinProject?: () => void;
   onDeleteProjects?: (ids: string[]) => Promise<{ deleted: string[]; failed: { id: string; error: string }[] }>;
   currentWorkspaceId?: string | null;
+  onSelectDevelopment?: (project: any) => void;
 }
 
-export function ProjectsView({ projects, onSelectProject, onCreateProject, onShareProject, onJoinProject, onDeleteProjects, currentWorkspaceId }: ProjectsViewProps) {
+export function ProjectsView({
+  projects,
+  onSelectProject,
+  onCreateProject,
+  onShareProject,
+  onJoinProject,
+  onDeleteProjects,
+  currentWorkspaceId,
+  onSelectDevelopment,
+}: ProjectsViewProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [selectMode, setSelectMode] = useState(false);
@@ -220,6 +231,19 @@ export function ProjectsView({ projects, onSelectProject, onCreateProject, onSha
                       >
                         Joined
                       </span>
+                    )}
+                    {onSelectDevelopment && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectDevelopment(p);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-blue-50 transition"
+                        title="Development & VCS"
+                      >
+                        <Code2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                     {onShareProject && (
                       <button

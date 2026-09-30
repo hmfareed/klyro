@@ -29,6 +29,7 @@ import {
   LogOut,
   Sun,
   Moon,
+  Code2,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -42,6 +43,7 @@ import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
+import { DevelopmentView } from '@/components/workspace/DevelopmentView';
 import { MeetingsView } from '@/components/workspace/MeetingsView';
 import { ChannelChat } from '@/components/chat/ChannelChat';
 import { CalendarView } from '@/components/workspace/CalendarView';
@@ -702,6 +704,7 @@ export default function WorkspaceDashboard() {
                 { name: 'Tasks', icon: CheckSquare },
                 { name: 'Milestones', icon: Flag },
                 { name: 'Roadmaps', icon: GitBranch },
+                { name: 'Development', icon: Code2 },
                 { name: 'Calendar', icon: Calendar },
               ].map((item) => (
                 <button
@@ -1199,6 +1202,10 @@ export default function WorkspaceDashboard() {
                 setProjectFilter(p.id || p._id);
                 setActiveNav('Tasks');
               }}
+              onSelectDevelopment={(p) => {
+                setCurrentProject(p);
+                setActiveNav('Development');
+              }}
               onCreateProject={() => setActiveModal('create-project')}
               onShareProject={(p) => setShareProject(p)}
               onJoinProject={() => setShowJoin(true)}
@@ -1214,6 +1221,15 @@ export default function WorkspaceDashboard() {
               projects={projects}
               onSelectTask={(t) => setSelectedTask(t)}
               onRefreshTasks={refreshTasks}
+            />
+          )}
+
+          {/* TAB: DEVELOPMENT & VCS VIEW */}
+          {activeNav === 'Development' && currentWorkspace && (
+            <DevelopmentView
+              projects={projects}
+              initialProjectId={currentProject?.id || currentProject?._id}
+              onCreateProject={() => setActiveModal('create-project')}
             />
           )}
 
