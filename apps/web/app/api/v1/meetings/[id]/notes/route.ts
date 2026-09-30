@@ -3,11 +3,11 @@ import { checkRateLimit, updateMeeting, addAgendaItem, toggleAgendaItem, addActi
 import { getSession } from '@/lib/session';
 
 /**
- * PATCH /api/v1/meetings/[meetingId]/notes
+ * PATCH /api/v1/meetings/[id]/notes
  */
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: Promise<{ meetingId: string }> }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getSession();
@@ -16,23 +16,23 @@ export async function PATCH(
     const rl = await checkRateLimit(`rl:api.write:${session.sub}`, 'api.write');
     if (!rl.allowed) return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
 
-    const { meetingId } = await params;
+    const { id } = await params;
     const body = await req.json();
 
     if (body.action === 'add-agenda') {
-      const updated = await addAgendaItem(meetingId, body.text);
+      const updated = await addAgendaItem(id, body.text);
       return NextResponse.json({ data: updated });
     } else if (body.action === 'toggle-agenda') {
-      const updated = await toggleAgendaItem(meetingId, body.agendaId);
+      const updated = await toggleAgendaItem(id, body.agendaId);
       return NextResponse.json({ data: updated });
     } else if (body.action === 'add-action-item') {
-      const updated = await addActionItem(meetingId, body.text, body.assigneeId, body.dueDate);
+      const updated = await addActionItem(id, body.text, body.assigneeId, body.dueDate);
       return NextResponse.json({ data: updated });
     } else if (body.action === 'convert-to-task') {
-      const result = await convertActionItemToTask(meetingId, body.actionItemId, body.projectId, session.sub);
+      const result = await convertActionItemToTask(id, body.actionItemId, body.projectId, session.sub);
       return NextResponse.json({ data: result });
     } else if (body.notes !== undefined) {
-      const updated = await updateMeeting(meetingId, { notes: body.notes });
+      const updated = await updateMeeting(id, { notes: body.notes });
       return NextResponse.json({ data: updated });
     }
 
