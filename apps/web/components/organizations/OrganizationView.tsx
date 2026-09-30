@@ -17,10 +17,12 @@ import {
   AlertTriangle,
   Layers,
   ArrowRight,
+  Shield,
 } from 'lucide-react';
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
 import { ConfirmDialog, Modal } from '@/components/teams/ConfirmDialog';
 import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
+import { AdminPanelView } from './AdminPanelView';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
   owner: 'bg-amber-50 text-amber-700 border-amber-100',
@@ -55,6 +57,7 @@ export function OrganizationView({
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [showTransfer, setShowTransfer] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -121,6 +124,15 @@ export function OrganizationView({
   const isOwner = org.myRole === 'owner';
   const canManage = isOwner || org.myRole === 'admin';
 
+  if (showAdminPanel) {
+    return (
+      <AdminPanelView
+        organizationId={organizationId}
+        onBack={() => setShowAdminPanel(false)}
+      />
+    );
+  }
+
   return (
     <div className="flex-1 min-w-0 flex flex-col">
       {/* Organization Header */}
@@ -160,6 +172,14 @@ export function OrganizationView({
 
           {canManage && (
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdminPanel(true)}
+                className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+              >
+                <Shield className="w-3.5 h-3.5 text-amber-400" />
+                <span>Admin Panel</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setShowInviteModal(true)}

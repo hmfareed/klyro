@@ -25,6 +25,14 @@ export async function PATCH(
     }
 
     const body = await req.json();
+
+    if (body.status !== undefined) {
+      const isSuspended = body.status === 'suspended';
+      const { suspendOrganizationMember } = await import('@klyro/core');
+      const result = await suspendOrganizationMember(session.sub, organizationId, userId, isSuspended);
+      return NextResponse.json({ data: result });
+    }
+
     const parsed = UpdateOrganizationMemberRoleSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
