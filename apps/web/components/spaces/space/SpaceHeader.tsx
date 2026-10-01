@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Plus,
   ChevronDown,
+  ChevronRight,
   MoreHorizontal,
   Settings as SettingsIcon,
   Users,
+  UserPlus,
   Pencil,
   Archive,
   Trash2,
@@ -15,16 +17,26 @@ import {
   Share2,
   ExternalLink,
   Check,
+  Star,
+  LayoutTemplate,
+  ImagePlus,
+  Layers,
 } from 'lucide-react';
 import { Menu, MenuItem, MenuSeparator, MenuLabel } from '../ui/Menu';
 import { Button } from '../ui/Button';
 import { SpaceIcon } from '../ui/SpaceIcon';
 import { Tag } from '../ui/Badge';
 import { SpaceTabs } from './SpaceTabs';
+import { SpaceInviteDialog } from './SpaceInviteDialog';
+import {
+  SpaceBackgroundPicker,
+  readSpaceBackground,
+} from './SpaceBackgroundPicker';
 import { CreateWorkItemDialog } from '../dialogs/CreateWorkItemDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { apiFetch } from '../lib/api';
 import { tabHref, WORK_ITEM_TYPES, type Space, type WorkItem } from '../lib/space';
+import { cn } from '@/lib/utils';
 
 const VISIBILITY_LABEL: Record<string, string> = {
   private: 'Private',
@@ -33,10 +45,17 @@ const VISIBILITY_LABEL: Record<string, string> = {
   organization: 'Organization',
 };
 
+const starKey = (spaceId: string) => `klyro:space-starred:${spaceId}`;
+
 /**
  * Revamp §6 / §7 — space identity first (icon, name, description, badge), then
  * the horizontal section navigation immediately underneath. Deliberately
  * compact: no oversized hero banner. Create + overflow live top-right (§8, §9).
+ *
+ * Jira parity: a ••• control sits right next to the space name (plus a people
+ * shortcut). It opens Add to starred / Add people (email, name or username) /
+ * Save as template / Set space background (solids + gradients) / Space
+ * settings — matching the reference screenshots.
  */
 export function SpaceHeader({
   space,
@@ -53,6 +72,60 @@ export function SpaceHeader({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
+
+  // Title-row space menu (Jira-style) + invite + background + starred.
+  const [titleMenuOpen, setTitleMenuOpen] = useState(false);
+  const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [starred, setStarred] = useState(false);
+  const [background, setBackground] = useState<string | null>(null);
+  const titleMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      setStarred(window.localStorage.getItem(starKey(space.id)) === '1');
+    } catch { /* ignore */ }
+    setBackground(readSpaceBackground(space.id));
+    setTitleMenuOpen(false);
+    setBgPickerOpen(false);
+  }, [space.id]);
+
+  useEffect(() => {
+    if (!titleMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!titleMenuRef.current?.contains(e.target as Node)) {
+        setTitleMenuOpen(false);
+        setBgPickerOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTitleMenuOpen(false);
+        setBgPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [titleMenuOpen]);
+
+  const toggleStar = () => {
+    setStarred((prev) => {
+      const next = !prev;
+      try {
+        if (next) window.localStorage.setItem(starKey(space.id), '1');
+        else window.localStorage.removeItem(starKey(space.id));
+      } catch { /* ignore */ }
+      setFlash(next ? 'Added to starred' : 'Removed from starred');
+      window.setTimeout(() => setFlash(null), 2600);
+      return next;
+    });
+    setTitleMenuOpen(false);
+    setBgPickerOpen(false);
+  };
 
   const visibility = space.visibility ?? 'workspace';
   const description = space.description?.trim();
@@ -85,7 +158,10 @@ export function SpaceHeader({
   };
 
   return (
-    <div className="shrink-0 border-b border-line bg-white dark:bg-surface-raised">
+    <div
+      className="shrink-0 border-b border-line bg-white dark:bg-surface-raised"
+      style={background ? { background } : undefined}
+    >
       <div className="flex items-start gap-3 px-5 pb-3 pt-4">
         <SpaceIcon space={space} size="lg" />
 
@@ -94,6 +170,9 @@ export function SpaceHeader({
             <h1 className="truncate text-[19px] font-bold leading-tight tracking-tight text-ink-primary">
               {space.name}
             </h1>
+            {starred ? (
+              <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" aria-label="Starred" />
+            ) : null}
             {space.key ? (
               <span className="rounded-md border border-line bg-background-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-muted">
                 {space.key}
@@ -115,6 +194,151 @@ export function SpaceHeader({
                 {space.status}
               </Tag>
             ) : null}
+
+            {/* People shortcut + title-row ••• (Jira parity). */}
+            <span className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setInviteOpen(true)}
+                aria-label="Add people to this space"
+                title="Add people"
+                className="rounded-lg p-1.5 text-ink-muted transition hover:bg-slate-100 hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-surface-hover"
+              >
+                <Users className="h-4 w-4" aria-hidden />
+              </button>
+              <div ref={titleMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTitleMenuOpen((v) => !v);
+                    setBgPickerOpen(false);
+                  }}
+                  aria-label="Space options"
+                  aria-haspopup="menu"
+                  aria-expanded={titleMenuOpen}
+                  title="Space options"
+                  className={cn(
+                    'rounded-lg p-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                    titleMenuOpen
+                      ? 'bg-slate-100 text-ink-primary dark:bg-surface-hover'
+                      : 'text-ink-muted hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover',
+                  )}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                </button>
+
+                {titleMenuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Space options"
+                    className="absolute left-0 top-full z-50 mt-1.5 w-60 overflow-visible rounded-xl border border-line bg-white p-1 shadow-lg dark:bg-surface-raised"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={toggleStar}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover"
+                    >
+                      <Star
+                        className={cn(
+                          'h-3.5 w-3.5 shrink-0',
+                          starred && 'fill-amber-400 text-amber-400',
+                        )}
+                        aria-hidden
+                      />
+                      {starred ? 'Remove from starred' : 'Add to starred'}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setTitleMenuOpen(false);
+                        setBgPickerOpen(false);
+                        setInviteOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover"
+                    >
+                      <UserPlus className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      Add people
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setTitleMenuOpen(false);
+                        setBgPickerOpen(false);
+                        setFlash('Saving as a template is an Enterprise feature');
+                        window.setTimeout(() => setFlash(null), 2600);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover"
+                    >
+                      <LayoutTemplate className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      <span className="flex-1">Save as template</span>
+                      <span className="rounded-md bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                        Enterprise
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-haspopup="dialog"
+                      aria-expanded={bgPickerOpen}
+                      onClick={() => setBgPickerOpen((v) => !v)}
+                      className={cn(
+                        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition',
+                        bgPickerOpen
+                          ? 'bg-primary-soft text-primary'
+                          : 'text-ink-secondary hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover',
+                      )}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      <span className="flex-1">Set space background</span>
+                      <ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setTitleMenuOpen(false);
+                        setBgPickerOpen(false);
+                        router.push(`${tabHref(space.id, 'settings')}#general`);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover"
+                    >
+                      <SettingsIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      Space settings
+                    </button>
+
+                    <div className="my-1 h-px bg-line-soft" role="separator" />
+                    <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
+                        <Layers className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px] font-bold text-ink-primary">
+                          Software space
+                        </span>
+                        <span className="block truncate text-[11px] text-ink-muted">
+                          Company-managed
+                        </span>
+                      </span>
+                    </div>
+
+                    {/* Background flyout — anchored to the right of the menu. */}
+                    {bgPickerOpen ? (
+                      <div className="absolute left-full top-0 z-50 ml-2">
+                        <SpaceBackgroundPicker
+                          spaceId={space.id}
+                          value={background}
+                          onChange={setBackground}
+                          onClose={() => setBgPickerOpen(false)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </span>
           </div>
           {description ? (
             <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-muted">
@@ -216,7 +440,7 @@ export function SpaceHeader({
                 <MenuItem
                   onClick={() => {
                     close();
-                    router.push(tabHref(space.id, 'members'));
+                    setInviteOpen(true);
                   }}
                 >
                   <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -283,7 +507,17 @@ export function SpaceHeader({
         </p>
       ) : null}
 
-      <SpaceTabs spaceId={space.id} activeTab={activeTab} />
+      <SpaceTabs spaceId={space.id} activeTab={activeTab} space={space} />
+
+      {inviteOpen ? (
+        <SpaceInviteDialog
+          open
+          spaceId={space.id}
+          spaceName={space.name}
+          onClose={() => setInviteOpen(false)}
+          onInvited={() => router.refresh()}
+        />
+      ) : null}
 
       {createOpen ? (
         <CreateWorkItemDialog

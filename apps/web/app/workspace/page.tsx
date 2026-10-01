@@ -43,14 +43,7 @@ import {
   Bookmark,
   RefreshCw,
   Columns3,
-  BarChart3,
-  List,
-  Inbox,
-  Headset,
   Link2,
-  Package,
-  Archive,
-  Files,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -64,6 +57,8 @@ import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
 import { SpaceTaskTable } from '@/components/workspace/SpaceTaskTable';
+import { SpaceTabBar } from '@/components/workspace/SpaceTabBar';
+import { SpaceHeaderMenu } from '@/components/workspace/SpaceHeaderMenu';
 import { PortalView } from '@/components/workspace/PortalView';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
@@ -2163,15 +2158,19 @@ export default function WorkspaceDashboard() {
                       >
                         <Users className="w-4 h-4" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setShareProject(currentProject)}
-                        title="Space options"
-                        aria-label="Space options"
-                        className="p-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-500 dark:text-zinc-400 transition shrink-0"
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                      </button>
+                      <SpaceHeaderMenu
+                        project={currentProject}
+                        onOpenShare={() => setShareProject(currentProject)}
+                        onProjectUpdated={(updated) => {
+                          setCurrentProject((prev: any) => ({ ...prev, ...updated }));
+                          const uid = (updated as any)?.id || (updated as any)?._id;
+                          setProjects((prev) =>
+                            prev.map((p: any) =>
+                              (p.id || p._id) === uid ? { ...p, ...updated } : p
+                            )
+                          );
+                        }}
+                      />
                     </div>
                   </div>
 
@@ -2192,38 +2191,11 @@ export default function WorkspaceDashboard() {
 
                 {/* 2. Space Horizontal Tabs (Jira order + ours) */}
                 <div className="flex items-center gap-6 border-b border-[#EDF1F7] dark:border-zinc-800 text-[13px] font-medium overflow-x-auto">
-                  {[
-                    { id: 'overview', label: 'Overview', icon: LayoutGrid },
-                    { id: 'reports', label: 'Reports', icon: BarChart3 },
-                    { id: 'list', label: 'List', icon: List },
-                    { id: 'queues', label: 'Queues', icon: Inbox },
-                    { id: 'portal', label: 'Portal', icon: Headset },
-                    { id: 'board', label: 'Board', icon: Columns3 },
-                    { id: 'calendar', label: 'Calendar', icon: Calendar },
-                    { id: 'components', label: 'Components', icon: Package },
-                    { id: 'archived', label: 'Archived', icon: Archive },
-                    { id: 'files', label: 'Files', icon: Files },
-                    { id: 'development', label: 'Development', icon: Code2 },
-                    { id: 'members', label: 'Members', icon: Users },
-                    { id: 'settings', label: 'Settings', icon: Settings },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setSpaceTab(tab.id as any)}
-                      className={`pb-2.5 transition relative whitespace-nowrap flex items-center gap-1.5 ${
-                        spaceTab === tab.id
-                          ? 'text-[#0C66E4] dark:text-white font-semibold'
-                          : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <tab.icon className="w-4 h-4 shrink-0" />
-                      {tab.label}
-                      {spaceTab === tab.id && (
-                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0C66E4] dark:bg-white rounded-full" />
-                      )}
-                    </button>
-                  ))}
+                  <SpaceTabBar
+                    projectKey={String(currentProject.id || currentProject._id)}
+                    spaceTab={spaceTab}
+                    onSelectTab={(id) => setSpaceTab(id as any)}
+                  />
                   {/* Shortcuts dropdown (Jira tab-bar pattern) */}
                   <div className="relative ml-auto shrink-0">
                     <button
