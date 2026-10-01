@@ -755,6 +755,39 @@ export default function WorkspaceDashboard() {
   const doneTasks = tasks.filter((t) => t.status === 'done').length;
   const progressPercent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
+  // OrgHomeDashboard data contract (home-dashboard.md): one counters object so
+  // cards always agree with list pages. Scope-aware, mirroring the component's
+  // internal task filtering.
+  const homeCounters = (() => {
+    const scopedTasks =
+      homeScope === 'org' || !user
+        ? displayTasks
+        : displayTasks.filter((t) => {
+            const aid = (t.assignee as any)?.id || t.assigneeId || t.assignee;
+            return !aid || aid === user.id || aid === (user as any)?._id;
+          });
+    const open = scopedTasks.filter((t) => t.status !== 'done');
+    const overdue = open.filter((t) => t.dueDate && new Date(t.dueDate) < new Date()).length;
+    const dueWeek = open.filter((t) => {
+      if (!t.dueDate) return false;
+      const d = new Date(t.dueDate).getTime() - Date.now();
+      return d >= 0 && d < 7 * 86400000;
+    }).length;
+    const upcoming = meetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).length;
+    return {
+      activeProjects: activeProjectsCount,
+      totalProjects: displayProjects.length,
+      archivedProjects: displayProjects.length - activeProjectsCount,
+      openTasks: open.length,
+      overdueTasks: overdue,
+      dueThisWeekTasks: dueWeek,
+      completedTasks: scopedTasks.filter((t) => t.status === 'done').length,
+      activeMembers: teamMembersCount,
+      pendingInvites: pendingInvites.length,
+      upcomingMeetings: upcoming,
+    };
+  })();
+
   if (authLoading && !user) {
     return (
       <div className="flex h-screen items-center justify-center bg-surface-sunken">
@@ -2071,515 +2104,35 @@ export default function WorkspaceDashboard() {
             )
           )}
 
-          {/* TAB 6: HOME OVERVIEW (Default) */}
+          {/* TAB 6: HOME OVERVIEW (Default) — canonical OrgHomeDashboard (home-dashboard.md). Checklist removed per request (showChecklist={false}). */}
           {activeNav === 'Home' && (
-            <>
-              {/* 1. Welcome Banner — timezone-aware greeting (audit #9, home-dashboard.md) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                    {getTimeAwareGreeting((user as any)?.timezone)}, {user?.name ? user.name.split(' ')[0] : 'there'}
-                  </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {selectedOrgId
-                      ? `Here's what's happening across ${selectedOrg?.name || 'your organization'} today.`
-                      : "Here's what's happening across your personal workspace today."}
-                  </p>
-                </div>
-                {selectedOrgId && (
-                  <div className="flex items-center gap-1 p-1 bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-xl text-xs font-semibold" role="tablist" aria-label="Dashboard scope">
-                    {(['me', 'org'] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        role="tab"
-                        aria-selected={homeScope === s}
-                        onClick={() => setHomeScope(s)}
-                        className={`px-3 py-1.5 rounded-lg transition ${homeScope === s ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white' : 'text-slate-500 hover:text-slate-800'}`}
-                      >
-                        {s === 'me' ? 'Me' : 'Organization'}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 2. Key Metrics Row (matching Image 2) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {/* Active Projects */}
-                <div
-                  onClick={() => setActiveNav('Projects')}
-                  className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 hover:border-[#0C66E4]/40 dark:hover:border-zinc-700 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none cursor-pointer transition"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <FolderKanban className="w-3.5 h-3.5 text-[#0C66E4]" />
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Active Projects</span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
-                  </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">
-                    {activeProjectsCount}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    <span>{activeProjectsCount} of {displayProjects.length} active{displayProjects.length - activeProjectsCount > 0 ? `, ${displayProjects.length - activeProjectsCount} archived` : ''}</span>
-                  </div>
-                </div>
-
-                {/* Open Tasks */}
-                <div
-                  onClick={() => setActiveNav('Tasks')}
-                  className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 hover:border-[#0C66E4]/40 dark:hover:border-zinc-700 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none cursor-pointer transition"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <CheckSquare className="w-3.5 h-3.5 text-[#0C66E4]" />
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Open Tasks</span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
-                  </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">
-                    {openTasksCount}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    <span>
-                      {(() => {
-                        const open = displayTasks.filter((t) => t.status !== 'done');
-                        const overdue = open.filter((t) => t.dueDate && new Date(t.dueDate) < new Date()).length;
-                        if (overdue > 0) return `${overdue} overdue`;
-                        const dueWeek = open.filter((t) => {
-                          if (!t.dueDate) return false;
-                          const d = new Date(t.dueDate).getTime() - Date.now();
-                          return d >= 0 && d < 7 * 86400000;
-                        }).length;
-                        if (dueWeek > 0) return `${dueWeek} due this week`;
-                        return openTasksCount === 0 ? 'All clear' : 'None overdue';
-                      })()}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Upcoming Meetings */}
-                <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-[#0C66E4]" />
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Upcoming Meetings</span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
-                  </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">{meetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).length}</div>
-                  <div className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    {(() => {
-                      const upcoming = meetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).sort((a, b) => +new Date(a.scheduledStart) - +new Date(b.scheduledStart));
-                      return upcoming[0] ? `Next: ${(upcoming[0].title || 'Meeting').slice(0, 24)}` : 'None scheduled';
-                    })()}
-                  </div>
-                </div>
-
-                {/* Team Members */}
-                <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-[#0C66E4]" />
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Team Members</span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
-                  </div>
-                  <div className="text-2xl leading-8 font-bold text-slate-900 dark:text-white tracking-tight mt-1.5">
-                    {teamMembersCount}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-zinc-500 mt-0.5">
-                    <span>{selectedOrgId ? (pendingInvites.length > 0 ? `${pendingInvites.length} pending invite${pendingInvites.length === 1 ? '' : 's'}` : 'All members active') : 'Personal (Solo)'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 3. Main Dashboard Content Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left (8 cols) */}
-                <div className="lg:col-span-8 space-y-6">
-                  {/* Project Overview Card */}
-                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                    <div className="flex items-center justify-between pb-3">
-                      <h2 className="text-[16px] font-bold text-slate-900 dark:text-white tracking-tight">Project Overview</h2>
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav('Projects')}
-                        className="text-[13px] font-semibold text-[#0C66E4] hover:text-[#0052CC] dark:text-[#579DFF] flex items-center gap-1 transition"
-                      >
-                        <span>View all</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    {/* Projects Table */}
-                    {displayProjects.length > 0 ? (
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {displayProjects.slice(0, 6).map((project) => {
-                          const progress = project.progress?.percent ?? 0;
-                          const color = project.color || '#2563EB';
-
-                          return (
-                            <div
-                              key={project.id || project._id}
-                              onClick={() => {
-                                setCurrentProject(project);
-                                setActiveNav('Tasks');
-                              }}
-                              className="flex items-center gap-3 py-3 hover:bg-slate-50/60 dark:hover:bg-slate-900/50 px-2 rounded-xl transition cursor-pointer"
-                            >
-                              {/* Icon + Title */}
-                              <div className="flex items-center gap-3 w-[228px] flex-shrink-0 min-w-0">
-                                <div
-                                  className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-[14px] text-white shadow-sm flex-shrink-0"
-                                  style={{ backgroundColor: color }}
-                                >
-                                  {project.name?.slice(0, 1).toUpperCase()}
-                                </div>
-                                <div className="min-w-0">
-                                  <h4 className="text-xs font-semibold text-slate-900 dark:text-white truncate leading-tight">
-                                    {project.name}
-                                  </h4>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate leading-tight mt-0.5">
-                                    {project.description || 'Project deliverables'}
-                                  </p>
-                                </div>
-                              </div>
-
-                              {/* Progress bar */}
-                              <div className="flex items-center gap-2.5 flex-1 min-w-[120px]">
-                                <div className="w-full max-w-[190px] bg-[#E9EEF5] dark:bg-slate-800 rounded-full h-[7px] overflow-hidden">
-                                  <div
-                                    className="h-[7px] rounded-full transition-all"
-                                    style={{ width: `${progress}%`, backgroundColor: color }}
-                                  />
-                                </div>
-                                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-9 text-right flex-shrink-0 tabular-nums">
-                                  {progress}%
-                                </span>
-                              </div>
-
-                              {/* Status pill */}
-                              <div className="w-[88px] flex-shrink-0 flex justify-center">
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-blue-100 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 whitespace-nowrap capitalize">
-                                  {project.status || 'Active'}
-                                </span>
-                              </div>
-
-                              {/* User Avatar */}
-                              <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-[9px] font-bold flex-shrink-0">
-                                {userInitials}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="py-12 text-center space-y-3">
-                        <FolderKanban className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
-                        <h4 className="text-sm font-bold text-slate-800 dark:text-white">No projects yet</h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                          Create your first project to start tracking tasks, roadmaps, and team deliverables.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setActiveModal('create-project')}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-primary-hover transition"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Create Project</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Subgrid: Health & Quick Actions */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Health Card */}
-                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                      <div>
-                        <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Project Health</h3>
-                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">Overall workspace health</p>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1">
-                        <div className="space-y-2 text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                            <span className="text-slate-700 dark:text-zinc-300 font-medium">On Track</span>
-                            <span className="text-slate-400 ml-2">{activeProjectsCount} projects</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                            <span className="text-slate-700 dark:text-zinc-300 font-medium">At Risk</span>
-                            <span className="text-slate-400 ml-2">0 projects</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                            <span className="text-slate-700 dark:text-zinc-300 font-medium">Blocked</span>
-                            <span className="text-slate-400 ml-2">0 projects</span>
-                          </div>
-                        </div>
-
-                        {/* Circular Gauge */}
-                        <div className="relative w-24 h-24 flex items-center justify-center">
-                          <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                            <path
-                              className="text-slate-100 dark:text-zinc-800"
-                              strokeWidth="3.5"
-                              stroke="currentColor"
-                              fill="none"
-                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                            />
-                            <path
-                              className="text-emerald-500"
-                              strokeDasharray={`${progressPercent}, 100`}
-                              strokeWidth="3.5"
-                              strokeLinecap="round"
-                              stroke="currentColor"
-                              fill="none"
-                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                            />
-                          </svg>
-                          <div className="absolute flex flex-col items-center justify-center text-center">
-                            <span className="text-base font-extrabold text-slate-900 dark:text-white">{progressPercent}%</span>
-                            <span className="text-[8px] text-slate-400 uppercase">Progress</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Quick Actions Shortcuts */}
-                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                      <div>
-                        <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Quick Actions</h3>
-                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">Common shortcuts</p>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setActiveModal('create-project')}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-[#0C66E4]/40 hover:bg-[#EFF6FF] dark:hover:bg-zinc-800 transition text-left space-y-1"
-                        >
-                          <FolderKanban className="w-4 h-4 text-[#0C66E4]" />
-                          <div className="font-semibold text-slate-900 dark:text-white">Create Project</div>
-                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Start a project &gt;</div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCreateDefaultStatus('backlog');
-                            setShowCreateTask(true);
-                          }}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-emerald-500/40 hover:bg-emerald-50 dark:hover:bg-zinc-800 transition text-left space-y-1"
-                        >
-                          <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                          <div className="font-semibold text-slate-900 dark:text-white">Add Task</div>
-                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Create task &gt;</div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveModal('schedule-meeting')}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-purple-500/40 hover:bg-purple-50 dark:hover:bg-zinc-800 transition text-left space-y-1"
-                        >
-                          <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                          <div className="font-semibold text-slate-900 dark:text-white">Schedule Meeting</div>
-                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Book meeting &gt;</div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveModal('invite-members')}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-[#0C66E4]/40 hover:bg-blue-50 dark:hover:bg-zinc-800 transition text-left space-y-1"
-                        >
-                          <UserPlus className="w-4 h-4 text-[#0C66E4]" />
-                          <div className="font-semibold text-slate-900 dark:text-white">Invite Members</div>
-                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">Add team &gt;</div>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Roadmap Visualizer Preview Card */}
-                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Project Roadmap</h3>
-                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">Delivery timeline across quarters</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav('Roadmaps')}
-                        className="text-xs font-semibold text-[#0C66E4] hover:text-[#0052CC] dark:text-[#579DFF] flex items-center gap-1 transition"
-                      >
-                        <span>View full roadmap</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <RoadmapView
-                      currentProject={currentProject}
-                      projects={projects}
-                      onSelectProject={(p) => setCurrentProject(p)}
-                      onCreateProject={() => setActiveModal('create-project')}
-                    />
-                  </div>
-                </div>
-
-                {/* Right Column (4 cols) */}
-                <div className="lg:col-span-4 space-y-6">
-                  {/* Today's Tasks Interactive Checklist */}
-                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Today&apos;s Tasks</h3>
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav('Tasks')}
-                        className="text-xs font-semibold text-[#0C66E4] hover:text-[#0052CC] dark:text-[#579DFF] flex items-center gap-1 transition"
-                      >
-                        <span>View all</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    {tasks.length > 0 ? (
-                      <div className="space-y-2.5">
-                        {tasks.slice(0, 5).map((t) => {
-                          const isDone = t.status === 'done';
-                          const priorityClass =
-                            t.priority === 'urgent'
-                              ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/50'
-                              : t.priority === 'high'
-                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/50'
-                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900/50';
-
-                          return (
-                            <div
-                              key={t.id || t._id}
-                              onClick={() => toggleTask(t.id || t._id)}
-                              className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-                                isDone
-                                  ? 'bg-slate-50 dark:bg-zinc-900/60 border-slate-100 dark:border-zinc-800 opacity-60'
-                                  : 'bg-white dark:bg-zinc-900 border-slate-100 dark:border-zinc-800 hover:border-[#0C66E4]/40'
-                              }`}
-                            >
-                              <span
-                                className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center transition flex-shrink-0 ${
-                                  isDone
-                                    ? 'bg-emerald-500 border-emerald-500 text-white'
-                                    : 'border-slate-300 dark:border-zinc-700 hover:border-[#0C66E4]'
-                                }`}
-                              >
-                                {isDone && <Check className="w-3 h-3 stroke-[3]" />}
-                              </span>
-
-                              <div className="flex-1 min-w-0">
-                                <p
-                                  className={`text-[13px] font-medium leading-snug ${
-                                    isDone ? 'line-through text-slate-400 dark:text-zinc-500' : 'text-slate-900 dark:text-white'
-                                  }`}
-                                >
-                                  {t.title}
-                                </p>
-                                <div className="flex items-center gap-2 mt-1.5">
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${priorityClass} uppercase`}
-                                  >
-                                    {t.priority || 'medium'}
-                                  </span>
-                                  <span className="text-[11px] text-slate-400 dark:text-zinc-500">
-                                    {t.dueDate ? 'Today' : 'No date'}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="py-8 text-center space-y-2">
-                        <CheckSquare className="w-8 h-8 text-slate-300 dark:text-[#0C66E4] mx-auto" />
-                        <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">No tasks assigned for today</p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCreateDefaultStatus('backlog');
-                            setShowCreateTask(true);
-                          }}
-                          className="text-xs font-semibold text-[#0C66E4] hover:underline"
-                        >
-                          + Create a task
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Upcoming Meetings Card */}
-                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:shadow-none">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Upcoming Meetings</h3>
-                      <button
-                        type="button"
-                        onClick={() => setActiveModal('schedule-meeting')}
-                        className="text-xs font-semibold text-[#0C66E4] hover:underline"
-                      >
-                        + Schedule
-                      </button>
-                    </div>
-
-                    {meetings.length > 0 ? (
-                      <div className="space-y-2.5">
-                        {meetings.slice(0, 3).map((m) => (
-                          <div
-                            key={m.id || m._id}
-                            onClick={() => setActiveNav('Meetings')}
-                            className="p-3 bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 hover:border-purple-300 dark:hover:border-purple-800 rounded-xl transition cursor-pointer flex items-center justify-between gap-3 group"
-                          >
-                            <div className="min-w-0">
-                              <h4 className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 truncate">
-                                {m.title}
-                              </h4>
-                              <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">
-                                {new Date(m.scheduledStart).toLocaleDateString(undefined, {
-                                  month: 'short',
-                                  day: 'numeric',
-                                })}{' '}
-                                ·{' '}
-                                {new Date(m.scheduledStart).toLocaleTimeString([], {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </p>
-                            </div>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                                m.status === 'live'
-                                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 animate-pulse'
-                                  : 'bg-white dark:bg-slate-800 border-purple-200 dark:border-purple-900/50 text-purple-700 dark:text-purple-300'
-                              }`}
-                            >
-                              {m.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="py-8 text-center space-y-2">
-                        <Video className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">No upcoming meetings scheduled</p>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                          Book video syncs or planning meetings with your team.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </>
+            <OrgHomeDashboard
+              user={user}
+              userInitials={userInitials}
+              greeting={getTimeAwareGreeting((user as any)?.timezone)}
+              orgName={selectedOrg?.name || null}
+              scope={homeScope}
+              onScopeChange={setHomeScope}
+              counters={homeCounters}
+              checklist={[]}
+              checklistProgress={{ done: 0, total: 3 }}
+              checklistDismissed
+              onDismissChecklist={() => {}}
+              canManageOrg={false}
+              showChecklist={false}
+              projects={displayProjects}
+              tasks={displayTasks}
+              meetings={meetings}
+              onNavigate={(nav) => setActiveNav(nav)}
+              onCreateProject={() => setActiveModal('create-project')}
+              onCreateTask={() => {
+                setCreateDefaultStatus('backlog');
+                setShowCreateTask(true);
+              }}
+              onInvite={() => setActiveModal('invite-members')}
+              onScheduleMeeting={() => setActiveModal('schedule-meeting')}
+              onToggleTask={toggleTask}
+            />
           )}
         </main>
       </div>
