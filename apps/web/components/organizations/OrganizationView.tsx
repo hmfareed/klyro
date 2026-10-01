@@ -23,6 +23,7 @@ import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
 import { ConfirmDialog, Modal } from '@/components/teams/ConfirmDialog';
 import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 import { AdminPanelView } from './AdminPanelView';
+import { MemberProfilePanel } from './MemberProfilePanel';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
   owner: 'bg-amber-50 text-amber-700 border-amber-100',
@@ -55,6 +56,7 @@ export function OrganizationView({
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showCreateTeam, setShowCreateTeam] = useState(false);
   const [showBulkAssign, setShowBulkAssign] = useState(false);
+  const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [showTransfer, setShowTransfer] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -203,7 +205,10 @@ export function OrganizationView({
             <button
               key={t}
               type="button"
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setProfileUserId(null);
+                setTab(t);
+              }}
               disabled={(t === 'Settings' || t === 'Invitations') && !canManage}
               className={`px-3 py-2.5 rounded-lg text-xs font-bold border-b-2 transition disabled:opacity-40 ${
                 tab === t
@@ -313,8 +318,18 @@ export function OrganizationView({
           </div>
         )}
 
-        {/* MEMBERS TAB */}
-        {tab === 'Members' && (
+        {/* MEMBERS TAB — people.md screen 4: row opens the member profile */}
+        {tab === 'Members' && profileUserId && (
+          <MemberProfilePanel
+            organizationId={organizationId}
+            userId={profileUserId}
+            members={members}
+            viewerRole={org.myRole}
+            onBack={() => setProfileUserId(null)}
+            onChanged={refresh}
+          />
+        )}
+        {tab === 'Members' && !profileUserId && (
           <div className="max-w-4xl space-y-4">
             {/* Header & Bulk Actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-line rounded-2xl p-4">
@@ -368,6 +383,7 @@ export function OrganizationView({
                     members={members}
                     selected={selectedMemberIds.includes(uid)}
                     onToggleSelect={() => toggleSelectMember(uid)}
+                    onOpenProfile={() => setProfileUserId(uid)}
                     viewerRole={org.myRole}
                     organizationId={organizationId}
                     onChanged={refresh}
@@ -728,7 +744,7 @@ export interface RemovalSummary {
  * reassign open tasks and transfer owned projects. Seat frees on removal,
  * counters refresh via onDone, audit entry is written server-side.
  */
-function OffboardingDialog({
+export function OffboardingDialog({
   member,
   members,
   summary,
@@ -924,6 +940,7 @@ function MemberRow({
   members,
   selected,
   onToggleSelect,
+  onOpenProfile,
   viewerRole,
   organizationId,
   onChanged,
@@ -932,6 +949,7 @@ function MemberRow({
   members: any[];
   selected: boolean;
   onToggleSelect: () => void;
+  onOpenProfile: () => void;
   viewerRole: string | null;
   organizationId: string;
   onChanged: () => void;
@@ -989,11 +1007,13 @@ function MemberRow({
         onChange={onToggleSelect}
         className="rounded accent-[#2563EB]"
       />
-      <KlyroAvatar user={member.user} size="sm" />
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold text-slate-800 truncate">{member.user?.name || 'Unknown'}</p>
-        <p className="text-[10px] text-slate-400 truncate">@{member.user?.username}</p>
-      </div>
+      <button type="button" onClick={onOpenProfile} className="flex items-center gap-3 flex-1 min-w-0 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" title="Open member profile">
+        <KlyroAvatar user={member.user} size="sm" />
+        <span className="flex-1 min-w-0">
+          <span className="block text-xs font-semibold text-slate-800 truncate hover:text-primary hover:underline">{member.user?.name || 'Unknown'}</span>
+          <span className="block text-[10px] text-slate-400 truncate">@{member.user?.username}</span>
+        </span>
+      </button>
       <span
         className={`inline-block text-[10px] font-bold border rounded-full px-2 py-0.5 capitalize ${
           ORG_ROLE_BADGE[member.role] || ORG_ROLE_BADGE.member

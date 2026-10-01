@@ -10,6 +10,7 @@ import {
   Project,
   ProjectMember,
   Task,
+  ActivityEvent,
 } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import type {
@@ -22,6 +23,7 @@ import type {
   BulkAssignTeamsInput,
 } from '@klyro/types';
 import { recordAuditEvent } from '../security/auditService';
+import { orgPermissions } from '../security/orgPermissions';
 import { generateCryptoToken, hashToken } from '../auth';
 import { emitActivity } from './activityService';
 
@@ -183,6 +185,9 @@ async function shapeOrganization(org: any, myRole: OrganizationRole | null | und
     ...toJSON(org),
     id: oidv,
     myRole: myRole ?? null,
+    // Multi-tenancy + RBAC: the UI hides/disables controls from this object.
+    // Mutations always re-check server-side.
+    permissions: orgPermissions(myRole, (org as any).settings ?? null),
     counters: {
       members: org.counters?.members ?? 0,
       teams: await countOrgTeams(oidv),
@@ -1595,6 +1600,9 @@ export async function declineOrganizationInvitation(userId: string, rawToken: st
 /** §9.5 — Member removal summary for cascading deletion dialog. */
 const OPEN_TASK_STATUSES_NIN = ['done', 'canceled', 'cancelled'] as const;
 
+const PROFILE_TASK_LIMIT = 10;
+const PROFILE_ACTIVITY_LIMIT = 10;
+
 /** people.md offboarding: everything affected when a member is removed. */
 export async function getMemberRemovalSummary(organizationId: string, targetUserId: string) {
   const mongoOk = await isMongoAvailable();
@@ -1708,6 +1716,233 @@ export async function getMemberRemovalSummary(organizationId: string, targetUser
     openTasksCount,
     openTasksPreview,
     ownedProjects,
+  };
+}
+
+/**
+ * people.md screen 4 — member profile (org-contextual): identity, org role,
+ * teams, timezone, open tasks, projects, recent org activity.
+ * Permissions: members see the directory; guests see only people in shared
+ * projects; email is hidden from non-admins (and non-self).
+ */
+export async function getOrganizationMemberProfile(
+  organizationId: string,
+  targetUserId: string,
+  viewerId: string
+) {
+  const viewer = await getOrganizationMembership(organizationId, viewerId);
+  if (!viewer) throw new Error('Not found');
+  const target = await getOrganizationMembership(organizationId, targetUserId);
+  if (!target) throw new Error('Not found');
+
+  const viewerRole = (viewer as any).role;
+  const isSelf = viewerId === targetUserId;
+  const isPrivileged = viewerRole === 'owner' || viewerRole === 'admin';
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(organizationId) || !isOid(targetUserId)) throw new Error('Not found');
+    const u = await User.findById(oid(targetUserId))
+      .select('name username email avatarUrl headline jobTitle timezone lastActiveAt createdAt')
+      .lean();
+    if (!u) throw new Error('Not found');
+
+    // Guests see only people in shared projects.
+    if (viewerRole === 'guest' && !isSelf) {
+      const viewerProjIds = await ProjectMember.find({ userId: oid(viewerId) }).distinct('projectId');
+      const shared = await ProjectMember.countDocuments({
+        userId: oid(targetUserId),
+        projectId: { $in: viewerProjIds },
+      });
+      const targetOwned = await Project.countDocuments({
+        organizationId: oid(organizationId),
+        ownerId: oid(targetUserId),
+        _id: { $in: viewerProjIds },
+      });
+      if (shared === 0 && targetOwned === 0) throw new Error('Not found');
+    }
+
+    const orgTeams = await Team.find({ organizationId: oid(organizationId), deletedAt: null })
+      .select('_id name color')
+      .lean();
+    const orgTeamIds = orgTeams.map((t) => t._id);
+    const myTeamMems = await TeamMember.find({ userId: oid(targetUserId), teamId: { $in: orgTeamIds } })
+      .select('teamId role')
+      .lean();
+    const teamById = new Map(orgTeams.map((t) => [toId(t._id), t]));
+    const teams = myTeamMems.map((m: any) => ({
+      id: toId(m.teamId),
+      name: teamById.get(toId(m.teamId))?.name || 'Team',
+      color: teamById.get(toId(m.teamId))?.color || '#2563EB',
+      role: m.role || 'member',
+    }));
+
+    const orgProjects = await Project.find({ organizationId: oid(organizationId) })
+      .select('_id name key status ownerId')
+      .lean();
+    const projIds = orgProjects.map((p) => p._id);
+    const projById = new Map(orgProjects.map((p) => [toId(p._id), p]));
+
+    const pmRows = await ProjectMember.find({ userId: oid(targetUserId), projectId: { $in: projIds } })
+      .select('projectId role')
+      .lean();
+    const projects = pmRows.map((r: any) => {
+      const p = projById.get(toId(r.projectId));
+      return {
+        id: toId(r.projectId),
+        name: p?.name || 'Project',
+        key: p?.key || '',
+        status: p?.status || '',
+        role: r.role || 'contributor',
+        owned: p ? toId((p as any).ownerId) === targetUserId : false,
+      };
+    });
+
+    const openTaskDocs = await Task.find({
+      projectId: { $in: projIds },
+      assigneeIds: oid(targetUserId),
+      status: { $nin: OPEN_TASK_STATUSES_NIN },
+      archivedAt: null,
+      trashedAt: null,
+    })
+      .select('_id key title status priority dueDate projectId')
+      .sort({ updatedAt: -1 })
+      .limit(PROFILE_TASK_LIMIT)
+      .lean();
+    const openTasksCount = await Task.countDocuments({
+      projectId: { $in: projIds },
+      assigneeIds: oid(targetUserId),
+      status: { $nin: OPEN_TASK_STATUSES_NIN },
+      archivedAt: null,
+      trashedAt: null,
+    });
+
+    const events = await ActivityEvent.find({ 'actor.id': oid(targetUserId), projectId: { $in: projIds } })
+      .select('verb entityTitle createdAt')
+      .sort({ _id: -1 })
+      .limit(PROFILE_ACTIVITY_LIMIT)
+      .lean();
+
+    return {
+      membership: {
+        role: (target as any).role,
+        status: (target as any).status || 'active',
+        joinedAt: (target as any).createdAt || (target as any).joinedAt || null,
+      },
+      user: {
+        id: targetUserId,
+        name: (u as any).name || 'User',
+        username: (u as any).username || '',
+        email: isPrivileged || isSelf ? (u as any).email || '' : '',
+        avatarUrl: (u as any).avatarUrl || '',
+        headline: (u as any).headline || '',
+        jobTitle: (u as any).jobTitle || '',
+        timezone: (u as any).timezone || '',
+        lastActiveAt: (u as any).lastActiveAt || null,
+      },
+      teams,
+      openTasks: {
+        count: openTasksCount,
+        items: openTaskDocs.map((t: any) => ({
+          id: toId(t._id),
+          key: t.key,
+          title: t.title,
+          status: t.status,
+          priority: t.priority,
+          dueDate: t.dueDate || null,
+          projectName: projById.get(toId(t.projectId))?.name || '',
+        })),
+      },
+      projects,
+      activity: events.map((e: any) => ({
+        id: toId(e._id),
+        verb: e.verb,
+        entityTitle: e.entityTitle,
+        createdAt: e.createdAt,
+      })),
+    };
+  }
+
+  // Dev-store fallback.
+  const u = devStore.users.get(targetUserId);
+  if (!u) throw new Error('Not found');
+  const teams: { id: string; name: string; color: string; role: string }[] = [];
+  for (const tm of devStore.teamMembers.values()) {
+    if (toId(tm.userId) !== targetUserId) continue;
+    const t = devStore.teams.get(toId(tm.teamId));
+    if (!t || toId(t.organizationId) !== organizationId || t.deletedAt) continue;
+    teams.push({ id: toId(t._id || t.id), name: t.name, color: t.color || '#2563EB', role: tm.role || 'member' });
+  }
+  const orgProjs = Array.from(devStore.projects.values()).filter((p) => toId(p.organizationId) === organizationId);
+  const orgProjIds = new Set(orgProjs.map((p) => toId(p._id || p.id)));
+  const projById = new Map(orgProjs.map((p) => [toId(p._id || p.id), p]));
+  const projects: { id: string; name: string; key: string; status: string; role: string; owned: boolean }[] = [];
+  for (const [k, pm] of devStore.projectMembers.entries()) {
+    if (toId((pm as any).userId) !== targetUserId) continue;
+    const pid = toId((pm as any).projectId);
+    if (!orgProjIds.has(pid)) continue;
+    const p = projById.get(pid);
+    if (!p) continue;
+    projects.push({
+      id: pid,
+      name: p.name,
+      key: p.key || '',
+      status: p.status || '',
+      role: (pm as any).role || 'contributor',
+      owned: toId(p.ownerId) === targetUserId,
+    });
+  }
+  const openItems: { id: string; key: string; title: string; status: string; priority: string; dueDate: any; projectName: string }[] = [];
+  let openTasksCount = 0;
+  const sortedTasks = Array.from(devStore.tasks.values()).sort(
+    (a, b) => +new Date(b.updatedAt || 0) - +new Date(a.updatedAt || 0)
+  );
+  for (const t of sortedTasks) {
+    if (!t.projectId || !orgProjIds.has(toId(t.projectId))) continue;
+    const ids: string[] = Array.isArray(t.assigneeIds) ? t.assigneeIds.map(toId) : [];
+    if (!ids.includes(targetUserId)) continue;
+    if (OPEN_TASK_STATUSES_NIN.includes(t.status as any) || t.archivedAt || t.trashedAt) continue;
+    openTasksCount++;
+    if (openItems.length < PROFILE_TASK_LIMIT) {
+      openItems.push({
+        id: toId(t._id || t.id),
+        key: t.key,
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        dueDate: t.dueDate || null,
+        projectName: projById.get(toId(t.projectId))?.name || '',
+      });
+    }
+  }
+  const activity = devStore.activityEvents
+    .filter((e) => toId(e.actor?.id) === targetUserId && e.projectId && orgProjIds.has(toId(e.projectId)))
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+    .slice(0, PROFILE_ACTIVITY_LIMIT)
+    .map((e) => ({ id: toId(e._id || e.id), verb: e.verb, entityTitle: e.entityTitle, createdAt: e.createdAt }));
+
+  return {
+    membership: {
+      role: (target as any).role,
+      status: (target as any).status || 'active',
+      joinedAt: (target as any).createdAt || null,
+    },
+    user: {
+      id: targetUserId,
+      name: u.name || 'User',
+      username: u.username || '',
+      email: isPrivileged || isSelf ? u.email || '' : '',
+      avatarUrl: u.avatarUrl || '',
+      headline: u.headline || '',
+      jobTitle: u.jobTitle || '',
+      timezone: u.timezone || '',
+      lastActiveAt: u.lastActiveAt || null,
+    },
+    teams,
+    openTasks: { count: openTasksCount, items: openItems },
+    projects,
+    activity,
   };
 }
 

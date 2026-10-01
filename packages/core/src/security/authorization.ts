@@ -13,6 +13,7 @@ import {
   OrganizationMember,
 } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
+import { orgCan } from './orgPermissions';
 import { getWorkspaceMembership } from '../services/workspaceService';
 import { getProjectMembership } from '../services/projectService';
 import { resolveTaskAccess, taskRoleCan } from '../services/taskSharingService';
@@ -337,16 +338,16 @@ export async function canReadOrganization(userId: string, organizationId: string
   return Boolean(m);
 }
 
-/** §3 — owners and admins manage organization settings. */
+/** §3 — owners and admins manage organization settings. Delegates to the central registry. */
 export async function canUpdateOrganization(userId: string, organizationId: string): Promise<boolean> {
   const m = await getOrganizationMembership(organizationId, userId);
-  return Boolean(m && (m.role === 'owner' || m.role === 'admin'));
+  return orgCan(m?.role, 'org.update');
 }
 
 /** §3 — only the owner deletes the organization. Admins explicitly cannot. */
 export async function canDeleteOrganization(userId: string, organizationId: string): Promise<boolean> {
   const m = await getOrganizationMembership(organizationId, userId);
-  return Boolean(m && m.role === 'owner');
+  return orgCan(m?.role, 'org.delete');
 }
 
 /** §3 — manage members / admins. */

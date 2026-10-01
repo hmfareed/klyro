@@ -1,6 +1,7 @@
 export * from './encryption';
 export * from './mfaService';
 export * from './authorization';
+export * from './orgPermissions';
 export * from './storageService';
 export * from './auditService';
 export * from './privacyService';
