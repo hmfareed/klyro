@@ -24,6 +24,7 @@ import { ConfirmDialog, Modal } from '@/components/teams/ConfirmDialog';
 import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 import { AdminPanelView } from './AdminPanelView';
 import { MemberProfilePanel } from './MemberProfilePanel';
+import { WorkloadPanel } from './WorkloadPanel';
 import { canOrg } from '@/lib/org-permissions';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
@@ -33,24 +34,26 @@ const ORG_ROLE_BADGE: Record<string, string> = {
   guest: 'bg-slate-50 text-slate-400 border-slate-200',
 };
 
-type Tab = 'Overview' | 'Members' | 'Teams' | 'Invitations' | 'Settings';
+type Tab = 'Overview' | 'Members' | 'Teams' | 'Invitations' | 'Workload' | 'Settings';
 
 /**
  * Doc 23 §8, §9, §11: Organization profile, members management, team placement, and settings.
  */
-const ORG_TABS: Tab[] = ['Overview', 'Members', 'Teams', 'Invitations', 'Settings'];
+const ORG_TABS: Tab[] = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
 
 export function OrganizationView({
   organizationId,
   onOpenTeam,
   initialTab,
   onTabChange,
+  currentUserId,
 }: {
   organizationId: string;
   onOpenTeam?: (teamId: string) => void;
   /** Deep link (?otab=). Applied on mount and when organizationId changes. */
   initialTab?: string;
   onTabChange?: (tab: Tab) => void;
+  currentUserId?: string | null;
 }) {
   const [org, setOrg] = useState<any | null>(null);
   const [members, setMembers] = useState<any[]>([]);
@@ -159,6 +162,21 @@ export function OrganizationView({
   const canManageTeams = canOrg(org, 'team.manage');
   const canAdminister = canOrg(org, 'org.update');
   const showHeaderActions = canAdminister || canInvite;
+  // people.md: workload visible to leads and admins. Lead identity is read
+  // defensively from the team payload (leadIds / lead / ownerId variants).
+  const isTeamLead = (teams || []).some((t: any) => {
+    if (!currentUserId) return false;
+    const ids: string[] = [
+      ...((t.leadIds || []) as any[]).map((v: any) => v?.toString?.() ?? String(v ?? '')),
+      t.lead?.id || t.lead?._id,
+      t.leadId,
+      t.ownerId,
+    ]
+      .filter(Boolean)
+      .map((v: any) => v?.toString?.() ?? String(v));
+    return ids.includes(currentUserId);
+  });
+  const canViewWorkload = canAdminister || isTeamLead;
   // people.md status semantics: pending invites are NOT members.
   const pendingInvites = invitations.filter((i: any) => i.status === 'pending' || !i.status);
 
@@ -236,7 +254,7 @@ export function OrganizationView({
 
         {/* Tab Navigation — people.md: Members, Teams, Invitations */}
         <div className="mt-4 flex items-center gap-1 overflow-x-auto">
-          {(['Overview', 'Members', 'Teams', 'Invitations', 'Settings'] as Tab[]).map((t) => (
+          {(['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -246,7 +264,8 @@ export function OrganizationView({
               }}
               disabled={
                 (t === 'Settings' && !canAdminister) ||
-                (t === 'Invitations' && !canInvite)
+                (t === 'Invitations' && !canInvite) ||
+                (t === 'Workload' && !canViewWorkload)
               }
               className={`px-3 py-2.5 rounded-lg text-xs font-bold border-b-2 transition disabled:opacity-40 ${
                 tab === t
@@ -534,6 +553,9 @@ export function OrganizationView({
             onChanged={refresh}
           />
         )}
+
+        {/* WORKLOAD TAB — people.md P1: spot overload (leads and admins) */}
+        {tab === 'Workload' && <WorkloadPanel organizationId={organizationId} />}
 
         {/* SETTINGS TAB */}
         {tab === 'Settings' && (

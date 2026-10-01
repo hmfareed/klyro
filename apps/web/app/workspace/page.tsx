@@ -150,7 +150,7 @@ export default function WorkspaceDashboard() {
   const VALID_STABS = ['overview', 'list', 'board', 'calendar', 'files', 'members', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
   const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
-  const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Settings'];
+  const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
 
   // Navigation State
   const [activeNav, setActiveNav] = useState(() => {
@@ -2223,6 +2223,7 @@ export default function WorkspaceDashboard() {
                 onOpenTeam={(tid) => setSelectedTeamId(tid)}
                 initialTab={orgTab}
                 onTabChange={setOrgTab}
+                currentUserId={user?.id || (user as any)?._id || null}
               />
             ) : (
               <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
@@ -2240,6 +2241,7 @@ export default function WorkspaceDashboard() {
                 onOpenTeam={(tid) => setSelectedTeamId(tid)}
                 initialTab={orgTab}
                 onTabChange={setOrgTab}
+                currentUserId={user?.id || (user as any)?._id || null}
               />
             ) : (
               <NoOrganization onCreate={() => setShowCreateOrg(true)} />

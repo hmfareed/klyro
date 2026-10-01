@@ -1602,6 +1602,7 @@ const OPEN_TASK_STATUSES_NIN = ['done', 'canceled', 'cancelled'] as const;
 
 const PROFILE_TASK_LIMIT = 10;
 const PROFILE_ACTIVITY_LIMIT = 10;
+const WORKLOAD_ITEMS_PER_MEMBER = 30;
 
 /** people.md offboarding: everything affected when a member is removed. */
 export async function getMemberRemovalSummary(organizationId: string, targetUserId: string) {
@@ -1944,6 +1945,234 @@ export async function getOrganizationMemberProfile(
     projects,
     activity,
   };
+}
+
+export interface OrgWorkloadMember {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string;
+  role: string;
+  teams: { id: string; name: string }[];
+  openCount: number;
+  estHours: number;
+  overdue: number;
+  dueThisWeek: number;
+  load: 'overloaded' | 'busy' | 'ok';
+  items: {
+    id: string;
+    key: string;
+    title: string;
+    status: string;
+    priority: string;
+    dueDate: any;
+    estimateHours: number;
+    projectName: string;
+  }[];
+}
+
+/** Load signal thresholds (estimates + due pressure). */
+function workloadSignal(openCount: number, estHours: number, overdue: number, dueThisWeek: number): OrgWorkloadMember['load'] {
+  if (overdue >= 3 || openCount >= 10 || estHours >= 32) return 'overloaded';
+  if (overdue > 0 || dueThisWeek >= 3 || openCount >= 5) return 'busy';
+  return 'ok';
+}
+
+/**
+ * people.md workload (P1): per-person open tasks, estimates and due dates on
+ * a timeline to spot overload. Visible to org owners/admins and team leads.
+ */
+export async function getOrganizationWorkload(organizationId: string, viewerId: string) {
+  const viewer = await getOrganizationMembership(organizationId, viewerId);
+  if (!viewer) throw new Error('Not found');
+  const viewerRole = (viewer as any).role;
+  const isPrivileged = viewerRole === 'owner' || viewerRole === 'admin';
+  const now = Date.now();
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isPrivileged) {
+      const leads = await Team.countDocuments({
+        organizationId: oid(organizationId),
+        deletedAt: null,
+        leadIds: oid(viewerId),
+      });
+      if (leads === 0) throw new Error('Not found');
+    }
+
+    const memberships = await OrganizationMember.find({ organizationId: oid(organizationId), status: 'active' }).lean();
+    const userIds = memberships.map((m: any) => toId(m.userId));
+    const users = await User.find({ _id: { $in: userIds.map(oid) } })
+      .select('_id name username avatarUrl')
+      .lean();
+    const userById = new Map(users.map((u: any) => [toId(u._id), u]));
+    const roleById = new Map(memberships.map((m: any) => [toId(m.userId), m.role]));
+
+    const orgTeams = await Team.find({ organizationId: oid(organizationId), deletedAt: null })
+      .select('_id name')
+      .lean();
+    const teamById = new Map(orgTeams.map((t) => [toId(t._id), t]));
+    const teamMems = await TeamMember.find({ teamId: { $in: orgTeams.map((t) => t._id) } })
+      .select('teamId userId')
+      .lean();
+    const teamsByUser = new Map<string, { id: string; name: string }[]>();
+    for (const tm of teamMems) {
+      const uid = toId((tm as any).userId);
+      const t = teamById.get(toId((tm as any).teamId));
+      if (!t) continue;
+      if (!teamsByUser.has(uid)) teamsByUser.set(uid, []);
+      teamsByUser.get(uid)!.push({ id: toId((t as any)._id), name: (t as any).name });
+    }
+
+    const orgProjects = await Project.find({ organizationId: oid(organizationId) }).select('_id name').lean();
+    const projIds = orgProjects.map((p) => p._id);
+    const projById = new Map(orgProjects.map((p) => [toId(p._id), p]));
+
+    const openTasks = projIds.length
+      ? await Task.find({
+          projectId: { $in: projIds },
+          status: { $nin: OPEN_TASK_STATUSES_NIN },
+          archivedAt: null,
+          trashedAt: null,
+        })
+          .select('_id key title status priority dueDate estimateHours assigneeIds projectId')
+          .lean()
+      : [];
+
+    const byUser = new Map<string, any[]>();
+    let unassignedOpen = 0;
+    for (const t of openTasks) {
+      const ids: string[] = (((t as any).assigneeIds || []) as any[]).map(toId);
+      if (ids.length === 0) {
+        unassignedOpen++;
+        continue;
+      }
+      for (const uid of ids) {
+        if (!userById.has(uid)) continue;
+        if (!byUser.has(uid)) byUser.set(uid, []);
+        byUser.get(uid)!.push(t);
+      }
+    }
+
+    const members: OrgWorkloadMember[] = memberships.map((m: any) => {
+      const uid = toId(m.userId);
+      const u: any = userById.get(uid) || {};
+      const items = (byUser.get(uid) || []).map((t: any) => ({
+        id: toId(t._id),
+        key: t.key,
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        dueDate: t.dueDate || null,
+        estimateHours: t.estimateHours || 0,
+        projectName: projById.get(toId(t.projectId))?.name || '',
+      }));
+      const est = items.reduce((s, i) => s + (i.estimateHours || 0), 0);
+      const overdue = items.filter((i) => i.dueDate && +new Date(i.dueDate) < now).length;
+      const dueWeek = items.filter((i) => {
+        if (!i.dueDate) return false;
+        const d = +new Date(i.dueDate) - now;
+        return d >= 0 && d < 7 * 86400000;
+      }).length;
+      return {
+        userId: uid,
+        name: u.name || 'User',
+        username: u.username || '',
+        avatarUrl: u.avatarUrl || '',
+        role: roleById.get(uid) || 'member',
+        teams: teamsByUser.get(uid) || [],
+        openCount: items.length,
+        estHours: Math.round(est * 10) / 10,
+        overdue,
+        dueThisWeek: dueWeek,
+        load: workloadSignal(items.length, est, overdue, dueWeek),
+        items: items.slice(0, WORKLOAD_ITEMS_PER_MEMBER),
+      };
+    });
+    members.sort((a, b) => b.openCount - a.openCount || b.estHours - a.estHours);
+
+    return { members, unassignedOpen, totalOpen: openTasks.length };
+  }
+
+  // Dev-store fallback.
+  const memberships = Array.from(devStore.organizationMembers.values()).filter(
+    (m) => toId(m.organizationId) === organizationId && m.status === 'active'
+  );
+  if (!isPrivileged) {
+    const leads = Array.from(devStore.teams.values()).filter(
+      (t) =>
+        toId(t.organizationId) === organizationId &&
+        !t.deletedAt &&
+        Array.isArray((t as any).leadIds) &&
+        (t as any).leadIds.map(toId).includes(viewerId)
+    );
+    if (leads.length === 0) throw new Error('Not found');
+  }
+  const orgProjs = Array.from(devStore.projects.values()).filter((p) => toId(p.organizationId) === organizationId);
+  const orgProjIds = new Set(orgProjs.map((p) => toId(p._id || p.id)));
+  const projById = new Map(orgProjs.map((p) => [toId(p._id || p.id), p]));
+  const byUser = new Map<string, any[]>();
+  let unassignedOpen = 0;
+  let totalOpen = 0;
+  for (const t of devStore.tasks.values()) {
+    if (!t.projectId || !orgProjIds.has(toId(t.projectId))) continue;
+    if (OPEN_TASK_STATUSES_NIN.includes(t.status as any) || t.archivedAt || t.trashedAt) continue;
+    totalOpen++;
+    const ids: string[] = Array.isArray(t.assigneeIds) ? t.assigneeIds.map(toId) : [];
+    if (ids.length === 0) {
+      unassignedOpen++;
+      continue;
+    }
+    for (const uid of ids) {
+      if (!byUser.has(uid)) byUser.set(uid, []);
+      byUser.get(uid)!.push(t);
+    }
+  }
+  const members: OrgWorkloadMember[] = memberships.map((m) => {
+    const uid = toId(m.userId);
+    const u = devStore.users.get(uid) || ({} as any);
+    const teams: { id: string; name: string }[] = [];
+    for (const tm of devStore.teamMembers.values()) {
+      if (toId(tm.userId) !== uid) continue;
+      const t = devStore.teams.get(toId(tm.teamId));
+      if (!t || toId(t.organizationId) !== organizationId || t.deletedAt) continue;
+      teams.push({ id: toId(t._id || t.id), name: t.name });
+    }
+    const items = (byUser.get(uid) || []).map((t: any) => ({
+      id: toId(t._id || t.id),
+      key: t.key,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.dueDate || null,
+      estimateHours: t.estimateHours || 0,
+      projectName: projById.get(toId(t.projectId))?.name || '',
+    }));
+    const est = items.reduce((s, i) => s + (i.estimateHours || 0), 0);
+    const overdue = items.filter((i) => i.dueDate && +new Date(i.dueDate) < now).length;
+    const dueWeek = items.filter((i) => {
+      if (!i.dueDate) return false;
+      const d = +new Date(i.dueDate) - now;
+      return d >= 0 && d < 7 * 86400000;
+    }).length;
+    return {
+      userId: uid,
+      name: u.name || 'User',
+      username: u.username || '',
+      avatarUrl: u.avatarUrl || '',
+      role: (m as any).role || 'member',
+      teams,
+      openCount: items.length,
+      estHours: Math.round(est * 10) / 10,
+      overdue,
+      dueThisWeek: dueWeek,
+      load: workloadSignal(items.length, est, overdue, dueWeek),
+      items: items.slice(0, WORKLOAD_ITEMS_PER_MEMBER),
+    };
+  });
+  members.sort((a, b) => b.openCount - a.openCount || b.estHours - a.estHours);
+  return { members, unassignedOpen, totalOpen };
 }
 
 // ==========================================
