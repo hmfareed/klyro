@@ -48,9 +48,13 @@ export async function PATCH(
   }
 }
 
-/** §3 — remove a member. The user and their personal workspace are untouched. */
+/**
+ * §3 + people.md offboarding (Flow 4): remove a member, optionally reassigning
+ * open tasks and transferring owned projects. Body: { reassignToUserId?, reassignTasks? }.
+ * The user and their personal workspace are untouched; comments stay attributed.
+ */
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ organizationId: string; userId: string }> }
 ) {
   try {
@@ -64,8 +68,18 @@ export async function DELETE(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    await removeOrganizationMember(session.sub, organizationId, userId);
-    return NextResponse.json({ data: { success: true } });
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
+    }
+
+    const result = await removeOrganizationMember(session.sub, organizationId, userId, {
+      reassignToUserId: typeof body.reassignToUserId === 'string' ? body.reassignToUserId : undefined,
+      reassignTasks: body.reassignTasks !== false,
+    });
+    return NextResponse.json({ data: result });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to remove member' }, { status: 400 });
   }

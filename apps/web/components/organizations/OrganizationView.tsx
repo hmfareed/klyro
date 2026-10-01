@@ -365,6 +365,7 @@ export function OrganizationView({
                   <MemberRow
                     key={m.id}
                     member={m}
+                    members={members}
                     selected={selectedMemberIds.includes(uid)}
                     onToggleSelect={() => toggleSelectMember(uid)}
                     viewerRole={org.myRole}
@@ -711,8 +712,216 @@ function InvitationsPanel({
   );
 }
 
+export interface RemovalSummary {
+  affectedTeamsCount: number;
+  affectedProjectsCount: number;
+  teamsCount?: number;
+  projectsCount?: number;
+  teamNames?: string[];
+  openTasksCount: number;
+  openTasksPreview: { id: string; key: string; title: string; status: string; projectName: string }[];
+  ownedProjects: { id: string; name: string; key: string; status: string }[];
+}
+
+/**
+ * people.md offboarding + cross-section Flow 4: removing a member prompts to
+ * reassign open tasks and transfer owned projects. Seat frees on removal,
+ * counters refresh via onDone, audit entry is written server-side.
+ */
+function OffboardingDialog({
+  member,
+  members,
+  summary,
+  organizationId,
+  onClose,
+  onDone,
+}: {
+  member: any;
+  members: any[];
+  summary: RemovalSummary | null;
+  organizationId: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const targetId = member.user?.id || member.userId;
+  const candidates = (members || []).filter((m) => {
+    const uid = m.user?.id || m.userId;
+    return uid && uid !== targetId;
+  });
+  const openTasks = summary?.openTasksCount ?? 0;
+  const owned = summary?.ownedProjects ?? [];
+  const [reassignTo, setReassignTo] = useState('');
+  const [reassignTasks, setReassignTasks] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<{ reassignedTasks: number; transferredProjects: { id: string; name: string; key: string }[] } | null>(null);
+
+  // Owned projects must keep an owner — reassignee required.
+  const canConfirm = owned.length === 0 || reassignTo !== '';
+
+  async function handleConfirm() {
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/v1/organizations/${organizationId}/members/${targetId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reassignToUserId: reassignTo || undefined,
+          reassignTasks: openTasks > 0 ? reassignTasks && reassignTo !== '' : false,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Could not remove member');
+      setResult({
+        reassignedTasks: json.data?.reassignedTasks ?? 0,
+        transferredProjects: json.data?.transferredProjects ?? [],
+      });
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={result ? onDone : onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-6 space-y-4">
+        {result ? (
+          <div className="space-y-3 text-center py-2">
+            <span className="mx-auto w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <Check className="w-5 h-5" />
+            </span>
+            <h3 className="text-base font-bold text-slate-900">{member.user?.name} removed</h3>
+            <p className="text-xs text-slate-500">
+              {result.reassignedTasks > 0 && `${result.reassignedTasks} open task${result.reassignedTasks === 1 ? '' : 's'} reassigned. `}
+              {result.transferredProjects.length > 0 &&
+                `${result.transferredProjects.length} project${result.transferredProjects.length === 1 ? '' : 's'} transferred (${result.transferredProjects.map((p) => p.name).join(', ')}). `}
+              Seat freed. Counters update automatically.
+            </p>
+            <button
+              type="button"
+              onClick={onDone}
+              className="w-full py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Remove {member.user?.name} from organization?</h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {summary
+                  ? `Removes them from ${summary.affectedTeamsCount} team${summary.affectedTeamsCount === 1 ? '' : 's'} and ${summary.affectedProjectsCount} project${summary.affectedProjectsCount === 1 ? '' : 's'}. Their personal account, solo workspace, and past comments stay untouched.`
+                  : 'Their personal account and solo workspace are not deleted.'}
+              </p>
+            </div>
+
+            {/* Open tasks */}
+            {openTasks > 0 && (
+              <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reassignTasks}
+                    onChange={(e) => setReassignTasks(e.target.checked)}
+                    className="mt-0.5 rounded accent-[#2563EB]"
+                  />
+                  <span>
+                    <span className="block text-xs font-bold text-slate-800">
+                      Reassign {openTasks} open task{openTasks === 1 ? '' : 's'}
+                    </span>
+                    <span className="block text-[11px] text-slate-400">Otherwise they are left unassigned.</span>
+                  </span>
+                </label>
+                {summary && summary.openTasksPreview.length > 0 && (
+                  <ul className="max-h-28 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-lg">
+                    {summary.openTasksPreview.map((t) => (
+                      <li key={t.id} className="px-2.5 py-1.5 text-[11px] text-slate-600 truncate">
+                        <span className="font-mono text-slate-400">{t.key}</span> · {t.title}
+                        {t.projectName && <span className="text-slate-400"> ({t.projectName})</span>}
+                      </li>
+                    ))}
+                    {openTasks > summary.openTasksPreview.length && (
+                      <li className="px-2.5 py-1.5 text-[11px] text-slate-400">…and {openTasks - summary.openTasksPreview.length} more</li>
+                    )}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {/* Owned projects — reassignee required */}
+            {owned.length > 0 && (
+              <div className="border border-amber-200 bg-amber-50/60 rounded-xl p-3.5 space-y-2">
+                <p className="text-xs font-bold text-amber-800">
+                  {member.user?.name} owns {owned.length} project{owned.length === 1 ? '' : 's'} — choose who takes ownership (required).
+                </p>
+                <ul className="space-y-1">
+                  {owned.map((p) => (
+                    <li key={p.id} className="text-[11px] text-slate-600">
+                      <span className="font-mono text-slate-400">{p.key}</span> · {p.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Reassignee picker */}
+            {(openTasks > 0 || owned.length > 0) && (
+              <label className="block text-xs font-semibold text-slate-700 space-y-1">
+                <span>Reassign to</span>
+                <select
+                  value={reassignTo}
+                  onChange={(e) => setReassignTo(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:border-primary bg-white"
+                >
+                  <option value="">Select a member…</option>
+                  {candidates.map((m) => {
+                    const uid = m.user?.id || m.userId;
+                    return (
+                      <option key={uid} value={uid}>
+                        {m.user?.name || 'Unknown'} (@{m.user?.username || 'user'}) · {m.role}
+                      </option>
+                    );
+                  })}
+                </select>
+                {owned.length > 0 && !reassignTo && (
+                  <span className="block text-[10px] text-amber-600 font-medium">Required: owned projects need a new owner.</span>
+                )}
+              </label>
+            )}
+
+            {error && <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-xl">{error}</p>}
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                disabled={saving || !canConfirm}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition"
+              >
+                {saving ? 'Removing…' : owned.length > 0 || (openTasks > 0 && reassignTasks && reassignTo) ? 'Remove & reassign' : 'Remove member'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function MemberRow({
   member,
+  members,
   selected,
   onToggleSelect,
   viewerRole,
@@ -720,6 +929,7 @@ function MemberRow({
   onChanged,
 }: {
   member: any;
+  members: any[];
   selected: boolean;
   onToggleSelect: () => void;
   viewerRole: string | null;
@@ -728,7 +938,7 @@ function MemberRow({
 }) {
   const [open, setOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [removalSummary, setRemovalSummary] = useState<{ affectedTeamsCount: number; affectedProjectsCount: number } | null>(null);
+  const [removalSummary, setRemovalSummary] = useState<RemovalSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -832,22 +1042,13 @@ function MemberRow({
       {error && <p className="text-[10px] text-rose-600">{error}</p>}
 
       {confirmRemove && (
-        <ConfirmDialog
-          title={`Remove ${member.user?.name} from organization?`}
-          body={
-            removalSummary
-              ? `This will remove them from ${removalSummary.affectedTeamsCount} team(s) and ${removalSummary.affectedProjectsCount} project(s) across this organization. Their personal account and solo workspace are untouched.`
-              : `Their account and personal workspace are not deleted. Their team memberships in this organization are removed.`
-          }
-          confirmLabel="Remove member"
-          destructive
-          onCancel={() => setConfirmRemove(false)}
-          onConfirm={async () => {
-            const res = await fetch(`/api/v1/organizations/${organizationId}/members/${member.user?.id}`, {
-              method: 'DELETE',
-            });
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.error || 'Could not remove member');
+        <OffboardingDialog
+          member={member}
+          members={members}
+          summary={removalSummary}
+          organizationId={organizationId}
+          onClose={() => setConfirmRemove(false)}
+          onDone={() => {
             setConfirmRemove(false);
             onChanged();
           }}

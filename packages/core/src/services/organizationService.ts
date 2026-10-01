@@ -9,6 +9,7 @@ import {
   Invitation,
   Project,
   ProjectMember,
+  Task,
 } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import type {
@@ -588,7 +589,25 @@ export async function updateOrganizationMemberRole(
  * untouched. Their team memberships inside this organization are removed
  * because they can no longer reach the organization.
  */
-export async function removeOrganizationMember(actorId: string, organizationId: string, targetUserId: string) {
+export interface RemoveMemberOptions {
+  /** Active org member who receives open tasks / owned projects. Required when the target owns projects. */
+  reassignToUserId?: string;
+  /** Reassign open tasks to reassignToUserId. When false (or no reassignee), tasks are left unassigned. Default true when a reassignee is given. */
+  reassignTasks?: boolean;
+}
+
+/**
+ * people.md offboarding + cross-section Flow 4 (member leaves):
+ * prompt to reassign open tasks and owned projects > tasks reassigned >
+ * counters update > seat freed > audit entry. Past comments stay attributed
+ * (comments are never rewritten).
+ */
+export async function removeOrganizationMember(
+  actorId: string,
+  organizationId: string,
+  targetUserId: string,
+  opts: RemoveMemberOptions = {}
+) {
   const actor = await getOrganizationMembership(organizationId, actorId);
   if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
     throw new Error('You do not have permission to manage this organization.');
@@ -598,14 +617,107 @@ export async function removeOrganizationMember(actorId: string, organizationId: 
   if (!target) throw new Error('That person is not a member of this organization.');
   if (target.role === 'owner') throw new Error('Transfer ownership before removing the owner.');
 
+  const reassignTo = opts.reassignToUserId && opts.reassignToUserId !== targetUserId ? opts.reassignToUserId : undefined;
+  if (reassignTo) {
+    const next = await getOrganizationMembership(organizationId, reassignTo);
+    if (!next) throw new Error('The reassignee must be an active member of this organization.');
+  }
+  const reassignTasks = reassignTo ? opts.reassignTasks !== false : false;
+
   const mongoOk = await isMongoAvailable();
+  let reassignedTasks = 0;
+  let transferredProjects: { id: string; name: string; key: string }[] = [];
+
   if (mongoOk) {
     await connectDB();
+    const orgProjIds = await Project.find({ organizationId: oid(organizationId) }).distinct('_id');
+
+    // Owned projects must keep an owner — require an explicit reassignee.
+    const owned = await Project.find({ organizationId: oid(organizationId), ownerId: oid(targetUserId) })
+      .select('_id name key')
+      .lean();
+    if (owned.length > 0 && !reassignTo) {
+      throw new Error(
+        `This person owns ${owned.length} project${owned.length === 1 ? '' : 's'} (${owned
+          .slice(0, 3)
+          .map((p: any) => p.name)
+          .join(', ')}${owned.length > 3 ? ', …' : ''}). Choose who takes ownership before removing them.`
+      );
+    }
+    if (owned.length > 0 && reassignTo) {
+      await Project.updateMany(
+        { organizationId: oid(organizationId), ownerId: oid(targetUserId) },
+        { $set: { ownerId: oid(reassignTo) } }
+      );
+      transferredProjects = owned.map((p: any) => ({ id: toId(p._id), name: p.name, key: p.key }));
+    }
+
+    // Open tasks: reassign, or leave unassigned (target pulled from assignees).
+    const openTaskDocs = await Task.find({
+      projectId: { $in: orgProjIds },
+      assigneeIds: oid(targetUserId),
+      status: { $nin: OPEN_TASK_STATUSES_NIN },
+      archivedAt: null,
+      trashedAt: null,
+    })
+      .select('_id assigneeIds')
+      .lean();
+    if (openTaskDocs.length > 0) {
+      const ops = openTaskDocs.map((t: any) => {
+        const ids = ((t.assigneeIds || []) as any[]).map(toId).filter((id) => id !== targetUserId);
+        if (reassignTasks && reassignTo && !ids.includes(reassignTo)) ids.push(reassignTo);
+        return {
+          updateOne: {
+            filter: { _id: t._id },
+            update: { $set: { assigneeIds: ids.map((id) => oid(id)), updatedAt: new Date() } },
+          },
+        };
+      });
+      await Task.bulkWrite(ops);
+      reassignedTasks = reassignTasks ? openTaskDocs.length : 0;
+    }
+
     await OrganizationMember.deleteOne({ organizationId: oid(organizationId), userId: oid(targetUserId) });
     // Drop team memberships that only existed via this organization.
     const teamIds = await Team.find({ organizationId: oid(organizationId) }).distinct('_id');
     await TeamMember.deleteMany({ userId: oid(targetUserId), teamId: { $in: teamIds } });
   } else {
+    const orgProjIds = new Set<string>();
+    for (const p of devStore.projects.values()) {
+      if (toId(p.organizationId) === organizationId) orgProjIds.add(toId(p._id || p.id));
+    }
+    const owned = Array.from(devStore.projects.values()).filter(
+      (p) => toId(p.organizationId) === organizationId && toId(p.ownerId) === targetUserId
+    );
+    if (owned.length > 0 && !reassignTo) {
+      throw new Error(
+        `This person owns ${owned.length} project${owned.length === 1 ? '' : 's'} (${owned
+          .slice(0, 3)
+          .map((p) => p.name)
+          .join(', ')}${owned.length > 3 ? ', …' : ''}). Choose who takes ownership before removing them.`
+      );
+    }
+    for (const p of owned) {
+      if (reassignTo) {
+        p.ownerId = reassignTo;
+        p.updatedAt = new Date();
+        devStore.projects.set(toId(p._id || p.id), p);
+        transferredProjects.push({ id: toId(p._id || p.id), name: p.name, key: p.key });
+      }
+    }
+    for (const t of devStore.tasks.values()) {
+      if (!t.projectId || !orgProjIds.has(toId(t.projectId))) continue;
+      const ids: string[] = Array.isArray(t.assigneeIds) ? t.assigneeIds.map(toId) : [];
+      if (!ids.includes(targetUserId)) continue;
+      if (OPEN_TASK_STATUSES_NIN.includes(t.status) || t.archivedAt || t.trashedAt) continue;
+      const next = ids.filter((id) => id !== targetUserId);
+      if (reassignTasks && reassignTo && !next.includes(reassignTo)) next.push(reassignTo);
+      t.assigneeIds = next;
+      t.updatedAt = new Date();
+      devStore.tasks.set(toId(t._id || t.id), t);
+      if (reassignTasks) reassignedTasks++;
+    }
+
     for (const [k, m] of Array.from(devStore.organizationMembers.entries())) {
       if (toId(m.organizationId) === organizationId && toId(m.userId) === targetUserId) {
         devStore.organizationMembers.delete(k);
@@ -627,9 +739,9 @@ export async function removeOrganizationMember(actorId: string, organizationId: 
     userId: actorId,
     event: 'ORGANIZATION_MEMBER_REMOVED',
     target: { type: 'organization', id: organizationId },
-    metadata: { targetUserId, role: target.role },
+    metadata: { targetUserId, role: target.role, reassignToUserId: reassignTo || null, reassignedTasks, transferredProjects: transferredProjects.length },
   });
-  return { success: true };
+  return { success: true, reassignedTasks, transferredProjects };
 }
 
 /** §3 — owner transfer. The previous owner becomes an admin. */
@@ -1481,6 +1593,9 @@ export async function declineOrganizationInvitation(userId: string, rawToken: st
 }
 
 /** §9.5 — Member removal summary for cascading deletion dialog. */
+const OPEN_TASK_STATUSES_NIN = ['done', 'canceled', 'cancelled'] as const;
+
+/** people.md offboarding: everything affected when a member is removed. */
 export async function getMemberRemovalSummary(organizationId: string, targetUserId: string) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
@@ -1491,14 +1606,44 @@ export async function getMemberRemovalSummary(organizationId: string, targetUser
     const userTeamIds = userTeamMems.map((m) => toId(m.teamId));
     const teamNames = orgTeams.filter((t) => userTeamIds.includes(toId(t._id))).map((t) => t.name);
 
-    const orgProjects = await Project.find({ organizationId: oid(organizationId), status: { $ne: 'archived' } }).select('_id').lean();
+    const orgProjects = await Project.find({ organizationId: oid(organizationId) }).select('_id name key status ownerId').lean();
     const projIds = orgProjects.map((p) => p._id);
+    const projById = new Map(orgProjects.map((p) => [toId(p._id), p]));
     const userProjCount = await ProjectMember.countDocuments({ userId: oid(targetUserId), projectId: { $in: projIds } });
+
+    // Open tasks assigned to the member inside this org (Flow 4: prompt to reassign).
+    const openTasks = projIds.length
+      ? await Task.find({
+          projectId: { $in: projIds },
+          assigneeIds: oid(targetUserId),
+          status: { $nin: OPEN_TASK_STATUSES_NIN },
+          archivedAt: null,
+          trashedAt: null,
+        })
+          .select('_id key title status projectId')
+          .limit(50)
+          .lean()
+      : [];
+    const ownedProjects = orgProjects
+      .filter((p) => toId((p as any).ownerId) === targetUserId)
+      .map((p) => ({ id: toId((p as any)._id), name: (p as any).name, key: (p as any).key, status: (p as any).status }));
 
     return {
       teamsCount: userTeamIds.length,
       projectsCount: userProjCount,
       teamNames,
+      // Legacy aliases used by older UI copy.
+      affectedTeamsCount: userTeamIds.length,
+      affectedProjectsCount: userProjCount,
+      openTasksCount: openTasks.length,
+      openTasksPreview: openTasks.slice(0, 8).map((t: any) => ({
+        id: toId(t._id),
+        key: t.key,
+        title: t.title,
+        status: t.status,
+        projectName: projById.get(toId(t.projectId))?.name || '',
+      })),
+      ownedProjects,
     };
   }
 
@@ -1513,12 +1658,44 @@ export async function getMemberRemovalSummary(organizationId: string, targetUser
   }
 
   let projectsCount = 0;
+  const orgProjIds = new Set<string>();
+  const projById = new Map<string, any>();
+  const ownedProjects: { id: string; name: string; key: string; status: string }[] = [];
   for (const p of devStore.projects.values()) {
-    if (toId(p.organizationId) === organizationId && p.status !== 'archived') {
-      const pmKey = `${toId(p._id || p.id)}:${targetUserId}`;
-      if (devStore.projectMembers.has(pmKey)) {
-        projectsCount++;
+    if (toId(p.organizationId) === organizationId) {
+      const pid = toId(p._id || p.id);
+      orgProjIds.add(pid);
+      projById.set(pid, p);
+      if (p.status !== 'archived') {
+        const pmKey = `${pid}:${targetUserId}`;
+        if (devStore.projectMembers.has(pmKey)) {
+          projectsCount++;
+        }
       }
+      if (toId(p.ownerId) === targetUserId) {
+        ownedProjects.push({ id: pid, name: p.name, key: p.key, status: p.status });
+      }
+    }
+  }
+
+  const openTasksPreview: { id: string; key: string; title: string; status: string; projectName: string }[] = [];
+  let openTasksCount = 0;
+  for (const t of devStore.tasks.values()) {
+    const pid = toId(t.projectId);
+    if (!pid || !orgProjIds.has(pid)) continue;
+    const assignees: string[] = Array.isArray(t.assigneeIds) ? t.assigneeIds.map(toId) : [];
+    if (!assignees.includes(targetUserId)) continue;
+    if (OPEN_TASK_STATUSES_NIN.includes(t.status)) continue;
+    if (t.archivedAt || t.trashedAt) continue;
+    openTasksCount++;
+    if (openTasksPreview.length < 8) {
+      openTasksPreview.push({
+        id: toId(t._id || t.id),
+        key: t.key,
+        title: t.title,
+        status: t.status,
+        projectName: projById.get(pid)?.name || '',
+      });
     }
   }
 
@@ -1526,6 +1703,11 @@ export async function getMemberRemovalSummary(organizationId: string, targetUser
     teamsCount: teamNames.length,
     projectsCount,
     teamNames,
+    affectedTeamsCount: teamNames.length,
+    affectedProjectsCount: projectsCount,
+    openTasksCount,
+    openTasksPreview,
+    ownedProjects,
   };
 }
 
