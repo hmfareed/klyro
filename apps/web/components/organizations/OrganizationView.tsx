@@ -25,6 +25,7 @@ import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 import { AdminPanelView } from './AdminPanelView';
 import { MemberProfilePanel } from './MemberProfilePanel';
 import { WorkloadPanel } from './WorkloadPanel';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { canOrg } from '@/lib/org-permissions';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
@@ -135,9 +136,30 @@ export function OrganizationView({
   };
 
   if (loading) {
+    // Global shell: skeleton rows, not a blocking spinner.
     return (
-      <div className="flex-1 flex items-center justify-center text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <div className="px-8 pt-6 pb-0 border-b border-line-soft bg-white">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 animate-pulse shrink-0" />
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="h-4 w-48 rounded bg-slate-100 animate-pulse" />
+              <div className="h-2.5 w-64 rounded bg-slate-100 animate-pulse" />
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-1">
+            {['Overview', 'Members', 'Teams', 'Invitations'].map((t) => (
+              <div key={t} className="px-3 py-2.5">
+                <div className="h-3 w-16 rounded bg-slate-100 animate-pulse" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto p-8">
+          <div className="max-w-4xl" role="status" aria-label="Loading organization">
+            <SkeletonList rows={6} />
+          </div>
+        </div>
       </div>
     );
   }
@@ -390,6 +412,19 @@ export function OrganizationView({
         )}
         {tab === 'Members' && !profileUserId && (
           <div className="max-w-4xl space-y-4">
+            {/* Fetch failure keeps view state: explain + retry (global-shell.md). */}
+            {error && members.length === 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-50/60 border border-rose-100 rounded-2xl px-4 py-3">
+                <p className="text-xs text-rose-700 font-medium">Couldn&apos;t load members: {error}</p>
+                <button
+                  type="button"
+                  onClick={refresh}
+                  className="px-3 py-1.5 bg-white border border-rose-200 hover:border-rose-300 text-rose-700 rounded-xl text-xs font-bold transition shrink-0"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             {/* Header & Bulk Actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-line rounded-2xl p-4">
               <div className="flex items-center gap-3">

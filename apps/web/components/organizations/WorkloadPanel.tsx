@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckSquare, Clock, Loader2, Search, Timer, UserX } from 'lucide-react';
+import { AlertTriangle, CheckSquare, Clock, Search, Timer, UserX } from 'lucide-react';
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 const LOAD_BADGE: Record<string, string> = {
   overloaded: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -95,8 +96,9 @@ export function WorkloadPanel({ organizationId }: { organizationId: string }) {
 
   if (loading) {
     return (
-      <div className="max-w-4xl py-16 flex items-center justify-center text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
+      <div className="max-w-4xl space-y-4">
+        <div className="h-4 w-56 rounded bg-slate-100 animate-pulse" />
+        <SkeletonList rows={5} />
       </div>
     );
   }

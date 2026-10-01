@@ -95,9 +95,22 @@ export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
   const { theme, resolvedTheme, setTheme, toggleTheme } = useTheme();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  // Global shell: offline banner (reconnect clears it automatically).
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
 
   // Close top-right profile menu on outside click
   useEffect(() => {
@@ -1439,6 +1452,13 @@ export default function WorkspaceDashboard() {
             </div>
           </div>
         </header>
+
+        {/* Offline banner — global shell requirement */}
+        {!isOnline && (
+          <div role="alert" className="flex-shrink-0 bg-amber-50 border-b border-amber-200 px-6 py-2 text-center text-[11px] font-semibold text-amber-700">
+            You&apos;re offline — browsing cached data. Changes will retry when you reconnect.
+          </div>
+        )}
 
         {/* Dashboard Scrollable Body */}
         <main className="flex-1 overflow-y-auto px-6 py-6 space-y-6">

@@ -3,15 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Loader2,
   CheckSquare,
   FolderKanban,
   Users,
   Clock,
-  MoreHorizontal,
-  Check,
 } from 'lucide-react';
 import { KlyroAvatar } from '@/components/profile/KlyroAvatar';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { OffboardingDialog, RemovalSummary } from './OrganizationView';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
@@ -108,8 +106,15 @@ export function MemberProfilePanel({
 
   if (loading) {
     return (
-      <div className="max-w-4xl py-16 flex items-center justify-center text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
+      <div className="max-w-4xl space-y-4">
+        <div className="flex items-center gap-4 bg-white border border-line rounded-2xl p-5">
+          <div className="w-20 h-20 rounded-full bg-slate-100 animate-pulse shrink-0" />
+          <div className="flex-1 space-y-2">
+            <div className="h-4 w-40 rounded bg-slate-100 animate-pulse" />
+            <div className="h-2.5 w-24 rounded bg-slate-100 animate-pulse" />
+          </div>
+        </div>
+        <SkeletonList rows={4} />
       </div>
     );
   }

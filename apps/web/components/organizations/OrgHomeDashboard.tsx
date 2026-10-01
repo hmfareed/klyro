@@ -140,7 +140,9 @@ export function OrgHomeDashboard({
             <ArrowRight className="w-3.5 h-3.5 text-[#0C66E4]" />
           </div>
           <div className="text-2xl font-bold mt-1.5">{counters.activeProjects}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{counters.activeProjects} of {counters.totalProjects} active{counters.archivedProjects > 0 ? `, ${counters.archivedProjects} archived` : ''}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            {counters.totalProjects === 0 ? 'No projects yet — create one below' : `${counters.activeProjects} of ${counters.totalProjects} active${counters.archivedProjects > 0 ? `, ${counters.archivedProjects} archived` : ''}`}
+          </div>
         </button>
 
         <button
@@ -184,7 +186,13 @@ export function OrgHomeDashboard({
           </div>
           <div className="text-2xl font-bold mt-1.5">{counters.activeMembers}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            {counters.pendingInvites > 0 ? `${counters.pendingInvites} pending invite${counters.pendingInvites === 1 ? '' : 's'}` : orgName ? 'All members active' : 'Personal (Solo)'}
+            {counters.pendingInvites > 0
+              ? `${counters.pendingInvites} pending invite${counters.pendingInvites === 1 ? '' : 's'}`
+              : !orgName
+                ? 'Personal (Solo)'
+                : counters.activeMembers <= 1
+                  ? 'Only you so far — invite your team'
+                  : 'All members active'}
           </div>
         </button>
       </div>
