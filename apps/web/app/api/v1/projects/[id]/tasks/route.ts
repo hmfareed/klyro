@@ -44,6 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       milestoneId: url.searchParams.get('milestoneId') || undefined,
       parentId: url.searchParams.get('parentId') === 'null' ? null : url.searchParams.get('parentId') || undefined,
       sortBy: url.searchParams.get('sortBy') || undefined,
+      includeArchived: url.searchParams.get('includeArchived') === 'true',
     });
     
     return NextResponse.json(result);

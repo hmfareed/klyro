@@ -1,7 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ChangePasswordInputSchema } from '@klyro/types';
-import { checkRateLimit, changePassword, recordAuditEvent } from '@klyro/core';
+import { checkRateLimit, changePassword, hasPasswordSignIn, recordAuditEvent } from '@klyro/core';
 import { getSession, setSessionCookie, dropVersionCache } from '@/lib/session';
+
+/** Whether password sign-in is enabled — drives set-vs-change password UI. */
+export async function GET() {
+  const session = await getSession();
+  if (!session?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const hasPassword = await hasPasswordSignIn(session.sub);
+    return NextResponse.json({ data: { hasPassword } });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Failed to check password status' }, { status: 400 });
+  }
+}
 
 export async function POST(req: NextRequest) {
   const session = await getSession();

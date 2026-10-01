@@ -241,8 +241,17 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
     }
   }
 
-  if (!user || !user.passwordHash) {
+  if (!user) {
     throw new Error('Invalid email or password.');
+  }
+  if (!user.passwordHash) {
+    // Truthful error for passwordless accounts (e.g. Google-created):
+    // no password will ever verify, so say so and nudge to reset.
+    const err: any = new Error(
+      'This account doesn\u2019t have a password set yet. If you joined with Google, use Continue with Google — or set a password via Forgot password.'
+    );
+    err.code = 'NO_PASSWORD_SET';
+    throw err;
   }
 
   const valid = await verifyPassword(input.password, user.passwordHash);
@@ -311,16 +320,19 @@ export async function loginWithEmailPassword(input: LoginInput): Promise<any> {
  * Initiates a password reset flow, generating a single-use token with SHA-256 hash at rest.
  * Valid for 30 minutes. The raw token is sent by email only — never returned to the caller.
  */
-export async function requestPasswordReset(email: string): Promise<{ success: boolean }> {
+export async function requestPasswordReset(email: string): Promise<{ success: boolean; testResetLink?: string }> {
   const normalizedEmail = email.toLowerCase().trim();
   const mongoOk = await isMongoAvailable();
+  if (!mongoOk) {
+    syncDevStoreFromDisk();
+  }
 
   let user: any = null;
   if (mongoOk) {
     user = await User.findOne({ email: normalizedEmail });
   } else {
     for (const u of memoryUsers.values()) {
-      if (u.email === normalizedEmail) {
+      if (u.email?.toLowerCase() === normalizedEmail) {
         user = u;
         break;
       }
@@ -356,21 +368,24 @@ export async function requestPasswordReset(email: string): Promise<{ success: bo
   });
 
   // Send the reset email — raw token only ever travels through the email channel.
+  // NOTE: requesting again rotates the token — older emailed links stop working.
+  let testResetLink: string | undefined;
   try {
     const { sendPasswordResetEmail } = await import('./services/emailService');
     await sendPasswordResetEmail(normalizedEmail, user.name || 'there', rawToken);
   } catch (err) {
-    // In development without RESEND_API_KEY, log safely for testing.
+    // In development without a mailer, log safely for testing.
     if (process.env.NODE_ENV !== 'production') {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-      console.warn(`[AUTH DEV] Password reset link for ${normalizedEmail}: ${appUrl}/auth/reset-password?token=${rawToken}`);
+      testResetLink = `${appUrl}/auth/reset-password?token=${rawToken}`;
+      console.warn(`[AUTH DEV] Password reset link for ${normalizedEmail}: ${testResetLink}`);
     } else {
       // In production email delivery failure is critical.
       throw err;
     }
   }
 
-  return { success: true };
+  return testResetLink ? { success: true, testResetLink } : { success: true };
 }
 
 
@@ -381,6 +396,9 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
   const tokenHash = hashToken(token);
   const mongoOk = await isMongoAvailable();
   const now = new Date();
+  if (!mongoOk) {
+    syncDevStoreFromDisk();
+  }
 
   let user: any = null;
   if (mongoOk) {
@@ -390,14 +408,12 @@ export async function resetPasswordWithToken(token: string, newPassword: string)
     });
   } else {
     for (const u of memoryUsers.values()) {
-      if (
-        u.passwordResetTokenHash === tokenHash &&
-        u.passwordResetExpiresAt &&
-        u.passwordResetExpiresAt > now
-      ) {
-        user = u;
-        break;
-      }
+      if (!u.passwordResetTokenHash || u.passwordResetTokenHash !== tokenHash) continue;
+      // Coerce: after a disk reload the expiry may be a string, and a raw
+      // string-vs-Date comparison would wrongly read every token as expired.
+      if (!u.passwordResetExpiresAt || !(new Date(u.passwordResetExpiresAt) > now)) continue;
+      user = u;
+      break;
     }
   }
 

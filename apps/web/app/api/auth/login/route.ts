@@ -78,8 +78,11 @@ export async function POST(req: NextRequest) {
       metadata: { reason: err.message },
     });
 
+    // NO_PASSWORD_SET is intentionally specific: it only fires for an
+    // existing account with no password hash, with a recovery nudge.
+    // Unknown emails still get the generic message (no enumeration).
     return NextResponse.json(
-      { error: err.message || 'Login failed' },
+      { error: err.message || 'Login failed', code: err.code || undefined },
       { status: 401 }
     );
   }

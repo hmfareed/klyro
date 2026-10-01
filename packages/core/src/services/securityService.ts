@@ -242,6 +242,68 @@ export async function changePassword(
 }
 
 /**
+ * Set the first password for a passwordless account (e.g. Google-created).
+ * The caller is already authenticated, which authorizes the write — there is
+ * no current password to check. Refuses when a password already exists so it
+ * can never bypass the current-password check of changePassword.
+ */
+export async function setInitialPassword(
+  userId: string,
+  newPassword: string,
+  currentJti: string
+): Promise<{ tokenVersion: number }> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const user = await User.findById(userId).select('passwordHash').lean();
+    if (!user) throw new Error('User not found.');
+    if ((user as any).passwordHash) {
+      throw new Error('This account already has a password. Use change password instead.');
+    }
+    const newHash = await hashPassword(newPassword);
+    const updated = await User.findByIdAndUpdate(
+      userId,
+      { $set: { passwordHash: newHash }, $inc: { tokenVersion: 1 } },
+      { new: true }
+    )
+      .select('tokenVersion')
+      .lean();
+    const version = (updated as any)?.tokenVersion ?? 1;
+    await UserSession.updateMany(
+      { userId: oid(userId), jti: { $ne: currentJti }, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+    return { tokenVersion: version };
+  }
+  const u = devStore.users.get(userId);
+  if (!u) throw new Error('User not found.');
+  if (u.passwordHash) {
+    throw new Error('This account already has a password. Use change password instead.');
+  }
+  u.passwordHash = await hashPassword(newPassword);
+  u.tokenVersion = (u.tokenVersion ?? 0) + 1;
+  devStore.users.set(userId, u);
+  for (const row of devStore.userSessions.values()) {
+    if (toId(row.userId) === userId && row.jti !== currentJti && !row.revokedAt) {
+      row.revokedAt = new Date();
+      devStore.userSessions.set(row.jti, row);
+    }
+  }
+  return { tokenVersion: u.tokenVersion };
+}
+
+/** Whether password sign-in is enabled (used to show set-vs-change UI). */
+export async function hasPasswordSignIn(userId: string): Promise<boolean> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const user = await User.findById(userId).select('passwordHash').lean();
+    return Boolean((user as any)?.passwordHash);
+  }
+  return Boolean(devStore.users.get(userId)?.passwordHash);
+}
+
+/**
  * Re-authentication for sensitive actions (team deletion §44, ownership
  * transfer §22). Reads the hash directly — `getUserById` returns a sanitized
  * user without it, which would silently skip the check.

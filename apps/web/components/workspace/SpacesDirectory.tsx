@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { LayoutGrid, Plus, Search, Globe, Lock, Users, CheckSquare, Clock } from 'lucide-react';
+import { LayoutGrid, Plus, Search, Globe, Lock, Users, CheckSquare, Clock, Star } from 'lucide-react';
 
 /**
  * Spaces directory — per `02-sections/spaces.md` + `Klyro revamp/revamp.md` §5:
@@ -18,6 +18,8 @@ export function SpacesDirectory({
   tasks,
   currentUserId,
   canCreate = true,
+  starredIds = [],
+  onToggleStar,
   onSelect,
   onCreate,
 }: {
@@ -27,6 +29,8 @@ export function SpacesDirectory({
   currentUserId?: string | null;
   /** Registry gate (space.create). When false, creation CTAs explain why instead. */
   canCreate?: boolean;
+  starredIds?: string[];
+  onToggleStar?: (id: string) => void;
   onSelect: (project: any) => void;
   onCreate: () => void;
 }) {
@@ -157,11 +161,13 @@ export function SpacesDirectory({
             const visibility = p.visibility === 'public' ? 'Shared' : p.visibility === 'private' ? 'Private' : 'Organization';
             return (
               <li key={pid}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(p)}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 transition text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0C66E4]"
-                >
+                <div className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 transition text-left group">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(p)}
+                    aria-label={`Open ${p.name}`}
+                    className="flex items-center gap-3 flex-1 min-w-0 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C66E4]"
+                  >
                   <span
                     className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm text-white shrink-0"
                     style={{ backgroundColor: p.color || '#0C66E4' }}
@@ -209,10 +215,26 @@ export function SpacesDirectory({
                     <Clock className="w-3.5 h-3.5" />
                     {lastTs ? new Date(lastTs).toLocaleDateString() : 'Recently'}
                   </span>
+                  </button>
+                  {onToggleStar && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleStar(pid)}
+                      aria-label={starredIds.includes(pid) ? `Unstar ${p.name}` : `Star ${p.name}`}
+                      title={starredIds.includes(pid) ? 'Unstar' : 'Star'}
+                      className={`shrink-0 p-1 rounded transition ${
+                        starredIds.includes(pid)
+                          ? 'text-amber-500 hover:text-amber-600'
+                          : 'text-slate-300 hover:text-amber-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                      }`}
+                    >
+                      <Star className={`w-4 h-4 ${starredIds.includes(pid) ? 'fill-current' : ''}`} />
+                    </button>
+                  )}
                   <span className="text-slate-300 shrink-0" aria-hidden>
                     {p.visibility === 'public' ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                   </span>
-                </button>
+                </div>
               </li>
             );
           })}

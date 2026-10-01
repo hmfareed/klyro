@@ -3,8 +3,14 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Mail, AlertCircle, KeyRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Mail, AlertCircle, KeyRound, Shield } from 'lucide-react';
 
+/**
+ * Password reset request — dark centered card per
+ * `User Interface/Paasword Reset Screen/password reset screen.jpg`:
+ * logo, key medallion, heading, email capture, blue CTA, back link,
+ * shield footer.
+ */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,121 +53,126 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-sunken flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link href="/" className="inline-block hover:opacity-90 transition">
-          <Logo size="md" theme="light" showTagline={false} />
-        </Link>
-        <div className="mt-6 flex justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-primary">
-            <KeyRound className="w-6 h-6" />
+    <div className="min-h-screen bg-[#050505] flex items-center justify-center px-4 py-12 font-sans">
+      <div className="w-full max-w-[480px] rounded-2xl border border-slate-800/80 bg-[#0A0A0A] px-8 sm:px-12 py-10 shadow-[0_0_80px_rgba(37,99,235,0.08)]">
+        <div className="flex justify-center">
+          <Link href="/" className="inline-block hover:opacity-90 transition" aria-label="Klyro home">
+            <Logo size="md" theme="dark" showTagline={false} />
+          </Link>
+        </div>
+
+        <div className="mt-7 flex justify-center">
+          <div className="w-14 h-14 rounded-full border border-[#1E3A5F] bg-[#0B1526] flex items-center justify-center">
+            <KeyRound className="w-6 h-6 text-[#5BA4FF]" />
           </div>
         </div>
-        <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
+
+        <h1 className="mt-5 text-center text-2xl font-bold tracking-tight text-white">
           Reset your password
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Enter your email address and we&apos;ll send you instructions to reset your password.
+        </h1>
+        <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-400">
+          Enter the email associated with your Klyro account and we&apos;ll send you a secure reset link.
         </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-10 border border-line-soft rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
-          {error && (
-            <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-700">
-              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+        {error && (
+          <div className="mt-5 p-3.5 bg-rose-950/60 border border-rose-900/60 rounded-xl flex items-center gap-2.5 text-xs text-rose-300">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
-          {submitted ? (
-            <div className="space-y-4">
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-3 text-xs text-emerald-800">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-emerald-900 mb-1">Check your inbox</div>
-                  <p className="text-emerald-700 leading-relaxed">
-                    If an account with <span className="font-semibold">{email}</span> exists, we have generated a single-use secure reset link. This link expires in 30 minutes.
-                  </p>
-                </div>
-              </div>
-
-              {testResetLink && (
-                <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-2xl space-y-2 text-xs text-blue-900">
-                  <div className="font-semibold flex items-center gap-1.5 text-primary">
-                    <span>⚡ Development Quick Link</span>
-                  </div>
-                  <p className="text-slate-600 text-[11px]">
-                    In development mode, you can test your reset link immediately without opening an email inbox:
-                  </p>
-                  <Link
-                    href={testResetLink}
-                    className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline break-all"
-                  >
-                    <span>Click here to test Reset Password</span>
-                    <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" />
-                  </Link>
-                </div>
-              )}
-
-              <div className="pt-3 text-center">
-                <Link
-                  href="/auth/login"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+        {submitted ? (
+          <div className="mt-6 space-y-4">
+            <div className="p-4 bg-emerald-950/50 border border-emerald-900/60 rounded-2xl flex items-start gap-3 text-xs text-emerald-200">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Your Account Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="email"
-                    required
-                    placeholder="name@company.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-surface-sunken border border-[#E2E8F0] focus:border-primary focus:bg-white focus:outline-none rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition"
-                  />
-                </div>
+                <div className="font-semibold text-emerald-100 mb-1">Check your inbox</div>
+                <p className="text-emerald-300/90 leading-relaxed">
+                  If an account with <span className="font-semibold text-emerald-100">{email}</span> exists, we sent a single-use secure reset link. It expires in 30 minutes.
+                </p>
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 h-11 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(37,99,235,0.2)] transition duration-200"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Sending instructions...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Send Reset Instructions</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-
-              <div className="pt-2 text-center">
+            {testResetLink && (
+              <div className="p-4 bg-[#0B1526] border border-[#1E3A5F] rounded-2xl space-y-2 text-xs">
+                <div className="font-semibold text-[#5BA4FF]">Development quick link</div>
+                <p className="text-slate-400 text-[11px]">
+                  In development you can open the reset link directly, no inbox needed:
+                </p>
                 <Link
-                  href="/auth/login"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+                  href={testResetLink}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#5BA4FF] hover:underline break-all"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
+                  <span>Open reset password form</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </Link>
               </div>
-            </form>
-          )}
+            )}
+
+            <div className="pt-3 text-center border-t border-slate-800/80">
+              <Link
+                href="/auth/login"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to sign in</span>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div>
+              <label htmlFor="reset-email" className="block text-xs font-medium text-slate-300 mb-1.5">
+                Email address
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                <input
+                  id="reset-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 transition"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-12 bg-[#0B66E4] hover:bg-[#0958C7] disabled:opacity-60 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_24px_rgba(11,102,228,0.4)] transition"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Sending reset link...</span>
+                </>
+              ) : (
+                <>
+                  <span>Send reset link</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+
+            <div className="pt-3 text-center border-t border-slate-800/80">
+              <Link
+                href="/auth/login"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to sign in</span>
+              </Link>
+            </div>
+          </form>
+        )}
+
+        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+          <Shield className="w-3.5 h-3.5 text-[#0B66E4]" />
+          <span className="border-l border-slate-800 pl-2">Your account security matters to us.</span>
         </div>
       </div>
     </div>

@@ -598,6 +598,15 @@ export const ChangePasswordInputSchema = z.object({
 });
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInputSchema>;
 
+/** First password for passwordless accounts (Google-created). No current password exists to check. */
+export const SetInitialPasswordInputSchema = z.object({
+  newPassword: z
+    .string()
+    .min(8, 'New password must be at least 8 characters long')
+    .max(100, 'New password is too long'),
+});
+export type SetInitialPasswordInput = z.infer<typeof SetInitialPasswordInputSchema>;
+
 // ==========================================
 // 2h. Safety Schemas (Step 8c: §§49-51)
 // Blocking severs follows/requests/invites between the pair and
