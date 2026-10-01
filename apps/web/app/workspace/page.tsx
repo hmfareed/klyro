@@ -55,6 +55,7 @@ import { ShareTaskModal } from '@/components/workspace/ShareTaskModal';
 import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
+import { SpaceTaskTable } from '@/components/workspace/SpaceTaskTable';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { DevelopmentView } from '@/components/workspace/DevelopmentView';
@@ -170,7 +171,7 @@ export default function WorkspaceDashboard() {
     'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
     'Drive', 'Development', 'Automations',
   ];
-  const VALID_STABS = ['overview', 'reports', 'list', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'settings'];
+  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
   const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
   const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
@@ -215,15 +216,90 @@ export default function WorkspaceDashboard() {
   });
   const [pendingInvites, setPendingInvites] = useState<any[]>([]);
 
-  // Space View State (Jira spaces: summary, reports, list, components, archived, development + ours)
+  // Space View State (Jira spaces: summary, reports, list, queues, components, archived, development + ours)
   const [spaceTab, setSpaceTab] = useState<
-    'overview' | 'reports' | 'list' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'settings'
+    'overview' | 'reports' | 'list' | 'queues' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'settings'
   >(() => {
     const s = urlState.current?.stab;
     return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
   });
   const [archivedTasks, setArchivedTasks] = useState<any[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
+  // JSM-style queues: built-in presets + custom saved filter views per space.
+  const [spaceQueue, setSpaceQueue] = useState<string>('all-open');
+  const [customQueues, setCustomQueues] = useState<any[]>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('klyro:spaceQueues') : null;
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showSaveQueue, setShowSaveQueue] = useState(false);
+  const [newQueueName, setNewQueueName] = useState('');
+  const persistQueues = (next: any[]) => {
+    setCustomQueues(next);
+    try {
+      window.localStorage.setItem('klyro:spaceQueues', JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  // JSM queues: presets evaluate over the space's tasks; customs snapshot List filters.
+  const queueAssigneeId = (t: any): string | null => {
+    if (t.assignee && typeof t.assignee === 'object') {
+      const v = t.assignee.id || t.assignee._id;
+      return v ? String(v) : null;
+    }
+    const raw = t.assigneeIds || (t.assigneeId ? [t.assigneeId] : typeof t.assignee === 'string' ? [t.assignee] : []);
+    const first = Array.isArray(raw) ? raw[0] : raw;
+    const s = first?.toString?.() ?? String(first ?? '');
+    return s || null;
+  };
+  const queueMyUid = user ? String((user as any).id || (user as any)._id || '') : '';
+  const queueIsOpen = (t: any) => t.status !== 'done';
+  const BUILTIN_QUEUES: { id: string; name: string; match: (t: any) => boolean }[] = [
+    { id: 'all-open', name: 'All open', match: queueIsOpen },
+    { id: 'unassigned', name: 'Unassigned', match: (t) => queueIsOpen(t) && !queueAssigneeId(t) },
+    {
+      id: 'mine',
+      name: 'Assigned to me',
+      match: (t) => queueIsOpen(t) && !!queueMyUid && queueAssigneeId(t) === queueMyUid,
+    },
+    {
+      id: 'overdue',
+      name: 'Overdue',
+      match: (t) => queueIsOpen(t) && !!t.dueDate && new Date(t.dueDate) < new Date(),
+    },
+    {
+      id: 'due-week',
+      name: 'Due this week',
+      match: (t) => {
+        if (!queueIsOpen(t) || !t.dueDate) return false;
+        const d = +new Date(t.dueDate) - Date.now();
+        return d >= 0 && d < 7 * 86400000;
+      },
+    },
+    { id: 'completed', name: 'Completed', match: (t) => t.status === 'done' },
+  ];
+  const matchCustomQueue = (t: any, snap: any): boolean => {
+    const s = snap || {};
+    if (s.status && s.status !== 'all' && t.status !== s.status) return false;
+    if (s.assignee && s.assignee !== 'all') {
+      const aid = queueAssigneeId(t);
+      if (s.assignee === 'unassigned') {
+        if (aid) return false;
+      } else if (aid !== s.assignee) return false;
+    }
+    if (s.search && !t.title?.toLowerCase().includes(String(s.search).toLowerCase())) return false;
+    return true;
+  };
+  const queueProjectId = () => String(currentProject?.id || currentProject?._id || '');
+  const allSpaceQueues: any[] = [
+    ...BUILTIN_QUEUES,
+    ...customQueues.filter((q) => q.projectId === queueProjectId()),
+  ];
   const [spaceLabels, setSpaceLabels] = useState<any[]>([]);
   const [labelsLoading, setLabelsLoading] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -1111,6 +1187,14 @@ export default function WorkspaceDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spaceTotalTasks, spaceStatusFilter, spaceSearchQuery, spaceAssigneeFilter, spaceUserById]
   );
+  // Active queue's task set (Queues tab shares the List table component).
+  const queueTasks = useMemo(() => {
+    const q = allSpaceQueues.find((x) => x.id === spaceQueue);
+    if (!q) return spaceTotalTasks.filter((t) => t.status !== 'done');
+    if (q.snapshot) return spaceTotalTasks.filter((t) => matchCustomQueue(t, q.snapshot));
+    return spaceTotalTasks.filter((t) => q.match(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceTotalTasks, spaceQueue, customQueues, currentProject, user]);
 
   if (authLoading && !user) {
     return (
@@ -2103,6 +2187,7 @@ export default function WorkspaceDashboard() {
                     { id: 'overview', label: 'Overview' },
                     { id: 'reports', label: 'Reports' },
                     { id: 'list', label: 'List' },
+                    { id: 'queues', label: 'Queues' },
                     { id: 'board', label: 'Board' },
                     { id: 'calendar', label: 'Calendar' },
                     { id: 'components', label: 'Components' },
@@ -2321,329 +2406,196 @@ export default function WorkspaceDashboard() {
                       </div>
                     </div>
 
-                    {/* Table View (matching revamp screenshot) */}
-                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="border-b border-[#EDF1F7] dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 text-slate-400 dark:text-zinc-500 font-semibold">
-                              <th className="py-3 px-4 w-10">
-                                <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" aria-label="Select all" />
-                              </th>
-                              <th className="py-3 px-4 font-medium">Work</th>
-                              {showAssigneeCols && <th className="py-3 px-4 font-medium w-48">Assignee</th>}
-                              {showReporterCol && <th className="py-3 px-4 font-medium w-48">Reporter</th>}
-                              {showPriorityCol && <th className="py-3 px-4 font-medium w-32">Priority</th>}
-                              {showStatusCol && <th className="py-3 px-4 font-medium w-36">Status</th>}
-                              {showResolutionCol && <th className="py-3 px-4 font-medium w-32">Resolution</th>}
-                              {showCreatedCol && <th className="py-3 px-4 font-medium whitespace-nowrap">Created</th>}
-                              {showUpdatedCol && <th className="py-3 px-4 font-medium whitespace-nowrap">Updated</th>}
-                              {showDueCol && <th className="py-3 px-4 font-medium w-28">Due</th>}
-                              <th className="py-3 px-2 w-10" />
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#EDF1F7] dark:divide-zinc-800">
-                            {(() => {
-                              const visible = spaceVisibleTasks;
-                              const colCount =
-                                3 +
-                                (showAssigneeCols ? 1 : 0) +
-                                (showReporterCol ? 1 : 0) +
-                                (showPriorityCol ? 1 : 0) +
-                                (showStatusCol ? 1 : 0) +
-                                (showResolutionCol ? 1 : 0) +
-                                (showCreatedCol ? 1 : 0) +
-                                (showUpdatedCol ? 1 : 0) +
-                                (showDueCol ? 1 : 0);
-                              const statusMap: Record<string, { label: string; bg: string; text: string }> = {
-                                backlog: { label: 'Backlog', bg: 'bg-slate-100 dark:bg-zinc-800', text: 'text-slate-600 dark:text-zinc-400' },
-                                todo: { label: 'To Do', bg: 'bg-slate-100 dark:bg-zinc-800', text: 'text-slate-700 dark:text-zinc-300' },
-                                in_progress: { label: 'In Progress', bg: 'bg-blue-50 dark:bg-blue-950/40', text: 'text-blue-600 dark:text-blue-400' },
-                                in_review: { label: 'Review', bg: 'bg-purple-50 dark:bg-purple-950/40', text: 'text-purple-600 dark:text-purple-400' },
-                                done: { label: 'Done', bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-600 dark:text-emerald-400' },
-                              };
-                              const gk = (t: any): string =>
-                                spaceGroupBy === 'status' ? (t.status || 'todo')
-                                : spaceGroupBy === 'assignee' ? (assigneeOf(t)?.name || 'Unassigned')
-                                : spaceGroupBy === 'priority' ? (t.priority || 'medium') : '';
-                              const gm = new Map<string, any[]>();
-                              for (const t of visible) {
-                                const k = gk(t);
-                                if (!gm.has(k)) gm.set(k, []);
-                                gm.get(k)!.push(t);
-                              }
-                              const entries: [string, any[]][] =
-                                spaceGroupBy === 'none' ? [['', visible]] : [...gm.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-                              return entries.map(([g, gTasks]) => (
-                                <React.Fragment key={g || 'all'}>
-                                  {g !== '' && (
-                                    <tr className="bg-slate-50/80 dark:bg-zinc-900/60">
-                                      <td colSpan={colCount} className="py-2 px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                                        {g} · {gTasks.length}
-                                      </td>
-                                    </tr>
-                                  )}
-                                  {gTasks.map((task) => {
-                                    const tid = task.id || task._id;
-                                    const a = assigneeOf(task);
-                                    const r = reporterOf(task);
-                                    const st = statusMap[task.status] || { label: task.status || 'To Do', bg: 'bg-slate-100', text: 'text-slate-700' };
-                                    const key = task.taskKey || task.key;
-                                    const type = String(task.type || 'task').toLowerCase();
-                                    const TypeIcon =
-                                      type === 'bug' ? Bug : type === 'story' ? Bookmark : type === 'epic' || type === 'feature' ? Zap : CheckSquare;
-                                    const typeCls =
-                                      type === 'bug'
-                                        ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400'
-                                        : type === 'story'
-                                          ? 'bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400'
-                                          : type === 'epic' || type === 'feature'
-                                            ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
-                                            : 'bg-blue-50 dark:bg-blue-950/40 text-[#0C66E4]';
-                                    const pr = String(task.priority || 'medium').toLowerCase();
-                                    const PrIcon =
-                                      pr === 'urgent' ? ChevronsUp : pr === 'high' ? ChevronUp : pr === 'low' ? ChevronDown : pr === 'none' ? Minus : Equal;
-                                    const prCls =
-                                      pr === 'urgent'
-                                        ? 'text-red-600'
-                                        : pr === 'high'
-                                          ? 'text-red-500'
-                                          : pr === 'low'
-                                            ? 'text-blue-500'
-                                            : pr === 'none'
-                                              ? 'text-slate-300'
-                                              : 'text-amber-500';
-                                    const prLabel = pr.charAt(0).toUpperCase() + pr.slice(1);
-                                    const isX = expandedRows.has(tid);
-                                    return (
-                                      <React.Fragment key={tid}>
-                                        <tr
-                                          onClick={() => setSelectedTask(task)}
-                                          className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 cursor-pointer transition"
-                                        >
-                                          <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                                            <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" aria-label={`Select ${key || task.title}`} />
-                                          </td>
-                                          <td className="py-3 px-4">
-                                            <div className="flex items-center gap-2.5 min-w-0">
-                                              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${typeCls}`}>
-                                                <TypeIcon className="w-3.5 h-3.5" />
-                                              </div>
-                                              <div className="min-w-0 flex items-baseline gap-2">
-                                                {key && (
-                                                  <span className="font-mono text-[11px] font-semibold text-[#0C66E4] dark:text-[#579DFF] whitespace-nowrap">
-                                                    {key}
-                                                  </span>
-                                                )}
-                                                <span className="font-semibold text-slate-900 dark:text-white truncate">
-                                                  {task.title}
-                                                </span>
-                                              </div>
-                                            </div>
-                                          </td>
-                                          {showAssigneeCols && (
-                                            <td className="py-3 px-4">
-                                              <div className="flex items-center gap-2">
-                                                <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
-                                                  {a?.avatarUrl ? (
-                                                    // eslint-disable-next-line @next/next/no-img-element
-                                                    <img src={a.avatarUrl} alt={a.name || ''} className="w-full h-full object-cover" />
-                                                  ) : (
-                                                    (a?.name || 'U').slice(0, 1).toUpperCase()
-                                                  )}
-                                                </div>
-                                                <span className="text-slate-700 dark:text-zinc-300 font-medium truncate">
-                                                  {a?.name || 'Unassigned'}
-                                                </span>
-                                              </div>
-                                            </td>
-                                          )}
-                                          {showReporterCol && (
-                                            <td className="py-3 px-4">
-                                              <div className="flex items-center gap-2">
-                                                <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
-                                                  {r?.avatarUrl ? (
-                                                    // eslint-disable-next-line @next/next/no-img-element
-                                                    <img src={r.avatarUrl} alt={r.name || ''} className="w-full h-full object-cover" />
-                                                  ) : (
-                                                    (r?.name || '–').slice(0, 1).toUpperCase()
-                                                  )}
-                                                </div>
-                                                <span className="text-slate-700 dark:text-zinc-300 font-medium truncate">
-                                                  {r?.name || '–'}
-                                                </span>
-                                              </div>
-                                            </td>
-                                          )}
-                                          {showPriorityCol && (
-                                            <td className="py-3 px-4 whitespace-nowrap" title={`Priority: ${prLabel}`}>
-                                              <span className="inline-flex items-center gap-1.5">
-                                                <PrIcon className={`w-4 h-4 ${prCls}`} />
-                                                <span className="text-slate-700 dark:text-zinc-300 font-medium">{prLabel}</span>
-                                              </span>
-                                            </td>
-                                          )}
-                                          {showStatusCol && (
-                                            <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                                              <span className={`relative inline-flex items-center rounded-md border ${st.bg} ${st.text} border-transparent`}>
-                                                <select
-                                                  value={task.status || 'todo'}
-                                                  onChange={(e) => handleMoveTask(tid, e.target.value)}
-                                                  aria-label={`Change status of ${key || task.title}`}
-                                                  className={`appearance-none bg-transparent pl-2 pr-6 py-1 text-[11px] font-semibold focus:outline-none cursor-pointer ${st.text}`}
-                                                >
-                                                  {[
-                                                    { id: 'backlog', label: 'Backlog' },
-                                                    { id: 'todo', label: 'To Do' },
-                                                    { id: 'in_progress', label: 'In Progress' },
-                                                    { id: 'in_review', label: 'Review' },
-                                                    { id: 'done', label: 'Done' },
-                                                  ].map((o) => (
-                                                    <option key={o.id} value={o.id} className="text-slate-800">
-                                                      {o.label}
-                                                    </option>
-                                                  ))}
-                                                </select>
-                                                <ChevronDown className="w-3 h-3 absolute right-1.5 pointer-events-none" />
-                                              </span>
-                                            </td>
-                                          )}
-                                          {showResolutionCol && (
-                                            <td className="py-3 px-4 whitespace-nowrap text-slate-700 dark:text-zinc-300">
-                                              {task.status === 'done' ? 'Done' : 'Unresolved'}
-                                            </td>
-                                          )}
-                                          {showCreatedCol && (
-                                            <td className="py-3 px-4 whitespace-nowrap text-slate-500 dark:text-zinc-400 text-[11px]">
-                                              {task.createdAt ? fmtDateTime(task.createdAt) : '—'}
-                                            </td>
-                                          )}
-                                          {showUpdatedCol && (
-                                            <td className="py-3 px-4 whitespace-nowrap text-slate-500 dark:text-zinc-400 text-[11px]">
-                                              {task.updatedAt ? fmtDateTime(task.updatedAt) : 'Recently'}
-                                            </td>
-                                          )}
-                                          {showDueCol && (
-                                            <td className="py-3 px-4 whitespace-nowrap text-[11px] text-slate-500 dark:text-zinc-400">
-                                              {task.dueDate ? fmtDateTime(task.dueDate) : 'None'}
-                                            </td>
-                                          )}
-                                          <td className="py-3 px-2 text-right" onClick={(e) => e.stopPropagation()}>
-                                            <button
-                                              type="button"
-                                              onClick={() => toggleRowExpanded(tid)}
-                                              aria-label={isX ? 'Collapse row' : 'Expand row'}
-                                              aria-expanded={isX}
-                                              className="p-1 text-slate-400 hover:text-[#0C66E4] rounded transition"
-                                            >
-                                              <ChevronDown className={`w-4 h-4 transition-transform ${isX ? 'rotate-180' : ''}`} />
-                                            </button>
-                                          </td>
-                                        </tr>
-                                        {isX && (
-                                          <tr className="bg-slate-50/60 dark:bg-zinc-900/40">
-                                            <td colSpan={colCount} className="px-4 py-3">
-                                              <div className="pl-9 space-y-1.5">
-                                                {task.description && (
-                                                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                                                    {task.description}
-                                                  </p>
-                                                )}
-                                                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                                                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-semibold ${st.bg} ${st.text}`}>
-                                                    {st.label}
-                                                  </span>
-                                                  {task.dueDate && (
-                                                    <span className="text-slate-400">
-                                                      Due {new Date(task.dueDate).toLocaleDateString()}
-                                                    </span>
-                                                  )}
-                                                  <span className="text-slate-400">
-                                                    Updated {task.updatedAt ? new Date(task.updatedAt).toLocaleDateString() : 'recently'}
-                                                  </span>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => setSelectedTask(task)}
-                                                    className="font-semibold text-[#0C66E4] hover:underline"
-                                                  >
-                                                    Open details
-                                                  </button>
-                                                </div>
-                                              </div>
-                                            </td>
-                                          </tr>
-                                        )}
-                                      </React.Fragment>
-                                    );
-                                  })}
-                                </React.Fragment>
-                              ));
-                            })()}
-                          </tbody>
-                        </table>
-                      </div>
+                    {/* Table View — shared with the Queues tab */}
+                    <SpaceTaskTable
+                      tasks={spaceVisibleTasks}
+                      totalCount={spaceTotalTasks.length}
+                      groupBy={spaceGroupBy}
+                      showAssigneeCols={showAssigneeCols}
+                      showReporterCol={showReporterCol}
+                      showPriorityCol={showPriorityCol}
+                      showStatusCol={showStatusCol}
+                      showResolutionCol={showResolutionCol}
+                      showCreatedCol={showCreatedCol}
+                      showUpdatedCol={showUpdatedCol}
+                      showDueCol={showDueCol}
+                      expandedRows={expandedRows}
+                      onToggleRow={toggleRowExpanded}
+                      onSelectTask={(task) => setSelectedTask(task)}
+                      onMoveTask={handleMoveTask}
+                      onRefresh={refreshTasks}
+                      onCreate={() => {
+                        setCreateDefaultStatus('backlog');
+                        setShowCreateTask(true);
+                      }}
+                      onClearFilters={() => {
+                        setSpaceSearchQuery('');
+                        setSpaceStatusFilter('all');
+                        setSpaceAssigneeFilter('all');
+                      }}
+                      assigneeOf={assigneeOf}
+                      reporterOf={reporterOf}
+                      fmtDateTime={fmtDateTime}
+                    />
+                  </div>
+                )}
 
-                      {/* Footer: + Create row + count + refresh (Jira list footer) */}
-                      <div className="flex items-center justify-between border-t border-[#EDF1F7] dark:border-zinc-800 px-4 py-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCreateDefaultStatus('backlog');
-                            setShowCreateTask(true);
-                          }}
-                          className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-[#0C66E4] dark:hover:text-white transition"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> Create
-                        </button>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums">
-                          <span>
-                            {spaceVisibleTasks.length} of {spaceTotalTasks.length}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={refreshTasks}
-                            title="Refresh list"
-                            aria-label="Refresh list"
-                            className="p-1 rounded hover:text-[#0C66E4] transition"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                {spaceTab === 'queues' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 items-start">
+                    {/* Queue switcher: presets with live counts + saved views */}
+                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-2 shadow-sm">
+                      <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                        Queues
+                      </p>
+                      <div className="space-y-0.5">
+                        {allSpaceQueues.map((q) => {
+                          const count = q.snapshot
+                            ? spaceTotalTasks.filter((t) => matchCustomQueue(t, q.snapshot)).length
+                            : spaceTotalTasks.filter((t) => q.match(t)).length;
+                          const active = spaceQueue === q.id;
+                          return (
+                            <div
+                              key={q.id}
+                              className={`group flex items-center rounded-xl transition ${
+                                active
+                                  ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15'
+                                  : 'hover:bg-slate-50 dark:hover:bg-zinc-900'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setSpaceQueue(q.id)}
+                                className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left"
+                              >
+                                <span
+                                  className={`text-xs truncate ${
+                                    active
+                                      ? 'font-bold text-[#0C66E4] dark:text-white'
+                                      : 'font-medium text-slate-700 dark:text-zinc-300'
+                                  }`}
+                                >
+                                  {q.name}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                                    active ? 'bg-white dark:bg-black/40 text-[#0C66E4] dark:text-white' : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                              {q.snapshot && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = customQueues.filter((x) => x.id !== q.id);
+                                    persistQueues(next);
+                                    if (spaceQueue === q.id) setSpaceQueue('all-open');
+                                  }}
+                                  aria-label={`Delete queue ${q.name}`}
+                                  title="Delete queue"
+                                  className="mr-1 p-1 rounded text-slate-300 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition shrink-0"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
-
-                      {spaceTotalTasks.length === 0 && (
-                        <div className="py-12 text-center">
-                          <CheckSquare className="w-8 h-8 text-slate-300 dark:text-zinc-700 mx-auto mb-2" />
-                          <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">No items in this space yet</p>
+                      <div className="border-t border-[#EDF1F7] dark:border-zinc-800 mt-2 pt-2 px-1">
+                        {showSaveQueue ? (
+                          <div className="space-y-2 p-1">
+                            <input
+                              value={newQueueName}
+                              onChange={(e) => setNewQueueName(e.target.value)}
+                              placeholder="Queue name…"
+                              aria-label="Queue name"
+                              maxLength={40}
+                              autoFocus
+                              className="w-full border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 focus:outline-none focus:border-[#0C66E4]"
+                            />
+                            <p className="text-[10px] text-slate-400 px-0.5">
+                              Snapshots the current List filters.
+                            </p>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowSaveQueue(false);
+                                  setNewQueueName('');
+                                }}
+                                className="flex-1 py-1.5 border border-slate-200 dark:border-zinc-700 rounded-lg text-[11px] font-bold text-slate-500"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!newQueueName.trim()}
+                                onClick={() => {
+                                  const id = `custom-${Date.now()}`;
+                                  persistQueues([
+                                    ...customQueues,
+                                    {
+                                      id,
+                                      projectId: queueProjectId(),
+                                      name: newQueueName.trim(),
+                                      snapshot: {
+                                        status: spaceStatusFilter,
+                                        assignee: spaceAssigneeFilter,
+                                        search: spaceSearchQuery.trim(),
+                                      },
+                                    },
+                                  ]);
+                                  setSpaceQueue(id);
+                                  setShowSaveQueue(false);
+                                  setNewQueueName('');
+                                }}
+                                className="flex-1 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] disabled:opacity-40 text-white rounded-lg text-[11px] font-bold transition"
+                              >
+                                Save queue
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              setCreateDefaultStatus('backlog');
-                              setShowCreateTask(true);
-                            }}
-                            className="mt-2 text-xs font-semibold text-[#0C66E4] hover:underline"
+                            onClick={() => setShowSaveQueue(true)}
+                            className="w-full flex items-center gap-1.5 px-2.5 py-2 text-[11px] font-bold text-[#0C66E4] hover:bg-blue-50/50 dark:hover:bg-blue-950/20 rounded-xl transition"
                           >
-                            + Create work item
+                            <Plus className="w-3.5 h-3.5" /> Save current view
                           </button>
-                        </div>
-                      )}
-                      {spaceTotalTasks.length > 0 && spaceVisibleTasks.length === 0 && (
-                        <div className="py-12 text-center">
-                          <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">No results for the current search and filters</p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSpaceSearchQuery('');
-                              setSpaceStatusFilter('all');
-                              setSpaceAssigneeFilter('all');
-                            }}
-                            className="mt-2 text-xs font-semibold text-[#0C66E4] hover:underline"
-                          >
-                            Clear search and filters
-                          </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
+
+                    {/* Shared table over the active queue */}
+                    <SpaceTaskTable
+                      tasks={queueTasks}
+                      totalCount={spaceTotalTasks.length}
+                      groupBy={spaceGroupBy}
+                      showAssigneeCols={showAssigneeCols}
+                      showReporterCol={showReporterCol}
+                      showPriorityCol={showPriorityCol}
+                      showStatusCol={showStatusCol}
+                      showResolutionCol={showResolutionCol}
+                      showCreatedCol={showCreatedCol}
+                      showUpdatedCol={showUpdatedCol}
+                      showDueCol={showDueCol}
+                      expandedRows={expandedRows}
+                      onToggleRow={toggleRowExpanded}
+                      onSelectTask={(task) => setSelectedTask(task)}
+                      onMoveTask={handleMoveTask}
+                      onRefresh={refreshTasks}
+                      onCreate={() => {
+                        setCreateDefaultStatus('backlog');
+                        setShowCreateTask(true);
+                      }}
+                      onClearFilters={() => setSpaceQueue('all-open')}
+                      assigneeOf={assigneeOf}
+                      reporterOf={reporterOf}
+                      fmtDateTime={fmtDateTime}
+                    />
                   </div>
                 )}
 
