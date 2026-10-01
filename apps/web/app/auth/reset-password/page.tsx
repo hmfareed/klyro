@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, AlertCircle, KeyRoun
 function ResetPasswordShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#050505] flex items-center justify-center px-4 py-12 font-sans">
-      <div className="w-full max-w-[480px] rounded-2xl border border-slate-800/80 bg-[#0A0A0A] px-8 sm:px-12 py-10 shadow-[0_0_80px_rgba(37,99,235,0.08)]">
+      <div className="w-full max-w-[480px] rounded-2xl bg-[#0A0A0A] px-8 sm:px-12 py-10 shadow-[0_0_80px_rgba(37,99,235,0.08)]">
         <div className="flex justify-center">
           <Link href="/" className="inline-block hover:opacity-90 transition" aria-label="Klyro home">
             <Logo size="md" theme="dark" showTagline={false} />
@@ -21,7 +21,7 @@ function ResetPasswordShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         {children}
-        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-300">
           <Shield className="w-3.5 h-3.5 text-[#0B66E4]" />
           <span className="border-l border-slate-800 pl-2">Your account security matters to us.</span>
         </div>
@@ -47,7 +47,7 @@ function ResetPasswordForm() {
         <h1 className="mt-5 text-center text-2xl font-bold tracking-tight text-white">
           Link expired
         </h1>
-        <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-400">
+        <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-200">
           This password reset link is invalid or has expired. Request a fresh one to continue.
         </p>
         <Link
@@ -60,7 +60,7 @@ function ResetPasswordForm() {
         <div className="mt-4 pt-3 text-center border-t border-slate-800/80">
           <Link
             href="/auth/login"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-white transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to sign in</span>
@@ -110,7 +110,7 @@ function ResetPasswordForm() {
       <h1 className="mt-5 text-center text-2xl font-bold tracking-tight text-white">
         Choose a new password
       </h1>
-      <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-400">
+      <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-200">
         Use at least 8 characters with a mix of letters and numbers.
       </p>
 
@@ -132,11 +132,11 @@ function ResetPasswordForm() {
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
-          <label htmlFor="new-password" className="block text-xs font-medium text-slate-300 mb-1.5">
+          <label htmlFor="new-password" className="block text-xs font-medium text-slate-100 mb-1.5">
             New password
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="new-password"
               type={showPassword ? 'text' : 'password'}
@@ -145,12 +145,12 @@ function ResetPasswordForm() {
               placeholder="At least 8 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-10 py-3 text-sm text-white placeholder-slate-500 transition"
+              className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-10 py-3 text-sm text-white placeholder-slate-400 transition"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -159,11 +159,11 @@ function ResetPasswordForm() {
         </div>
 
         <div>
-          <label htmlFor="confirm-password" className="block text-xs font-medium text-slate-300 mb-1.5">
+          <label htmlFor="confirm-password" className="block text-xs font-medium text-slate-100 mb-1.5">
             Confirm new password
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               id="confirm-password"
               type={showPassword ? 'text' : 'password'}
@@ -172,7 +172,7 @@ function ResetPasswordForm() {
               placeholder="Repeat your new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 transition"
+              className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-400 transition"
             />
           </div>
         </div>
@@ -198,7 +198,7 @@ function ResetPasswordForm() {
         <div className="pt-3 text-center border-t border-slate-800/80">
           <Link
             href="/auth/login"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-white transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to sign in</span>

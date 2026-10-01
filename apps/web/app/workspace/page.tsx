@@ -63,7 +63,6 @@ import { MeetingsView } from '@/components/workspace/MeetingsView';
 import { ChannelChat } from '@/components/chat/ChannelChat';
 import { CalendarView } from '@/components/workspace/CalendarView';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { TeamsPage } from '@/components/teams/TeamsPage';
 import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
@@ -1127,10 +1126,10 @@ export default function WorkspaceDashboard() {
   return (
     <div className="flex h-screen bg-[#F8FAFC] dark:bg-black text-slate-900 dark:text-white font-sans antialiased overflow-hidden">
       {/* ---------------- LEFT SIDEBAR ---------------- */}
-      <aside className="w-64 flex-shrink-0 bg-white dark:bg-black border-r border-[#EDF1F7] dark:border-zinc-800 flex flex-col justify-between select-none">
+      <aside className="w-60 flex-shrink-0 bg-white dark:bg-black border-r border-[#EDF1F7] dark:border-zinc-800 flex flex-col justify-between select-none">
         <div className="flex flex-col h-full overflow-y-auto">
-          {/* Brand Logo Header */}
-          <div className="px-5 py-4 border-b border-[#EDF1F7] dark:border-zinc-800 flex items-center justify-between">
+          {/* Brand Logo Header — h-12 to align with the slim top bar */}
+          <div className="h-12 px-4 border-b border-[#EDF1F7] dark:border-zinc-800 flex items-center justify-between shrink-0">
             <Link href="/" className="flex items-center gap-2">
               <Logo size="sm" theme={resolvedTheme === 'dark' ? 'dark' : 'light'} showTagline={false} />
             </Link>
@@ -1174,7 +1173,7 @@ export default function WorkspaceDashboard() {
                         }
                         setActiveNav(item.name);
                       }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-[13px] font-medium transition ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
                         active
                           ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
                           : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1260,7 +1259,7 @@ export default function WorkspaceDashboard() {
                             return (
                               <div
                                 key={pid}
-                                className={`group w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13px] font-medium transition ${
+                                className={`group w-full flex items-center gap-2 px-2 py-[5px] rounded-lg text-[13px] font-medium transition ${
                                   isSelected
                                     ? 'bg-[#E9F2FF] text-[#0C66E4] font-semibold dark:bg-[#0C66E4] dark:text-white'
                                     : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1276,7 +1275,7 @@ export default function WorkspaceDashboard() {
                                   className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
                                 >
                                   <div
-                                    className="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-sm"
+                                    className="w-6 h-6 rounded-md flex items-center justify-center font-bold text-[11px] text-white shrink-0 shadow-sm"
                                     style={{ backgroundColor: proj.color || getSpaceColor(proj.name || proj.key || 'S') }}
                                   >
                                     {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
@@ -1344,9 +1343,9 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setShowAllSpaces(true)}
-                          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
+                          className="w-full flex items-center gap-2 px-2 py-[5px] rounded-lg text-[13px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
                         >
-                          <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-slate-400">
+                          <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-slate-400">
                             <MoreHorizontal className="w-4 h-4" />
                           </span>
                           <span>More spaces ({hiddenSpaceCount})</span>
@@ -1380,7 +1379,7 @@ export default function WorkspaceDashboard() {
                   <button
                     type="button"
                     onClick={() => setActiveNav('Home')}
-                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg font-medium transition ${
                       activeNav === 'Home'
                         ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
                         : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1409,7 +1408,7 @@ export default function WorkspaceDashboard() {
                       key={item.name}
                       type="button"
                       onClick={() => setActiveNav(item.name)}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg font-medium transition ${
                         activeNav === item.name
                           ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
                           : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1440,7 +1439,7 @@ export default function WorkspaceDashboard() {
                         setSelectedTeamId(null);
                         setActiveNav(item.name);
                       }}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-lg font-medium transition ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg font-medium transition ${
                         activeNav === item.name
                           ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
                           : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1457,7 +1456,7 @@ export default function WorkspaceDashboard() {
                   <button
                     type="button"
                     onClick={() => setActiveNav('AI Assistant')}
-                    className={`w-full flex items-center justify-between px-3.5 py-2 rounded-lg font-medium transition ${
+                    className={`w-full flex items-center justify-between px-3 py-[7px] rounded-lg font-medium transition ${
                       activeNav === 'AI Assistant'
                         ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
                         : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1477,40 +1476,39 @@ export default function WorkspaceDashboard() {
 
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC] dark:bg-black">
-        {/* Top Navbar */}
-        <header className="h-16 border-b border-[#EDF1F7] dark:border-zinc-800 px-6 flex items-center justify-between flex-shrink-0 bg-white dark:bg-black">
+        {/* Top Navbar — slim Jira-style bar */}
+        <header className="h-12 border-b border-[#EDF1F7] dark:border-zinc-800 px-4 flex items-center justify-between flex-shrink-0 bg-white dark:bg-black">
           {/* Quick Search */}
-          <div className="relative w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+          <div className="relative w-96 max-w-[45vw]">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
             <input
               type="text"
               placeholder="Search anything..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl pl-10 pr-16 py-2 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-[#0C66E4] dark:focus:border-[#0C66E4] transition"
+              className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-lg pl-9 pr-14 py-1.5 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-[#0C66E4] dark:focus:border-[#0C66E4] transition"
             />
-            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-zinc-400 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-md px-1.5 py-0.5">
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-zinc-400 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded px-1 py-px">
               ⌘K
             </kbd>
           </div>
 
           {/* User & Notification Controls */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
               aria-label="Help"
             >
-              <HelpCircle className="w-5 h-5" />
+              <HelpCircle className="w-[18px] h-[18px]" />
             </button>
             <NotificationCenter />
-            <ThemeToggle />
             <button
               type="button"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
               aria-label="Settings"
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-[18px] h-[18px]" />
             </button>
 
             {/* User Profile Menu (functions as the former sidebar bottom menu) */}
@@ -1526,10 +1524,10 @@ export default function WorkspaceDashboard() {
                   <img
                     src={user.avatarUrl}
                     alt={userDisplayName}
-                    className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                    className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[11px] font-bold">
+                  <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center text-[10px] font-bold">
                     {userInitials}
                   </div>
                 )}
@@ -1552,25 +1550,25 @@ export default function WorkspaceDashboard() {
                     )}
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{userDisplayName}</div>
-                      <div className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">{user?.email || userHandle}</div>
+                      <div className="text-[11px] text-slate-400 dark:text-zinc-400 truncate">{user?.email || userHandle}</div>
                     </div>
                   </div>
 
                   <Link
                     href="/u/me"
                     onClick={() => setProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
                   >
-                    <User className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                    <User className="w-4 h-4 text-slate-400 dark:text-zinc-300" />
                     <span>Profile</span>
                   </Link>
 
                   <Link
                     href="/profile"
                     onClick={() => setProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
                   >
-                    <Settings className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+                    <Settings className="w-4 h-4 text-slate-400 dark:text-zinc-300" />
                     <span>Account settings</span>
                   </Link>
 
@@ -1585,7 +1583,7 @@ export default function WorkspaceDashboard() {
                       className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-xl transition select-none ${
                         themeMenuOpen
                           ? 'bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white font-semibold'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                          : 'text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -1598,7 +1596,7 @@ export default function WorkspaceDashboard() {
                         </span>
                         <span>Theme</span>
                       </div>
-                      <ChevronRight className={`w-3.5 h-3.5 ${themeMenuOpen ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400'}`} />
+                      <ChevronRight className={`w-3.5 h-3.5 ${themeMenuOpen ? 'text-slate-700 dark:text-zinc-100' : 'text-slate-400 dark:text-zinc-400'}`} />
                     </button>
 
                     {/* Flyout Submenu to the LEFT (matching Jira Image 2) */}
@@ -1614,7 +1612,7 @@ export default function WorkspaceDashboard() {
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition text-left ${
                             theme === 'light'
                               ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15 text-slate-900 dark:text-white font-semibold'
-                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                              : 'text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900'
                           }`}
                         >
                           <span
@@ -1627,12 +1625,15 @@ export default function WorkspaceDashboard() {
                             {theme === 'light' && <span className="w-2 h-2 rounded-full bg-[#0C66E4]" />}
                           </span>
 
-                          {/* Mini Window Preview: Light */}
-                          <div className="w-12 h-8 rounded-md border border-slate-200 dark:border-zinc-700 bg-white p-1 flex flex-col justify-between shrink-0 shadow-xs">
-                            <div className="h-1.5 w-full bg-slate-200 rounded-xs" />
+                          {/* Mini Window Preview: Light — always white regardless of app theme */}
+                          <div
+                            className="w-12 h-8 rounded-md border overflow-hidden p-1 flex flex-col justify-between shrink-0"
+                            style={{ backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }}
+                          >
+                            <div className="h-1.5 w-full rounded-sm" style={{ backgroundColor: '#E2E8F0' }} />
                             <div className="space-y-0.5">
-                              <div className="h-1 w-3/4 bg-slate-200 rounded-xs" />
-                              <div className="h-1 w-1/2 bg-slate-100 rounded-xs" />
+                              <div className="h-1 w-3/4 rounded-sm" style={{ backgroundColor: '#E2E8F0' }} />
+                              <div className="h-1 w-1/2 rounded-sm" style={{ backgroundColor: '#F1F5F9' }} />
                             </div>
                           </div>
 
@@ -1646,7 +1647,7 @@ export default function WorkspaceDashboard() {
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition text-left ${
                             theme === 'dark'
                               ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15 text-slate-900 dark:text-white font-semibold'
-                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                              : 'text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900'
                           }`}
                         >
                           <span
@@ -1659,12 +1660,15 @@ export default function WorkspaceDashboard() {
                             {theme === 'dark' && <span className="w-2 h-2 rounded-full bg-[#0C66E4]" />}
                           </span>
 
-                          {/* Mini Window Preview: Dark */}
-                          <div className="w-12 h-8 rounded-md border border-zinc-700 bg-black p-1 flex flex-col justify-between shrink-0 shadow-xs">
-                            <div className="h-1.5 w-full bg-zinc-800 rounded-xs" />
+                          {/* Mini Window Preview: Dark — always black regardless of app theme */}
+                          <div
+                            className="w-12 h-8 rounded-md border overflow-hidden p-1 flex flex-col justify-between shrink-0"
+                            style={{ backgroundColor: '#000000', borderColor: '#3F3F46' }}
+                          >
+                            <div className="h-1.5 w-full rounded-sm" style={{ backgroundColor: '#27272A' }} />
                             <div className="space-y-0.5">
-                              <div className="h-1 w-3/4 bg-zinc-800 rounded-xs" />
-                              <div className="h-1 w-1/2 bg-zinc-900 rounded-xs" />
+                              <div className="h-1 w-3/4 rounded-sm" style={{ backgroundColor: '#27272A' }} />
+                              <div className="h-1 w-1/2 rounded-sm" style={{ backgroundColor: '#18181B' }} />
                             </div>
                           </div>
 
@@ -1678,7 +1682,7 @@ export default function WorkspaceDashboard() {
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition text-left ${
                             theme === 'system'
                               ? 'bg-[#E9F2FF] dark:bg-[#0C66E4]/15 text-slate-900 dark:text-white font-semibold'
-                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                              : 'text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900'
                           }`}
                         >
                           <span
@@ -1691,15 +1695,24 @@ export default function WorkspaceDashboard() {
                             {theme === 'system' && <span className="w-2 h-2 rounded-full bg-[#0C66E4]" />}
                           </span>
 
-                          {/* Mini Window Preview: Match browser (50/50 split) */}
-                          <div className="w-12 h-8 rounded-md border border-slate-300 dark:border-zinc-700 overflow-hidden flex shrink-0 shadow-xs">
-                            <div className="w-1/2 h-full bg-black p-1 flex flex-col justify-between border-r border-zinc-800">
-                              <div className="h-1.5 w-full bg-zinc-800 rounded-xs" />
-                              <div className="h-1 w-full bg-zinc-700 rounded-xs" />
+                          {/* Mini Window Preview: Match browser — black/white 50/50 split, always */}
+                          <div
+                            className="w-12 h-8 rounded-md border overflow-hidden flex shrink-0"
+                            style={{ borderColor: '#52525B' }}
+                          >
+                            <div
+                              className="w-1/2 h-full p-1 flex flex-col justify-between"
+                              style={{ backgroundColor: '#000000', borderRight: '1px solid #27272A' }}
+                            >
+                              <div className="h-1.5 w-full rounded-sm" style={{ backgroundColor: '#27272A' }} />
+                              <div className="h-1 w-full rounded-sm" style={{ backgroundColor: '#3F3F46' }} />
                             </div>
-                            <div className="w-1/2 h-full bg-white p-1 flex flex-col justify-between">
-                              <div className="h-1.5 w-full bg-slate-200 rounded-xs" />
-                              <div className="h-1 w-full bg-slate-100 rounded-xs" />
+                            <div
+                              className="w-1/2 h-full p-1 flex flex-col justify-between"
+                              style={{ backgroundColor: '#FFFFFF' }}
+                            >
+                              <div className="h-1.5 w-full rounded-sm" style={{ backgroundColor: '#E2E8F0' }} />
+                              <div className="h-1 w-full rounded-sm" style={{ backgroundColor: '#F1F5F9' }} />
                             </div>
                           </div>
 
@@ -1714,9 +1727,9 @@ export default function WorkspaceDashboard() {
                   <Link
                     href="/onboarding"
                     onClick={() => setProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 rounded-xl transition"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-zinc-100 hover:bg-slate-50 dark:hover:bg-zinc-900 rounded-xl transition"
                   >
-                    <UserPlus className="w-4 h-4 text-slate-400 dark:text-slate-400" />
+                    <UserPlus className="w-4 h-4 text-slate-400 dark:text-zinc-300" />
                     <span>Switch account</span>
                   </Link>
 
@@ -2025,45 +2038,47 @@ export default function WorkspaceDashboard() {
           {activeNav === 'Spaces' && (
             currentProject ? (
               <div className="space-y-5">
-                {/* 1. Space Header — spaces.md: identity + visibility badge + back to directory */}
+                {/* 1. Space Header — Jira arrangement: eyebrow + single identity row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
+                  <div className="min-w-0">
                     <button
                       type="button"
                       onClick={() => setCurrentProject(null)}
-                      className="text-[11px] font-bold text-slate-400 hover:text-[#0C66E4] px-2 py-1 rounded-lg hover:bg-slate-100 transition shrink-0"
                       title="Back to all spaces"
+                      className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 hover:text-[#0C66E4] dark:hover:text-white transition"
                     >
-                      ← Spaces
+                      Spaces
                     </button>
-                    <div
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl text-white shadow-sm shrink-0"
-                      style={{
-                        backgroundColor: currentProject.color || getSpaceColor(currentProject.name || currentProject.key || 'S'),
-                      }}
-                    >
-                      {(currentProject.key ? currentProject.key.slice(0, 2) : currentProject.name ? currentProject.name.slice(0, 1) : 'S').toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                          {currentProject.name}
-                        </h1>
-                        <span
-                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${
-                            currentProject.visibility === 'private'
-                              ? 'bg-slate-100 text-slate-500 border-slate-200'
-                              : currentProject.visibility === 'public'
-                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                                : 'bg-blue-50 text-blue-600 border-blue-100'
-                          }`}
-                        >
-                          {currentProject.visibility === 'private' ? 'Private' : currentProject.visibility === 'public' ? 'Shared' : 'Organization'}
-                        </span>
+                    <div className="mt-1 flex items-center gap-2 min-w-0">
+                      <div
+                        className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg text-white shadow-sm shrink-0"
+                        style={{
+                          backgroundColor: currentProject.color || getSpaceColor(currentProject.name || currentProject.key || 'S'),
+                        }}
+                      >
+                        {(currentProject.key ? currentProject.key.slice(0, 2) : currentProject.name ? currentProject.name.slice(0, 1) : 'S').toUpperCase()}
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                        {currentProject.description || 'Core platform development and infrastructure.'}
-                      </p>
+                      <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                        {currentProject.name}
+                      </h1>
+                      <button
+                        type="button"
+                        onClick={() => setSpaceTab('members')}
+                        title="Space members"
+                        aria-label="Space members"
+                        className="p-1.5 border border-[#EDF1F7] dark:border-zinc-800 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-500 dark:text-zinc-400 transition shrink-0"
+                      >
+                        <Users className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShareProject(currentProject)}
+                        title="Space options"
+                        aria-label="Space options"
+                        className="p-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-500 dark:text-zinc-400 transition shrink-0"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
 
@@ -2074,18 +2089,10 @@ export default function WorkspaceDashboard() {
                         setCreateDefaultStatus('backlog');
                         setShowCreateTask(true);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition shrink-0"
                     >
                       <Plus className="w-4 h-4" />
                       <span>+ Create</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShareProject(currentProject)}
-                      className="p-2 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-500 dark:text-zinc-400 transition"
-                      title="Space options"
-                    >
-                      <MoreHorizontal className="w-4 h-4" />
                     </button>
                   </div>
                 </div>

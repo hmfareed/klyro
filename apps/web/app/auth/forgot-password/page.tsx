@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen bg-[#050505] flex items-center justify-center px-4 py-12 font-sans">
-      <div className="w-full max-w-[480px] rounded-2xl border border-slate-800/80 bg-[#0A0A0A] px-8 sm:px-12 py-10 shadow-[0_0_80px_rgba(37,99,235,0.08)]">
+      <div className="w-full max-w-[480px] rounded-2xl bg-[#0A0A0A] px-8 sm:px-12 py-10 shadow-[0_0_80px_rgba(37,99,235,0.08)]">
         <div className="flex justify-center">
           <Link href="/" className="inline-block hover:opacity-90 transition" aria-label="Klyro home">
             <Logo size="md" theme="dark" showTagline={false} />
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
         <h1 className="mt-5 text-center text-2xl font-bold tracking-tight text-white">
           Reset your password
         </h1>
-        <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-400">
+        <p className="mt-2 text-center text-[13px] leading-relaxed text-slate-200">
           Enter the email associated with your Klyro account and we&apos;ll send you a secure reset link.
         </p>
 
@@ -112,7 +112,7 @@ export default function ForgotPasswordPage() {
             <div className="pt-3 text-center border-t border-slate-800/80">
               <Link
                 href="/auth/login"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-white transition"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to sign in</span>
@@ -122,11 +122,11 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="reset-email" className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label htmlFor="reset-email" className="block text-xs font-medium text-slate-100 mb-1.5">
                 Email address
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   id="reset-email"
                   type="email"
@@ -135,7 +135,7 @@ export default function ForgotPasswordPage() {
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 transition"
+                  className="w-full bg-[#0B1526] border border-slate-800 focus:border-[#0B66E4] focus:outline-none rounded-xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-400 transition"
                 />
               </div>
             </div>
@@ -161,7 +161,7 @@ export default function ForgotPasswordPage() {
             <div className="pt-3 text-center border-t border-slate-800/80">
               <Link
                 href="/auth/login"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-white transition"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to sign in</span>
@@ -170,7 +170,7 @@ export default function ForgotPasswordPage() {
           </form>
         )}
 
-        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-slate-300">
           <Shield className="w-3.5 h-3.5 text-[#0B66E4]" />
           <span className="border-l border-slate-800 pl-2">Your account security matters to us.</span>
         </div>
