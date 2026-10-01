@@ -364,7 +364,7 @@ export async function canTransferOrganizationOwnership(
   organizationId: string
 ): Promise<boolean> {
   const m = await getOrganizationMembership(organizationId, userId);
-  return Boolean(m && m.role === 'owner');
+  return orgCan(m?.role, 'ownership.transfer');
 }
 
 /** §50 — every lookup is scoped, so swapping an id in a URL cannot cross orgs. */

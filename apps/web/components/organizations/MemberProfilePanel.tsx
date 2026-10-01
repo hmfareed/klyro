@@ -35,6 +35,8 @@ export function MemberProfilePanel({
   userId,
   members,
   viewerRole,
+  canChangeRole,
+  canRemoveMember,
   onBack,
   onChanged,
 }: {
@@ -42,6 +44,8 @@ export function MemberProfilePanel({
   userId: string;
   members: any[];
   viewerRole: string | null;
+  canChangeRole: boolean;
+  canRemoveMember: boolean;
   onBack: () => void;
   onChanged: () => void;
 }) {
@@ -52,9 +56,10 @@ export function MemberProfilePanel({
   const [roleBusy, setRoleBusy] = useState(false);
   const [showOffboarding, setShowOffboarding] = useState(false);
 
-  const canManage = viewerRole === 'owner' || viewerRole === 'admin';
   const targetIsOwner = profile?.membership?.role === 'owner';
-  const locked = !canManage || targetIsOwner || (viewerRole === 'admin' && profile?.membership?.role === 'admin');
+  const targetIsAdmin = profile?.membership?.role === 'admin';
+  const roleLocked = !canChangeRole || targetIsOwner || (viewerRole === 'admin' && targetIsAdmin);
+  const showAdminActions = (canChangeRole || canRemoveMember) && !targetIsOwner;
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -147,30 +152,34 @@ export function MemberProfilePanel({
           <p className="text-xs text-slate-400 mt-0.5">@{u.username || 'user'}</p>
           {(u.jobTitle || u.headline) && <p className="text-xs text-slate-500 mt-1">{u.jobTitle || u.headline}</p>}
         </div>
-        {canManage && !targetIsOwner && (
+        {showAdminActions && (
           <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1 p-1 bg-slate-50 border border-slate-200 rounded-xl" role="group" aria-label="Change role">
-              {(['admin', 'member', 'guest'] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  disabled={locked || roleBusy || role === r}
-                  onClick={() => changeRole(r)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition disabled:opacity-40 ${
-                    role === r ? 'bg-white shadow-sm text-primary border border-slate-200' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {role === r && roleBusy ? '…' : r}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowOffboarding(true)}
-              className="px-3 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 border border-rose-100 rounded-xl transition"
-            >
-              Remove
-            </button>
+            {canChangeRole && (
+              <div className="flex items-center gap-1 p-1 bg-slate-50 border border-slate-200 rounded-xl" role="group" aria-label="Change role">
+                {(['admin', 'member', 'guest'] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    disabled={roleLocked || roleBusy || role === r}
+                    onClick={() => changeRole(r)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition disabled:opacity-40 ${
+                      role === r ? 'bg-white shadow-sm text-primary border border-slate-200' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {role === r && roleBusy ? '…' : r}
+                  </button>
+                ))}
+              </div>
+            )}
+            {canRemoveMember && (
+              <button
+                type="button"
+                onClick={() => setShowOffboarding(true)}
+                className="px-3 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 border border-rose-100 rounded-xl transition"
+              >
+                Remove
+              </button>
+            )}
           </div>
         )}
       </div>

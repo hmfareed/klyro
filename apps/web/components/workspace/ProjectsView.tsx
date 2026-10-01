@@ -31,6 +31,8 @@ interface ProjectsViewProps {
   /** projects.md: health is computed from task signals; pass workspace tasks for live health. */
   tasks?: any[];
   currentUserId?: string | null;
+  /** Registry gate (project.create). Hides creation CTAs; the list stays browsable. */
+  canCreate?: boolean;
 }
 
 export function projectHealth(project: any, projectTasks: any[]): 'On track' | 'At risk' | 'Off track' {
@@ -61,6 +63,7 @@ export function ProjectsView({
   onSelectDevelopment,
   tasks = [],
   currentUserId = null,
+  canCreate = true,
 }: ProjectsViewProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -179,14 +182,16 @@ export function ProjectsView({
             My projects
           </button>
 
-          <button
-            type="button"
-            onClick={onCreateProject}
-            className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>New Project</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={onCreateProject}
+              className="flex items-center justify-center gap-1.5 h-10 min-w-[140px] px-4 whitespace-nowrap bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>New Project</span>
+            </button>
+          )}
 
           {onJoinProject && (
             <button
@@ -424,15 +429,17 @@ export function ProjectsView({
           <div className="col-span-full py-16 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
             <FolderKanban className="w-8 h-8 text-slate-300 mx-auto" />
             <h4 className="text-sm font-bold text-slate-700">No projects match your search</h4>
-            <p className="text-xs text-slate-400">Try adjusting your filters or create a new project.</p>
-            <button
-              type="button"
-              onClick={onCreateProject}
-              className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Project</span>
-            </button>
+            <p className="text-xs text-slate-400">Try adjusting your filters{canCreate ? ' or create a new project' : ''}.</p>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={onCreateProject}
+                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Project</span>
+              </button>
+            )}
           </div>
         )}
       </div>

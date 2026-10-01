@@ -17,6 +17,7 @@ export function SpacesDirectory({
   members,
   tasks,
   currentUserId,
+  canCreate = true,
   onSelect,
   onCreate,
 }: {
@@ -24,6 +25,8 @@ export function SpacesDirectory({
   members: any[];
   tasks: any[];
   currentUserId?: string | null;
+  /** Registry gate (space.create). When false, creation CTAs explain why instead. */
+  canCreate?: boolean;
   onSelect: (project: any) => void;
   onCreate: () => void;
 }) {
@@ -96,13 +99,17 @@ export function SpacesDirectory({
             Separate workspaces for projects, teams, or initiatives.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onCreate}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition self-start"
-        >
-          <Plus className="w-4 h-4" /> Create space
-        </button>
+        {canCreate ? (
+          <button
+            type="button"
+            onClick={onCreate}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition self-start"
+          >
+            <Plus className="w-4 h-4" /> Create space
+          </button>
+        ) : (
+          <p className="text-[11px] text-slate-400 self-start">Ask an admin to create a space.</p>
+        )}
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
@@ -217,13 +224,17 @@ export function SpacesDirectory({
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             A Space is a dedicated workspace for a project, team, or initiative — with its own work items, members, and settings.
           </p>
-          <button
-            type="button"
-            onClick={onCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#0052CC] transition"
-          >
-            <Plus className="w-4 h-4" /> Create space
-          </button>
+          {canCreate ? (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-[#0052CC] transition"
+            >
+              <Plus className="w-4 h-4" /> Create space
+            </button>
+          ) : (
+            <p className="text-[11px] text-slate-400">Ask an admin to create a space.</p>
+          )}
         </div>
       ) : (
         <div className="py-12 text-center bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl">

@@ -24,6 +24,7 @@ import { ConfirmDialog, Modal } from '@/components/teams/ConfirmDialog';
 import { CreateOrgTeamDialog } from '@/components/teams/CreateOrgTeamDialog';
 import { AdminPanelView } from './AdminPanelView';
 import { MemberProfilePanel } from './MemberProfilePanel';
+import { canOrg } from '@/lib/org-permissions';
 
 const ORG_ROLE_BADGE: Record<string, string> = {
   owner: 'bg-amber-50 text-amber-700 border-amber-100',
@@ -126,8 +127,15 @@ export function OrganizationView({
     );
   }
 
-  const isOwner = org.myRole === 'owner';
-  const canManage = isOwner || org.myRole === 'admin';
+  // Central registry (RBAC matrix): every control below hides/disables from
+  // org.permissions. Mutations re-check server-side; 404 masks unknown resources.
+  const canInvite = canOrg(org, 'member.invite');
+  const canChangeRole = canOrg(org, 'member.changeRole');
+  const canRemoveMember = canOrg(org, 'member.remove');
+  const canCreateTeam = canOrg(org, 'team.create');
+  const canManageTeams = canOrg(org, 'team.manage');
+  const canAdminister = canOrg(org, 'org.update');
+  const showHeaderActions = canAdminister || canInvite;
   // people.md status semantics: pending invites are NOT members.
   const pendingInvites = invitations.filter((i: any) => i.status === 'pending' || !i.status);
 
@@ -177,24 +185,28 @@ export function OrganizationView({
             </div>
           </div>
 
-          {canManage && (
+          {showHeaderActions && (
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAdminPanel(true)}
-                className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
-              >
-                <Shield className="w-3.5 h-3.5 text-amber-400" />
-                <span>Admin Panel</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowInviteModal(true)}
-                className="flex items-center gap-1.5 px-3 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Invite people</span>
-              </button>
+              {canAdminister && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPanel(true)}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                >
+                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Admin Panel</span>
+                </button>
+              )}
+              {canInvite && (
+                <button
+                  type="button"
+                  onClick={() => setShowInviteModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Invite people</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -209,7 +221,10 @@ export function OrganizationView({
                 setProfileUserId(null);
                 setTab(t);
               }}
-              disabled={(t === 'Settings' || t === 'Invitations') && !canManage}
+              disabled={
+                (t === 'Settings' && !canAdminister) ||
+                (t === 'Invitations' && !canInvite)
+              }
               className={`px-3 py-2.5 rounded-lg text-xs font-bold border-b-2 transition disabled:opacity-40 ${
                 tab === t
                   ? 'border-primary text-primary'
@@ -255,7 +270,7 @@ export function OrganizationView({
             <section className="bg-white border border-line rounded-2xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Teams</h3>
-                {canManage && (
+                {canCreateTeam && (
                   <button
                     type="button"
                     onClick={() => setShowCreateTeam(true)}
@@ -271,7 +286,7 @@ export function OrganizationView({
                   <p className="text-[11px] text-slate-400">
                     Create Frontend, Backend, or custom teams to organize members and projects.
                   </p>
-                  {canManage && (
+                  {canCreateTeam && (
                     <button
                       type="button"
                       onClick={() => setShowCreateTeam(true)}
@@ -325,6 +340,8 @@ export function OrganizationView({
             userId={profileUserId}
             members={members}
             viewerRole={org.myRole}
+            canChangeRole={canChangeRole}
+            canRemoveMember={canRemoveMember}
             onBack={() => setProfileUserId(null)}
             onChanged={refresh}
           />
@@ -349,7 +366,7 @@ export function OrganizationView({
               </div>
 
               <div className="flex items-center gap-2">
-                {selectedMemberIds.length > 0 && canManage && (
+                {selectedMemberIds.length > 0 && canManageTeams && (
                   <button
                     type="button"
                     onClick={() => setShowBulkAssign(true)}
@@ -359,7 +376,7 @@ export function OrganizationView({
                     <span>Assign to team(s)</span>
                   </button>
                 )}
-                {canManage && (
+                {canInvite && (
                   <button
                     type="button"
                     onClick={() => setShowInviteModal(true)}
@@ -385,6 +402,8 @@ export function OrganizationView({
                     onToggleSelect={() => toggleSelectMember(uid)}
                     onOpenProfile={() => setProfileUserId(uid)}
                     viewerRole={org.myRole}
+                    canChangeRole={canChangeRole}
+                    canRemoveMember={canRemoveMember}
                     organizationId={organizationId}
                     onChanged={refresh}
                   />
@@ -404,7 +423,7 @@ export function OrganizationView({
                   Teams group members and own projects inside {org.name}.
                 </p>
               </div>
-              {canManage && (
+              {canCreateTeam && (
                 <button
                   type="button"
                   onClick={() => setShowCreateTeam(true)}
@@ -423,7 +442,7 @@ export function OrganizationView({
                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
                   Create teams like Frontend, Backend, or Product to structure work and project ownership.
                 </p>
-                {canManage && (
+                {canCreateTeam && (
                   <button
                     type="button"
                     onClick={() => setShowCreateTeam(true)}
@@ -487,7 +506,7 @@ export function OrganizationView({
           <InvitationsPanel
             organizationId={organizationId}
             invitations={pendingInvites}
-            canManage={canManage}
+            canManage={canInvite}
             onInvite={() => setShowInviteModal(true)}
             onChanged={refresh}
           />
@@ -942,6 +961,8 @@ function MemberRow({
   onToggleSelect,
   onOpenProfile,
   viewerRole,
+  canChangeRole,
+  canRemoveMember,
   organizationId,
   onChanged,
 }: {
@@ -951,6 +972,8 @@ function MemberRow({
   onToggleSelect: () => void;
   onOpenProfile: () => void;
   viewerRole: string | null;
+  canChangeRole: boolean;
+  canRemoveMember: boolean;
   organizationId: string;
   onChanged: () => void;
 }) {
@@ -960,9 +983,11 @@ function MemberRow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const canManage = viewerRole === 'owner' || viewerRole === 'admin';
-  const isOwner = member.role === 'owner';
-  const locked = !canManage || isOwner || (viewerRole === 'admin' && member.role === 'admin');
+  // Granular registry gates; owner rows stay locked (transfer first).
+  const isOwnerTarget = member.role === 'owner';
+  const roleLocked = !canChangeRole || isOwnerTarget || (viewerRole === 'admin' && member.role === 'admin');
+  const removeLocked = !canRemoveMember || isOwnerTarget;
+  const showMenu = (canChangeRole || canRemoveMember) && !isOwnerTarget;
 
   async function changeRole(role: 'admin' | 'member' | 'guest') {
     setBusy(true);
@@ -1021,12 +1046,12 @@ function MemberRow({
       >
         {member.role}
       </span>
-      {canManage && !isOwner && (
+      {showMenu && (
         <div className="relative">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            disabled={locked || busy}
+            disabled={busy}
             aria-label="Member actions"
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 disabled:opacity-30"
           >
@@ -1034,27 +1059,33 @@ function MemberRow({
           </button>
           {open && (
             <div className="absolute right-0 z-20 mt-1 w-52 bg-white border border-line rounded-xl shadow-lg py-1">
-              {(['admin', 'member', 'guest'] as const).map((r) => (
+              {canChangeRole && (
+                <>
+                  {(['admin', 'member', 'guest'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={roleLocked || member.role === r}
+                      onClick={() => changeRole(r)}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition text-left capitalize"
+                    >
+                      <span className="flex-1">{r}</span>
+                      {member.role === r && <Check className="w-3.5 h-3.5 text-primary" />}
+                    </button>
+                  ))}
+                  <div className="my-1 border-t border-line-soft" />
+                </>
+              )}
+              {canRemoveMember && (
                 <button
-                  key={r}
                   type="button"
-                  disabled={locked || member.role === r}
-                  onClick={() => changeRole(r)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition text-left capitalize"
+                  disabled={removeLocked}
+                  onClick={prepareRemoval}
+                  className="w-full px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition text-left"
                 >
-                  <span className="flex-1">{r}</span>
-                  {member.role === r && <Check className="w-3.5 h-3.5 text-primary" />}
+                  Remove from organization
                 </button>
-              ))}
-              <div className="my-1 border-t border-line-soft" />
-              <button
-                type="button"
-                disabled={locked}
-                onClick={prepareRemoval}
-                className="w-full px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition text-left"
-              >
-                Remove from organization
-              </button>
+              )}
             </div>
           )}
         </div>
@@ -1695,7 +1726,9 @@ function OrganizationSettings({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
 
-  const isOwner = org.myRole === 'owner';
+  // Danger zone follows the registry: transfer and delete are owner-only.
+  const canTransfer = canOrg(org, 'ownership.transfer');
+  const canDeleteOrg = canOrg(org, 'org.delete');
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -1793,24 +1826,28 @@ function OrganizationSettings({
         {saved && <span className="text-[11px] font-semibold text-emerald-600">Saved</span>}
       </div>
 
-      {isOwner && (
+      {(canTransfer || canDeleteOrg) && (
         <section className="bg-white border border-rose-100 rounded-2xl p-5 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">Danger zone</h3>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={onTransfer}
-              className="px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
-            >
-              Transfer ownership
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              className="px-3 py-2 border border-rose-200 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
-            >
-              Delete organization
-            </button>
+            {canTransfer && (
+              <button
+                type="button"
+                onClick={onTransfer}
+                className="px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+              >
+                Transfer ownership
+              </button>
+            )}
+            {canDeleteOrg && (
+              <button
+                type="button"
+                onClick={onDelete}
+                className="px-3 py-2 border border-rose-200 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
+              >
+                Delete organization
+              </button>
+            )}
           </div>
         </section>
       )}

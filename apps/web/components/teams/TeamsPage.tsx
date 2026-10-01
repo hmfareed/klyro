@@ -31,10 +31,13 @@ export function TeamsPage({
   workspaceId,
   organizationId,
   onOpenTeam,
+  canCreate = true,
 }: {
   workspaceId?: string | null;
   organizationId?: string | null;
   onOpenTeam: (team: any) => void;
+  /** Registry gate (team.create). Hides creation CTAs; directory stays browsable. */
+  canCreate?: boolean;
 }) {
   const [result, setResult] = useState<TeamsDirectoryData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,14 +112,16 @@ export function TeamsPage({
               {result?.organizationName ? ` · ${result.organizationName}` : result?.workspaceName ? ` · ${result.workspaceName}` : ''}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            disabled={!workspaceId}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex-shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" /> Create Team
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              disabled={!workspaceId}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex-shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Create Team
+            </button>
+          )}
         </div>
 
         {/* §6/§7 — search + filters */}
@@ -180,7 +185,7 @@ export function TeamsPage({
                 : 'Create your first team to group people around the work they do.'
             }
             action={
-              !searching && (
+              !searching && canCreate ? (
                 <button
                   type="button"
                   onClick={() => setShowCreate(true)}
@@ -188,7 +193,7 @@ export function TeamsPage({
                 >
                   <Plus className="w-3.5 h-3.5" /> Create Team
                 </button>
-              )
+              ) : undefined
             }
           />
         ) : (

@@ -40,6 +40,9 @@ export type OrgAction = (typeof ORG_ACTIONS)[number];
 export interface OrgPolicySettings {
   membersCanCreateSpaces?: boolean;
   onlyAdminsCreateTeams?: boolean;
+  /** UI label for the same concept as onlyAdminsCreateTeams (kept in sync by settings UI). */
+  whoCanCreateTeams?: 'owner_admin' | 'any_member' | string;
+  whoCanCreateProjects?: 'owner_admin' | 'all_members' | string;
   membersCanInvite?: boolean;
 }
 
@@ -49,16 +52,27 @@ const STATIC_GRANTS: Record<OrganizationRole, ReadonlySet<string>> = {
   admin: new Set(
     ORG_ACTIONS.filter((a) => a !== 'org.delete' && a !== 'ownership.transfer' && a !== 'billing.manage')
   ),
-  member: new Set(['project.create']),
+  // Member defaults live in settingGrant (whoCanCreateProjects /
+  // membersCanCreateSpaces / team policy). Static set stays empty on purpose.
+  member: new Set([]),
   guest: new Set([]),
 };
 
-/** Setting-gated grants for the member role. Defaults preserve current behavior. */
+/**
+ * Setting-gated grants for the member role. Defaults preserve backend
+ * behavior (members can create spaces/teams unless restricted; cannot
+ * invite). `whoCanCreate*` (settings UI) and the legacy boolean flags are
+ * honored together so the two key styles cannot drift apart.
+ */
 function settingGrant(action: OrgAction, settings?: OrgPolicySettings | null): boolean {
   switch (action) {
     case 'space.create':
+    case 'project.create':
+      if (settings?.whoCanCreateProjects === 'owner_admin') return false;
       return settings?.membersCanCreateSpaces ?? true;
     case 'team.create':
+      if (settings?.whoCanCreateTeams === 'owner_admin') return false;
+      if (settings?.whoCanCreateTeams === 'any_member') return true;
       return !(settings?.onlyAdminsCreateTeams ?? false);
     case 'member.invite':
       return settings?.membersCanInvite ?? false;
@@ -74,10 +88,7 @@ export function orgCan(
 ): boolean {
   if (!role || !(ORG_ACTIONS as readonly string[]).includes(action)) return false;
   if (role === 'owner' || role === 'admin') return STATIC_GRANTS[role as OrganizationRole].has(action);
-  if (role === 'member') {
-    if (STATIC_GRANTS.member.has(action)) return true;
-    return settingGrant(action, settings);
-  }
+  if (role === 'member') return settingGrant(action, settings);
   return false;
 }
 

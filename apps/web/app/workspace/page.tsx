@@ -58,6 +58,7 @@ import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
 import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
 import { OrganizationView } from '@/components/organizations/OrganizationView';
+import { canOrg } from '@/lib/org-permissions';
 import { OrgHomeDashboard } from '@/components/organizations/OrgHomeDashboard';
 import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import { AiAssistantPanel } from '@/components/ai/AiAssistantPanel';
@@ -788,6 +789,11 @@ export default function WorkspaceDashboard() {
     };
   })();
 
+  // Central registry gates for creation entry points. Personal workspace
+  // (no org) is unrestricted; org scope follows space.create/project.create.
+  const canCreateSpace = !selectedOrgId || canOrg(selectedOrg, 'space.create');
+  const canCreateProject = !selectedOrgId || canOrg(selectedOrg, 'project.create');
+
   if (authLoading && !user) {
     return (
       <div className="flex h-screen items-center justify-center bg-surface-sunken">
@@ -868,24 +874,26 @@ export default function WorkspaceDashboard() {
                   <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                     Your Spaces
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalForm({
-                        name: '',
-                        key: '',
-                        description: '',
-                        visibility: 'workspace',
-                        color: '#0C66E4',
-                      });
-                      setActiveModal('create-project');
-                    }}
-                    aria-label="Create space"
-                    title="Create space"
-                    className="rounded-md p-1 text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden />
-                  </button>
+                  {canCreateSpace && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalForm({
+                          name: '',
+                          key: '',
+                          description: '',
+                          visibility: 'workspace',
+                          color: '#0C66E4',
+                        });
+                        setActiveModal('create-project');
+                      }}
+                      aria-label="Create space"
+                      title="Create space"
+                      className="rounded-md p-1 text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
+                    </button>
+                  )}
                 </div>
 
                 {/* Spaces List */}
@@ -895,22 +903,28 @@ export default function WorkspaceDashboard() {
                       <p className="text-[11px] text-slate-400 dark:text-zinc-500">
                         No spaces yet in this organization.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalForm({
-                            name: '',
-                            key: '',
-                            description: '',
-                            visibility: 'workspace',
-                            color: '#0C66E4',
-                          });
-                          setActiveModal('create-project');
-                        }}
-                        className="mt-2 text-xs font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:underline"
-                      >
-                        + Create space
-                      </button>
+                      {canCreateSpace ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalForm({
+                              name: '',
+                              key: '',
+                              description: '',
+                              visibility: 'workspace',
+                              color: '#0C66E4',
+                            });
+                            setActiveModal('create-project');
+                          }}
+                          className="mt-2 text-xs font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:underline"
+                        >
+                          + Create space
+                        </button>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-slate-400 dark:text-zinc-500">
+                          Ask an admin to create a space.
+                        </p>
+                      )}
                     </div>
                   ) : (
                     displayProjects.map((proj) => {
@@ -1461,6 +1475,7 @@ export default function WorkspaceDashboard() {
               currentWorkspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
               tasks={tasks}
               currentUserId={user?.id || (user as any)?._id || null}
+              canCreate={canCreateProject}
             />
           )}
 
@@ -2023,6 +2038,7 @@ export default function WorkspaceDashboard() {
                 projects={displayProjects}
                 members={members}
                 tasks={tasks}
+                canCreate={canCreateSpace}
                 currentUserId={user?.id || (user as any)?._id || null}
                 onSelect={(p) => {
                   setCurrentProject(p);
@@ -2062,6 +2078,7 @@ export default function WorkspaceDashboard() {
               <TeamsPage
                 organizationId={selectedOrgId}
                 onOpenTeam={(t) => setSelectedTeamId(t?.id || t?._id || null)}
+                canCreate={!selectedOrgId || canOrg(selectedOrg, 'team.create')}
               />
             )
           )}
