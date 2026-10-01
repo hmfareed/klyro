@@ -118,8 +118,31 @@ export default function WorkspaceDashboard() {
     }
   }, [authLoading, user]);
 
+  // Deep-linkable workspace state (cross-section rule: every view is linkable,
+  // shareable and refresh-safe). Read once on mount; written on every nav change.
+  const urlState = useRef<{ org: string | null; view: string | null; project: string | null; team: string | null; stab: string | null } | null>(null);
+  if (typeof window !== 'undefined' && urlState.current === null) {
+    const sp = new URLSearchParams(window.location.search);
+    urlState.current = {
+      org: sp.get('org'),
+      view: sp.get('view'),
+      project: sp.get('project'),
+      team: sp.get('team'),
+      stab: sp.get('stab'),
+    };
+  }
+  const VALID_VIEWS = [
+    'Home', 'Spaces', 'Projects', 'Tasks', 'Milestones', 'Roadmaps', 'People', 'Teams',
+    'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
+    'Drive', 'Development', 'Automations',
+  ];
+  const VALID_STABS = ['overview', 'list', 'board', 'calendar', 'files', 'members', 'settings'];
+
   // Navigation State
-  const [activeNav, setActiveNav] = useState('Home');
+  const [activeNav, setActiveNav] = useState(() => {
+    const v = urlState.current?.view;
+    return v && VALID_VIEWS.includes(v) ? v : 'Home';
+  });
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,7 +158,8 @@ export default function WorkspaceDashboard() {
   // Teams directory / detail drill-down
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   // §2/§62 — organization is the top-level scope; workspace stays personal.
-  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  // Deep links win over the remembered org: ?org= selects it on load.
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(() => urlState.current?.org || null);
   const [selectedOrg, setSelectedOrg] = useState<any | null>(null);
   const [orgTeams, setOrgTeams] = useState<any[]>([]);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
@@ -145,7 +169,10 @@ export default function WorkspaceDashboard() {
   const [pendingInvites, setPendingInvites] = useState<any[]>([]);
 
   // Space View State (Revamp Jira-inspired workspace + spaces.md: Overview, Projects, Roadmap, Members, Settings)
-  const [spaceTab, setSpaceTab] = useState<'overview' | 'list' | 'board' | 'calendar' | 'files' | 'members' | 'settings'>('list');
+  const [spaceTab, setSpaceTab] = useState<'overview' | 'list' | 'board' | 'calendar' | 'files' | 'members' | 'settings'>(() => {
+    const s = urlState.current?.stab;
+    return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
+  });
   const [spaceMembers, setSpaceMembers] = useState<any[]>([]);
   const [spaceMembersLoading, setSpaceMembersLoading] = useState(false);
   const [spaceSearchQuery, setSpaceSearchQuery] = useState('');
@@ -155,8 +182,12 @@ export default function WorkspaceDashboard() {
   const [spaceGroupBy, setSpaceGroupBy] = useState<'none' | 'status' | 'assignee' | 'priority'>('none');
 
   const handleOrgSelect = useCallback((id: string | null) => {
+    // Switching orgs keeps the equivalent page (view) but drops the
+    // project/team selection — those belong to the previous org.
     setSelectedOrgId(id);
     setSelectedTeamId(null);
+    setCurrentProject(null);
+    setProjectFilter('all');
   }, []);
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [organizations, setOrganizations] = useState<any[]>([]);
@@ -260,6 +291,43 @@ export default function WorkspaceDashboard() {
       .finally(() => { if (!cancelled) setSpaceMembersLoading(false); });
     return () => { cancelled = true; };
   }, [spaceTab, currentProject]);
+
+  // Deep links: resolve ?project= / ?team= once the lists load.
+  const deepLinkResolved = useRef({ project: false, team: false });
+  useEffect(() => {
+    if (deepLinkResolved.current.project) return;
+    const pid = urlState.current?.project;
+    if (!pid || projects.length === 0) return;
+    const found = projects.find((p: any) => (p.id || p._id) === pid);
+    if (found) {
+      setCurrentProject(found);
+      setProjectFilter(pid);
+      deepLinkResolved.current.project = true;
+    }
+  }, [projects]);
+  useEffect(() => {
+    if (deepLinkResolved.current.team) return;
+    const tid = urlState.current?.team;
+    if (!tid || orgTeams.length === 0) return;
+    if (orgTeams.some((t: any) => (t.id || t._id) === tid)) {
+      setSelectedTeamId(tid);
+      deepLinkResolved.current.team = true;
+    }
+  }, [orgTeams]);
+
+  // Every view is linkable: mirror identity-level nav state into the URL.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams();
+    if (selectedOrgId) sp.set('org', selectedOrgId);
+    if (activeNav && activeNav !== 'Home') sp.set('view', activeNav);
+    const pid = (currentProject as any)?.id || (currentProject as any)?._id;
+    if ((activeNav === 'Spaces' || activeNav === 'Tasks') && pid) sp.set('project', pid);
+    if ((activeNav === 'Teams' || activeNav === 'People') && selectedTeamId) sp.set('team', selectedTeamId);
+    if (activeNav === 'Spaces' && pid && spaceTab !== 'list') sp.set('stab', spaceTab);
+    const qs = sp.toString();
+    window.history.replaceState(null, '', qs ? `/workspace?${qs}` : '/workspace');
+  }, [selectedOrgId, activeNav, currentProject, selectedTeamId, spaceTab]);
 
   // tasks-and-workflows.md: Quick add (`C` anywhere) — opens Create Task when not typing.
   useEffect(() => {

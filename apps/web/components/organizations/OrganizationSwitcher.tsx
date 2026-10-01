@@ -66,9 +66,16 @@ export function OrganizationSwitcher({
     };
   }, [propOrganizations, reloadTrigger]);
 
-  // Restore selection from localStorage when organizations list becomes available
+  // Restore selection when organizations list becomes available. A ?org=
+  // deep link wins over the remembered org (global-shell.md).
   useEffect(() => {
     if (organizations.length === 0) return;
+    const urlOrg =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('org') : null;
+    if (urlOrg && organizations.some((o: any) => o.id === urlOrg)) {
+      onSelectRef.current(urlOrg);
+      return;
+    }
     const saved = typeof window !== 'undefined' ? localStorage.getItem(LOCAL_STORAGE_ORG_KEY) : null;
     if (saved && organizations.some((o: any) => o.id === saved)) {
       onSelectRef.current(saved);
