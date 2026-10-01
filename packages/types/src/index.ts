@@ -254,6 +254,79 @@ export const OnboardingProfileSchema = z.object({
 });
 export type OnboardingProfileInput = z.infer<typeof OnboardingProfileSchema>;
 
+// ------------------------------------------
+// Team Site onboarding (Jira-style flow).
+// Team Site is the Organization concept: a shared space with its own
+// URL (slug.klyro.site) where teams, work and projects live.
+// Steps: create-site → work-type → use-cases → first-project → launch.
+// ------------------------------------------
+export const TEAM_SITE_WORK_TYPES = [
+  'software-development',
+  'product-management',
+  'marketing',
+  'design',
+  'project-management',
+  'operations',
+  'it-support',
+  'human-resources',
+  'customer-service',
+  'legal',
+  'finance',
+  'sales',
+  'data-science',
+  'other',
+] as const;
+export type TeamSiteWorkType = (typeof TEAM_SITE_WORK_TYPES)[number];
+
+export const TEAM_SITE_SLUG_REGEX = /^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?$/;
+
+export const TeamSiteOnboardingInputSchema = z.object({
+  siteName: z.string().trim().min(2, 'Site name must be at least 2 characters').max(80),
+  siteSlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Site URL must be at least 3 characters')
+    .max(63, 'Site URL must be 63 characters or fewer')
+    .regex(
+      TEAM_SITE_SLUG_REGEX,
+      'Use lowercase letters, numbers and hyphens (must start and end with a letter or number)'
+    ),
+  workType: z.enum(TEAM_SITE_WORK_TYPES),
+  useCases: z
+    .array(z.string().trim().min(1).max(80))
+    .max(3, 'Choose up to 3 options')
+    .default([]),
+  projectName: z.string().trim().min(2, 'Project name must be at least 2 characters').max(80),
+  // Identity is captured inline so a brand-new user can finish in one pass.
+  // Empty values mean "already set — skip identity update".
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(30, 'Username must be 30 characters or fewer')
+    .regex(/^[a-z0-9_-]*$/, 'Username can only contain letters, numbers, underscores, and hyphens')
+    .optional()
+    .default('')
+    .refine((v) => !v || v.length >= 3, {
+      message: 'Username must be at least 3 characters',
+    })
+    .refine((v) => !v || !RESERVED_USERNAMES.includes(v.toLowerCase() as any), {
+      message: 'This username is reserved. Please pick another one.',
+    }),
+  name: z
+    .string()
+    .trim()
+    .max(50, 'Display name must be 50 characters or fewer')
+    .optional()
+    .default('')
+    .refine((v) => !v || v.length >= 2, {
+      message: 'Display name must be at least 2 characters',
+    }),
+  avatarUrl: z.string().max(500).optional().default(''),
+});
+export type TeamSiteOnboardingInput = z.infer<typeof TeamSiteOnboardingInputSchema>;
+
 export const GoogleAuthInputSchema = z.object({
   email: z.string().email(),
   name: z.string(),
@@ -1894,6 +1967,28 @@ export const CreateLabelInputSchema = z.object({
   color: z.string().default('#6366f1'),
 });
 export type CreateLabelInput = z.infer<typeof CreateLabelInputSchema>;
+
+/** JSM-style portal request types attached to a space (project). */
+export const RequestTypeIconSchema = z.enum(['help', 'bug', 'feature', 'task', 'access', 'hardware']);
+export const CreateRequestTypeInputSchema = z.object({
+  name: z.string().min(1, 'Request type name is required').max(80).trim(),
+  description: z.string().max(500).default(''),
+  icon: RequestTypeIconSchema.default('help'),
+  taskType: TaskTypeSchema.default('task'),
+  priority: TaskPrioritySchema.default('medium'),
+});
+export type CreateRequestTypeInput = z.infer<typeof CreateRequestTypeInputSchema>;
+
+export const UpdateRequestTypeInputSchema = CreateRequestTypeInputSchema.partial();
+export type UpdateRequestTypeInput = z.infer<typeof UpdateRequestTypeInputSchema>;
+
+export const SubmitRequestInputSchema = z.object({
+  requestTypeId: z.string().optional(),
+  title: z.string().min(1, 'Please describe what you need').max(500).trim(),
+  description: z.string().max(50000).default(''),
+  priority: TaskPrioritySchema.optional(),
+});
+export type SubmitRequestInput = z.infer<typeof SubmitRequestInputSchema>;
 
 export const CreateCommentInputSchema = z.object({
   body: z.string().min(1, 'Comment body is required').max(10000),

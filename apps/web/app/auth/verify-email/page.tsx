@@ -78,6 +78,26 @@ function VerifyEmailForm() {
     }
   }, [searchParams, user]);
 
+  // Carry the Get Started workspace-type choice (?mode=) through verification
+  // so onboarding skips its chooser. localStorage is the primary channel;
+  // the query param covers fresh browsers where it is missing.
+  const modeParam = searchParams.get('mode');
+  useEffect(() => {
+    if (modeParam === 'team' || modeParam === 'personal') {
+      try {
+        window.localStorage.setItem('klyro:onboarding-mode', modeParam);
+      } catch {
+        /* storage unavailable */
+      }
+    }
+  }, [modeParam]);
+
+  const withMode = (url: string) => {
+    const m = modeParam === 'team' || modeParam === 'personal' ? modeParam : null;
+    if (!m || !url.startsWith('/onboarding')) return url;
+    return `${url}${url.includes('?') ? '&' : '?'}mode=${m}`;
+  };
+
   // Check if current user is already verified
   useEffect(() => {
     async function checkStatus() {
@@ -87,7 +107,7 @@ function VerifyEmailForm() {
         if (res.ok) {
           const data = await res.json();
           if (data.isVerified) {
-            router.push(data.onboardingCompleted ? '/workspace' : '/onboarding');
+            router.push(data.onboardingCompleted ? '/workspace' : withMode('/onboarding'));
           } else {
             if (data.email && !email) {
               setEmail(data.email);
@@ -210,7 +230,7 @@ function VerifyEmailForm() {
       }
 
       await refreshUser();
-      router.push(data.redirectUrl || '/onboarding');
+      router.push(withMode(data.redirectUrl || '/onboarding'));
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred. Please try again.');
       setLoading(false);

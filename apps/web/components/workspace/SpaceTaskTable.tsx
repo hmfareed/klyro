@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckSquare,
   Plus,
@@ -13,6 +13,7 @@ import {
   Bug,
   Bookmark,
   Zap,
+  Trash2,
 } from 'lucide-react';
 
 export interface SpaceTaskTableProps {
@@ -33,6 +34,7 @@ export interface SpaceTaskTableProps {
   onToggleRow: (id: string) => void;
   onSelectTask: (task: any) => void;
   onMoveTask: (taskId: string, status: string) => void;
+  onDeleteTask: (taskId: string) => void;
   onRefresh: () => void;
   onCreate: () => void;
   onClearFilters: () => void;
@@ -64,6 +66,7 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
     onToggleRow,
     onSelectTask,
     onMoveTask,
+    onDeleteTask,
     onRefresh,
     onCreate,
     onClearFilters,
@@ -71,6 +74,27 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
     reporterOf,
     fmtDateTime,
   } = props;
+
+  // Two-click delete confirm per row: first click arms, second click deletes.
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (armTimer.current) clearTimeout(armTimer.current);
+    };
+  }, []);
+
+  const handleDeleteClick = (tid: string) => {
+    if (armedDeleteId === tid) {
+      if (armTimer.current) clearTimeout(armTimer.current);
+      setArmedDeleteId(null);
+      onDeleteTask(tid);
+      return;
+    }
+    if (armTimer.current) clearTimeout(armTimer.current);
+    setArmedDeleteId(tid);
+    armTimer.current = setTimeout(() => setArmedDeleteId(null), 3000);
+  };
 
   const colCount =
     3 +
@@ -126,7 +150,7 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
               {showCreatedCol && <th className="py-3 px-4 font-medium whitespace-nowrap">Created</th>}
               {showUpdatedCol && <th className="py-3 px-4 font-medium whitespace-nowrap">Updated</th>}
               {showDueCol && <th className="py-3 px-4 font-medium w-28">Due</th>}
-              <th className="py-3 px-2 w-10" />
+              <th className="py-3 px-2 w-20" />
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EDF1F7] dark:divide-zinc-800">
@@ -284,16 +308,53 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
                             {task.dueDate ? fmtDateTime(task.dueDate) : 'None'}
                           </td>
                         )}
-                        <td className="py-3 px-2 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => onToggleRow(tid)}
-                            aria-label={isX ? 'Collapse row' : 'Expand row'}
-                            aria-expanded={isX}
-                            className="p-1 text-slate-400 hover:text-[#0C66E4] rounded transition"
-                          >
-                            <ChevronDown className={`w-4 h-4 transition-transform ${isX ? 'rotate-180' : ''}`} />
-                          </button>
+                        <td className="py-3 px-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          {armedDeleteId === tid ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span className="text-[11px] font-semibold text-rose-600">Delete?</span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteClick(tid)}
+                                aria-label={`Confirm delete ${key || task.title}`}
+                                title="Click again to confirm delete"
+                                className="p-1 text-white bg-rose-500 hover:bg-rose-600 rounded transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (armTimer.current) clearTimeout(armTimer.current);
+                                  setArmedDeleteId(null);
+                                }}
+                                aria-label="Cancel delete"
+                                className="px-1.5 py-0.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition"
+                              >
+                                Keep
+                              </button>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteClick(tid)}
+                                aria-label={`Delete ${key || task.title}`}
+                                title="Delete task"
+                                className="p-1 text-slate-300 hover:text-rose-500 rounded transition"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onToggleRow(tid)}
+                                aria-label={isX ? 'Collapse row' : 'Expand row'}
+                                aria-expanded={isX}
+                                className="p-1 text-slate-400 hover:text-[#0C66E4] rounded transition"
+                              >
+                                <ChevronDown className={`w-4 h-4 transition-transform ${isX ? 'rotate-180' : ''}`} />
+                              </button>
+                            </span>
+                          )}
                         </td>
                       </tr>
                       {isX && (

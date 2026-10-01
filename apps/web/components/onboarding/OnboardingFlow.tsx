@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
+import TeamSiteFlow from './TeamSiteFlow';
 import { TECH_PRESETS, TechnologyIcon } from './TechnologyIcon';
 import {
   ArrowLeft,
@@ -30,6 +31,7 @@ import {
   Terminal,
   Trash2,
   User,
+  Users,
   X,
   AlertCircle,
   Linkedin,
@@ -94,6 +96,35 @@ export default function OnboardingFlow() {
 
   const [step, setStep] = useState(1);
   const totalSteps = 5;
+
+  // Workspace type chooser (Get Started → Personal workspace vs Team site).
+  // Team site launches the Jira-style site flow; personal keeps this wizard.
+  const [mode, setMode] = useState<'personal' | 'team' | null>(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('mode');
+      if (q === 'team' || q === 'personal') {
+        setMode(q);
+        window.localStorage.setItem('klyro:onboarding-mode', q);
+        return;
+      }
+      const saved = window.localStorage.getItem('klyro:onboarding-mode');
+      if (saved === 'team' || saved === 'personal') setMode(saved);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  const chooseMode = (m: 'personal' | 'team') => {
+    setMode(m);
+    try {
+      window.localStorage.setItem('klyro:onboarding-mode', m);
+    } catch {
+      /* storage unavailable */
+    }
+  };
 
   // Hydration state
   const [hydrating, setHydrating] = useState(true);
@@ -409,6 +440,84 @@ export default function OnboardingFlow() {
   const filteredInterests = SPECIALIZATION_OPTIONS.filter((o) =>
     !interestSearch || o.name.toLowerCase().includes(interestSearch.toLowerCase())
   );
+
+  // ── Team-site branch: Jira-style site onboarding ──
+  if (mode === 'team') {
+    return (
+      <TeamSiteFlow
+        onBackToChoice={() => {
+          setMode(null);
+          try {
+            window.localStorage.removeItem('klyro:onboarding-mode');
+          } catch {
+            /* storage unavailable */
+          }
+        }}
+      />
+    );
+  }
+
+  // ── Mode chooser: first screen after Get Started ──
+  if (mode === null) {
+    return (
+      <div className="min-h-screen w-full bg-white text-slate-900 font-sans flex flex-col items-center select-none">
+        <header className="w-full max-w-3xl px-6 pt-6 flex items-center">
+          <Link href="/" className="inline-flex items-center">
+            <Logo size="sm" theme="light" showTagline={false} />
+          </Link>
+        </header>
+        <main className="w-full max-w-2xl px-6 pb-16 flex flex-col items-center text-center mt-8">
+          <h1 className="text-3xl font-extrabold tracking-tight">How do you want to get started?</h1>
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            Choose a personal workspace for solo work,
+            <br />
+            or create a team site to organize people, work, and projects together.
+          </p>
+          <div className="mt-8 w-full grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <button
+              type="button"
+              onClick={() => chooseMode('personal')}
+              className="p-5 rounded-2xl border border-slate-200 hover:border-[#2563EB] hover:ring-1 hover:ring-[#2563EB] transition text-left bg-white"
+            >
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center mb-3">
+                <User className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-bold">Personal workspace</p>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                Solo projects, tasks and roadmaps. Just for you — invite others later.
+              </p>
+              <p className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB]">
+                Start personal <ArrowRight className="w-3.5 h-3.5" />
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => chooseMode('team')}
+              className="p-5 rounded-2xl border-2 border-[#2563EB] bg-blue-50/40 hover:bg-blue-50 transition text-left relative"
+            >
+              <span className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold">
+                For teams
+              </span>
+              <div className="w-10 h-10 rounded-xl bg-[#2563EB] text-white flex items-center justify-center mb-3">
+                <Users className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-bold">Team site</p>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                Your team&apos;s shared space at <span className="font-semibold">yourteam.klyro.site</span> —
+                with guided setup and a first project ready to launch.
+              </p>
+              <p className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB]">
+                Create a site <ArrowRight className="w-3.5 h-3.5" />
+              </p>
+            </button>
+          </div>
+          <p className="mt-4 text-[11px] text-slate-400">
+            You can create the other option anytime from your workspace.
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen max-h-screen w-screen bg-surface-sunken text-slate-900 font-sans flex flex-col overflow-hidden select-none">

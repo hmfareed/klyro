@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -46,6 +46,25 @@ export default function RegisterPage() {
   const router = useRouter();
   const { register } = useAuth();
 
+  const [mode, setMode] = useState<'personal' | 'team' | null>(null);
+
+  // Persist the workspace-type choice from Get Started (?mode=) so onboarding
+  // can skip its chooser and jump straight into the right flow.
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('mode');
+      if (q === 'team' || q === 'personal') {
+        setMode(q);
+        window.localStorage.setItem('klyro:onboarding-mode', q);
+      } else {
+        const saved = window.localStorage.getItem('klyro:onboarding-mode');
+        if (saved === 'team' || saved === 'personal') setMode(saved);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -80,7 +99,12 @@ export default function RegisterPage() {
       setLoading(false);
       return;
     }
-    router.push(res.redirectUrl || `/auth/verify-email?email=${encodeURIComponent(email)}`);
+    let next = res.redirectUrl || `/auth/verify-email?email=${encodeURIComponent(email)}`;
+    if (mode) {
+      const sep = next.includes('?') ? '&' : '?';
+      next = `${next}${sep}mode=${mode}`;
+    }
+    router.push(next);
   };
 
   return (
@@ -282,7 +306,7 @@ export default function RegisterPage() {
           <p className="mt-6 text-center text-sm text-slate-500">
             Already have an account?{' '}
             <Link
-              href="/auth/login"
+              href={mode ? `/auth/login?mode=${mode}` : '/auth/login'}
               className="font-semibold text-primary hover:text-primary-hover transition"
             >
               Sign in

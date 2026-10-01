@@ -39,7 +39,7 @@ export function FinalCTA() {
             </div>
 
             <Link
-              href={user ? '/workspace' : '/auth/register'}
+              href={user ? '/workspace' : '/get-started'}
               className="inline-flex items-center justify-center gap-2 h-[46px] px-8 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14.5px] font-semibold shadow-[0_8px_20px_rgba(37,99,235,0.18)] transition-all shrink-0"
             >
               {user ? 'Open Workspace' : 'Get Started Free'}{' '}

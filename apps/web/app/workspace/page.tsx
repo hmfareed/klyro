@@ -56,6 +56,7 @@ import { ShareProjectModal } from '@/components/workspace/ShareProjectModal';
 import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
 import { SpaceTaskTable } from '@/components/workspace/SpaceTaskTable';
+import { PortalView } from '@/components/workspace/PortalView';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
 import { DevelopmentView } from '@/components/workspace/DevelopmentView';
@@ -171,7 +172,7 @@ export default function WorkspaceDashboard() {
     'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
     'Drive', 'Development', 'Automations',
   ];
-  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'settings'];
+  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
   const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
   const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
@@ -216,9 +217,9 @@ export default function WorkspaceDashboard() {
   });
   const [pendingInvites, setPendingInvites] = useState<any[]>([]);
 
-  // Space View State (Jira spaces: summary, reports, list, queues, components, archived, development + ours)
+  // Space View State (Jira spaces + JSM portal + ours)
   const [spaceTab, setSpaceTab] = useState<
-    'overview' | 'reports' | 'list' | 'queues' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'settings'
+    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'settings'
   >(() => {
     const s = urlState.current?.stab;
     return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
@@ -2188,6 +2189,7 @@ export default function WorkspaceDashboard() {
                     { id: 'reports', label: 'Reports' },
                     { id: 'list', label: 'List' },
                     { id: 'queues', label: 'Queues' },
+                    { id: 'portal', label: 'Portal' },
                     { id: 'board', label: 'Board' },
                     { id: 'calendar', label: 'Calendar' },
                     { id: 'components', label: 'Components' },
@@ -2423,6 +2425,7 @@ export default function WorkspaceDashboard() {
                       onToggleRow={toggleRowExpanded}
                       onSelectTask={(task) => setSelectedTask(task)}
                       onMoveTask={handleMoveTask}
+                      onDeleteTask={handleDeleteTask}
                       onRefresh={refreshTasks}
                       onCreate={() => {
                         setCreateDefaultStatus('backlog');
@@ -2586,6 +2589,7 @@ export default function WorkspaceDashboard() {
                       onToggleRow={toggleRowExpanded}
                       onSelectTask={(task) => setSelectedTask(task)}
                       onMoveTask={handleMoveTask}
+                      onDeleteTask={handleDeleteTask}
                       onRefresh={refreshTasks}
                       onCreate={() => {
                         setCreateDefaultStatus('backlog');
@@ -2597,6 +2601,16 @@ export default function WorkspaceDashboard() {
                       fmtDateTime={fmtDateTime}
                     />
                   </div>
+                )}
+
+                {spaceTab === 'portal' && (
+                  <PortalView
+                    projectId={currentProject.id || currentProject._id}
+                    projectName={currentProject.name}
+                    canManage={!selectedOrgId || canOrg(selectedOrg, 'org.update')}
+                    onSelectTask={(task) => setSelectedTask(task)}
+                    onTasksChanged={refreshTasks}
+                  />
                 )}
 
                 {spaceTab === 'board' && (

@@ -254,6 +254,17 @@ export interface IProjectDocument extends Document {
     stars: number;
     bookmarks: number;
   };
+  /** JSM-style request types: templated portal forms that create tasks. */
+  requestTypes: Array<{
+    id: string;
+    name: string;
+    description: string;
+    icon: string;
+    taskType: 'task' | 'bug' | 'feature' | 'chore';
+    priority: 'urgent' | 'high' | 'medium' | 'low' | 'none' | 'no_priority';
+    createdBy?: mongoose.Types.ObjectId;
+    createdAt: Date;
+  }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -307,6 +318,29 @@ const ProjectSchema = new Schema<IProjectDocument>(
       members: { type: Number, default: 1 },
       stars: { type: Number, default: 0 },
       bookmarks: { type: Number, default: 0 },
+    },
+    requestTypes: {
+      type: [
+        {
+          id: { type: String, required: true },
+          name: { type: String, required: true, trim: true },
+          description: { type: String, default: '' },
+          icon: { type: String, default: 'help' },
+          taskType: {
+            type: String,
+            enum: ['task', 'bug', 'feature', 'chore'],
+            default: 'task',
+          },
+          priority: {
+            type: String,
+            enum: ['urgent', 'high', 'medium', 'low', 'none', 'no_priority'],
+            default: 'medium',
+          },
+          createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
     },
   },
   { timestamps: true }

@@ -87,6 +87,19 @@ function LoginForm() {
     }
   }, [paramError]);
 
+  // Persist the Get Started workspace-type choice (?mode=) so onboarding
+  // skips its chooser even when the user signs in instead of registering.
+  const modeParam = searchParams.get('mode');
+  useEffect(() => {
+    if (modeParam === 'team' || modeParam === 'personal') {
+      try {
+        window.localStorage.setItem('klyro:onboarding-mode', modeParam);
+      } catch {
+        /* storage unavailable */
+      }
+    }
+  }, [modeParam]);
+
   const [requires2FA, setRequires2FA] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState('');
 
@@ -116,7 +129,10 @@ function LoginForm() {
       return;
     }
     const redirectParam = searchParams.get('redirect');
-    const safeTarget = sanitizeRedirectUrl(redirectParam, res.redirectUrl || '/workspace');
+    let safeTarget = sanitizeRedirectUrl(redirectParam, res.redirectUrl || '/workspace');
+    if ((modeParam === 'team' || modeParam === 'personal') && safeTarget.startsWith('/onboarding')) {
+      safeTarget += `${safeTarget.includes('?') ? '&' : '?'}mode=${modeParam}`;
+    }
     router.push(safeTarget);
   };
 

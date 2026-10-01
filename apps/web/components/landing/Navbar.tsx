@@ -139,7 +139,7 @@ export function Navbar() {
                   Sign In
                 </Link>
                 <Link
-                  href="/auth/register"
+                  href="/get-started"
                   className="inline-flex items-center justify-center gap-1.5 h-[36px] px-5 rounded-full text-[13.5px] font-semibold text-white bg-primary hover:bg-primary-hover shadow-[0_6px_18px_rgba(37,99,235,0.18)] transition-all duration-200"
                 >
                   Get Started Free <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
@@ -225,7 +225,7 @@ export function Navbar() {
                       Sign In
                     </Link>
                     <Link
-                      href="/auth/register"
+                      href="/get-started"
                       onClick={() => setMobileOpen(false)}
                       className="inline-flex items-center justify-center h-11 rounded-full bg-primary font-semibold text-white gap-2 shadow-[0_6px_18px_rgba(37,99,235,0.18)] w-full"
                     >

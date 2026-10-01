@@ -36,7 +36,7 @@ export function HeroActions() {
   return (
     <div className="flex flex-wrap items-center gap-3.5">
       <Link
-        href={user ? '/workspace' : '/auth/register'}
+        href={user ? '/workspace' : '/get-started'}
         className="inline-flex w-auto items-center justify-center gap-2 h-[42px] px-6 rounded-full font-semibold text-white text-[13.5px] bg-[#2563EB] hover:bg-[#1D4ED8] shadow-[0_4px_14px_rgba(37,99,235,0.2)] transition-all duration-200 shrink-0"
       >
         <span>{user ? 'Open Workspace' : 'Get Started Free'}</span>
