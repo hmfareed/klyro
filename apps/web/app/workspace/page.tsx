@@ -43,6 +43,14 @@ import {
   Bookmark,
   RefreshCw,
   Columns3,
+  BarChart3,
+  List,
+  Inbox,
+  Headset,
+  Link2,
+  Package,
+  Archive,
+  Files,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -2185,30 +2193,31 @@ export default function WorkspaceDashboard() {
                 {/* 2. Space Horizontal Tabs (Jira order + ours) */}
                 <div className="flex items-center gap-6 border-b border-[#EDF1F7] dark:border-zinc-800 text-[13px] font-medium overflow-x-auto">
                   {[
-                    { id: 'overview', label: 'Overview' },
-                    { id: 'reports', label: 'Reports' },
-                    { id: 'list', label: 'List' },
-                    { id: 'queues', label: 'Queues' },
-                    { id: 'portal', label: 'Portal' },
-                    { id: 'board', label: 'Board' },
-                    { id: 'calendar', label: 'Calendar' },
-                    { id: 'components', label: 'Components' },
-                    { id: 'archived', label: 'Archived' },
-                    { id: 'files', label: 'Files' },
-                    { id: 'development', label: 'Development' },
-                    { id: 'members', label: 'Members' },
-                    { id: 'settings', label: 'Settings' },
+                    { id: 'overview', label: 'Overview', icon: LayoutGrid },
+                    { id: 'reports', label: 'Reports', icon: BarChart3 },
+                    { id: 'list', label: 'List', icon: List },
+                    { id: 'queues', label: 'Queues', icon: Inbox },
+                    { id: 'portal', label: 'Portal', icon: Headset },
+                    { id: 'board', label: 'Board', icon: Columns3 },
+                    { id: 'calendar', label: 'Calendar', icon: Calendar },
+                    { id: 'components', label: 'Components', icon: Package },
+                    { id: 'archived', label: 'Archived', icon: Archive },
+                    { id: 'files', label: 'Files', icon: Files },
+                    { id: 'development', label: 'Development', icon: Code2 },
+                    { id: 'members', label: 'Members', icon: Users },
+                    { id: 'settings', label: 'Settings', icon: Settings },
                   ].map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
                       onClick={() => setSpaceTab(tab.id as any)}
-                      className={`pb-2.5 transition relative whitespace-nowrap ${
+                      className={`pb-2.5 transition relative whitespace-nowrap flex items-center gap-1.5 ${
                         spaceTab === tab.id
                           ? 'text-[#0C66E4] dark:text-white font-semibold'
                           : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
+                      <tab.icon className="w-4 h-4 shrink-0" />
                       {tab.label}
                       {spaceTab === tab.id && (
                         <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#0C66E4] dark:bg-white rounded-full" />
@@ -2224,8 +2233,9 @@ export default function WorkspaceDashboard() {
                         setShortcutCopied(false);
                       }}
                       aria-expanded={shortcutsOpen}
-                      className="pb-2.5 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1 whitespace-nowrap"
+                      className="pb-2.5 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5 whitespace-nowrap"
                     >
+                      <Link2 className="w-4 h-4 shrink-0" />
                       Shortcuts
                       <ChevronDown className={`w-3.5 h-3.5 transition-transform ${shortcutsOpen ? 'rotate-180' : ''}`} />
                     </button>
