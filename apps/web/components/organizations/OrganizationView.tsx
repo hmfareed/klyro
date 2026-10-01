@@ -38,12 +38,19 @@ type Tab = 'Overview' | 'Members' | 'Teams' | 'Invitations' | 'Settings';
 /**
  * Doc 23 §8, §9, §11: Organization profile, members management, team placement, and settings.
  */
+const ORG_TABS: Tab[] = ['Overview', 'Members', 'Teams', 'Invitations', 'Settings'];
+
 export function OrganizationView({
   organizationId,
   onOpenTeam,
+  initialTab,
+  onTabChange,
 }: {
   organizationId: string;
   onOpenTeam?: (teamId: string) => void;
+  /** Deep link (?otab=). Applied on mount and when organizationId changes. */
+  initialTab?: string;
+  onTabChange?: (tab: Tab) => void;
 }) {
   const [org, setOrg] = useState<any | null>(null);
   const [members, setMembers] = useState<any[]>([]);
@@ -51,7 +58,23 @@ export function OrganizationView({
   const [invitations, setInvitations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('Overview');
+  const [tab, setTabState] = useState<Tab>(() =>
+    initialTab && (ORG_TABS as string[]).includes(initialTab) ? (initialTab as Tab) : 'Overview'
+  );
+  const setTab = useCallback(
+    (t: Tab) => {
+      setTabState(t);
+      onTabChange?.(t);
+    },
+    [onTabChange]
+  );
+
+  // Re-apply the deep-linked tab when the viewed organization changes.
+  useEffect(() => {
+    if (initialTab && (ORG_TABS as string[]).includes(initialTab)) {
+      setTabState(initialTab as Tab);
+    }
+  }, [organizationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Modals state
   const [showInviteModal, setShowInviteModal] = useState(false);

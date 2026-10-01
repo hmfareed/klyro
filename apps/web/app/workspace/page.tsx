@@ -120,7 +120,11 @@ export default function WorkspaceDashboard() {
 
   // Deep-linkable workspace state (cross-section rule: every view is linkable,
   // shareable and refresh-safe). Read once on mount; written on every nav change.
-  const urlState = useRef<{ org: string | null; view: string | null; project: string | null; team: string | null; stab: string | null } | null>(null);
+  const urlState = useRef<{
+    org: string | null; view: string | null; project: string | null; team: string | null; stab: string | null;
+    tf: string | null; ss: string | null; sc: string | null; otab: string | null;
+    ps: string | null; ph: string | null; mine: string | null;
+  } | null>(null);
   if (typeof window !== 'undefined' && urlState.current === null) {
     const sp = new URLSearchParams(window.location.search);
     urlState.current = {
@@ -129,6 +133,13 @@ export default function WorkspaceDashboard() {
       project: sp.get('project'),
       team: sp.get('team'),
       stab: sp.get('stab'),
+      tf: sp.get('tf'),
+      ss: sp.get('ss'),
+      sc: sp.get('sc'),
+      otab: sp.get('otab'),
+      ps: sp.get('ps'),
+      ph: sp.get('ph'),
+      mine: sp.get('mine'),
     };
   }
   const VALID_VIEWS = [
@@ -137,6 +148,9 @@ export default function WorkspaceDashboard() {
     'Drive', 'Development', 'Automations',
   ];
   const VALID_STABS = ['overview', 'list', 'board', 'calendar', 'files', 'members', 'settings'];
+  const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
+  const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
+  const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Settings'];
 
   // Navigation State
   const [activeNav, setActiveNav] = useState(() => {
@@ -146,8 +160,11 @@ export default function WorkspaceDashboard() {
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  // Spec §46-47: My Tasks sections + Join Task + Share
-  const [myTasksFilter, setMyTasksFilter] = useState('all');
+  // Spec §46-47: My Tasks sections + Join Task + Share (?tf= deep link)
+  const [myTasksFilter, setMyTasksFilter] = useState(() => {
+    const v = urlState.current?.tf;
+    return v && VALID_TASK_FILTERS.includes(v) ? v : 'all';
+  });
   const [projectFilter, setProjectFilter] = useState<string>('all');
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
@@ -157,6 +174,11 @@ export default function WorkspaceDashboard() {
   const [createDefaultStatus, setCreateDefaultStatus] = useState('backlog');
   // Teams directory / detail drill-down
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  // OrganizationView inner tab (?otab= deep link; mirrored up for URL writes)
+  const [orgTab, setOrgTab] = useState(() => {
+    const v = urlState.current?.otab;
+    return v && VALID_OTABS.includes(v) ? v : 'Overview';
+  });
   // §2/§62 — organization is the top-level scope; workspace stays personal.
   // Deep links win over the remembered org: ?org= selects it on load.
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(() => urlState.current?.org || null);
@@ -164,8 +186,10 @@ export default function WorkspaceDashboard() {
   const [orgTeams, setOrgTeams] = useState<any[]>([]);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const [orgReloadTrigger, setOrgReloadTrigger] = useState(0);
-  // Org home architecture (home-dashboard.md): scope toggle + pending invites + checklist state.
-  const [homeScope, setHomeScope] = useState<'me' | 'org'>('me');
+  // Org home architecture (home-dashboard.md): scope toggle (?sc= deep link) + pending invites.
+  const [homeScope, setHomeScope] = useState<'me' | 'org'>(() => {
+    return urlState.current?.sc === 'org' ? 'org' : 'me';
+  });
   const [pendingInvites, setPendingInvites] = useState<any[]>([]);
 
   // Space View State (Revamp Jira-inspired workspace + spaces.md: Overview, Projects, Roadmap, Members, Settings)
@@ -176,7 +200,10 @@ export default function WorkspaceDashboard() {
   const [spaceMembers, setSpaceMembers] = useState<any[]>([]);
   const [spaceMembersLoading, setSpaceMembersLoading] = useState(false);
   const [spaceSearchQuery, setSpaceSearchQuery] = useState('');
-  const [spaceStatusFilter, setSpaceStatusFilter] = useState('all');
+  const [spaceStatusFilter, setSpaceStatusFilter] = useState(() => {
+    const v = urlState.current?.ss;
+    return v && VALID_SPACE_STATUS.includes(v) ? v : 'all';
+  });
   const [spaceSortBy, setSpaceSortBy] = useState('last_activity');
   // revamp.md §11: Group button groups items by status, assignee, priority, type, or none.
   const [spaceGroupBy, setSpaceGroupBy] = useState<'none' | 'status' | 'assignee' | 'priority'>('none');
@@ -239,8 +266,14 @@ export default function WorkspaceDashboard() {
           const json = await oRes.json();
           setSelectedOrg(json.data);
           // home-dashboard.md: default scope Organization for Admin, Me for Member.
-          const role = json.data?.myRole;
-          setHomeScope(role === 'owner' || role === 'admin' ? 'org' : 'me');
+          // An explicit ?sc= deep link wins over the role default.
+          const urlSc = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sc') : null;
+          if (urlSc === 'org' || urlSc === 'me') {
+            setHomeScope(urlSc);
+          } else {
+            const role = json.data?.myRole;
+            setHomeScope(role === 'owner' || role === 'admin' ? 'org' : 'me');
+          }
         }
         if (tRes.ok) {
           const json = await tRes.json();
@@ -316,18 +349,26 @@ export default function WorkspaceDashboard() {
   }, [orgTeams]);
 
   // Every view is linkable: mirror identity-level nav state into the URL.
+  // Starts from the live query string so params owned elsewhere (e.g. project
+  // filters reported by ProjectsView) survive.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const sp = new URLSearchParams();
-    if (selectedOrgId) sp.set('org', selectedOrgId);
-    if (activeNav && activeNav !== 'Home') sp.set('view', activeNav);
+    const sp = new URLSearchParams(window.location.search);
+    if (selectedOrgId) sp.set('org', selectedOrgId); else sp.delete('org');
+    if (activeNav && activeNav !== 'Home') sp.set('view', activeNav); else sp.delete('view');
     const pid = (currentProject as any)?.id || (currentProject as any)?._id;
-    if ((activeNav === 'Spaces' || activeNav === 'Tasks') && pid) sp.set('project', pid);
-    if ((activeNav === 'Teams' || activeNav === 'People') && selectedTeamId) sp.set('team', selectedTeamId);
-    if (activeNav === 'Spaces' && pid && spaceTab !== 'list') sp.set('stab', spaceTab);
+    if ((activeNav === 'Spaces' || activeNav === 'Tasks') && pid) sp.set('project', pid); else sp.delete('project');
+    if ((activeNav === 'Teams' || activeNav === 'People') && selectedTeamId) sp.set('team', selectedTeamId); else sp.delete('team');
+    if (activeNav === 'Spaces' && pid && spaceTab !== 'list') sp.set('stab', spaceTab); else sp.delete('stab');
+    if (activeNav === 'Tasks' && myTasksFilter !== 'all') sp.set('tf', myTasksFilter); else sp.delete('tf');
+    if (activeNav === 'Spaces' && pid && spaceStatusFilter !== 'all') sp.set('ss', spaceStatusFilter); else sp.delete('ss');
+    if (activeNav === 'Home' && homeScope !== 'me') sp.set('sc', homeScope); else sp.delete('sc');
+    if ((activeNav === 'Organization' || activeNav === 'Settings') && orgTab !== 'Overview') sp.set('otab', orgTab); else sp.delete('otab');
+    // Project filters persist in the URL across tab visits so returning
+    // to Projects restores them (they are only cleared by resetting filters).
     const qs = sp.toString();
     window.history.replaceState(null, '', qs ? `/workspace?${qs}` : '/workspace');
-  }, [selectedOrgId, activeNav, currentProject, selectedTeamId, spaceTab]);
+  }, [selectedOrgId, activeNav, currentProject, selectedTeamId, spaceTab, myTasksFilter, spaceStatusFilter, homeScope, orgTab]);
 
   // tasks-and-workflows.md: Quick add (`C` anywhere) — opens Create Task when not typing.
   useEffect(() => {
@@ -1544,6 +1585,18 @@ export default function WorkspaceDashboard() {
               tasks={tasks}
               currentUserId={user?.id || (user as any)?._id || null}
               canCreate={canCreateProject}
+              initialStatus={urlState.current?.ps || undefined}
+              initialHealth={urlState.current?.ph || undefined}
+              initialMine={urlState.current?.mine === '1'}
+              onFiltersChange={(f) => {
+                if (typeof window === 'undefined') return;
+                const sp = new URLSearchParams(window.location.search);
+                if (f.status !== 'all') sp.set('ps', f.status); else sp.delete('ps');
+                if (f.health !== 'all') sp.set('ph', f.health); else sp.delete('ph');
+                if (f.mine) sp.set('mine', '1'); else sp.delete('mine');
+                const qs = sp.toString();
+                window.history.replaceState(null, '', qs ? `/workspace?${qs}` : '/workspace');
+              }}
             />
           )}
 
@@ -2168,6 +2221,8 @@ export default function WorkspaceDashboard() {
               <OrganizationView
                 organizationId={selectedOrgId}
                 onOpenTeam={(tid) => setSelectedTeamId(tid)}
+                initialTab={orgTab}
+                onTabChange={setOrgTab}
               />
             ) : (
               <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
@@ -2183,6 +2238,8 @@ export default function WorkspaceDashboard() {
               <OrganizationView
                 organizationId={selectedOrgId}
                 onOpenTeam={(tid) => setSelectedTeamId(tid)}
+                initialTab={orgTab}
+                onTabChange={setOrgTab}
               />
             ) : (
               <NoOrganization onCreate={() => setShowCreateOrg(true)} />

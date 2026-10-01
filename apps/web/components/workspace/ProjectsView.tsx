@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FolderKanban,
   Plus,
@@ -33,6 +33,11 @@ interface ProjectsViewProps {
   currentUserId?: string | null;
   /** Registry gate (project.create). Hides creation CTAs; the list stays browsable. */
   canCreate?: boolean;
+  /** Deep links (?ps= ?ph= ?mine=). Applied to initial filter state. */
+  initialStatus?: string;
+  initialHealth?: string;
+  initialMine?: boolean;
+  onFiltersChange?: (f: { status: string; health: string; mine: boolean }) => void;
 }
 
 export function projectHealth(project: any, projectTasks: any[]): 'On track' | 'At risk' | 'Off track' {
@@ -64,11 +69,47 @@ export function ProjectsView({
   tasks = [],
   currentUserId = null,
   canCreate = true,
+  initialStatus,
+  initialHealth,
+  initialMine,
+  onFiltersChange,
 }: ProjectsViewProps) {
   const [search, setSearch] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [filterHealth, setFilterHealth] = useState('all');
-  const [mineOnly, setMineOnly] = useState(false);
+  const STATUS_OPTS = ['all', 'Planned', 'Active', 'On hold', 'Completed', 'Archived'];
+  const HEALTH_OPTS = ['all', 'On track', 'At risk', 'Off track'];
+  // Live URL wins (restores filters when returning to the tab), then props.
+  const liveParam = (name: string, fallback?: string): string | null => {
+    if (typeof window !== 'undefined') {
+      const v = new URLSearchParams(window.location.search).get(name);
+      if (v) return v;
+    }
+    return fallback ?? null;
+  };
+  const [filterStatus, setFilterStatus] = useState(() => {
+    const v = liveParam('ps', initialStatus);
+    return v && STATUS_OPTS.includes(v) ? v : 'all';
+  });
+  const [filterHealth, setFilterHealth] = useState(() => {
+    const v = liveParam('ph', initialHealth);
+    return v && HEALTH_OPTS.includes(v) ? v : 'all';
+  });
+  const [mineOnly, setMineOnly] = useState(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mine')) {
+      return new URLSearchParams(window.location.search).get('mine') === '1';
+    }
+    return initialMine === true;
+  });
+
+  // Report filter state up so the page can mirror it into the URL (?ps= ?ph= ?mine=).
+  const filtersRef = useRef({ status: filterStatus, health: filterHealth, mine: mineOnly });
+  useEffect(() => {
+    const next = { status: filterStatus, health: filterHealth, mine: mineOnly };
+    const prev = filtersRef.current;
+    if (prev.status !== next.status || prev.health !== next.health || prev.mine !== next.mine) {
+      filtersRef.current = next;
+      onFiltersChange?.(next);
+    }
+  }, [filterStatus, filterHealth, mineOnly, onFiltersChange]);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<any[] | null>(null);
