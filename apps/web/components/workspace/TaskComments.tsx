@@ -1,17 +1,34 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Trash2, MessageSquare, Loader2, Paperclip } from 'lucide-react';
+import {
+  Send,
+  Trash2,
+  MessageSquare,
+  Loader2,
+  Paperclip,
+  Pencil,
+  Reply,
+  SmilePlus,
+  X,
+  Check,
+} from 'lucide-react';
 
 interface TaskCommentsProps {
   taskId: string;
   currentUserId: string;
+  /** Hide the section header/wrapper when embedded in activity tabs. */
+  bare?: boolean;
+  /** Fired whenever the comment list changes (for merged views). */
+  onCommentsLoaded?: (comments: any[]) => void;
 }
 
 const COLORS = [
-  'bg-rose-500', 'bg-blue-500', 'bg-green-500', 'bg-amber-500', 
+  'bg-rose-500', 'bg-blue-500', 'bg-green-500', 'bg-amber-500',
   'bg-purple-500', 'bg-pink-500', 'bg-indigo-500', 'bg-teal-500'
 ];
+
+const REACTION_EMOJIS = ['👍', '❤️', '🚀', '👀', '🎉'];
 
 const getAvatarColor = (id: string) => {
   if (!id) return COLORS[0];
@@ -34,22 +51,56 @@ function formatRelativeTime(dateString: string) {
     return `${hours} hour${hours > 1 ? 's' : ''} ago`;
   }
   if (diffInSeconds < 172800) return 'Yesterday';
-  
+
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
+const uidOf = (c: any): string => String(c.id || c._id || '');
+const authorOf = (c: any): string => String(c.authorId?._id || c.authorId?.id || c.authorId || '');
+
+export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLoaded }: TaskCommentsProps) {
   const [comments, setComments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [newComment, setNewComment] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [attaching, setAttaching] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [reactPickerFor, setReactPickerFor] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setEditingId(null);
+    setReplyTo(null);
+    setReactPickerFor(null);
     fetchComments();
   }, [taskId]);
+
+  // Jira-style: press M (when not typing) to jump into the comment box.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'm' && e.key !== 'M') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+      textareaRef.current?.focus();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const loadedRef = useRef(onCommentsLoaded);
+  loadedRef.current = onCommentsLoaded;
+  useEffect(() => {
+    loadedRef.current?.(comments);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comments]);
 
   const fetchComments = async () => {
     try {
@@ -58,12 +109,32 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
       if (res.ok) {
         const json = await res.json();
         setComments(json.data || []);
+        onCommentsLoaded?.(json.data || []);
       }
     } catch {
       // Ignore
     } finally {
       setLoading(false);
     }
+  };
+
+  const insertChip = (text: string) => {
+    setNewComment((prev) => (prev ? `${prev.trimEnd()}\n${text} ` : `${text} `));
+    textareaRef.current?.focus();
+  };
+
+  const postComment = async (body: string, parentId?: string) => {
+    const res = await fetch(`/api/v1/tasks/${taskId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parentId ? { body, parentId } : { body }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json.error?.message || json.error || 'Could not post comment');
+    }
+    const json = await res.json();
+    return json.data;
   };
 
   const handleAddComment = async (e?: React.FormEvent) => {
@@ -84,34 +155,59 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
     setComments((prev) => [...prev, newCommentObj]);
     setNewComment('');
     setIsSending(true);
-    
+
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
 
     try {
-      const res = await fetch(`/api/v1/tasks/${taskId}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: bodyText }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        setComments((prev) => prev.map(c => c.id === tempId ? json.data : c));
-      } else {
-        setComments((prev) => prev.filter(c => c.id !== tempId));
-      }
+      const created = await postComment(bodyText);
+      setComments((prev) => prev.map((c) => (uidOf(c) === tempId ? created : c)));
     } catch {
-      setComments((prev) => prev.filter(c => c.id !== tempId));
+      setComments((prev) => prev.filter((c) => uidOf(c) !== tempId));
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleReply = async (parentId: string) => {
+    const body = replyDraft.trim();
+    if (!body || sendingReply) return;
+    setSendingReply(true);
+    try {
+      const created = await postComment(body, parentId);
+      setComments((prev) => [...prev, created]);
+      setReplyDraft('');
+      setReplyTo(null);
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleEdit = async (commentId: string) => {
+    const body = editDraft.trim();
+    if (!body) return;
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/comments/${commentId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Could not edit comment');
+      setComments((prev) =>
+        prev.map((c) => (uidOf(c) === commentId ? { ...c, ...json.data } : c))
+      );
+      setEditingId(null);
+    } catch {
+      // keep editor open on failure
     }
   };
 
   const handleDelete = async (commentId: string) => {
     // Optimistic delete
     const previousComments = [...comments];
-    setComments(comments.filter(c => (c.id || c._id) !== commentId));
+    setComments(comments.filter((c) => uidOf(c) !== commentId));
 
     try {
       const res = await fetch(`/api/v1/tasks/${taskId}/comments/${commentId}`, {
@@ -122,6 +218,24 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
       }
     } catch {
       setComments(previousComments);
+    }
+  };
+
+  const handleReact = async (commentId: string, emoji: string) => {
+    setReactPickerFor(null);
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/comments/${commentId}/reactions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emoji }),
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      setComments((prev) =>
+        prev.map((c) => (uidOf(c) === commentId ? { ...c, reactions: json.data } : c))
+      );
+    } catch {
+      // best-effort
     }
   };
 
@@ -186,14 +300,208 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
     });
   };
 
-  return (
-    <div className="border-t border-slate-100 pt-5 flex flex-col space-y-4 w-full">
-      <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
-        <MessageSquare className="w-3.5 h-3.5 text-primary" />
-        <span>Discussion &amp; Activity</span>
-        <span className="text-slate-400 font-normal">({comments.length})</span>
-      </h4>
+  const topLevel = comments.filter((c) => !c.parentId);
+  const repliesOf = (id: string) => comments.filter((c) => String(c.parentId) === String(id));
 
+  const renderReactions = (c: any) => {
+    const reactions: Record<string, string[]> =
+      c.reactions && typeof c.reactions === 'object' ? c.reactions : {};
+    const entries = Object.entries(reactions).filter(([, users]) => users.length > 0);
+    const cid = uidOf(c);
+    return (
+      <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+        {entries.map(([emoji, users]) => {
+          const mine = users.map(String).includes(String(currentUserId));
+          return (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => void handleReact(cid, emoji)}
+              title={mine ? 'Remove your reaction' : 'React'}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[11px] transition ${
+                mine
+                  ? 'border-[#0C66E4] bg-blue-50 text-slate-700'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              <span>{emoji}</span>
+              <span className="font-bold tabular-nums">{users.length}</span>
+            </button>
+          );
+        })}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setReactPickerFor((prev) => (prev === cid ? null : cid))}
+            title="Add reaction"
+            aria-label="Add reaction"
+            className="p-1 rounded-full text-slate-300 hover:text-amber-500 hover:bg-amber-50 transition opacity-0 group-hover:opacity-100"
+          >
+            <SmilePlus className="w-3.5 h-3.5" />
+          </button>
+          {reactPickerFor === cid && (
+            <div className="absolute left-0 bottom-full mb-1 z-20 flex items-center gap-0.5 bg-white border border-slate-200 rounded-full shadow-lg px-1.5 py-1">
+              {REACTION_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => void handleReact(cid, emoji)}
+                  className="p-1 rounded-full hover:bg-slate-100 text-base leading-none transition"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderComment = (c: any, isReply = false) => {
+    const isMe = authorOf(c) === String(currentUserId);
+    const cid = uidOf(c);
+    const avatarText = authorOf(c) ? authorOf(c).slice(-4).toUpperCase() : '?';
+    const kids = isReply ? [] : repliesOf(cid);
+    const isEditing = editingId === cid;
+
+    return (
+      <div key={cid}>
+        <div className="group flex gap-2.5 p-3 bg-slate-50 border border-slate-100 rounded-xl transition-colors hover:bg-slate-100/50">
+          <div className={`w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold text-white ${getAvatarColor(authorOf(c))}`}>
+            {avatarText}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-700">
+                  {isMe ? 'You' : 'Team Member'}
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  {formatRelativeTime(c.createdAt)}
+                </span>
+                {c.updatedAt && c.updatedAt !== c.createdAt && (
+                  <span className="text-[10px] text-slate-400 italic">(edited)</span>
+                )}
+              </div>
+              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                {!isReply && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyTo((prev) => (prev === cid ? null : cid));
+                      setReplyDraft('');
+                    }}
+                    className="p-1 text-slate-400 hover:text-[#0C66E4] transition-all rounded hover:bg-blue-50"
+                    title="Reply"
+                  >
+                    <Reply className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {isMe && !c.isOptimistic && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(cid);
+                        setEditDraft(c.body || '');
+                      }}
+                      className="p-1 text-slate-400 hover:text-[#0C66E4] transition-all rounded hover:bg-blue-50"
+                      title="Edit comment"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(cid)}
+                      className="p-1 text-slate-400 hover:text-rose-600 transition-all rounded hover:bg-rose-50"
+                      title="Delete comment"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            {isEditing ? (
+              <div className="space-y-1.5">
+                <textarea
+                  value={editDraft}
+                  onChange={(e) => setEditDraft(e.target.value)}
+                  rows={3}
+                  autoFocus
+                  className="w-full bg-white border border-[#0C66E4] rounded-lg p-2 text-xs text-slate-800 focus:outline-none resize-y"
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleEdit(cid)}
+                    disabled={!editDraft.trim()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0C66E4] text-white text-[11px] font-bold disabled:opacity-50 transition"
+                  >
+                    <Check className="w-3 h-3" /> Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(null)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-slate-200/60 transition"
+                  >
+                    <X className="w-3 h-3" /> Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className={`text-slate-800 whitespace-pre-wrap break-words ${c.isOptimistic ? 'opacity-60' : ''}`}>
+                  {renderCommentBody(c.body)}
+                </div>
+                {!c.isOptimistic && renderReactions(c)}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Replies */}
+        {kids.length > 0 && (
+          <div className="ml-6 sm:ml-9 mt-1.5 space-y-1.5 border-l-2 border-slate-100 pl-2.5">
+            {kids.map((kid) => renderComment(kid, true))}
+          </div>
+        )}
+
+        {/* Reply box */}
+        {replyTo === cid && (
+          <div className="ml-6 sm:ml-9 mt-1.5 flex items-start gap-2">
+            <input
+              value={replyDraft}
+              onChange={(e) => setReplyDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void handleReply(cid);
+                }
+                if (e.key === 'Escape') setReplyTo(null);
+              }}
+              placeholder={`Reply…`}
+              autoFocus
+              disabled={sendingReply}
+              className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={() => void handleReply(cid)}
+              disabled={!replyDraft.trim() || sendingReply}
+              className="px-3 py-2 bg-primary hover:bg-primary-hover disabled:opacity-40 text-white rounded-xl text-xs font-semibold transition"
+            >
+              {sendingReply ? '…' : 'Reply'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const body = (
+    <>
       <div className="space-y-3 max-h-64 overflow-y-auto pr-1 text-xs">
         {loading ? (
           <>
@@ -219,53 +527,33 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
             <p className="text-[11px] text-slate-400 mt-0.5">Start the conversation below.</p>
           </div>
         ) : (
-          comments.map((c) => {
-            const isMe = c.authorId === currentUserId;
-            const cid = c.id || c._id;
-            const avatarText = c.authorId ? c.authorId.slice(-4).toUpperCase() : '?';
-            
-            return (
-              <div key={cid} className="group flex gap-2.5 p-3 bg-slate-50 border border-slate-100 rounded-xl transition-colors hover:bg-slate-100/50">
-                <div className={`w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold text-white ${getAvatarColor(c.authorId)}`}>
-                  {avatarText}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-700">
-                        {isMe ? 'You' : 'Team Member'}
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        {formatRelativeTime(c.createdAt)}
-                      </span>
-                    </div>
-                    {isMe && !c.isOptimistic && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(cid)}
-                        className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 transition-all rounded hover:bg-rose-50"
-                        title="Delete comment"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                  <div className={`text-slate-800 whitespace-pre-wrap break-words ${c.isOptimistic ? 'opacity-60' : ''}`}>
-                    {renderCommentBody(c.body)}
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          topLevel.map((c) => renderComment(c))
         )}
       </div>
 
       <form onSubmit={handleAddComment} className="flex flex-col gap-2 pt-2">
+        {(focused || newComment) && (
+          <div className="flex flex-wrap gap-1.5">
+            {['Who is working on this…?', 'Can I get more info…?', 'Status update…'].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => insertChip(chip)}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-[#0C66E4] hover:text-[#0C66E4] text-[11px] font-medium text-slate-500 transition"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex gap-2 items-end">
           <div className="flex-1 relative">
             <textarea
               ref={textareaRef}
+              data-comment-input
               value={newComment}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               onChange={(e) => {
                 setNewComment(e.target.value);
                 e.target.style.height = 'auto';
@@ -313,9 +601,22 @@ export function TaskComments({ taskId, currentUserId }: TaskCommentsProps) {
           </button>
         </div>
         <div className="text-[10px] text-slate-400 text-right">
-          Pro tip: press <kbd className="font-sans font-semibold border border-slate-200 rounded px-1 py-0.5 bg-slate-50">Cmd + Enter</kbd> to send
+          Pro tip: press <kbd className="font-sans font-semibold border border-slate-200 rounded px-1 py-0.5 bg-slate-50">M</kbd> to comment
         </div>
       </form>
+    </>
+  );
+
+  if (bare) return <div className="flex flex-col space-y-4 w-full">{body}</div>;
+
+  return (
+    <div className="border-t border-slate-100 pt-5 flex flex-col space-y-4 w-full">
+      <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
+        <MessageSquare className="w-3.5 h-3.5 text-primary" />
+        <span>Discussion &amp; Activity</span>
+        <span className="text-slate-400 font-normal">({comments.length})</span>
+      </h4>
+      {body}
     </div>
   );
 }

@@ -44,8 +44,7 @@ export async function getWorkspaceMeetings(
   return list.sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime()).map(toJSON);
 }
 
-export async function getProjectMeetings(projectId: string) {
-  const mongoOk = await isMongoAvailable();
+export async function getProjectMeetings(projectId: string) {  const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
     const meetings = await Meeting.find({
@@ -63,6 +62,71 @@ export async function getProjectMeetings(projectId: string) {
     }
   }
   return list.sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime()).map(toJSON);
+}
+
+/**
+ * Meetings connected to a work item (via action items carrying its taskId).
+ * Sorted upcoming-first. Permission filtering happens at the route layer
+ * through the parent task's read gate.
+ */
+export async function listTaskMeetings(taskId: string): Promise<any[]> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(taskId)) return [];
+    const oid = new mongoose.Types.ObjectId(taskId);
+    const meetings = await Meeting.find({ 'actionItems.taskId': oid })
+      .sort({ scheduledStart: -1 })
+      .lean();
+    return meetings.map(toJSON);
+  }
+  const list: any[] = [];
+  for (const m of devStore.meetings.values()) {
+    if ((m.actionItems || []).some((a: any) => String(a.taskId) === String(taskId))) {
+      list.push(m);
+    }
+  }
+  return list
+    .sort((a, b) => +new Date(b.scheduledStart) - +new Date(a.scheduledStart))
+    .map(toJSON);
+}
+
+/**
+ * Link a work item to a meeting by adding an action item that carries the
+ * taskId. Returns the updated meeting.
+ */
+export async function linkTaskToMeeting(
+  meetingId: string,
+  taskId: string,
+  text: string
+): Promise<any> {
+  const label = text.trim().slice(0, 300) || 'Linked work item';
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const m = await Meeting.findById(meetingId);
+    if (!m) throw new Error('Meeting not found.');
+    const item = {
+      id: new mongoose.Types.ObjectId().toString(),
+      text: label,
+      taskId: new mongoose.Types.ObjectId(taskId),
+      done: false,
+    };
+    (m as any).actionItems = [...((m as any).actionItems || []), item];
+    await m.save();
+    return toJSON(m.toObject());
+  }
+  const m = devStore.meetings.get(meetingId);
+  if (!m) throw new Error('Meeting not found.');
+  const item = {
+    id: `ai-${Date.now()}`,
+    text: label,
+    taskId,
+    done: false,
+  };
+  m.actionItems = [...(m.actionItems || []), item];
+  devStore.meetings.set(meetingId, { ...m, updatedAt: new Date() });
+  return toJSON(m);
 }
 
 export async function createMeeting(

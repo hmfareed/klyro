@@ -3,6 +3,8 @@ import { connectDB, Comment, Task, RoadmapItem, Roadmap, Milestone, User } from 
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
 import { notifyMention, notifyComment } from './notificationService';
+import { recordTaskHistory } from './taskHistoryService';
+import { listTaskWatchers } from './taskWatcherService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -76,13 +78,22 @@ async function afterCommentCreated(
       workspaceId: target?.workspaceId,
     });
   }
-  // Task stakeholders (owner + assignees, except the author).
+  // Task stakeholders (owner + assignees + watchers, except the author).
   if (entityType === 'task' && target) {
     const holders = await taskStakeholders(entityId);
     const recipients = new Set<string>();
     if (holders.ownerId && holders.ownerId !== authorId) recipients.add(holders.ownerId);
     for (const aid of holders.assigneeIds) {
       if (aid !== authorId) recipients.add(aid);
+    }
+    try {
+      const watchers = await listTaskWatchers(entityId);
+      for (const w of watchers) {
+        const wid = String(w.userId);
+        if (wid !== authorId) recipients.add(wid);
+      }
+    } catch {
+      // best-effort
     }
     for (const uid of mentioned) recipients.delete(uid); // mention already covers them
     for (const uid of recipients) {
@@ -191,6 +202,16 @@ export async function createComment(
       });
     }
     await afterCommentCreated(created.id, entityType, entityId, authorId, input.body, target);
+    if (entityType === 'task') {
+      await recordTaskHistory({
+        taskId: entityId,
+        projectId: target?.projectId || null,
+        workspaceId: target?.workspaceId || null,
+        actorId: authorId,
+        action: 'COMMENT_CREATED',
+        metadata: { commentId: created.id },
+      });
+    }
     return created;
   }
 
@@ -223,6 +244,16 @@ export async function createComment(
     });
   }
   await afterCommentCreated(id, entityType, entityId, authorId, input.body, target);
+  if (entityType === 'task') {
+    await recordTaskHistory({
+      taskId: entityId,
+      projectId: target?.projectId || null,
+      workspaceId: target?.workspaceId || null,
+      actorId: authorId,
+      action: 'COMMENT_CREATED',
+      metadata: { commentId: id },
+    });
+  }
   return created;
 }
 
@@ -247,12 +278,86 @@ export async function getEntityComments(
   return [];
 }
 
-export async function deleteComment(commentId: string) {
+export async function deleteComment(
+  commentId: string,
+  opts?: { taskId?: string; actorId?: string }
+) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
     await Comment.findByIdAndUpdate(commentId, { $set: { deletedAt: new Date() } });
+    if (opts?.taskId) {
+      await recordTaskHistory({
+        taskId: opts.taskId,
+        actorId: opts.actorId || null,
+        action: 'COMMENT_DELETED',
+        metadata: { commentId },
+      });
+    }
     return { success: true };
   }
+  if (opts?.taskId) {
+    await recordTaskHistory({
+      taskId: opts.taskId,
+      actorId: opts.actorId || null,
+      action: 'COMMENT_DELETED',
+      metadata: { commentId },
+    });
+  }
   return { success: true };
+}
+
+/** Edit a comment — authors only. Returns the updated comment. */
+export async function updateComment(
+  commentId: string,
+  authorId: string,
+  body: string
+): Promise<any> {
+  const text = String(body || '').trim();
+  if (!text) throw new Error('Comment cannot be empty.');
+  if (text.length > 5000) throw new Error('Comment is too long.');
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const existing = await Comment.findOne({ _id: commentId, deletedAt: null }).lean();
+    if (!existing) throw new Error('Comment not found.');
+    if (toId((existing as any).authorId) !== String(authorId)) {
+      throw new Error('You can only edit your own comments.');
+    }
+    const updated = await Comment.findByIdAndUpdate(
+      commentId,
+      { $set: { body: text, updatedAt: new Date() } },
+      { new: true }
+    ).lean();
+    return toJSON(updated);
+  }
+  // devStore comments live in-memory only (not persisted); nothing to update.
+  throw new Error('Comment editing is unavailable offline.');
+}
+
+const ALLOWED_REACTIONS = ['👍', '❤️', '🚀', '👀', '🎉'];
+
+/** Toggle an emoji reaction on a comment. Returns the reactions map. */
+export async function toggleCommentReaction(
+  commentId: string,
+  userId: string,
+  emoji: string
+): Promise<Record<string, string[]>> {
+  if (!ALLOWED_REACTIONS.includes(emoji)) throw new Error('Reaction not supported.');
+  const mongoOk = await isMongoAvailable();
+  if (!mongoOk) throw new Error('Reactions are unavailable offline.');
+  await connectDB();
+  const existing = await Comment.findOne({ _id: commentId, deletedAt: null }).lean();
+  if (!existing) throw new Error('Comment not found.');
+  const current: Record<string, string[]> =
+    ((existing as any).reactions && typeof (existing as any).reactions === 'object'
+      ? (existing as any).reactions
+      : {}) || {};
+  const list = Array.isArray(current[emoji]) ? [...current[emoji]] : [];
+  const idx = list.indexOf(String(userId));
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push(String(userId));
+  const next = { ...current, [emoji]: list };
+  await Comment.updateOne({ _id: commentId }, { $set: { reactions: next } });
+  return next;
 }

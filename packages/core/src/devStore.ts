@@ -53,6 +53,9 @@ export interface DevStore {
   automationRules: Map<string, any>;
   automationExecutions: Map<string, any>;
   activityEvents: any[];
+  taskHistory: any[];
+  taskWatchers: Map<string, any>;
+  workLogs: Map<string, any>;
 }
 
 const g = globalThis as unknown as {
@@ -304,6 +307,15 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray(parsed.activityEvents)) {
       store.activityEvents = parsed.activityEvents;
     }
+    if (Array.isArray((parsed as any).taskHistory)) {
+      store.taskHistory = (parsed as any).taskHistory;
+    }
+    if (Array.isArray((parsed as any).taskWatchers)) {
+      for (const [k, v] of (parsed as any).taskWatchers) store.taskWatchers.set(k, v);
+    }
+    if (Array.isArray((parsed as any).workLogs)) {
+      for (const [k, v] of (parsed as any).workLogs) store.workLogs.set(k, v);
+    }
   } catch (err) {
     console.error('[devStore] Error loading local store from disk:', err);
   } finally {
@@ -362,6 +374,9 @@ export function saveDevStore() {
       webhooks: Array.from(store.webhooks.entries()),
       webhookDeliveries: Array.from(store.webhookDeliveries.entries()),
       activityEvents: store.activityEvents,
+      taskHistory: store.taskHistory,
+      taskWatchers: Array.from(store.taskWatchers.entries()),
+      workLogs: Array.from(store.workLogs.entries()),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
@@ -458,6 +473,9 @@ if (!g.__klyro_dev_store) {
     automationRules: autoPersistMap(new Map()),
     automationExecutions: autoPersistMap(new Map()),
     activityEvents: [],
+    taskHistory: [],
+    taskWatchers: autoPersistMap(new Map()),
+    workLogs: autoPersistMap(new Map()),
   };
 
   loadDevStoreFromDisk(store);
@@ -580,6 +598,15 @@ if (!g.__klyro_dev_store) {
   if (!Array.isArray(g.__klyro_dev_store.activityEvents)) {
     g.__klyro_dev_store.activityEvents = [];
   }
+  if (!Array.isArray((g.__klyro_dev_store as any).taskHistory)) {
+    (g.__klyro_dev_store as any).taskHistory = [];
+  }
+  g.__klyro_dev_store.taskWatchers = autoPersistMap(
+    (g.__klyro_dev_store as any).taskWatchers ?? new Map()
+  );
+  g.__klyro_dev_store.workLogs = autoPersistMap(
+    (g.__klyro_dev_store as any).workLogs ?? new Map()
+  );
 
   loadDevStoreFromDisk(g.__klyro_dev_store);
   purgeSeededDemoData(g.__klyro_dev_store);

@@ -151,7 +151,7 @@ export default function WorkspaceDashboard() {
   const urlState = useRef<{
     org: string | null; view: string | null; project: string | null; team: string | null; stab: string | null;
     tf: string | null; ss: string | null; sc: string | null; otab: string | null;
-    ps: string | null; ph: string | null; mine: string | null;
+    ps: string | null; ph: string | null; mine: string | null; task: string | null;
   } | null>(null);
   if (typeof window !== 'undefined' && urlState.current === null) {
     const sp = new URLSearchParams(window.location.search);
@@ -168,6 +168,7 @@ export default function WorkspaceDashboard() {
       ps: sp.get('ps'),
       ph: sp.get('ph'),
       mine: sp.get('mine'),
+      task: sp.get('task'),
     };
   }
   const VALID_VIEWS = [
@@ -187,6 +188,32 @@ export default function WorkspaceDashboard() {
   });
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
+
+  // Open a ?task= deep link once (after auth settles).
+  const taskLinkOpened = useRef(false);
+  useEffect(() => {
+    if (taskLinkOpened.current || authLoading || !user) return;
+    const tid = urlState.current?.task;
+    if (!tid) return;
+    taskLinkOpened.current = true;
+    fetch(`/api/v1/tasks/${encodeURIComponent(tid)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.data) setSelectedTask(j.data);
+      })
+      .catch(() => {});
+  }, [authLoading, user]);
+
+  // Mirror the open work item into the URL (replaceState: no history spam).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const tid = (selectedTask as any)?.id || (selectedTask as any)?._id;
+    if (tid) sp.set('task', String(tid));
+    else sp.delete('task');
+    const qs = sp.toString();
+    window.history.replaceState(null, '', qs ? `/workspace?${qs}` : '/workspace');
+  }, [selectedTask]);
   const [searchQuery, setSearchQuery] = useState('');
   // Spec §46-47: My Tasks sections + Join Task + Share (?tf= deep link)
   const [myTasksFilter, setMyTasksFilter] = useState(() => {
@@ -361,6 +388,19 @@ export default function WorkspaceDashboard() {
   const [meetings, setMeetings] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Work-item navigation (order follows the loaded task list).
+  const selectedTaskIndex = selectedTask
+    ? tasks.findIndex(
+        (t: any) => (t.id || t._id) === (selectedTask.id || selectedTask._id)
+      )
+    : -1;
+  const navigateTask = (dir: -1 | 1) => {
+    const next = selectedTaskIndex + dir;
+    if (next >= 0 && next < tasks.length) {
+      setSelectedTask(tasks[next]);
+    }
+  };
 
   // Form State for Modals
   const [modalForm, setModalForm] = useState({
@@ -787,10 +827,17 @@ export default function WorkspaceDashboard() {
     }
   };
 
-  // Update task details from modal
+  // Update task details from modal — optimistic with revert on failure.
+  // Returns true when the server confirms, so callers can surface errors.
   const handleUpdateTask = async (taskId: string, updates: Record<string, any>) => {
-    setTasks((prev) =>
-      prev.map((t) => ((t.id || t._id) === taskId ? { ...t, ...updates } : t))
+    let previous: any = null;
+    setTasks((prev) => {
+      previous = prev.find((t) => (t.id || t._id) === taskId) || null;
+      return prev.map((t) => ((t.id || t._id) === taskId ? { ...t, ...updates } : t));
+    });
+    // Keep the open detail view in sync with the list.
+    setSelectedTask((prev: any) =>
+      prev && (prev.id || prev._id) === taskId ? { ...prev, ...updates } : prev
     );
 
     try {
@@ -798,9 +845,27 @@ export default function WorkspaceDashboard() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
+      }).then(async (res) => {
+        if (!res.ok) {
+          const json = await res.json().catch(() => ({}));
+          throw new Error(json.error?.message || json.error || `Update failed (${res.status})`);
+        }
       });
+      return true;
     } catch (err) {
       console.error('Failed to update task:', err);
+      // Revert both list and open detail to the last confirmed state.
+      if (previous) {
+        setTasks((prev) =>
+          prev.map((t) => ((t.id || t._id) === taskId ? previous : t))
+        );
+        setSelectedTask((prev: any) =>
+          prev && (prev.id || prev._id) === taskId ? previous : prev
+        );
+      } else {
+        refreshTasks();
+      }
+      return false;
     }
   };
 
@@ -848,20 +913,22 @@ export default function WorkspaceDashboard() {
     }
   };
   // Spec §62: duplicate — refresh list after copy lands with a new key.
-  const handleDuplicateTask = async (taskId: string) => {
+  const handleDuplicateTask = async (taskId: string, opts?: Record<string, boolean>) => {
     try {
       const res = await fetch(`/api/v1/tasks/${taskId}/duplicate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify(opts || {}),
       });
       if (res.ok) {
         const json = await res.json();
         setTasks((prev) => [json.data, ...prev]);
+        return json.data;
       }
     } catch (err) {
       console.error('Failed to duplicate task:', err);
     }
+    return null;
   };
 
   // Spec §64: archive / unarchive.
@@ -3265,6 +3332,15 @@ export default function WorkspaceDashboard() {
           onDuplicate={handleDuplicateTask}
           onArchive={handleArchiveTask}
           onLeave={handleLeaveTask}
+          onOpenTask={(t) => setSelectedTask(t)}
+          onNavigatePrev={() => navigateTask(-1)}
+          onNavigateNext={() => navigateTask(1)}
+          canNavigatePrev={selectedTaskIndex > 0}
+          canNavigateNext={selectedTaskIndex >= 0 && selectedTaskIndex < tasks.length - 1}
+          projects={projects}
+          onScheduleMeeting={() => setActiveModal('schedule-meeting')}
+          onOpenMeeting={() => setActiveNav('Meetings')}
+          onOpenRoadmap={() => setActiveNav('Roadmaps')}
         />
       )}
 

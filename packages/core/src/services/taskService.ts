@@ -3,6 +3,8 @@ import { connectDB, Project, Task, TaskAccess, Workspace } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
 import { notifyTaskCompleted } from './notificationService';
+import { recordTaskHistory, recordUpdateHistory } from './taskHistoryService';
+import { notifyTaskWatchers } from './taskWatcherService';
 import { triggerAutomations } from './automationService';
 
 function toId(v: any): string {
@@ -186,6 +188,24 @@ export async function createTask(
         actorId: userId,
         data: { taskId: toId(task._id), task: toJSON(task) },
       }).catch(() => {});
+      if (normalized.parentId) {
+        try {
+          const parent = await Task.findById(normalized.parentId)
+            .select('projectId workspaceId key title')
+            .lean();
+          await recordTaskHistory({
+            taskId: String(normalized.parentId),
+            projectId: parent ? toId((parent as any).projectId) : null,
+            workspaceId: parent ? toId((parent as any).workspaceId) : null,
+            actorId: userId,
+            action: 'SUBTASK_CREATED',
+            newValue: toJSON(task)?.key || toJSON(task)?.title || 'Subtask',
+            metadata: { subtaskId: toId(task._id) },
+          });
+        } catch {
+          // best-effort
+        }
+      }
       return toJSON(task);
     } finally {
       await session.endSession();
@@ -263,6 +283,22 @@ export async function createTask(
     actorId: userId,
     data: { taskId: id, task: toJSON(task) },
   }).catch(() => {});
+  if (normalized.parentId) {
+    try {
+      const parent = devStore.tasks.get(String(normalized.parentId));
+      await recordTaskHistory({
+        taskId: String(normalized.parentId),
+        projectId: parent?.projectId ? toId(parent.projectId) : null,
+        workspaceId: parent?.workspaceId ? toId(parent.workspaceId) : null,
+        actorId: userId,
+        action: 'SUBTASK_CREATED',
+        newValue: taskKey,
+        metadata: { subtaskId: id },
+      });
+    } catch {
+      // best-effort
+    }
+  }
   return toJSON(task);
 }
 
@@ -551,6 +587,16 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
   if (mongoOk) {
     await connectDB();
     let beforeStatus: string | undefined;
+    let beforeDoc: any = null;
+    try {
+      beforeDoc = await Task.findById(taskId)
+        .select(
+          'status priority assigneeIds title description dueDate startDate labelIds parentId projectId workspaceId key'
+        )
+        .lean();
+    } catch {
+      beforeDoc = null;
+    }
     if (normalized.status === 'done' && opts?.actorId) {
       const before = await Task.findById(taskId).select('status').lean();
       beforeStatus = (before as any)?.status;
@@ -597,6 +643,58 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
     }).lean();
     if (task) {
       await maybeEmitTaskCompleted(beforeStatus, task, opts?.actorId);
+      // Project move: carry subtasks along, drop space-scoped fields that no
+      // longer apply (labels, milestone) unless explicitly re-set in this call.
+      const movedProject =
+        normalized.projectId && beforeDoc
+          ? String(normalized.projectId) !== String((beforeDoc as any).projectId || '')
+          : false;
+      if (movedProject) {
+        try {
+          await Task.updateMany(
+            { parentId: new mongoose.Types.ObjectId(taskId) },
+            {
+              $set: {
+                projectId: new mongoose.Types.ObjectId(String(normalized.projectId)),
+                labelIds: [],
+                milestoneId: null,
+              },
+              $inc: { version: 1 },
+            }
+          );
+          const clearDoc: any = {};
+          if (!('labelIds' in rest)) {
+            clearDoc.labelIds = [];
+            (task as any).labelIds = [];
+          }
+          if (!('milestoneId' in rest)) {
+            clearDoc.milestoneId = null;
+            (task as any).milestoneId = null;
+          }
+          if (Object.keys(clearDoc).length > 0) {
+            await Task.updateOne(
+              { _id: new mongoose.Types.ObjectId(taskId) },
+              { $set: clearDoc }
+            );
+          }
+        } catch {
+          // best-effort: the move itself already succeeded
+        }
+      }
+      await recordUpdateHistory(beforeDoc, normalized, {
+        taskId,
+        projectId: (task as any).projectId ? toId((task as any).projectId) : null,
+        workspaceId: (task as any).workspaceId ? toId((task as any).workspaceId) : null,
+        actorId: opts?.actorId || null,
+      });
+      if (normalized.status && beforeDoc && normalized.status !== beforeDoc.status) {
+        await notifyTaskWatchers(taskId, opts?.actorId || '', {
+          type: 'TASK_STATUS_CHANGED',
+          title: `${(task as any).key || 'Task'} moved to ${normalized.status}`,
+          projectId: (task as any).projectId ? toId((task as any).projectId) : undefined,
+          workspaceId: (task as any).workspaceId ? toId((task as any).workspaceId) : undefined,
+        });
+      }
       if (normalized.status) {
         triggerAutomations({
           type: 'task.status_changed',
@@ -636,6 +734,41 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
   };
   devStore.tasks.set(taskId, updated);
   await maybeEmitTaskCompleted(t.status, updated, opts?.actorId);
+  if (normalized.projectId && String(normalized.projectId) !== String(t.projectId || '')) {
+    try {
+      for (const sub of devStore.tasks.values()) {
+        if (String(sub.parentId || '') === String(taskId)) {
+          devStore.tasks.set(sub._id || sub.id, {
+            ...sub,
+            projectId: normalized.projectId,
+            labelIds: [],
+            milestoneId: null,
+            version: (sub.version || 1) + 1,
+            updatedAt: new Date(),
+          });
+        }
+      }
+      if (!('labelIds' in rest)) updated.labelIds = [];
+      if (!('milestoneId' in rest)) updated.milestoneId = null;
+      devStore.tasks.set(taskId, updated);
+    } catch {
+      // best-effort
+    }
+  }
+  await recordUpdateHistory(t, normalized, {
+    taskId,
+    projectId: updated.projectId ? toId(updated.projectId) : null,
+    workspaceId: updated.workspaceId ? toId(updated.workspaceId) : null,
+    actorId: opts?.actorId || null,
+  });
+  if (normalized.status && normalized.status !== t.status) {
+    await notifyTaskWatchers(taskId, opts?.actorId || '', {
+      type: 'TASK_STATUS_CHANGED',
+      title: `${updated.key || 'Task'} moved to ${normalized.status}`,
+      projectId: updated.projectId ? toId(updated.projectId) : undefined,
+      workspaceId: updated.workspaceId ? toId(updated.workspaceId) : undefined,
+    });
+  }
   if (normalized.status) {
     triggerAutomations({
       type: 'task.status_changed',
@@ -668,10 +801,8 @@ export async function moveTask(taskId: string, status: string, boardOrder?: stri
   if (mongoOk) {
     await connectDB();
     let beforeStatus: string | undefined;
-    if (normalizedStatus === 'done' && opts?.actorId) {
-      const before = await Task.findById(taskId).select('status').lean();
-      beforeStatus = (before as any)?.status;
-    }
+    const beforeMove = await Task.findById(taskId).select('status projectId workspaceId key title').lean();
+    beforeStatus = (beforeMove as any)?.status;
     const task = await Task.findByIdAndUpdate(
       taskId,
       { $set: updateFields, $inc: { version: 1 } },
@@ -681,6 +812,24 @@ export async function moveTask(taskId: string, status: string, boardOrder?: stri
       updateProjectProgress((task as any).projectId.toString()).catch(console.error);
     }
     if (task) await maybeEmitTaskCompleted(beforeStatus, task, opts?.actorId);
+    if (task && beforeMove && normalizedStatus !== (beforeMove as any)?.status) {
+      await recordTaskHistory({
+        taskId,
+        projectId: (beforeMove as any).projectId ? toId((beforeMove as any).projectId) : null,
+        workspaceId: (beforeMove as any).workspaceId ? toId((beforeMove as any).workspaceId) : null,
+        actorId: opts?.actorId || null,
+        action: 'STATUS_CHANGED',
+        field: 'status',
+        oldValue: String((beforeMove as any)?.status || 'todo'),
+        newValue: String(normalizedStatus),
+      });
+      await notifyTaskWatchers(taskId, opts?.actorId || '', {
+        type: 'TASK_STATUS_CHANGED',
+        title: `${(task as any).key || 'Task'} moved to ${normalizedStatus}`,
+        projectId: (beforeMove as any).projectId ? toId((beforeMove as any).projectId) : undefined,
+        workspaceId: (beforeMove as any).workspaceId ? toId((beforeMove as any).workspaceId) : undefined,
+      });
+    }
     return task ? toJSON(task) : null;
   }
 
@@ -689,6 +838,24 @@ export async function moveTask(taskId: string, status: string, boardOrder?: stri
   const updated = { ...t, ...updateFields, version: (t.version || 1) + 1, updatedAt: new Date() };
   devStore.tasks.set(taskId, updated);
   await maybeEmitTaskCompleted(t.status, updated, opts?.actorId);
+  if (normalizedStatus !== t.status) {
+    await recordTaskHistory({
+      taskId,
+      projectId: t.projectId ? toId(t.projectId) : null,
+      workspaceId: t.workspaceId ? toId(t.workspaceId) : null,
+      actorId: opts?.actorId || null,
+      action: 'STATUS_CHANGED',
+      field: 'status',
+      oldValue: String(t.status || 'todo'),
+      newValue: String(normalizedStatus),
+    });
+    await notifyTaskWatchers(taskId, opts?.actorId || '', {
+      type: 'TASK_STATUS_CHANGED',
+      title: `${updated.key || 'Task'} moved to ${normalizedStatus}`,
+      projectId: updated.projectId ? toId(updated.projectId) : undefined,
+      workspaceId: updated.workspaceId ? toId(updated.workspaceId) : undefined,
+    });
+  }
 
   const p = devStore.projects.get(t.projectId);
   if (p?.progress?.counts) {

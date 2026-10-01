@@ -25,8 +25,7 @@ const DEFAULT_LANES = [
   { id: 'research', name: 'Research & AI', color: '#8b5cf6', order: 3 },
 ];
 
-export async function getProjectRoadmaps(projectId: string) {
-  const mongoOk = await isMongoAvailable();
+export async function getProjectRoadmaps(projectId: string) {  const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
     let roadmaps = await Roadmap.find({
@@ -82,6 +81,65 @@ export async function getProjectRoadmaps(projectId: string) {
   }
 
   return list.map(toJSON);
+}
+
+/**
+ * Roadmap context for a work item: roadmap items carrying its linkedTaskId,
+ * each resolved to its roadmap (+ milestone title when set). Permission
+ * filtering happens at the route layer through the task's read gate.
+ */
+export async function listTaskRoadmapLinks(taskId: string): Promise<any[]> {
+  const mongoOk = await isMongoAvailable();
+  const toIdLocal = (v: any): string => v?.toString?.() ?? String(v ?? '');
+  if (mongoOk) {
+    await connectDB();
+    if (!mongoose.Types.ObjectId.isValid(taskId)) return [];
+    const oid = new mongoose.Types.ObjectId(taskId);
+    const items = await RoadmapItem.find({ linkedTaskId: oid }).lean();
+    const out: any[] = [];
+    for (const it of items as any[]) {
+      const rm = await Roadmap.findById(it.roadmapId).select('name projectId').lean();
+      let milestoneTitle: string | null = null;
+      if (it.milestoneId) {
+        const ms = await Milestone.findById(it.milestoneId).select('title').lean();
+        milestoneTitle = (ms as any)?.title || null;
+      }
+      out.push({
+        itemId: toIdLocal(it._id),
+        itemTitle: it.title || 'Roadmap item',
+        itemStatus: it.status || 'planned',
+        milestoneId: it.milestoneId ? toIdLocal(it.milestoneId) : null,
+        milestoneTitle,
+        roadmapId: toIdLocal(it.roadmapId),
+        roadmapName: (rm as any)?.name || 'Roadmap',
+        projectId: (rm as any)?.projectId ? toIdLocal((rm as any).projectId) : null,
+      });
+    }
+    return out;
+  }
+  const out: any[] = [];
+  for (const it of devStore.roadmapItems.values()) {
+    if (String(it.linkedTaskId || '') !== String(taskId)) continue;
+    const rm = devStore.roadmaps.get(toIdLocal(it.roadmapId));
+    let milestoneTitle: string | null = null;
+    if (it.milestoneId) {
+      const ms = [...devStore.milestones.values()].find(
+        (m: any) => String(m._id || m.id) === String(it.milestoneId)
+      );
+      milestoneTitle = ms?.title || null;
+    }
+    out.push({
+      itemId: toIdLocal(it._id || it.id),
+      itemTitle: it.title || 'Roadmap item',
+      itemStatus: it.status || 'planned',
+      milestoneId: it.milestoneId ? toIdLocal(it.milestoneId) : null,
+      milestoneTitle,
+      roadmapId: toIdLocal(it.roadmapId),
+      roadmapName: rm?.name || 'Roadmap',
+      projectId: rm?.projectId ? toIdLocal(rm.projectId) : null,
+    });
+  }
+  return out;
 }
 
 export async function createRoadmap(projectId: string, input: CreateRoadmapInput, opts?: { ownerId?: string }) {

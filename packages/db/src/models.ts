@@ -2437,8 +2437,136 @@ export const JoinRequest: Model<IJoinRequestDocument> =
 export const ActivityEvent: Model<IActivityEventDocument> =
   mongoose.models.ActivityEvent || mongoose.model<IActivityEventDocument>('ActivityEvent', ActivityEventSchema);
 
+// -------------------------------------------------------------
+// TaskHistory Model — immutable per-task history stream (§28, §61).
+// One row per meaningful change: field, oldValue, newValue + actor.
+// Never edited or deleted by normal users.
+// -------------------------------------------------------------
+export type TaskHistoryAction =
+  | 'STATUS_CHANGED'
+  | 'PRIORITY_CHANGED'
+  | 'ASSIGNEE_CHANGED'
+  | 'TITLE_CHANGED'
+  | 'DESCRIPTION_CHANGED'
+  | 'DUE_DATE_CHANGED'
+  | 'START_DATE_CHANGED'
+  | 'LABELS_CHANGED'
+  | 'PARENT_CHANGED'
+  | 'COMMENT_CREATED'
+  | 'COMMENT_DELETED'
+  | 'SUBTASK_CREATED'
+  | 'FILE_ATTACHED'
+  | 'FILE_REMOVED';
+
+export interface ITaskHistoryDocument extends Document {
+  taskId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId | null;
+  workspaceId?: mongoose.Types.ObjectId | null;
+  actorId?: mongoose.Types.ObjectId | null;
+  action: TaskHistoryAction;
+  field?: string;
+  oldValue?: string;
+  newValue?: string;
+  metadata?: Record<string, any>;
+  createdAt: Date;
+}
+
+const TaskHistorySchema = new Schema<ITaskHistoryDocument>(
+  {
+    taskId: { type: Schema.Types.ObjectId, ref: 'Task', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null },
+    actorId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    action: {
+      type: String,
+      enum: [
+        'STATUS_CHANGED',
+        'PRIORITY_CHANGED',
+        'ASSIGNEE_CHANGED',
+        'TITLE_CHANGED',
+        'DESCRIPTION_CHANGED',
+        'DUE_DATE_CHANGED',
+        'START_DATE_CHANGED',
+        'LABELS_CHANGED',
+        'PARENT_CHANGED',
+        'COMMENT_CREATED',
+        'COMMENT_DELETED',
+        'SUBTASK_CREATED',
+        'FILE_ATTACHED',
+        'FILE_REMOVED',
+      ],
+      required: true,
+    },
+    field: { type: String },
+    oldValue: { type: String },
+    newValue: { type: String },
+    metadata: { type: Schema.Types.Mixed, default: {} },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+TaskHistorySchema.index({ taskId: 1, _id: -1 });
+
+// -------------------------------------------------------------
+// TaskWatcher Model (§10, §62) — users watching a work item.
+// -------------------------------------------------------------
+export interface ITaskWatcherDocument extends Document {
+  taskId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  createdAt: Date;
+}
+
+const TaskWatcherSchema = new Schema<ITaskWatcherDocument>(
+  {
+    taskId: { type: Schema.Types.ObjectId, ref: 'Task', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+TaskWatcherSchema.index({ taskId: 1, userId: 1 }, { unique: true });
+
+// -------------------------------------------------------------
+// WorkLog Model (§29, §63) — time tracked against a work item.
+// -------------------------------------------------------------
+export interface IWorkLogDocument extends Document {
+  taskId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId | null;
+  workspaceId?: mongoose.Types.ObjectId | null;
+  userId: mongoose.Types.ObjectId;
+  durationSeconds: number;
+  startedAt: Date;
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const WorkLogSchema = new Schema<IWorkLogDocument>(
+  {
+    taskId: { type: Schema.Types.ObjectId, ref: 'Task', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    durationSeconds: { type: Number, required: true, min: 60 },
+    startedAt: { type: Date, required: true },
+    description: { type: String, default: '' },
+  },
+  { timestamps: true }
+);
+
+WorkLogSchema.index({ taskId: 1, startedAt: -1 });
+
 export const Notification: Model<INotificationDocument> =
   mongoose.models.Notification || mongoose.model<INotificationDocument>('Notification', NotificationSchema);
+
+export const TaskHistory: Model<ITaskHistoryDocument> =
+  mongoose.models.TaskHistory || mongoose.model<ITaskHistoryDocument>('TaskHistory', TaskHistorySchema);
+
+export const TaskWatcher: Model<ITaskWatcherDocument> =
+  mongoose.models.TaskWatcher || mongoose.model<ITaskWatcherDocument>('TaskWatcher', TaskWatcherSchema);
+
+export const WorkLog: Model<IWorkLogDocument> =
+  mongoose.models.WorkLog || mongoose.model<IWorkLogDocument>('WorkLog', WorkLogSchema);
 
 export const Outbox: Model<IOutboxDocument> =
   mongoose.models.Outbox || mongoose.model<IOutboxDocument>('Outbox', OutboxSchema);

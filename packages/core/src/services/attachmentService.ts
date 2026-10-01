@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDB, Task, FileAsset, Attachment } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { emitActivity } from './activityService';
+import { recordTaskHistory } from './taskHistoryService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -134,6 +135,14 @@ export async function addTaskAttachment(
         entityTitle: (updatedTask as any).title || 'Task',
         meta: { action: 'attachment_added', fileName: input.name },
       });
+      await recordTaskHistory({
+        taskId,
+        projectId: (updatedTask as any).projectId ? toId((updatedTask as any).projectId) : null,
+        workspaceId: toId((updatedTask as any).workspaceId),
+        actorId: userId,
+        action: 'FILE_ATTACHED',
+        newValue: input.name,
+      });
     }
 
     return attachmentObj;
@@ -156,6 +165,14 @@ export async function addTaskAttachment(
         entityId: taskId,
         entityTitle: task.title || 'Task',
         meta: { action: 'attachment_added', fileName: input.name },
+      });
+      await recordTaskHistory({
+        taskId,
+        projectId: task.projectId ? toId(task.projectId) : null,
+        workspaceId: toId(task.workspaceId),
+        actorId: userId,
+        action: 'FILE_ATTACHED',
+        newValue: input.name,
       });
     }
   }
@@ -201,6 +218,14 @@ export async function deleteTaskAttachment(
         entityTitle: (task as any).title || 'Task',
         meta: { action: 'attachment_removed', attachmentId },
       });
+      await recordTaskHistory({
+        taskId,
+        projectId: (task as any).projectId ? toId((task as any).projectId) : null,
+        workspaceId: toId((task as any).workspaceId),
+        actorId: userId,
+        action: 'FILE_REMOVED',
+        metadata: { attachmentId },
+      });
     }
 
     return { success: true };
@@ -221,6 +246,14 @@ export async function deleteTaskAttachment(
         entityId: taskId,
         entityTitle: task.title || 'Task',
         meta: { action: 'attachment_removed', attachmentId },
+      });
+      await recordTaskHistory({
+        taskId,
+        projectId: task.projectId ? toId(task.projectId) : null,
+        workspaceId: toId(task.workspaceId),
+        actorId: userId,
+        action: 'FILE_REMOVED',
+        metadata: { attachmentId },
       });
     }
   }
