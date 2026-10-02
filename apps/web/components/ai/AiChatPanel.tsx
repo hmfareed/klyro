@@ -59,46 +59,106 @@ const SUGGESTED_PROMPTS = [
   { label: 'Generate release notes',     prompt: 'Generate release notes for completed work',     icon: Sparkles,    color: 'text-indigo-500' },
 ];
 
-// ─── Markdown-lite renderer ───────────────────────────────────────────────────
-// Handles **bold**, bullet points, and newlines without a full markdown lib.
+// ─── Markdown renderer ─────────────────────────────────────────────────────────
+// Supports: fenced code blocks, headings (h1-h3), ordered & unordered lists,
+// bold (**), italic (_), inline code, and blank-line spacing.
 
-function RenderMessage({ content }: { content: string }) {
-  const lines = content.split('\n');
-  return (
-    <div className="space-y-1 text-xs leading-relaxed">
-      {lines.map((line, i) => {
-        if (!line.trim()) return <div key={i} className="h-1" />;
+type MdBlock =
+  | { type: 'code'; lang: string; body: string }
+  | { type: 'lines'; lines: string[] };
 
-        // Bullet points
-        const bulletMatch = line.match(/^[\u2022\-\*]\s+(.*)/);
-        if (bulletMatch) {
-          return (
-            <div key={i} className="flex gap-1.5 items-start">
-              <span className="text-purple-400 mt-0.5 shrink-0">•</span>
-              <span dangerouslySetInnerHTML={{ __html: renderInline(bulletMatch[1]) }} />
-            </div>
-          );
-        }
-
-        // Heading-style lines (###)
-        const headingMatch = line.match(/^#{1,3}\s+(.*)/);
-        if (headingMatch) {
-          return (
-            <p key={i} className="font-bold text-slate-900 dark:text-ink-primary mt-2" dangerouslySetInnerHTML={{ __html: renderInline(headingMatch[1]) }} />
-          );
-        }
-
-        return <p key={i} dangerouslySetInnerHTML={{ __html: renderInline(line) }} />;
-      })}
-    </div>
-  );
+function parseBlocks(content: string): MdBlock[] {
+  const blocks: MdBlock[] = [];
+  const raw = content.split('\n');
+  let i = 0;
+  let lineBuffer: string[] = [];
+  while (i < raw.length) {
+    const fenceMatch = raw[i].match(/^```(\w*)$/);
+    if (fenceMatch) {
+      if (lineBuffer.length) { blocks.push({ type: 'lines', lines: lineBuffer }); lineBuffer = []; }
+      const lang = fenceMatch[1] || 'text';
+      const body: string[] = [];
+      i++;
+      while (i < raw.length && !raw[i].match(/^```$/)) { body.push(raw[i]); i++; }
+      blocks.push({ type: 'code', lang, body: body.join('\n') });
+    } else {
+      lineBuffer.push(raw[i]);
+    }
+    i++;
+  }
+  if (lineBuffer.length) blocks.push({ type: 'lines', lines: lineBuffer });
+  return blocks;
 }
 
 function renderInline(text: string): string {
   return text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/_(.+?)_/g, '<em>$1</em>')
     .replace(/`(.+?)`/g, '<code class="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded text-[10px] font-mono">$1</code>');
+}
+
+function RenderLines({ lines: rawLines }: { lines: string[] }) {
+  const elements: React.ReactNode[] = [];
+  let i = 0;
+  while (i < rawLines.length) {
+    const line = rawLines[i];
+    if (!line.trim()) { elements.push(<div key={i} className="h-1.5" />); i++; continue; }
+    const h3 = line.match(/^###\s+(.*)/);
+    const h2 = line.match(/^##\s+(.*)/);
+    const h1 = line.match(/^#\s+(.*)/);
+    if (h3) { elements.push(<p key={i} className="font-bold text-slate-900 dark:text-ink-primary mt-2 text-xs" dangerouslySetInnerHTML={{ __html: renderInline(h3[1]) }} />); i++; continue; }
+    if (h2) { elements.push(<p key={i} className="font-bold text-slate-900 dark:text-ink-primary mt-3 text-[13px]" dangerouslySetInnerHTML={{ __html: renderInline(h2[1]) }} />); i++; continue; }
+    if (h1) { elements.push(<p key={i} className="font-bold text-slate-900 dark:text-ink-primary mt-3 text-sm" dangerouslySetInnerHTML={{ __html: renderInline(h1[1]) }} />); i++; continue; }
+    if (line.match(/^\d+\.\s+(.*)/)) {
+      const items: string[] = [];
+      while (i < rawLines.length && rawLines[i].match(/^\d+\.\s+(.*)/)) { items.push(rawLines[i].match(/^\d+\.\s+(.*)/)?.[1] ?? ''); i++; }
+      elements.push(<ol key={'ol-'+i} className="list-decimal list-inside space-y-0.5 pl-1">{items.map((item, j) => <li key={j} className="text-xs leading-relaxed" dangerouslySetInnerHTML={{ __html: renderInline(item) }} />)}</ol>);
+      continue;
+    }
+    if (line.match(/^[•\-\*]\s+(.*)/)) {
+      const items: string[] = [];
+      while (i < rawLines.length && rawLines[i].match(/^[•\-\*]\s+(.*)/)) { items.push(rawLines[i].match(/^[•\-\*]\s+(.*)/)?.[1] ?? ''); i++; }
+      elements.push(
+        <ul key={'ul-'+i} className="space-y-0.5 pl-1">
+          {items.map((item, j) => (
+            <li key={j} className="flex gap-1.5 items-start text-xs leading-relaxed">
+              <span className="text-purple-400 mt-0.5 shrink-0">•</span>
+              <span dangerouslySetInnerHTML={{ __html: renderInline(item) }} />
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+    elements.push(<p key={i} className="text-xs leading-relaxed" dangerouslySetInnerHTML={{ __html: renderInline(line) }} />);
+    i++;
+  }
+  return <>{elements}</>;
+}
+
+function RenderMessage({ content }: { content: string }) {
+  const blocks = parseBlocks(content);
+  return (
+    <div className="space-y-1.5">
+      {blocks.map((block, i) =>
+        block.type === 'code' ? (
+          <div key={i} className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
+            {block.lang && block.lang !== 'text' && (
+              <div className="px-3 py-1 bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                {block.lang}
+              </div>
+            )}
+            <pre className="p-3 bg-slate-50 dark:bg-slate-900 overflow-x-auto">
+              <code className="text-[11px] font-mono text-slate-800 dark:text-slate-200 whitespace-pre">{block.body}</code>
+            </pre>
+          </div>
+        ) : (
+          <RenderLines key={i} lines={block.lines} />
+        )
+      )}
+    </div>
+  );
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────

@@ -9,8 +9,11 @@ import {
   assistWritingWithAi,
   generateReleaseNotesWithAi,
   callLlmPublic,
+  callLlmWithHistory,
+  type LlmMessage,
 } from './aiService';
 import type { AiChatMessageInput, AiChatResponse } from '@klyro/types';
+
 
 function toOid(id?: string | null): mongoose.Types.ObjectId | null {
   if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
@@ -146,14 +149,25 @@ export async function processAiChatMessage(
         break;
       }
 
+      case 'writing_assist': {
+        // Route to the dedicated writing assistant service
+        const result = await assistWritingWithAi(userId, {
+          text: input.message,
+          action: 'improve',
+        });
+        answer = result.result;
+        break;
+      }
+
       case 'freeform':
       case 'task_search':
       case 'meeting_summary':
       default: {
-        // Use free-form LLM call with workspace context
+        // Use free-form LLM call with workspace context + conversation history
         answer = await freeformWorkspaceChat(userId, input);
         break;
       }
+
     }
   } catch (err: any) {
     answer = err.message?.includes('not configured')
@@ -181,13 +195,14 @@ export async function processAiChatMessage(
 
 /**
  * Handles general freeform questions about the workspace.
- * Builds a light permission-scoped context and calls the LLM.
+ * Builds a light permission-scoped context, loads conversation history from DB,
+ * then calls the LLM with the full multi-turn message array.
  */
 async function freeformWorkspaceChat(
   userId: string,
   input: AiChatMessageInput
 ): Promise<string> {
-  // 1. Gather live workspace context for the LLM
+  // 1. Gather live workspace context for the system prompt
   const contextSections: string[] = [];
 
   try {
@@ -250,9 +265,45 @@ Guidelines:
 5. NEVER respond with a rigid canned list of template bullets unless the user explicitly asks "what can you do?". Always converse naturally in clear Markdown.
 6. Keep your responses concise, helpful, and technically accurate.${workspaceContextPrompt}`;
 
-  const answer = await callLlmPublic(input.message, systemPrompt);
+  // 2. Load prior messages from this conversation for multi-turn memory
+  const historyMessages: LlmMessage[] = [];
+  if (input.conversationId) {
+    try {
+      const mongoOk = await isMongoAvailable();
+      if (mongoOk) {
+        await connectDB();
+        const { AiMessage } = await import('@klyro/db');
+        const convOid = toOid(input.conversationId);
+        if (convOid) {
+          // Load last 12 messages (6 turns) for context — keeps token usage reasonable
+          const prior = await AiMessage.find({ conversationId: convOid })
+            .sort({ createdAt: 1 })
+            .limit(12)
+            .lean();
+          for (const m of prior as any[]) {
+            historyMessages.push({
+              role: m.role as 'user' | 'assistant',
+              content: m.content,
+            });
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error('[aiChatService] Error loading conversation history:', err);
+    }
+  }
+
+  // 3. Append the current user message to form the complete history
+  const allMessages: LlmMessage[] = [
+    ...historyMessages,
+    { role: 'user', content: input.message },
+  ];
+
+  // 4. Call the LLM with the full history
+  const answer = await callLlmWithHistory(allMessages, systemPrompt);
   return answer || "I'm here to help with your projects, tasks, and meetings. Could you clarify what you'd like to check?";
 }
+
 
 /**
  * Persists the conversation and messages to MongoDB (or no-ops gracefully in dev).

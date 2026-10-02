@@ -188,6 +188,122 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
 // Public export for use by aiChatService freeform routing
 export { callLlm as callLlmPublic };
 
+export interface LlmMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/**
+ * Multi-turn aware LLM call. Passes the full conversation history so the
+ * model retains context across messages. All four providers are supported;
+ * Gemini (which lacks a multi-turn REST API) falls back to a flattened prompt.
+ */
+export async function callLlmWithHistory(
+  messages: LlmMessage[],
+  systemPrompt?: string
+): Promise<string | null> {
+  const nvidiaKey = getEnvVar('NVIDIA_API_KEY');
+  const nvidiaModel = getEnvVar('NVIDIA_MODEL') || 'meta/llama-3.2-11b-vision-instruct';
+  const openaiKey = getEnvVar('OPENAI_API_KEY');
+  const geminiKey = getEnvVar('GEMINI_API_KEY');
+  const anthropicKey = getEnvVar('ANTHROPIC_API_KEY');
+
+  const sysContent = systemPrompt || 'You are Klyro AI, a developer platform assistant.';
+
+  // Build the full message array with system at the front
+  const fullMessages = [
+    { role: 'system' as const, content: sysContent },
+    ...messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+  ];
+
+  // ── 1. NVIDIA NIM (supports multi-turn natively) ──────────────────────────
+  if (nvidiaKey) {
+    try {
+      const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${nvidiaKey}` },
+        body: JSON.stringify({
+          model: nvidiaModel,
+          messages: fullMessages,
+          temperature: 0.4,
+          max_tokens: 2000,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.choices?.[0]?.message?.content || null;
+      } else {
+        const errText = await res.text().catch(() => '');
+        console.error(`[aiService] NVIDIA NIM (history) ${res.status}:`, errText);
+      }
+    } catch (err: any) {
+      console.error('[aiService] NVIDIA NIM (history) error:', err?.message);
+    }
+  }
+
+  // ── 2. OpenAI (supports multi-turn natively) ─────────────────────────────
+  if (openaiKey) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
+        body: JSON.stringify({ model: 'gpt-4o-mini', messages: fullMessages, temperature: 0.4 }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.choices?.[0]?.message?.content || null;
+      }
+    } catch { /* fall through */ }
+  }
+
+  // ── 3. Gemini — flatten history into a single prompt ─────────────────────
+  if (geminiKey) {
+    try {
+      const flat = messages
+        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+        .join('\n\n');
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `${sysContent}\n\n${flat}` }] }] }),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return json.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      }
+    } catch { /* fall through */ }
+  }
+
+  // ── 4. Anthropic (supports multi-turn natively) ───────────────────────────
+  if (anthropicKey) {
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': anthropicKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-haiku-20241022',
+          max_tokens: 2000,
+          system: sysContent,
+          messages: messages.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.content?.[0]?.text || null;
+      }
+    } catch { /* fall through */ }
+  }
+
+  return null;
+}
+
 // ─── Project Summary ──────────────────────────────────────────────────────────
 
 
