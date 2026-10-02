@@ -272,7 +272,17 @@ export async function startMeeting(meetingId: string) {
 }
 
 export async function endMeeting(meetingId: string) {
-  return updateMeeting(meetingId, { status: 'ended' });
+  const updated = await updateMeeting(meetingId, { status: 'ended' });
+  // Fire-and-forget post-meeting AI intelligence synthesis (§12, Phase 2)
+  if (updated) {
+    import('./aiMeetingService')
+      .then(({ generateMeetingSummary }) => {
+        const hostId = (updated as any).hostId?.toString() || 'system';
+        generateMeetingSummary(hostId, meetingId, true).catch(() => {});
+      })
+      .catch(() => {});
+  }
+  return updated;
 }
 
 export async function addAgendaItem(meetingId: string, text: string) {

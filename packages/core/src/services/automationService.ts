@@ -433,6 +433,71 @@ async function executeAction(
       }
     }
 
+    case 'ai_generate_summary': {
+      const projId = context.projectId || action.params.projectId;
+      if (!projId) {
+        return { success: false, details: 'Missing projectId for AI summary' };
+      }
+      try {
+        const { generateProjectSummary } = await import('./aiService');
+        const summary = await generateProjectSummary(context.actorId || 'system', toId(projId));
+        if (taskId) {
+          await createComment(
+            'task',
+            toId(taskId),
+            context.actorId || 'system-automation',
+            { body: `🤖 **AI Project Velocity Summary:**\n\n${summary.summary}\n\n• Progress: ${summary.progressPercent}% (${summary.completedTasks}/${summary.totalTasks} tasks completed)` }
+          );
+        }
+        return { success: true, details: `Generated AI project summary (${summary.progressPercent}%)` };
+      } catch (err: any) {
+        return { success: false, details: `AI summary failed: ${err.message}` };
+      }
+    }
+
+    case 'ai_breakdown_task': {
+      if (!taskId) {
+        return { success: false, details: 'Missing taskId for AI breakdown' };
+      }
+      try {
+        const { getTaskById } = await import('./taskService');
+        const { breakdownTaskWithAi } = await import('./aiService');
+        const currentTask = await getTaskById(toId(taskId));
+        if (!currentTask) return { success: false, details: 'Task not found' };
+
+        const breakdown = await breakdownTaskWithAi(context.actorId || 'system', {
+          title: currentTask.title,
+          description: currentTask.description,
+        });
+
+        // Add acceptance criteria as automated comment
+        const acText = breakdown.acceptanceCriteria.map((c: string) => `- [ ] ${c}`).join('\n');
+        await createComment(
+          'task',
+          toId(taskId),
+          context.actorId || 'system-automation',
+          { body: `🤖 **AI-Generated Acceptance Criteria:**\n\n${acText}\n\n*Estimated: ${breakdown.estimatedStoryPoints} story points (Complexity: ${breakdown.complexity})*` }
+        );
+        return { success: true, details: `Added ${breakdown.acceptanceCriteria.length} acceptance criteria` };
+      } catch (err: any) {
+        return { success: false, details: `AI breakdown failed: ${err.message}` };
+      }
+    }
+
+    case 'ai_summarize_meeting': {
+      const meetingId = context.meetingId || action.params.meetingId;
+      if (!meetingId) {
+        return { success: false, details: 'Missing meetingId for AI summary' };
+      }
+      try {
+        const { generateMeetingSummary } = await import('./aiMeetingService');
+        const result = await generateMeetingSummary(context.actorId || 'system', toId(meetingId), true);
+        return { success: true, details: `Synthesized meeting summary with ${result.extractedTasks.length} tasks` };
+      } catch (err: any) {
+        return { success: false, details: `AI meeting summary failed: ${err.message}` };
+      }
+    }
+
     default:
       return { success: false, details: `Unknown action type: ${action.type}` };
   }

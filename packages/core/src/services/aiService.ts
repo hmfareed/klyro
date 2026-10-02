@@ -32,13 +32,82 @@ function oid(id: string): mongoose.Types.ObjectId {
   return new mongoose.Types.ObjectId(id);
 }
 
+function getEnvVar(name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const cwd = process.cwd();
+    const candidateFiles = [
+      path.resolve(cwd, '.env.local'),
+      path.resolve(cwd, '.env'),
+      path.resolve(cwd, 'apps/web/.env.local'),
+      path.resolve(cwd, 'apps/web/.env'),
+      path.resolve(cwd, '../../.env'),
+      path.resolve(cwd, '../../apps/web/.env.local'),
+    ];
+    for (const file of candidateFiles) {
+      if (fs.existsSync(file)) {
+        const lines = fs.readFileSync(file, 'utf8').split('\n');
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith(`${name}=`)) {
+            const val = trimmed.slice(name.length + 1).trim();
+            if (val) {
+              process.env[name] = val;
+              return val;
+            }
+          }
+        }
+      }
+    }
+  } catch {}
+  return undefined;
+}
+
 // ─── LLM Provider Client ──────────────────────────────────────────────────────
+// Provider cascade: NVIDIA NIM → OpenAI → Gemini → Anthropic → null (heuristic)
+// Set any one key in .env to activate that provider. NVIDIA is checked first.
 
 async function callLlm(prompt: string, systemPrompt?: string): Promise<string | null> {
-  const openaiKey = process.env.OPENAI_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY;
-  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const nvidiaKey = getEnvVar('NVIDIA_API_KEY');
+  const nvidiaModel = getEnvVar('NVIDIA_MODEL') || 'meta/llama-3.2-11b-vision-instruct';
+  const openaiKey = getEnvVar('OPENAI_API_KEY');
+  const geminiKey = getEnvVar('GEMINI_API_KEY');
+  const anthropicKey = getEnvVar('ANTHROPIC_API_KEY');
 
+  // ── 1. NVIDIA NIM (OpenAI-compatible) — https://build.nvidia.com ──────────
+  if (nvidiaKey) {
+    try {
+      const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${nvidiaKey}`,
+        },
+        body: JSON.stringify({
+          model: nvidiaModel,
+          messages: [
+            { role: 'system', content: systemPrompt || 'You are Klyro AI, a developer platform assistant.' },
+            { role: 'user', content: prompt },
+          ],
+          temperature: 0.3,
+          max_tokens: 1500,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.choices?.[0]?.message?.content || null;
+      } else {
+        const errText = await res.text().catch(() => '');
+        console.error(`[aiService] NVIDIA NIM returned ${res.status}:`, errText);
+      }
+    } catch (err: any) {
+      console.error('[aiService] NVIDIA NIM network error:', err?.message);
+    }
+  }
+
+  // ── 2. OpenAI ─────────────────────────────────────────────────────────────
   if (openaiKey) {
     try {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -61,10 +130,11 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
         return json.choices?.[0]?.message?.content || null;
       }
     } catch {
-      // Fall through to other providers or heuristic
+      // Fall through
     }
   }
 
+  // ── 3. Google Gemini ──────────────────────────────────────────────────────
   if (geminiKey) {
     try {
       const res = await fetch(
@@ -86,6 +156,7 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
     }
   }
 
+  // ── 4. Anthropic Claude ───────────────────────────────────────────────────
   if (anthropicKey) {
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -114,7 +185,11 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
   return null;
 }
 
+// Public export for use by aiChatService freeform routing
+export { callLlm as callLlmPublic };
+
 // ─── Project Summary ──────────────────────────────────────────────────────────
+
 
 export async function generateProjectSummary(
   userId: string,

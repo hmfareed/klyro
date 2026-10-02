@@ -16,6 +16,8 @@ import {
   Tag,
   Clock,
   ArrowRight,
+  MessageSquare,
+  Search,
 } from 'lucide-react';
 import type {
   AiProjectSummaryResponse,
@@ -24,6 +26,8 @@ import type {
   AiTaskBreakdownResponse,
   AiReleaseNotesResponse,
 } from '@klyro/types';
+import { AiChatPanel } from './AiChatPanel';
+import { AiSearchPanel } from './AiSearchPanel';
 
 interface AiAssistantPanelProps {
   workspaceId: string;
@@ -31,10 +35,13 @@ interface AiAssistantPanelProps {
   onClose?: () => void;
 }
 
-type TabKey = 'summary' | 'blockers' | 'standup' | 'breakdown' | 'writing' | 'release';
+type TabKey = 'chat' | 'search' | 'summary' | 'blockers' | 'standup' | 'breakdown' | 'writing' | 'release';
+
+
 
 export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistantPanelProps) {
-  const [activeTab, setActiveTab] = useState<TabKey>('summary');
+  const [activeTab, setActiveTab] = useState<TabKey>('chat');
+
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -265,13 +272,16 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
   };
 
   const tabs: { key: TabKey; label: string; icon: any }[] = [
-    { key: 'summary', label: 'Summary', icon: TrendingUp },
-    { key: 'blockers', label: 'Blockers', icon: AlertCircle },
-    { key: 'standup', label: 'Standup', icon: Calendar },
-    { key: 'breakdown', label: 'Breakdown', icon: ListTodo },
-    { key: 'writing', label: 'Writing', icon: FileText },
-    { key: 'release', label: 'Release Notes', icon: Sparkles },
+    { key: 'chat',     label: 'Chat',         icon: MessageSquare },
+    { key: 'search',   label: 'Search',       icon: Search },
+    { key: 'summary',  label: 'Summary',      icon: TrendingUp },
+    { key: 'blockers', label: 'Blockers',     icon: AlertCircle },
+    { key: 'standup',  label: 'Standup',      icon: Calendar },
+    { key: 'breakdown',label: 'Breakdown',    icon: ListTodo },
+    { key: 'writing',  label: 'Writing',      icon: FileText },
+    { key: 'release',  label: 'Release Notes',icon: Sparkles },
   ];
+
 
   return (
     <div className="flex flex-col h-full bg-white dark:bg-surface-sunken font-sans border-l border-slate-200 dark:border-line-soft">
@@ -334,9 +344,21 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       )}
 
       {/* Tab Content */}
+      {activeTab === 'chat' ? (
+        /* ── Chat tab uses full remaining height ── */
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <AiChatPanel workspaceId={workspaceId} projectId={projectId} />
+        </div>
+      ) : activeTab === 'search' ? (
+        /* ── Universal AI Search tab ── */
+        <div className="flex-1 min-h-0 p-5 overflow-hidden">
+          <AiSearchPanel workspaceId={workspaceId} projectId={projectId} />
+        </div>
+      ) : (
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {/* ── 1. Summary Tab ── */}
         {activeTab === 'summary' && (
+
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -784,6 +806,9 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
+
+

@@ -2639,6 +2639,21 @@ export interface AiMeetingTasksResponse {
   keyDecisions: string[];
 }
 
+export interface AiMeetingSummaryResponse {
+  meetingId: string;
+  meetingTitle: string;
+  summary: string;
+  keyDecisions: string[];
+  actionItems: Array<{
+    id?: string;
+    text: string;
+    suggestedAssigneeName?: string;
+    suggestedAssigneeId?: string;
+  }>;
+  extractedTasks: AiDraftTask[];
+}
+
+
 export const AiReleaseNotesInputSchema = z.object({
   projectId: z.string().min(1, 'Project ID is required'),
   milestoneId: z.string().optional(),
@@ -2965,7 +2980,11 @@ export type AutomationActionType =
   | 'add_label'
   | 'add_comment'
   | 'send_notification'
-  | 'trigger_webhook';
+  | 'trigger_webhook'
+  | 'ai_generate_summary'
+  | 'ai_breakdown_task'
+  | 'ai_summarize_meeting';
+
 
 export interface AutomationAction {
   type: AutomationActionType;
@@ -3024,6 +3043,88 @@ export interface UpdateAutomationRuleInput {
   actions?: AutomationAction[];
   enabled?: boolean;
 }
+
+// ==========================================
+// AI Chat & Conversation Types (Phase 1)
+// ==========================================
+
+export const AiChatMessageInputSchema = z.object({
+  message: z.string().min(1, 'Message cannot be empty').max(2000),
+  conversationId: z.string().nullish(), // allows undefined, null, or string
+  workspaceId: z.string().nullish(),    // allows undefined, null, or string
+  projectId: z.string().nullish(),      // allows undefined, null, or string
+});
+export type AiChatMessageInput = z.infer<typeof AiChatMessageInputSchema>;
+
+export interface AiCitationRef {
+  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project';
+  id: string;
+  label: string;
+  key?: string;
+}
+
+export interface AiChatResponse {
+  conversationId: string;
+  messageId: string;
+  answer: string;
+  intent: string;
+  citations: AiCitationRef[];
+}
+
+export const AiConversationListInputSchema = z.object({
+  workspaceId: z.string().nullish(),
+  projectId: z.string().nullish(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+export type AiConversationListInput = z.infer<typeof AiConversationListInputSchema>;
+
+
+export interface AiConversationSummary {
+  id: string;
+  title: string;
+  projectId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiMessageRecord {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  intent?: string;
+  citations?: AiCitationRef[];
+  createdAt: string;
+}
+
+export interface AiConversationDetail {
+  conversation: AiConversationSummary;
+  messages: AiMessageRecord[];
+}
+
+// AI Search
+export const AiSearchInputSchema = z.object({
+  query: z.string().min(1).max(500),
+  workspaceId: z.string().nullish(),
+  projectId: z.string().nullish(),
+});
+export type AiSearchInput = z.infer<typeof AiSearchInputSchema>;
+
+export interface AiSearchResultItem {
+  kind: 'task' | 'meeting' | 'project' | 'channel';
+  id: string;
+  key?: string;
+  title: string;
+  snippet?: string;
+  relevance: number;
+}
+
+export interface AiSearchResponse {
+  query: string;
+  results: AiSearchResultItem[];
+  answer: string;
+  citations: AiCitationRef[];
+}
+
 
 
 

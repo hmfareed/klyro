@@ -703,6 +703,8 @@ export interface IMeetingDocument extends Document {
   }>;
   startedAt?: Date;
   endedAt?: Date;
+  aiSummary?: string;
+  keyDecisions?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -750,6 +752,8 @@ const MeetingSchema = new Schema<IMeetingDocument>(
     ],
     startedAt: { type: Date },
     endedAt: { type: Date },
+    aiSummary: { type: String, default: '' },
+    keyDecisions: [{ type: String }],
   },
   { timestamps: true }
 );
@@ -3178,6 +3182,83 @@ AutomationExecutionSchema.index({ workspaceId: 1, executedAt: -1 });
 export const AutomationExecution: Model<IAutomationExecutionDocument> =
   mongoose.models.AutomationExecution ||
   mongoose.model<IAutomationExecutionDocument>('AutomationExecution', AutomationExecutionSchema);
+
+// -------------------------------------------------------------
+// AiConversation Model — Persistent AI chat threads (Phase 1)
+// Each conversation is scoped to a user + workspace, optionally
+// tied to a project for context-aware responses.
+// -------------------------------------------------------------
+export interface IAiConversationDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId | null;
+  title: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const AiConversationSchema = new Schema<IAiConversationDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null, index: true },
+    title: { type: String, required: true, trim: true, maxlength: 200, default: 'New conversation' },
+  },
+  { timestamps: true }
+);
+
+AiConversationSchema.index({ workspaceId: 1, userId: 1, updatedAt: -1 });
+
+// -------------------------------------------------------------
+// AiMessage Model — Individual messages in an AI conversation
+// role: 'user' | 'assistant'
+// intent: detected intent of the user turn for analytics/routing
+// citations: references to tasks/meetings/projects used in answer
+// -------------------------------------------------------------
+export interface IAiMessageCitation {
+  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project';
+  id: string;
+  label: string;
+  key?: string;
+}
+
+export interface IAiMessageDocument extends Document {
+  conversationId: mongoose.Types.ObjectId;
+  role: 'user' | 'assistant';
+  content: string;
+  intent?: string;
+  citations?: IAiMessageCitation[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const AiMessageSchema = new Schema<IAiMessageDocument>(
+  {
+    conversationId: { type: Schema.Types.ObjectId, ref: 'AiConversation', required: true, index: true },
+    role: { type: String, enum: ['user', 'assistant'], required: true },
+    content: { type: String, required: true, maxlength: 20000 },
+    intent: { type: String, default: null },
+    citations: [
+      {
+        kind: { type: String, enum: ['task', 'meeting', 'roadmap', 'comment', 'file', 'project'], required: true },
+        id: { type: String, required: true },
+        label: { type: String, required: true },
+        key: { type: String },
+      },
+    ],
+  },
+  { timestamps: true }
+);
+
+AiMessageSchema.index({ conversationId: 1, createdAt: 1 });
+
+export const AiConversation: Model<IAiConversationDocument> =
+  mongoose.models.AiConversation ||
+  mongoose.model<IAiConversationDocument>('AiConversation', AiConversationSchema);
+
+export const AiMessage: Model<IAiMessageDocument> =
+  mongoose.models.AiMessage || mongoose.model<IAiMessageDocument>('AiMessage', AiMessageSchema);
+
 
 
 
