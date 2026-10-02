@@ -11,6 +11,7 @@ import {
   ArrowRight,
   ShieldAlert,
   Search,
+  GripVertical,
 } from 'lucide-react';
 
 export interface DependencyTaskSummary {
@@ -19,6 +20,11 @@ export interface DependencyTaskSummary {
   title: string;
   status: string;
   priority: string;
+  assignee?: {
+    id?: string;
+    name?: string;
+    avatarUrl?: string;
+  } | null;
 }
 
 interface TaskDependenciesProps {
@@ -40,6 +46,8 @@ const STATUS_CONFIG: Record<string, { label: string; badge: string }> = {
   canceled: { label: 'Canceled', badge: 'bg-slate-100 text-slate-400 border-slate-200' },
 };
 
+export type RelationType = 'blocked_by' | 'blocks' | 'relates_to' | 'duplicates';
+
 export function TaskDependencies({
   taskId,
   workspaceId,
@@ -49,18 +57,24 @@ export function TaskDependencies({
   const [dependencies, setDependencies] = useState<{
     blockedBy: DependencyTaskSummary[];
     blocks: DependencyTaskSummary[];
+    relatesTo?: DependencyTaskSummary[];
+    duplicates?: DependencyTaskSummary[];
     isBlocked: boolean;
     unresolvedBlockersCount: number;
   }>({
     blockedBy: [],
     blocks: [],
+    relatesTo: [],
+    duplicates: [],
     isBlocked: false,
     unresolvedBlockersCount: 0,
   });
 
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [relationType, setRelationType] = useState<'blocked_by' | 'blocks'>('blocked_by');
+  const [relationType, setRelationType] = useState<RelationType>('blocked_by');
   const [searchQuery, setSearchQuery] = useState('');
   const [availableTasks, setAvailableTasks] = useState<any[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(false);
@@ -68,19 +82,35 @@ export function TaskDependencies({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchDependencies();
+    if (taskId) {
+      void fetchDependencies();
+    }
   }, [taskId]);
 
   const fetchDependencies = async () => {
+    if (!taskId) return;
     try {
       setLoading(true);
+      setFetchError(null);
       const res = await fetch(`/api/v1/tasks/${taskId}/dependencies`);
-      if (res.ok) {
-        const json = await res.json();
-        setDependencies(json.data);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Failed to load dependencies');
       }
-    } catch {
-      // best-effort
+      const json = await res.json();
+      if (json.data) {
+        setDependencies({
+          blockedBy: json.data.blockedBy || [],
+          blocks: json.data.blocks || [],
+          relatesTo: json.data.relatesTo || [],
+          duplicates: json.data.duplicates || [],
+          isBlocked: Boolean(json.data.isBlocked),
+          unresolvedBlockersCount: json.data.unresolvedBlockersCount || 0,
+        });
+      }
+      setLoaded(true);
+    } catch (err: any) {
+      setFetchError(err.message || 'Failed to load dependencies');
     } finally {
       setLoading(false);
     }
@@ -94,11 +124,12 @@ export function TaskDependencies({
       if (res.ok) {
         const json = await res.json();
         const tasks = json.data || json.tasks || [];
-        // Exclude current task and already linked tasks
         const existingIds = new Set([
           taskId,
-          ...dependencies.blockedBy.map((d) => d.id),
-          ...dependencies.blocks.map((d) => d.id),
+          ...(dependencies.blockedBy || []).map((d) => d.id),
+          ...(dependencies.blocks || []).map((d) => d.id),
+          ...(dependencies.relatesTo || []).map((d) => d.id),
+          ...(dependencies.duplicates || []).map((d) => d.id),
         ]);
         setAvailableTasks(tasks.filter((t: any) => !existingIds.has(t.id || t._id)));
       }
@@ -145,7 +176,7 @@ export function TaskDependencies({
     }
   };
 
-  const handleRemoveDependency = async (depId: string, type: 'blocked_by' | 'blocks') => {
+  const handleRemoveDependency = async (depId: string, type: RelationType) => {
     try {
       const res = await fetch(`/api/v1/tasks/${taskId}/dependencies/${depId}?type=${type}`, {
         method: 'DELETE',
@@ -167,23 +198,29 @@ export function TaskDependencies({
     return titleMatch || keyMatch;
   });
 
-  const totalDepsCount = dependencies.blockedBy.length + dependencies.blocks.length;
+  const totalDepsCount =
+    (dependencies.blockedBy || []).length +
+    (dependencies.blocks || []).length +
+    (dependencies.relatesTo || []).length +
+    (dependencies.duplicates || []).length;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-          <Link2 className="w-3.5 h-3.5 text-primary" />
+        <h4 className="text-[13px] font-bold text-slate-800 flex items-center gap-2">
+          <Link2 className="w-4 h-4 text-slate-500 shrink-0" />
           <span>Dependencies</span>
-          <span className="text-slate-400 font-normal">({totalDepsCount})</span>
+          {loaded && !fetchError && (
+            <span className="text-slate-400 font-normal">({totalDepsCount})</span>
+          )}
         </h4>
 
         {!showAddForm && (
           <button
             type="button"
             onClick={handleOpenAddForm}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0C66E4] hover:bg-blue-50 border border-blue-200/80 rounded-lg transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add link</span>
@@ -191,22 +228,43 @@ export function TaskDependencies({
         )}
       </div>
 
-      {/* Warning banner if currently blocked */}
+      <div className="border border-slate-200 rounded-xl p-3 bg-white w-full max-w-full space-y-2.5">
+        {/* Warning banner if currently blocked */}
       {dependencies.isBlocked && (
-        <div className="flex items-center gap-2.5 p-2.5 bg-rose-50 border border-rose-200/80 rounded-xl text-rose-800 text-xs font-medium">
+        <div className="flex items-center gap-2.5 p-2.5 bg-rose-50 border border-rose-200/80 rounded-xl text-rose-800 text-[12px] font-medium">
           <ShieldAlert className="w-4 h-4 text-rose-600 flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <span className="font-semibold">Blocked by {dependencies.unresolvedBlockersCount} unfinished task{dependencies.unresolvedBlockersCount > 1 ? 's' : ''}.</span>
-            <span className="text-[11px] text-rose-600 block sm:inline sm:ml-1">
+            <span className="font-semibold">
+              Blocked by {dependencies.unresolvedBlockersCount} unfinished task
+              {dependencies.unresolvedBlockersCount > 1 ? 's' : ''}.
+            </span>
+            <span className="text-[12px] text-rose-600 block sm:inline sm:ml-1">
               Complete blocking tasks before marking this task as done.
             </span>
           </div>
         </div>
       )}
 
-      {/* Error alert */}
+      {/* Error alert with retry */}
+      {fetchError && (
+        <div className="flex items-center justify-between p-3 bg-rose-50 border border-rose-200 rounded-xl text-[12px] text-rose-700">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="truncate">{fetchError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchDependencies()}
+            className="ml-3 px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-semibold text-[11px] transition shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Add form submit error */}
       {errorMsg && (
-        <div className="flex items-center gap-2 p-2.5 text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-xl">
+        <div className="flex items-center gap-2 p-2.5 text-[12px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
           <span className="flex-1">{errorMsg}</span>
           <button
@@ -223,7 +281,7 @@ export function TaskDependencies({
       {showAddForm && (
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 animate-in fade-in duration-150">
           <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
-            <span className="text-xs font-bold text-slate-700">Link another task</span>
+            <span className="text-[12px] font-bold text-slate-700">Link another task</span>
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
@@ -233,30 +291,27 @@ export function TaskDependencies({
             </button>
           </div>
 
-          {/* Relation Type Picker */}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setRelationType('blocked_by')}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold border transition ${
-                relationType === 'blocked_by'
-                  ? 'bg-primary text-white border-primary shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              Blocked by…
-            </button>
-            <button
-              type="button"
-              onClick={() => setRelationType('blocks')}
-              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold border transition ${
-                relationType === 'blocks'
-                  ? 'bg-primary text-white border-primary shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              Blocks…
-            </button>
+          {/* Relation Type Picker: 4 relation types */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {[
+              { id: 'blocked_by' as const, label: 'Is blocked by' },
+              { id: 'blocks' as const, label: 'Blocks' },
+              { id: 'relates_to' as const, label: 'Relates to' },
+              { id: 'duplicates' as const, label: 'Duplicates' },
+            ].map((rel) => (
+              <button
+                key={rel.id}
+                type="button"
+                onClick={() => setRelationType(rel.id)}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition text-center truncate ${
+                  relationType === rel.id
+                    ? 'bg-primary text-white border-primary shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                {rel.label}
+              </button>
+            ))}
           </div>
 
           {/* Search Input */}
@@ -267,7 +322,7 @@ export function TaskDependencies({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search tasks by key or title…"
-              className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary"
+              className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary"
               autoFocus
             />
           </div>
@@ -275,12 +330,12 @@ export function TaskDependencies({
           {/* Task candidate list */}
           <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
             {loadingTasks ? (
-              <div className="flex items-center justify-center py-4 text-xs text-slate-400 gap-1.5">
+              <div className="flex items-center justify-center py-4 text-[12px] text-slate-400 gap-1.5">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Loading workspace tasks…</span>
               </div>
             ) : filteredCandidates.length === 0 ? (
-              <div className="text-center py-4 text-xs text-slate-400 italic">
+              <div className="text-center py-4 text-[12px] text-slate-400 italic">
                 {searchQuery ? 'No matching tasks found' : 'No available tasks in this workspace'}
               </div>
             ) : (
@@ -290,7 +345,7 @@ export function TaskDependencies({
                   <div
                     key={t.id || t._id}
                     onClick={() => !submitting && handleAddDependency(t.id || t._id)}
-                    className="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200/80 hover:border-primary/50 hover:bg-blue-50/40 cursor-pointer transition text-xs"
+                    className="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200/80 hover:border-primary/50 hover:bg-blue-50/40 cursor-pointer transition text-[12px]"
                   >
                     <div className="flex items-center gap-2 min-w-0 pr-2">
                       <span className="font-bold text-primary flex-shrink-0">
@@ -312,113 +367,120 @@ export function TaskDependencies({
       )}
 
       {/* Dependencies List */}
-      {loading ? (
+      {!loaded && loading ? (
         <div className="space-y-2">
           <div className="h-9 bg-slate-100 animate-pulse rounded-xl" />
           <div className="h-9 bg-slate-100 animate-pulse rounded-xl" />
         </div>
-      ) : totalDepsCount === 0 && !showAddForm ? (
-        <p className="text-xs text-slate-400 italic py-1">No dependencies linked.</p>
+      ) : loaded && totalDepsCount === 0 && !showAddForm && !fetchError ? (
+        <div className="py-1 space-y-1">
+          <p className="text-[12px] text-slate-400 italic">No dependencies yet.</p>
+          <p className="text-[12px] text-slate-400">Connect related work to understand blockers.</p>
+          <button
+            type="button"
+            onClick={handleOpenAddForm}
+            className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0C66E4] hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add link</span>
+          </button>
+        </div>
       ) : (
-        <div className="space-y-3">
-          {/* Blocked by items */}
-          {dependencies.blockedBy.length > 0 && (
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Blocked by
-              </span>
-              <div className="space-y-1">
-                {dependencies.blockedBy.map((dep) => {
-                  const isDone = dep.status === 'done' || dep.status === 'canceled';
-                  const cfg = STATUS_CONFIG[dep.status] || STATUS_CONFIG.todo;
+        <div className="space-y-1.5">
+          {/* Render all dependencies in unified list */}
+          {[
+            ...(dependencies.blocks || []).map((dep) => ({
+              ...dep,
+              relationType: 'blocks' as const,
+              label: 'Blocks',
+              badgeCls: 'bg-rose-50 text-rose-600 border-rose-100',
+            })),
+            ...(dependencies.blockedBy || []).map((dep) => ({
+              ...dep,
+              relationType: 'blocked_by' as const,
+              label: 'Depends on',
+              badgeCls: 'bg-blue-50 text-blue-600 border-blue-100',
+            })),
+            ...(dependencies.relatesTo || []).map((dep) => ({
+              ...dep,
+              relationType: 'relates_to' as const,
+              label: 'Relates to',
+              badgeCls: 'bg-purple-50 text-purple-600 border-purple-100',
+            })),
+            ...(dependencies.duplicates || []).map((dep) => ({
+              ...dep,
+              relationType: 'duplicates' as const,
+              label: 'Duplicates',
+              badgeCls: 'bg-amber-50 text-amber-600 border-amber-100',
+            })),
+          ].map((dep) => {
+            const isDone = dep.status === 'done' || dep.status === 'canceled';
 
-                  return (
-                    <div
-                      key={dep.id}
-                      className="group flex items-center justify-between p-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs hover:border-slate-300 transition"
+            return (
+              <div
+                key={`${dep.relationType}-${dep.id}`}
+                className="group flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-100 transition text-[12px]"
+              >
+                <div className="flex items-center gap-2 min-w-0 pr-2 flex-1">
+                  <GripVertical className="w-3.5 h-3.5 text-slate-300 opacity-60 group-hover:opacity-100 shrink-0" />
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask?.(dep.id)}
+                    className="font-bold text-[#0C66E4] hover:underline shrink-0"
+                  >
+                    {dep.key}
+                  </button>
+                  <span
+                    onClick={() => onSelectTask?.(dep.id)}
+                    className={`font-medium truncate transition ${
+                      onSelectTask ? 'cursor-pointer hover:text-[#0C66E4]' : ''
+                    } ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}`}
+                  >
+                    {dep.title}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${dep.badgeCls}`}
+                  >
+                    {dep.label}
+                  </span>
+
+                  {dep.assignee && (
+                    <span
+                      title={`Assigned to ${dep.assignee.name || 'Member'}`}
+                      className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[9px] overflow-hidden shrink-0"
                     >
-                      <div
-                        onClick={() => onSelectTask?.(dep.id)}
-                        className={`flex items-center gap-2 min-w-0 pr-2 ${
-                          onSelectTask ? 'cursor-pointer' : ''
-                        }`}
-                      >
-                        <span className="font-bold text-primary flex-shrink-0">{dep.key}</span>
-                        <span
-                          className={`font-medium truncate ${
-                            isDone ? 'line-through text-slate-400' : 'text-slate-800'
-                          }`}
-                        >
-                          {dep.title}
-                        </span>
-                      </div>
+                      {dep.assignee.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={dep.assignee.avatarUrl}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        (dep.assignee.name || '?').slice(0, 1).toUpperCase()
+                      )}
+                    </span>
+                  )}
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${cfg.badge}`}>
-                          {cfg.label}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDependency(dep.id, 'blocked_by')}
-                          className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 rounded transition"
-                          title="Remove dependency"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveDependency(dep.id, dep.relationType as any)}
+                    className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 rounded transition"
+                    title="Remove dependency"
+                    aria-label={`Remove ${dep.key} dependency`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-
-          {/* Blocks items */}
-          {dependencies.blocks.length > 0 && (
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Blocks
-              </span>
-              <div className="space-y-1">
-                {dependencies.blocks.map((dep) => {
-                  const cfg = STATUS_CONFIG[dep.status] || STATUS_CONFIG.todo;
-
-                  return (
-                    <div
-                      key={dep.id}
-                      className="group flex items-center justify-between p-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs hover:border-slate-300 transition"
-                    >
-                      <div
-                        onClick={() => onSelectTask?.(dep.id)}
-                        className={`flex items-center gap-2 min-w-0 pr-2 ${
-                          onSelectTask ? 'cursor-pointer' : ''
-                        }`}
-                      >
-                        <span className="font-bold text-primary flex-shrink-0">{dep.key}</span>
-                        <span className="font-medium text-slate-800 truncate">{dep.title}</span>
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${cfg.badge}`}>
-                          {cfg.label}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDependency(dep.id, 'blocks')}
-                          className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 rounded transition"
-                          title="Remove dependency"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+            );
+          })}
         </div>
       )}
+      </div>
     </div>
   );
 }

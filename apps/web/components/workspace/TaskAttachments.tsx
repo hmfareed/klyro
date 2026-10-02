@@ -167,7 +167,7 @@ export function TaskAttachments({
     <div className="space-y-3">
       {/* Header & Attach Action */}
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+        <h4 className="text-[12px] font-bold text-slate-800 flex items-center gap-1.5">
           <Paperclip className="w-3.5 h-3.5 text-primary" />
           <span>Attachments</span>
           <span className="text-slate-400 font-normal">({attachments.length})</span>
@@ -177,7 +177,7 @@ export function TaskAttachments({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition disabled:opacity-50"
         >
           {uploading ? (
             <>
@@ -203,7 +203,7 @@ export function TaskAttachments({
 
       {/* Error notification */}
       {errorMsg && (
-        <div className="flex items-center gap-2 p-2.5 text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-xl">
+        <div className="flex items-center gap-2 p-2.5 text-[12px] text-rose-600 bg-rose-50 border border-rose-100 rounded-xl">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span className="flex-1">{errorMsg}</span>
           <button
@@ -234,7 +234,7 @@ export function TaskAttachments({
           <UploadCloud
             className={`w-5 h-5 transition ${dragOver ? 'text-primary' : 'text-slate-400'}`}
           />
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-[12px] text-slate-500 font-medium">
             Drag &amp; drop files here, or{' '}
             <button
               type="button"
@@ -290,7 +290,7 @@ export function TaskAttachments({
                     href={att.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-semibold text-slate-800 hover:text-primary truncate block transition"
+                    className="text-[12px] font-semibold text-slate-800 hover:text-primary truncate block transition"
                     title={att.name}
                   >
                     {att.name}
@@ -338,7 +338,7 @@ export function TaskAttachments({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <span className="text-xs font-bold text-slate-800 truncate pr-4">
+              <span className="text-[12px] font-bold text-slate-800 truncate pr-4">
                 {previewImage.name}
               </span>
               <div className="flex items-center gap-2">

@@ -52,8 +52,7 @@ export async function unwatchTask(taskId: string, userId: string): Promise<{ wat
   return { watching: false };
 }
 
-export async function isWatchingTask(taskId: string, userId: string): Promise<boolean> {
-  const mongoOk = await isMongoAvailable();
+export async function isWatchingTask(taskId: string, userId: string): Promise<boolean> {  const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
     if (!isOid(taskId) || !isOid(userId)) return false;
@@ -122,6 +121,14 @@ export async function countTaskWatchers(taskId: string): Promise<number> {
     if (String(w.taskId) === String(taskId)) n++;
   }
   return n;
+}
+
+/**
+ * Remove another user from watchers (manager action; the route enforces it).
+ * Users can always remove themselves via unwatchTask.
+ */
+export async function removeTaskWatcher(taskId: string, userId: string): Promise<void> {
+  await unwatchTask(taskId, userId);
 }
 
 /**

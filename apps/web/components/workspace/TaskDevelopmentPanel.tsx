@@ -122,7 +122,7 @@ export function TaskDevelopmentPanel({
     <div className="space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+        <h4 className="text-[12px] font-bold text-slate-800 flex items-center gap-1.5">
           <Code2 className="w-3.5 h-3.5 text-primary" />
           <span>Development &amp; Git</span>
           {hasActivity && (
@@ -144,7 +144,7 @@ export function TaskDevelopmentPanel({
             });
             setShowAddModal(true);
           }}
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Link branch / PR</span>
@@ -154,7 +154,7 @@ export function TaskDevelopmentPanel({
       {/* Suggested Branch with Copy Command */}
       {vcsData?.suggestedBranch && (
         <div className="bg-slate-900 text-slate-200 rounded-xl p-3 space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <div className="flex items-center justify-between text-[12px] text-slate-400">
             <span className="flex items-center gap-1.5 font-medium">
               <Terminal className="w-3.5 h-3.5 text-emerald-400" />
               <span>Checkout branch</span>
@@ -177,7 +177,7 @@ export function TaskDevelopmentPanel({
               )}
             </button>
           </div>
-          <code className="text-xs font-mono text-emerald-300 break-all block">
+          <code className="text-[12px] font-mono text-emerald-300 break-all block">
             {vcsData.gitCommand}
           </code>
         </div>
@@ -187,7 +187,7 @@ export function TaskDevelopmentPanel({
       {loading ? (
         <div className="h-10 bg-slate-100 animate-pulse rounded-xl" />
       ) : !hasActivity ? (
-        <p className="text-xs text-slate-400 italic py-1">
+        <p className="text-[12px] text-slate-400 italic py-1">
           No branches, pull requests, or commits linked yet. Include{' '}
           <span className="font-mono font-semibold text-slate-600 bg-slate-100 px-1 py-0.5 rounded">
             {taskKey || vcsData?.taskKey || 'KLY-0'}
@@ -200,7 +200,7 @@ export function TaskDevelopmentPanel({
           {pullRequests.map((pr) => (
             <div
               key={pr.id || pr.number}
-              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs"
+              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-[12px]"
             >
               <div className="flex items-center gap-2 min-w-0 pr-2">
                 <GitPullRequest
@@ -248,7 +248,7 @@ export function TaskDevelopmentPanel({
           {branches.map((b, i) => (
             <div
               key={i}
-              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs"
+              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-[12px]"
             >
               <div className="flex items-center gap-2 min-w-0 pr-2">
                 <GitBranch className="w-4 h-4 text-primary flex-shrink-0" />
@@ -272,7 +272,7 @@ export function TaskDevelopmentPanel({
           {commits.slice(0, 5).map((c, i) => (
             <div
               key={i}
-              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs"
+              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-[12px]"
             >
               <div className="flex items-center gap-2 min-w-0 pr-2">
                 <GitCommit className="w-4 h-4 text-slate-400 flex-shrink-0" />
@@ -291,11 +291,11 @@ export function TaskDevelopmentPanel({
       {showAddModal && (
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-            <span className="text-xs font-bold text-slate-800">Manually Link Git Resource</span>
+            <span className="text-[12px] font-bold text-slate-800">Manually Link Git Resource</span>
             <button
               type="button"
               onClick={() => setShowAddModal(false)}
-              className="text-slate-400 hover:text-slate-600 text-xs font-bold"
+              className="text-slate-400 hover:text-slate-600 text-[12px] font-bold"
             >
               Cancel
             </button>
@@ -305,7 +305,7 @@ export function TaskDevelopmentPanel({
             <button
               type="button"
               onClick={() => setAddType('branch')}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              className={`flex-1 py-1.5 rounded-lg text-[12px] font-semibold border transition ${
                 addType === 'branch'
                   ? 'bg-primary text-white border-primary shadow-xs'
                   : 'bg-white text-slate-600 border-slate-200'
@@ -316,7 +316,7 @@ export function TaskDevelopmentPanel({
             <button
               type="button"
               onClick={() => setAddType('pr')}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              className={`flex-1 py-1.5 rounded-lg text-[12px] font-semibold border transition ${
                 addType === 'pr'
                   ? 'bg-primary text-white border-primary shadow-xs'
                   : 'bg-white text-slate-600 border-slate-200'
@@ -334,7 +334,7 @@ export function TaskDevelopmentPanel({
                   placeholder="Branch name (e.g. feature/KLY-12-auth)"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary"
+                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary"
                   required
                 />
                 <input
@@ -342,7 +342,7 @@ export function TaskDevelopmentPanel({
                   placeholder="Branch GitHub URL (optional)"
                   value={form.url}
                   onChange={(e) => setForm({ ...form, url: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary"
+                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary"
                 />
               </>
             ) : (
@@ -353,7 +353,7 @@ export function TaskDevelopmentPanel({
                     placeholder="PR # (e.g. 42)"
                     value={form.number}
                     onChange={(e) => setForm({ ...form, number: e.target.value })}
-                    className="w-24 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary"
+                    className="w-24 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary"
                     required
                   />
                   <input
@@ -361,7 +361,7 @@ export function TaskDevelopmentPanel({
                     placeholder="PR Title"
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    className="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary"
+                    className="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary"
                     required
                   />
                 </div>
@@ -370,7 +370,7 @@ export function TaskDevelopmentPanel({
                   placeholder="GitHub PR URL (e.g. https://github.com/org/repo/pull/42)"
                   value={form.url}
                   onChange={(e) => setForm({ ...form, url: e.target.value })}
-                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-primary"
+                  className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary"
                   required
                 />
               </>
@@ -379,7 +379,7 @@ export function TaskDevelopmentPanel({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+              className="w-full py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-[12px] font-semibold flex items-center justify-center gap-1.5 transition"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>Link to Task</span>

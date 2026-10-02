@@ -6,6 +6,7 @@ import {
   Trash2,
   Calendar,
   User,
+  UserPlus,
   Check,
   Plus,
   Pin,
@@ -36,10 +37,45 @@ import {
   Type,
   Search,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  Minus,
+  Equal,
+  Target,
+  ShieldAlert,
+  Layers,
+  GitFork,
+  Timer,
+  Disc,
+  SlidersHorizontal,
+  UserCheck,
+  Trophy,
+  Compass,
   Video,
   GitBranch,
   Pencil,
   FolderInput,
+  PanelRight,
+  Maximize2,
+  Minimize2,
+  Users,
+  Tag,
+  Clock,
+  Flag,
+  Send,
+  Globe,
+  FileText,
+  Activity,
+  MessageSquare,
+  Paperclip,
+  CalendarDays,
+  Workflow,
+  GripVertical,
+  Crosshair,
+  AtSign,
+  CircleUser,
+  ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
 import { TASK_STATUSES_CANONICAL } from '@klyro/types';
 import { useAuth } from '@/lib/auth-context';
@@ -68,6 +104,8 @@ interface TaskDetailModalProps {
   onScheduleMeeting?: () => void;
   onOpenMeeting?: () => void;
   onOpenRoadmap?: () => void;
+  onOpenProject?: (project: any) => void;
+  onOpenSpace?: (organizationId: string) => void;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -105,11 +143,20 @@ const TYPE_OPTIONS = [
 
 const PRIORITY_OPTIONS = [
   { id: 'urgent', label: 'Urgent' },
-  { id: 'high', label: 'Highest' },
+  { id: 'high', label: 'High' },
   { id: 'medium', label: 'Medium' },
   { id: 'low', label: 'Low' },
   { id: 'none', label: 'No priority' },
 ];
+
+function PriorityIcon({ priority, className }: { priority?: string; className?: string }) {
+  const p = priority || 'medium';
+  if (p === 'urgent') return <ArrowUp className={`text-rose-600 ${className || 'w-3.5 h-3.5 stroke-[2.5]'}`} />;
+  if (p === 'high') return <ArrowUp className={`text-amber-600 ${className || 'w-3.5 h-3.5 stroke-[2.5]'}`} />;
+  if (p === 'medium') return <Equal className={`text-yellow-500 ${className || 'w-3.5 h-3.5 stroke-[2.5]'}`} />;
+  if (p === 'low') return <ArrowDown className={`text-blue-500 ${className || 'w-3.5 h-3.5 stroke-[2.5]'}`} />;
+  return <Minus className={`text-slate-400 ${className || 'w-3.5 h-3.5 stroke-[2.5]'}`} />;
+}
 
 const PINNABLE_FIELDS = [
   { id: 'assignee', label: 'Assignee' },
@@ -182,17 +229,35 @@ function memberRole(m: any): string {
   return String(m?.role || m?.userRole || '').toLowerCase();
 }
 
+function relTime(ts: number | null, now: number): string | null {
+  if (!ts) return null;
+  const s = Math.max(0, Math.floor((now - ts) / 1000));
+  if (s < 10) return 'just now';
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
 /** Jira-style date field: value in a bordered pill, "None" when empty. */
 function DateField({
   value,
   onSave,
   canEdit,
   placeholder,
+  showChevron,
+  min,
+  max,
 }: {
   value: any;
   onSave: (iso: string | null) => void;
   canEdit: boolean;
   placeholder?: string;
+  showChevron?: boolean;
+  min?: string;
+  max?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -227,14 +292,19 @@ function DateField({
         }}
         disabled={!canEdit}
         title={canEdit ? 'Change date' : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[13px] font-semibold transition ${
+        className={`items-center gap-2 h-[22px] text-[12px] font-medium transition min-w-0 max-w-full ${
+          showChevron ? 'flex w-full justify-between' : 'inline-flex'
+        } ${
           formatted === 'None'
-            ? 'border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-100'
-            : 'border-slate-200 bg-white text-slate-800 hover:border-[#0C66E4]'
+            ? 'text-slate-400 hover:text-slate-600'
+            : 'text-slate-800 hover:text-[#0C66E4]'
         } ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}
       >
-        <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-        <span>{formatted === 'None' ? placeholder || 'None' : formatted}</span>
+        <div className="flex items-center gap-2 min-w-0 overflow-hidden h-[22px]">
+          <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
+          <span className="truncate leading-4">{formatted === 'None' ? placeholder || 'None' : formatted}</span>
+        </div>
+        {showChevron && canEdit && <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1 self-center" />}
       </button>
     );
   }
@@ -244,6 +314,8 @@ function DateField({
       <input
         type="date"
         value={draft}
+        min={min}
+        max={max}
         autoFocus
         onChange={(e) => {
           const v = e.target.value;
@@ -253,7 +325,7 @@ function DateField({
             setOpen(false);
           }
         }}
-        className="min-w-0 flex-1 bg-white border border-[#0C66E4] rounded-md px-1.5 py-1 text-[13px] font-semibold text-slate-800 focus:outline-none"
+        className="min-w-0 flex-1 bg-white border border-[#0C66E4] rounded-md px-1.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none"
       />
       <button
         type="button"
@@ -289,6 +361,8 @@ export function TaskDetailModal({
   onScheduleMeeting,
   onOpenMeeting,
   onOpenRoadmap,
+  onOpenProject,
+  onOpenSpace,
 }: TaskDetailModalProps) {
   const { user } = useAuth();
   const currentUserId = String(user?.id || (user as any)?._id || '');
@@ -319,6 +393,8 @@ export function TaskDetailModal({
   const [descDraft, setDescDraft] = useState('');
   const [descDirty, setDescDirty] = useState(false);
   const [descSaving, setDescSaving] = useState(false);
+  const [descSavedAt, setDescSavedAt] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [mentionOpen, setMentionOpen] = useState(false);
   const descRef = useRef<HTMLTextAreaElement | null>(null);
   const descTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -326,6 +402,8 @@ export function TaskDetailModal({
   // Acceptance criteria
   const [criteria, setCriteria] = useState<Array<{ id: string; text: string; done: boolean }>>([]);
   const [newCriterion, setNewCriterion] = useState('');
+  const [showAddCriterion, setShowAddCriterion] = useState(false);
+  const criterionInputRef = useRef<HTMLInputElement | null>(null);
   const [editingCriterionId, setEditingCriterionId] = useState<string | null>(null);
   const [criterionDraft, setCriterionDraft] = useState('');
 
@@ -342,7 +420,10 @@ export function TaskDetailModal({
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [estimateAmount, setEstimateAmount] = useState('');
   const [estimateUnit, setEstimateUnit] = useState<(typeof ESTIMATE_UNITS)[number]['id']>('hours');
+  const [isEditingEstimate, setIsEditingEstimate] = useState(false);
+  const estimateInputRef = useRef<HTMLInputElement | null>(null);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
+  const [pinnedAssigneeOpen, setPinnedAssigneeOpen] = useState(false);
   const [assigneeSearch, setAssigneeSearch] = useState('');
 
   // Parent + project context (team)
@@ -355,9 +436,12 @@ export function TaskDetailModal({
 
   // Subtasks
   const [subtasks, setSubtasks] = useState<any[]>([]);
-  const [subtasksLoading, setSubtasksLoading] = useState(false);
+  const [subtasksLoading, setSubtasksLoading] = useState(true);
+  const [subtasksLoaded, setSubtasksLoaded] = useState(false);
+  const [subtasksError, setSubtasksError] = useState<string | null>(null);
   const [newSubtask, setNewSubtask] = useState('');
   const [addingSubtask, setAddingSubtask] = useState(false);
+  const [subMenuId, setSubMenuId] = useState<string | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
 
   // Meetings + roadmap context
@@ -368,6 +452,25 @@ export function TaskDetailModal({
   const [roadmapLinks, setRoadmapLinks] = useState<any[]>([]);
   const [roadmapLoading, setRoadmapLoading] = useState(false);
 
+  // Breadcrumb context + content tabs
+  const [projectObj, setProjectObj] = useState<any | null>(null);
+  const [orgName, setOrgName] = useState<string | null>(null);
+  const [contentTab, setContentTab] = useState<
+    'details' | 'activity' | 'comments' | 'files' | 'development' | 'meetings' | 'roadmap'
+  >('details');
+  const aiCardRef = useRef<HTMLDivElement | null>(null);
+  const [aiCollapsed, setAiCollapsed] = useState(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const [keyCopied, setKeyCopied] = useState(false);
+  const [activeFormats, setActiveFormats] = useState({
+    bold: false,
+    italic: false,
+    link: false,
+    bullet: false,
+    number: false,
+    code: false,
+  });
+
   // Activity tabs (+ merged All)
   const [activityTab, setActivityTab] = useState<ActivityTab>('comments');
   const [allComments, setAllComments] = useState<any[]>([]);
@@ -377,6 +480,26 @@ export function TaskDetailModal({
   const [watching, setWatching] = useState(false);
   const [watchCount, setWatchCount] = useState(0);
   const [watchBusy, setWatchBusy] = useState(false);
+  const [watchers, setWatchers] = useState<any[]>([]);
+  const [watchersOpen, setWatchersOpen] = useState(false);
+  const [configureOpen, setConfigureOpen] = useState(false);
+
+  // Project visibility (Share & Permissions)
+  const [projectVisibility, setProjectVisibility] = useState<string>('');
+  const [savingVisibility, setSavingVisibility] = useState(false);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
+
+  // Sidebar AI assistant (work-item Q&A with citations)
+  const [aiQ, setAiQ] = useState('');
+  const [aiAsking, setAiAsking] = useState(false);
+  const [aiChat, setAiChat] = useState<
+    Array<{
+      q: string;
+      a: string | null;
+      error?: string;
+      citations?: Array<{ kind: string; id: string; label: string; key?: string }>;
+    }>
+  >([]);
 
   // AI action panel (review-before-apply)
   const [aiKind, setAiKind] = useState<AiKind>(null);
@@ -397,6 +520,17 @@ export function TaskDetailModal({
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveProjectId, setMoveProjectId] = useState('');
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [fieldFilter, setFieldFilter] = useState('');
+  const [findFieldOpen, setFindFieldOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [railOpen, setRailOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem('klyro:workitem-rail') !== 'closed';
+    } catch {
+      return true;
+    }
+  });
+  const [railTab, setRailTab] = useState<'activity' | 'mentions'>('activity');
   const [cloneOpts, setCloneOpts] = useState({
     includeDescription: true,
     includeSubtasks: true,
@@ -407,7 +541,34 @@ export function TaskDetailModal({
   const [cloning, setCloning] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const depsRef = useRef<HTMLDivElement | null>(null);
+  const activityRef = useRef<HTMLDivElement | null>(null);
   const pushedRef = useRef(false);
+
+  const fetchSubtasks = async () => {
+    if (!projectId || !taskId) {
+      setSubtasks([]);
+      setSubtasksLoading(false);
+      setSubtasksLoaded(true);
+      return;
+    }
+    setSubtasksLoading(true);
+    setSubtasksError(null);
+    try {
+      const res = await fetch(`/api/v1/projects/${projectId}/tasks?parentId=${taskId}`);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Failed to load subtasks');
+      }
+      const j = await res.json();
+      setSubtasks(j.data || []);
+      setSubtasksLoaded(true);
+    } catch (err: any) {
+      setSubtasks([]);
+      setSubtasksError(err?.message || 'Failed to load subtasks');
+    } finally {
+      setSubtasksLoading(false);
+    }
+  };
 
   const fetchScope = () => {
     if (!projectId) {
@@ -429,19 +590,25 @@ export function TaskDetailModal({
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((j) => setMilestones(j?.data || []))
       .catch(() => setMilestones([]));
-    setSubtasksLoading(true);
-    fetch(`/api/v1/projects/${projectId}/tasks?parentId=${taskId}`)
-      .then((r) => (r.ok ? r.json() : { data: [] }))
-      .then((j) => setSubtasks(j.data || []))
-      .catch(() => setSubtasks([]))
-      .finally(() => setSubtasksLoading(false));
+    void fetchSubtasks();
     fetch(`/api/v1/projects/${projectId}`)
       .then((r: any) => (r.ok ? r.json() : null))
       .then((j: any) => {
         const p: any = j?.data || j;
         if (!p) return;
+        setProjectObj(p);
+        if (p.visibility) setProjectVisibility(String(p.visibility));
         const orgId = p.organizationId ? String(p.organizationId) : '';
         const teamId = String(p.ownerTeamId || p.teamId || '');
+        if (orgId) {
+          fetch(`/api/v1/organizations/${orgId}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((oj) => {
+              const o = oj?.data || oj;
+              if (o?.name) setOrgName(o.name);
+            })
+            .catch(() => {});
+        }
         if (orgId && teamId) {
           fetch(`/api/v1/organizations/${orgId}/teams`)
             .then((r) => (r.ok ? r.json() : null))
@@ -488,6 +655,25 @@ export function TaskDetailModal({
     setDeleteConfirm('');
     setMoveOpen(false);
     setCloneOpen(false);
+    setFieldFilter('');
+    setFindFieldOpen(false);
+    setConfigureOpen(false);
+    setWatchersOpen(false);
+    setAiQ('');
+    setAiChat([]);
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get('tab');
+      if (t && ['details', 'activity', 'comments', 'files', 'development', 'meetings', 'roadmap'].includes(t)) {
+        setContentTab(t as any);
+      } else {
+        setContentTab('details');
+      }
+    } catch {
+      setContentTab('details');
+    }
+    setSubtasksLoaded(false);
+    setSubtasksError(null);
     setActivityTab('comments');
     setAllComments([]);
     setAllHistory([]);
@@ -506,6 +692,7 @@ export function TaskDetailModal({
     setNewCriterion('');
     setEditingCriterionId(null);
     setAssigneeOpen(false);
+    setPinnedAssigneeOpen(false);
     setAssigneeSearch('');
     setParentTask(null);
     setParentSearch('');
@@ -514,16 +701,17 @@ export function TaskDetailModal({
     setProjectTeamName(null);
     try {
       const raw = window.localStorage.getItem(pinnedKey(taskId));
-      const parsed = raw ? JSON.parse(raw) : [];
+      const defaultPinned: PinnableField[] = ['assignee', 'priority', 'dueDate'];
+      const parsed = raw ? JSON.parse(raw) : defaultPinned;
       setPinned(
-        Array.isArray(parsed)
+        Array.isArray(parsed) && parsed.length > 0
           ? parsed.filter((f: string) =>
               (PINNABLE_FIELDS as readonly { id: string }[]).some((p) => p.id === f)
             )
-          : []
+          : defaultPinned
       );
     } catch {
-      setPinned([]);
+      setPinned(['assignee', 'priority', 'dueDate']);
     }
     fetchScope();
     fetchConnections();
@@ -534,15 +722,7 @@ export function TaskDetailModal({
         .then((j) => setParentTask(j?.data || null))
         .catch(() => setParentTask(null));
     }
-    fetch(`/api/v1/tasks/${taskId}/watchers`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (j?.data) {
-          setWatching(Boolean(j.data.watching));
-          setWatchCount(Number(j.data.count || 0));
-        }
-      })
-      .catch(() => {});
+    void refreshWatchers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, projectId]);
 
@@ -585,11 +765,20 @@ export function TaskDetailModal({
   useEffect(() => {
     function onDocClick(e: MouseEvent) {
       if (menuOpen && !menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+      const t = e.target as HTMLElement;
+      if (pinnedAssigneeOpen && !t.closest?.('[data-pinned-assignee]')) setPinnedAssigneeOpen(false);
+      if (assigneeOpen && !t.closest?.('[data-details-assignee]')) setAssigneeOpen(false);
+      if (subMenuId && !t.closest?.('[data-submenu]')) setSubMenuId(null);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (pinnedAssigneeOpen || assigneeOpen) {
+        setPinnedAssigneeOpen(false);
+        setAssigneeOpen(false);
+        return;
+      }
       if (deleteOpen || moveOpen || cloneOpen) {
         setDeleteOpen(false);
         setMoveOpen(false);
@@ -600,6 +789,11 @@ export function TaskDetailModal({
         setMenuOpen(false);
         return;
       }
+      if (descDirty) {
+        if (!confirm('You have unsaved changes in description. Discard changes and close?')) {
+          return;
+        }
+      }
       onClose();
     }
     document.addEventListener('mousedown', onDocClick);
@@ -608,7 +802,56 @@ export function TaskDetailModal({
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [menuOpen, deleteOpen, moveOpen, cloneOpen, onClose]);
+  }, [menuOpen, subMenuId, deleteOpen, moveOpen, cloneOpen, pinnedAssigneeOpen, assigneeOpen, descDirty, onClose]);
+
+  const handleSafeClose = () => {
+    if (descDirty) {
+      if (!confirm('You have unsaved changes in description. Discard changes and close?')) {
+        return;
+      }
+    }
+    onClose();
+  };
+
+  const handleSelectTab = (tabId: typeof contentTab) => {
+    setContentTab(tabId);
+    try {
+      const url = new URL(window.location.href);
+      if (tabId === 'details') {
+        url.searchParams.delete('tab');
+      } else {
+        url.searchParams.set('tab', tabId);
+      }
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    function trapTab(e: KeyboardEvent) {
+      if (e.key !== 'Tab' || !modalRef.current) return;
+      const focusable = modalRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    window.addEventListener('keydown', trapTab);
+    return () => window.removeEventListener('keydown', trapTab);
+  }, []);
 
   // Parent search (debounced, excludes self + known subtasks).
   useEffect(() => {
@@ -652,13 +895,23 @@ export function TaskDetailModal({
     descTimer.current = setTimeout(async () => {
       const ok = await saveFieldRef.current({ description: descDraft });
       setDescSaving(false);
-      if (ok) setDescDirty(false);
+      if (ok) {
+        setDescDirty(false);
+        setDescSavedAt(Date.now());
+      }
     }, 1500);
     return () => {
       if (descTimer.current) clearTimeout(descTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descDraft, editingDesc, descDirty]);
+
+  // Relative "saved x ago" ticker.
+  useEffect(() => {
+    if (!descSavedAt) return;
+    const t = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, [descSavedAt]);
 
   if (!task) return null;
 
@@ -689,6 +942,14 @@ export function TaskDetailModal({
 
   const saveField = async (patch: Record<string, any>): Promise<boolean> => {
     setSaveError(null);
+    if (patch.dueDate && task.startDate && new Date(patch.dueDate) < new Date(task.startDate)) {
+      setSaveError('Due date cannot be earlier than start date');
+      return false;
+    }
+    if (patch.startDate && task.dueDate && new Date(patch.startDate) > new Date(task.dueDate)) {
+      setSaveError('Start date cannot be later than due date');
+      return false;
+    }
     setSaving(true);
     try {
       const ok = await onUpdate(taskId, patch);
@@ -699,6 +960,9 @@ export function TaskDetailModal({
       setSavedTick(true);
       setTimeout(() => setSavedTick(false), 1500);
       return true;
+    } catch (err: any) {
+      setSaveError(err?.message || 'Could not save. Your change was reverted.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -744,6 +1008,25 @@ export function TaskDetailModal({
     });
   };
 
+  const movePinned = (field: PinnableField, direction: 'up' | 'down') => {
+    setPinned((prev) => {
+      const idx = prev.indexOf(field);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const next = [...prev];
+      const temp = next[idx];
+      next[idx] = next[targetIdx];
+      next[targetIdx] = temp;
+      try {
+        window.localStorage.setItem(pinnedKey(taskId), JSON.stringify(next));
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+  };
+
   const toggleWatch = async () => {
     if (watchBusy) return;
     setWatchBusy(true);
@@ -762,6 +1045,102 @@ export function TaskDetailModal({
     }
   };
 
+  const refreshWatchers = async () => {
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/watchers`);
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) {
+        setWatchers(json.data.watchers || []);
+        setWatchCount(Number(json.data.count ?? (json.data.watchers || []).length));
+        setWatching(Boolean(json.data.watching));
+      }
+    } catch {
+      // best-effort
+    }
+  };
+
+  const removeWatcher = async (userId: string) => {
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/watchers/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) await refreshWatchers();
+    } catch {
+      // best-effort
+    }
+  };
+
+  const saveVisibility = async (visibility: string) => {
+    if (!projectId || savingVisibility) return;
+    setSavingVisibility(true);
+    try {
+      const res = await fetch(`/api/v1/projects/${projectId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visibility }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Could not update visibility');
+      setProjectVisibility(visibility);
+      setProjectObj((prev: any) => (prev ? { ...prev, visibility } : prev));
+    } catch (err: any) {
+      setSaveError(err.message || 'Could not update visibility');
+    } finally {
+      setSavingVisibility(false);
+    }
+  };
+
+  // Sidebar AI Q&A (permission-scoped context, citations clickable).
+  const askAi = async (question: string) => {
+    const q = question.trim();
+    if (!q || aiAsking) return;
+    setAiAsking(true);
+    setAiChat((prev) => [...prev, { q, a: null }]);
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/ai/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Klyro AI could not answer.');
+      setAiChat((prev) => {
+        const next = [...prev];
+        next[next.length - 1] = {
+          q,
+          a: json.data?.answer || '',
+          citations: json.data?.citations || [],
+        };
+        return next;
+      });
+    } catch (err: any) {
+      const message = err.message || 'Klyro AI could not answer.';
+      setAiChat((prev) => {
+        const next = [...prev];
+        next[next.length - 1] = { q, a: null, error: message };
+        return next;
+      });
+    } finally {
+      setAiAsking(false);
+    }
+  };
+
+  const openCitation = async (c: { kind: string; id: string }) => {
+    try {
+      if (c.kind === 'task') {
+        const res = await fetch(`/api/v1/tasks/${c.id}`);
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.data) onOpenTask?.(json.data);
+      } else if (c.kind === 'meeting') {
+        onOpenMeeting?.();
+      } else if (c.kind === 'roadmap') {
+        onOpenRoadmap?.();
+      }
+    } catch {
+      // best-effort
+    }
+  };
+
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -776,6 +1155,70 @@ export function TaskDetailModal({
     `${window.location.origin}${window.location.pathname}?task=${encodeURIComponent(taskId)}`;
 
   // ── Description helpers ──
+  const updateActiveFormats = () => {
+    const el = descRef.current;
+    if (!el) return;
+    const { selectionStart, selectionEnd, value } = el;
+    const selected = value.slice(selectionStart, selectionEnd);
+    const before = value.slice(0, selectionStart);
+    const after = value.slice(selectionEnd);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const lineEndIdx = after.indexOf('\n');
+    const lineEnd = lineEndIdx === -1 ? value.length : selectionEnd + lineEndIdx;
+    const line = value.slice(lineStart, lineEnd);
+
+    const isBold =
+      (selected.startsWith('**') && selected.endsWith('**')) ||
+      (before.endsWith('**') && after.startsWith('**')) ||
+      (before.lastIndexOf('**') > before.lastIndexOf('\n') && after.indexOf('**') !== -1 && after.indexOf('**') < (after.indexOf('\n') === -1 ? 9999 : after.indexOf('\n')));
+    const isItalic =
+      (selected.startsWith('*') && selected.endsWith('*')) ||
+      (before.endsWith('*') && after.startsWith('*'));
+    const isLink =
+      (selected.startsWith('[') && selected.includes('](')) ||
+      (before.lastIndexOf('[') > before.lastIndexOf('\n') && after.indexOf(')') !== -1 && after.indexOf(')') < (after.indexOf('\n') === -1 ? 9999 : after.indexOf('\n')));
+    const isBullet = /^\s*[-*]\s+/.test(line);
+    const isNumber = /^\s*\d+\.\s+/.test(line);
+    const isCode =
+      (selected.startsWith('`') && selected.endsWith('`')) ||
+      (before.endsWith('`') && after.startsWith('`')) ||
+      (before.includes('```') && after.includes('```'));
+
+    setActiveFormats({
+      bold: Boolean(isBold),
+      italic: Boolean(isItalic),
+      link: Boolean(isLink),
+      bullet: Boolean(isBullet),
+      number: Boolean(isNumber),
+      code: Boolean(isCode),
+    });
+  };
+
+  const handleInsertLink = () => {
+    if (!editingDesc) {
+      enterDescEdit();
+      setTimeout(handleInsertLink, 60);
+      return;
+    }
+    const el = descRef.current;
+    if (!el) return;
+    const { selectionStart, selectionEnd, value } = el;
+    const selected = value.slice(selectionStart, selectionEnd);
+    const url = prompt('Enter link URL (e.g. https://example.com):');
+    if (!url) return;
+    const linkText = selected.trim() ? selected : 'link text';
+    const markdown = `[${linkText}](${url})`;
+    const next = value.slice(0, selectionStart) + markdown + value.slice(selectionEnd);
+    setDescDraft(next);
+    setDescDirty(true);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = selectionStart + markdown.length;
+      el.setSelectionRange(pos, pos);
+      updateActiveFormats();
+    });
+  };
+
   const applyWrap = (prefix: string, suffix = '', linePrefix = '') => {
     const el = descRef.current;
     if (!el) return;
@@ -798,6 +1241,7 @@ export function TaskDetailModal({
       el.focus();
       const pos = selectionStart + replacement.length;
       el.setSelectionRange(pos, pos);
+      updateActiveFormats();
     });
   };
 
@@ -815,6 +1259,7 @@ export function TaskDetailModal({
         el.focus();
         const pos = selectionStart + at.length;
         el.setSelectionRange(pos, pos);
+        updateActiveFormats();
       });
     }
     setDescDirty(true);
@@ -828,9 +1273,35 @@ export function TaskDetailModal({
     setDescSaving(false);
     if (ok) {
       setDescDirty(false);
+      setDescSavedAt(Date.now());
       setEditingDesc(false);
     }
   };
+
+  const enterDescEdit = () => {
+    if (!canEdit) return;
+    setDescDraft(task.description || '');
+    setDescDirty(false);
+    setEditingDesc(true);
+  };
+
+  const descToolbarButton = (
+    title: string,
+    onClick: () => void,
+    icon: React.ReactNode,
+    isActive = false
+  ) => (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={`p-1.5 rounded-lg text-[11px] transition inline-flex items-center justify-center ${
+        isActive ? 'bg-[#EBF3FF] text-[#0C66E4] font-semibold ring-1 ring-[#0C66E4]/30' : 'text-slate-600 hover:bg-slate-200/70'
+      }`}
+    >
+      {icon}
+    </button>
+  );
 
   // ── AI action panel (review-before-apply, never silent) ──
   const openAi = (kind: Exclude<AiKind, null>) => {
@@ -1018,6 +1489,19 @@ export function TaskDetailModal({
     void saveField({ checklist: next });
   };
 
+  const [dragCriterionId, setDragCriterionId] = useState<string | null>(null);
+
+  const reorderCriterion = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const next = [...criteria];
+    const from = next.findIndex((c) => c.id === fromId);
+    const to = next.findIndex((c) => c.id === toId);
+    if (from < 0 || to < 0) return;
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    persistCriteria(next);
+  };
+
   const toggleCriterion = (id: string) => {
     persistCriteria(criteria.map((c) => (c.id === id ? { ...c, done: !c.done } : c)));
   };
@@ -1192,11 +1676,21 @@ export function TaskDetailModal({
 
   // ── Estimate (minutes / hours / days → stored hours) ──
   const saveEstimate = () => {
+    if (estimateAmount.trim() === '') {
+      if (task.estimateHours != null) {
+        void saveField({ estimateHours: null });
+      }
+      setEstimateAmount('');
+      setEstimateUnit('hours');
+      setIsEditingEstimate(false);
+      return;
+    }
     const amount = Number(estimateAmount);
-    if (estimateAmount === '' || Number.isNaN(amount) || amount < 0) {
+    if (Number.isNaN(amount) || amount < 0) {
       const hours = task.estimateHours;
       setEstimateAmount(hours != null && hours !== '' ? String(hours) : '');
       setEstimateUnit('hours');
+      setIsEditingEstimate(false);
       return;
     }
     const factor = ESTIMATE_UNITS.find((u) => u.id === estimateUnit)?.factor || 1;
@@ -1204,6 +1698,7 @@ export function TaskDetailModal({
     if (hours !== task.estimateHours) {
       void saveField({ estimateHours: hours });
     }
+    setIsEditingEstimate(false);
   };
 
   // ── Meetings ──
@@ -1260,17 +1755,43 @@ export function TaskDetailModal({
     );
   };
 
+  const FIELD_ICONS: Record<PinnableField, React.ComponentType<{ className?: string }>> = {
+    assignee: User,
+    priority: List,
+    labels: Tag,
+    dueDate: Calendar,
+    reporter: UserCheck,
+    estimate: Timer,
+  };
+
   const detailRow = (
     field: PinnableField,
     label: string,
-    control: React.ReactNode
-  ) => (
-    <div key={field} className="group/row flex items-start gap-2 py-2">
-      <span className="w-24 shrink-0 text-xs font-medium text-slate-500 pt-1.5">{label}</span>
-      <div className="flex-1 min-w-0">{control}</div>
-      {pinBtn(field)}
-    </div>
-  );
+    control: React.ReactNode,
+    CustomIcon?: React.ComponentType<{ className?: string }>
+  ) => {
+    const Icon = CustomIcon || FIELD_ICONS[field];
+    if (fieldFilter && !label.toLowerCase().includes(fieldFilter.trim().toLowerCase())) {
+      return null;
+    }
+    return (
+      <div key={field} id={`sidebar-field-${field}`} className="group/row flex items-center justify-between gap-3 py-[7px] min-h-[30px]" data-field-label={label}>
+        <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+          <Icon className="w-4 h-4 text-slate-500 shrink-0" />
+          <span className="truncate leading-4">{label}</span>
+        </div>
+        <div className="flex-1 min-w-0 max-w-full flex items-center overflow-hidden">{control}</div>
+        <div className="opacity-0 group-hover/row:opacity-100 transition-opacity shrink-0">
+          {pinBtn(field)}
+        </div>
+      </div>
+    );
+  };
+
+  const hideRow = (label: string): React.CSSProperties | undefined =>
+    fieldFilter && !label.toLowerCase().includes(fieldFilter.trim().toLowerCase())
+      ? { display: 'none' }
+      : undefined;
 
   const pinnedValue = (field: PinnableField): React.ReactNode => {
     switch (field) {
@@ -1302,13 +1823,366 @@ export function TaskDetailModal({
   const toolbarBtn =
     'p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition';
   const menuItemCls =
-    'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-700 hover:bg-slate-100 transition text-left disabled:opacity-40 disabled:cursor-not-allowed';
+    'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium text-slate-700 hover:bg-slate-100 transition text-left disabled:opacity-40 disabled:cursor-not-allowed';
 
   const filteredAssignees = members.filter((m) => {
     const q = assigneeSearch.trim().toLowerCase();
     if (!q) return true;
     return memberName(m).toLowerCase().includes(q);
   });
+
+  const renderAssigneeMenu = (closeMenu: () => void) => (
+    <div className="absolute right-0 top-full mt-1 z-40 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 min-w-[220px]">
+      <div className="relative mb-1">
+        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={assigneeSearch}
+          onChange={(e) => setAssigneeSearch(e.target.value)}
+          placeholder="Search people…"
+          autoFocus
+          className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-2 py-1.5 text-[11px] focus:outline-none focus:border-[#0C66E4]"
+        />
+      </div>
+      <div className="max-h-44 overflow-y-auto">
+        <button
+          type="button"
+          onClick={() => {
+            closeMenu();
+            setAssigneeSearch('');
+            void saveField({ assigneeIds: [] });
+          }}
+          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-[11px] font-semibold text-slate-500 transition"
+        >
+          Unassigned
+        </button>
+        {filteredAssignees.map((m: any) => {
+          const id = memberId(m);
+          if (!id) return null;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                closeMenu();
+                setAssigneeSearch('');
+                void saveField({ assigneeIds: [id] });
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition text-left"
+            >
+              <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[9px] overflow-hidden shrink-0">
+                {memberAvatar(m) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={memberAvatar(m)} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  memberName(m).slice(0, 1).toUpperCase()
+                )}
+              </span>
+              <span className="flex-1 min-w-0 text-[11px] font-semibold text-slate-800 truncate">
+                {memberName(m)}
+              </span>
+              {id === assigneeId && <Check className="w-3.5 h-3.5 text-[#0C66E4] shrink-0" />}
+            </button>
+          );
+        })}
+        {filteredAssignees.length === 0 && (
+          <p className="px-2.5 py-2 text-[11px] text-slate-400 italic">No matching people.</p>
+        )}
+      </div>
+      {currentUserId && assigneeId !== currentUserId && (
+        <button
+          type="button"
+          onClick={() => {
+            closeMenu();
+            setAssigneeSearch('');
+            void saveField({ assigneeIds: [currentUserId] });
+          }}
+          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-[#0C66E4] transition text-left"
+        >
+          Assign to me
+        </button>
+      )}
+    </div>
+  );
+
+  const renderLabelsDropdown = () => (
+    <div className="mt-1.5 border border-slate-200 rounded-lg bg-white p-1.5 space-y-0.5 max-h-48 overflow-y-auto shadow-sm">
+      {spaceLabels.length === 0 && !newLabelName && (
+        <p className="px-2 py-1 text-[11px] text-slate-400">
+          No labels in this space yet — create the first one below.
+        </p>
+      )}
+      {spaceLabels.map((l: any) => {
+        const lid = String(l.id || l._id);
+        const checked = taskLabelIds.includes(lid);
+        return (
+          <label
+            key={lid}
+            className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer text-[11px] font-medium text-slate-700"
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => toggleLabel(lid)}
+              className="rounded border-slate-300 accent-[#0C66E4]"
+            />
+            <span
+              className="w-2.5 h-2.5 rounded-sm shrink-0"
+              style={{ backgroundColor: l.color || '#6366f1' }}
+            />
+            <span className="truncate">{l.name}</span>
+          </label>
+        );
+      })}
+      <div className="pt-1.5 mt-1 border-t border-slate-100">
+        <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          + Add label
+        </p>
+        <div className="flex items-center gap-1.5 px-1">
+          <input
+            value={newLabelName}
+            onChange={(e) => setNewLabelName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void createLabel();
+            }}
+            placeholder="New label name"
+            maxLength={50}
+            className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] focus:outline-none focus:border-[#0C66E4]"
+          />
+          <input
+            type="color"
+            value={newLabelColor}
+            onChange={(e) => setNewLabelColor(e.target.value)}
+            title="Label color"
+            className="w-8 h-8 rounded-lg border border-slate-200 cursor-pointer bg-white p-0.5 shrink-0"
+          />
+          <button
+            type="button"
+            onClick={() => void createLabel()}
+            disabled={!newLabelName.trim() || creatingLabel}
+            className="px-2.5 py-1.5 rounded-lg bg-[#0C66E4] text-white text-[11px] font-bold disabled:opacity-40 transition shrink-0"
+          >
+            {creatingLabel ? '…' : 'Add'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderEstimateControl = () => {
+    const hasValue = estimateAmount !== '' && estimateAmount != null;
+
+    if (!hasValue && !isEditingEstimate) {
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            if (!canEdit) return;
+            setIsEditingEstimate(true);
+            setTimeout(() => estimateInputRef.current?.focus(), 20);
+          }}
+          disabled={!canEdit}
+          className={`flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-400 ${
+            canEdit ? 'hover:text-slate-600 cursor-pointer' : 'cursor-default'
+          }`}
+        >
+          <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+          <span>None</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="flex items-center gap-2 h-[22px] min-w-0 max-w-full">
+        <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+        <div className="flex items-center min-w-0">
+          <input
+            ref={estimateInputRef}
+            type="text"
+            inputMode="decimal"
+            value={estimateAmount}
+            disabled={!canEdit}
+            onChange={(e) => setEstimateAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+            onBlur={saveEstimate}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              if (e.key === 'Escape') {
+                const hours = task.estimateHours;
+                setEstimateAmount(hours != null && hours !== '' ? String(hours) : '');
+                setIsEditingEstimate(false);
+              }
+            }}
+            placeholder="0"
+            aria-label="Estimate amount"
+            style={{ width: `${Math.max(1, (estimateAmount || '0').length)}ch` }}
+            className="bg-transparent text-[12px] font-medium text-slate-800 placeholder-slate-400 focus:outline-none p-0 [field-sizing:content] disabled:cursor-default"
+          />
+          <select
+            value={estimateUnit}
+            disabled={!canEdit}
+            onChange={(e) => {
+              const next = e.target.value as typeof estimateUnit;
+              const amount = Number(estimateAmount);
+              if (estimateAmount !== '' && !Number.isNaN(amount)) {
+                const from = ESTIMATE_UNITS.find((u) => u.id === estimateUnit)?.factor || 1;
+                const to = ESTIMATE_UNITS.find((u) => u.id === next)?.factor || 1;
+                const converted = Math.round(((amount * from) / to) * 100) / 100;
+                setEstimateAmount(String(converted));
+              }
+              setEstimateUnit(next);
+            }}
+            aria-label="Estimate unit"
+            className="bg-transparent text-[12px] font-medium text-slate-800 hover:text-[#0C66E4] focus:outline-none cursor-pointer appearance-none ml-1 p-0 transition-colors"
+          >
+            {ESTIMATE_UNITS.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    );
+  };
+
+  const renderPinnedFieldControl = (field: PinnableField) => {
+    switch (field) {
+      case 'assignee':
+        return (
+          <div className="relative w-full" data-pinned-assignee>
+            <button
+              type="button"
+              onClick={() => canEdit && setPinnedAssigneeOpen((v) => !v)}
+              disabled={!canEdit}
+              className={`w-full flex items-center justify-between text-left py-0.5 transition ${
+                canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
+                  {assignee && memberAvatar(assignee) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={memberAvatar(assignee)} alt="" className="w-full h-full object-cover" />
+                  ) : assignee ? (
+                    memberName(assignee).slice(0, 1).toUpperCase()
+                  ) : (
+                    <User className="w-3.5 h-3.5 text-slate-400" />
+                  )}
+                </span>
+                <span className={`text-[12px] font-medium truncate ${!assignee ? 'text-slate-400' : 'text-slate-800'}`}>
+                  {assignee ? memberName(assignee) : 'Unassigned'}
+                </span>
+              </div>
+              {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
+            </button>
+            {pinnedAssigneeOpen && canEdit && renderAssigneeMenu(() => setPinnedAssigneeOpen(false))}
+          </div>
+        );
+      case 'priority':
+        return (
+          <div className="relative w-full">
+            <div
+              className={`w-full flex items-center justify-between text-left py-0.5 transition ${
+                canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : ''
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <PriorityIcon priority={task.priority} />
+                <span className="text-[12px] font-medium text-slate-800 capitalize">
+                  {PRIORITY_OPTIONS.find((p) => p.id === (task.priority || 'medium'))?.label || 'Medium'}
+                </span>
+              </div>
+              {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
+            </div>
+            {canEdit && (
+              <select
+                value={task.priority === 'no_priority' ? 'none' : task.priority || 'medium'}
+                onChange={(e) => void saveField({ priority: e.target.value })}
+                aria-label="Change priority"
+                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              >
+                {PRIORITY_OPTIONS.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        );
+      case 'dueDate':
+        return (
+          <div className="w-full">
+            <DateField
+              value={task.dueDate}
+              canEdit={canEdit}
+              onSave={(iso) => void saveField({ dueDate: iso })}
+              showChevron={false}
+              min={task.startDate ? toDateInputValue(task.startDate) : undefined}
+            />
+          </div>
+        );
+      case 'labels':
+        return (
+          <div className="relative w-full">
+            <button
+              type="button"
+              onClick={() => canEdit && setLabelsOpen((v) => !v)}
+              disabled={!canEdit}
+              className={`w-full flex items-center justify-between text-left py-0.5 transition ${
+                canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : ''
+              }`}
+            >
+              <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                <Tag className="w-4 h-4 text-slate-400 shrink-0" />
+                {taskLabelIds.length > 0 ? (
+                  <span className="flex items-center gap-1 flex-wrap">
+                    {taskLabelIds.slice(0, 2).map((id) => (
+                      <span
+                        key={id}
+                        className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-600 border border-blue-100 truncate max-w-[80px]"
+                      >
+                        {labelById.get(id)?.name || id}
+                      </span>
+                    ))}
+                    {taskLabelIds.length > 2 && (
+                      <span className="text-[10px] text-slate-400 font-bold">
+                        +{taskLabelIds.length - 2}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-[12px] font-medium text-slate-400">None</span>
+                )}
+              </div>
+              {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
+            </button>
+            {labelsOpen && canEdit && renderLabelsDropdown()}
+          </div>
+        );
+      case 'reporter':
+        return (
+          <div className="w-full flex items-center gap-2 py-0.5">
+            <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
+              {reporter && memberAvatar(reporter) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={memberAvatar(reporter)} alt="" className="w-full h-full object-cover" />
+              ) : reporter ? (
+                memberName(reporter).slice(0, 1).toUpperCase()
+              ) : (
+                <User className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </span>
+            <span className="text-[12px] font-medium text-slate-800 truncate">
+              {reporter ? memberName(reporter) : reporterId || currentUserName || '—'}
+            </span>
+          </div>
+        );
+      case 'estimate':
+        return renderEstimateControl();
+      default:
+        return null;
+    }
+  };
 
   // Merged All-tab feed (comments + non-comment history, newest last like Jira).
   const allFeed = (() => {
@@ -1332,133 +2206,124 @@ export function TaskDetailModal({
     { id: 'worklog', label: 'Work Log' },
   ];
 
+  // Content tabs filter the main column (Details shows everything).
+  const showSection = (
+    id: 'details' | 'activity' | 'comments' | 'files' | 'development' | 'meetings' | 'roadmap'
+  ) => contentTab === 'details' || contentTab === id;
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-[1360px] max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* ── Top bar ── */}
-        <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-1.5 flex-wrap shrink-0">
-          {(onNavigatePrev || onNavigateNext) && (
-            <span className="inline-flex items-center mr-1">
-              <button
-                type="button"
-                onClick={onNavigatePrev}
-                disabled={!canNavigatePrev}
-                title="Previous work item"
-                aria-label="Previous work item"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 transition"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onNavigateNext}
-                disabled={!canNavigateNext}
-                title="Next work item"
-                aria-label="Next work item"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 transition"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => void copyText(taskUrl())}
-            title="Copy work-item link"
-            className="text-xs font-bold text-primary tracking-wide hover:underline"
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center gap-0 p-2">
+      <div
+        ref={modalRef}
+        tabIndex={-1}
+        className={`bg-white border border-slate-200 rounded-2xl w-full flex flex-col shadow-2xl overflow-hidden focus:outline-none ${
+          expanded
+            ? 'max-w-none h-[100dvh] !rounded-none'
+            : railOpen
+            ? 'max-w-[1480px] w-[calc(100vw-16px)] h-[calc(100dvh-16px)] max-h-[calc(100dvh-16px)] min-h-0'
+            : 'max-w-[1180px] w-[calc(100vw-16px)] h-[calc(100dvh-16px)] max-h-[calc(100dvh-16px)] min-h-0'
+        }`}
+      >
+        {/* ── Top bar — compact 44px, small text/buttons, rounded status pill ── */}
+        <div className="h-[44px] min-h-[44px] max-h-[44px] px-3 border-b border-[#EEF2F7] bg-white flex items-center gap-1.5 shrink-0 overflow-hidden">
+          <span className="inline-flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={onNavigatePrev}
+              disabled={!canNavigatePrev || !onNavigatePrev}
+              title="Previous work item"
+              aria-label="Previous work item"
+              className="w-6 h-6 rounded-md text-[#98A2B3] hover:text-[#344054] hover:bg-[#F8FAFC] disabled:opacity-30 flex items-center justify-center transition"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateNext}
+              disabled={!canNavigateNext || !onNavigateNext}
+              title="Next work item"
+              aria-label="Next work item"
+              className="w-6 h-6 rounded-md text-[#98A2B3] hover:text-[#344054] hover:bg-[#F8FAFC] disabled:opacity-30 flex items-center justify-center transition"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </span>
+          <a
+            href={taskUrl()}
+            onClick={(e) => e.preventDefault()}
+            title={taskUrl()}
+            className="text-[12px] font-bold text-[#2563EB] tracking-normal hover:underline shrink-0 leading-none cursor-pointer"
           >
             {taskKey}
-          </button>
+          </a>
           <button
             type="button"
-            onClick={() => void copyText(taskUrl())}
-            title="Copy direct work-item URL"
+            onClick={() => {
+              void copyText(taskUrl());
+              setKeyCopied(true);
+              setTimeout(() => setKeyCopied(false), 2000);
+            }}
+            title="Copy work-item link"
             aria-label="Copy direct work-item URL"
-            className="p-1 rounded-md text-slate-400 hover:text-[#0C66E4] hover:bg-blue-50 transition"
+            className="w-5 h-5 rounded-md text-[#98A2B3] hover:text-[#2563EB] hover:bg-[#EFF4FF] flex items-center justify-center transition shrink-0"
           >
-            {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-500" />
+            {keyCopied || copied ? (
+              <Check className="w-3 h-3 text-emerald-500" />
             ) : (
-              <Link2 className="w-3.5 h-3.5" />
+              <Link2 className="w-3 h-3" />
             )}
           </button>
-          {/* Type changer */}
-          <span className="relative inline-flex items-center">
-            <span className={`w-6 h-6 rounded-lg flex items-center justify-center ${typeDef.cls}`}>
-              <typeDef.icon className="w-3.5 h-3.5" />
-            </span>
-            <select
-              value={task.type || 'task'}
-              onChange={(e) => void saveField({ type: e.target.value })}
-              disabled={!canEdit}
-              aria-label="Change work type"
-              title="Change work type"
-              className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
-            >
-              {TYPE_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </span>
-          {/* Status from the platform workflow (single source of truth) */}
-          <span className="relative inline-flex items-center rounded-md border border-transparent">
+          {/* Status — compact 24px pill, fully rounded, never rectangular */}
+          <span className="relative inline-flex items-center shrink-0 ml-0.5 rounded-[8px] overflow-hidden">
             <select
               value={task.status || 'todo'}
               onChange={(e) => changeStatus(e.target.value)}
               disabled={!canEdit}
               aria-label="Change status"
-              className={`appearance-none bg-transparent pl-2.5 pr-7 py-1 text-xs font-bold rounded-md focus:outline-none cursor-pointer disabled:cursor-not-allowed ${statusStyle}`}
+              className="appearance-none h-6 pl-2 pr-6 text-[11px] font-semibold rounded-[8px] border border-transparent bg-[#EAF1FF] text-[#2E6BE6] hover:bg-[#DFE9FF] focus:outline-none cursor-pointer disabled:cursor-not-allowed leading-none"
             >
               {statusOptions.map((id) => (
-                <option key={id} value={id} className="text-slate-800">
+                <option key={id} value={id} className="text-slate-800 bg-white">
                   {STATUS_LABELS[id] || id}
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-1.5 pointer-events-none text-slate-500" />
+            <ChevronDown className="w-3 h-3 absolute right-1.5 pointer-events-none text-[#2E6BE6]" />
           </span>
           {task.archivedAt && (
             <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
               Archived
             </span>
           )}
-          <span className="flex-1" />
-          {descSaving || saving ? (
-            <span className="text-[11px] text-slate-400 font-medium">Saving…</span>
-          ) : (
-            savedTick && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
-                <Check className="w-3.5 h-3.5" /> Saved
-              </span>
-            )
+          {(descSaving || saving || savedTick) && (
+            <span className="hidden xl:inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 shrink-0 w-[56px] justify-center">
+              {descSaving || saving ? (
+                <>Saving…</>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-emerald-600">
+                  <Check className="w-3 h-3" /> Saved
+                </span>
+              )}
+            </span>
           )}
-          {/* AI actions */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                if (aiKind) {
-                  setAiKind(null);
-                  setAiPreview(null);
-                } else {
-                  openAi('improve');
-                }
-              }}
-              title="Improve with AI"
-              aria-label="Improve with AI"
-              aria-expanded={aiKind !== null}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                aiKind !== null
-                  ? 'bg-[#0C66E4] text-white'
-                  : 'text-[#0C66E4] hover:bg-blue-50'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Improve Task</span>
-            </button>
-          </div>
+          {/* Right cluster — compact 28px buttons */}
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={() => {
+              setAiCollapsed(false);
+              if (aiCardRef.current) {
+                aiCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } else {
+                openAi('improve');
+              }
+            }}
+            title="Ask Klyro AI about this work item"
+            className="h-7 px-2.5 rounded-lg border border-[#D9D6FE] bg-gradient-to-r from-[#EFF4FF] via-[#F2F0FF] to-[#F5F0FF] hover:from-[#E1E9FF] hover:via-[#E9E4FF] hover:to-[#EDE8FF] text-[11px] font-semibold text-[#4338CA] shadow-xs inline-flex items-center gap-1.5 transition shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
+            <span>Ask AI</span>
+          </button>
           <button
             type="button"
             onClick={toggleWatch}
@@ -1466,34 +2331,41 @@ export function TaskDetailModal({
             title={watching ? 'Stop watching' : 'Watch this work item'}
             aria-label={watching ? 'Stop watching' : 'Watch this work item'}
             aria-pressed={watching}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition shrink-0 ${
               watching
-                ? 'text-[#0C66E4] bg-blue-50 hover:bg-blue-100'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                ? 'border-[#2563EB] bg-[#EFF4FF] text-[#2563EB]'
+                : 'border-[#E2E8F0] bg-white text-[#475569] hover:text-[#101828] hover:border-[#D0D5DD]'
             }`}
           >
-            {watching ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-            <span className="tabular-nums">{watchCount}</span>
+            <Eye className="w-[13px] h-[13px]" />
+            <span>{watching ? 'Watching' : 'Watch'}</span>
+            <span
+              className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold tabular-nums ${
+                watching ? 'bg-[#2563EB] text-white' : 'bg-[#F2F4F7] text-[#667085]'
+              }`}
+            >
+              {watchCount}
+            </span>
           </button>
           {onShare && (
             <button
               type="button"
               onClick={() => onShare(task)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-blue-50 transition"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#475569] hover:text-[#101828] hover:border-[#D0D5DD] inline-flex items-center gap-1 transition shrink-0"
             >
-              <Share2 className="w-3.5 h-3.5" />
+              <UserPlus className="w-[13px] h-[13px]" />
               <span>Share</span>
             </button>
           )}
-          <div ref={menuRef} className="relative">
+          <div ref={menuRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="More actions"
               aria-expanded={menuOpen}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+              className="w-7 h-7 rounded-lg text-[#667085] hover:text-[#344054] hover:bg-[#F8FAFC] flex items-center justify-center transition"
             >
-              <MoreHorizontal className="w-5 h-5" />
+              <MoreHorizontal className="w-4 h-4" />
             </button>
             {menuOpen && (
               <div className="absolute right-0 top-full mt-1 z-30 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5">
@@ -1502,18 +2374,17 @@ export function TaskDetailModal({
                   disabled={!canEdit}
                   onClick={() => {
                     setMenuOpen(false);
-                    setTitleDraft(task.title || '');
-                    setEditingTitle(true);
+                    setCloneOpen(true);
                   }}
                   className={menuItemCls}
                 >
-                  <Pencil className="w-4 h-4 text-slate-400" />
-                  <span>Edit</span>
+                  <Copy className="w-4 h-4 text-slate-400" />
+                  <span>Duplicate</span>
                 </button>
                 <button
                   type="button"
                   disabled={!canManage}
-                  title={canManage ? 'Move to another space' : 'Requires manager role'}
+                  title={canManage ? 'Move to another project' : 'Requires manager role'}
                   onClick={() => {
                     setMenuOpen(false);
                     setMoveProjectId('');
@@ -1522,22 +2393,34 @@ export function TaskDetailModal({
                   className={menuItemCls}
                 >
                   <FolderInput className="w-4 h-4 text-slate-400" />
-                  <span>Move</span>
+                  <span>Move to project</span>
                 </button>
-                {onDuplicate && (
-                  <button
-                    type="button"
-                    disabled={!canEdit}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setCloneOpen(true);
-                    }}
-                    className={menuItemCls}
-                  >
-                    <Copy className="w-4 h-4 text-slate-400" />
-                    <span>Clone</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setChangingParent(true);
+                    document.getElementById('sidebar-field-parent')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                  className={menuItemCls}
+                >
+                  <GitFork className="w-4 h-4 text-slate-400" />
+                  <span>Convert to subtask</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void copyText(taskKey);
+                    setKeyCopied(true);
+                    setTimeout(() => setKeyCopied(false), 2000);
+                  }}
+                  className={menuItemCls}
+                >
+                  <Type className="w-4 h-4 text-slate-400" />
+                  <span>Copy ID</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1551,15 +2434,55 @@ export function TaskDetailModal({
                 </button>
                 <button
                   type="button"
+                  disabled={!canEdit}
                   onClick={() => {
                     setMenuOpen(false);
-                    void copyText(taskKey);
+                    setTitleDraft(task.title || '');
+                    setEditingTitle(true);
                   }}
                   className={menuItemCls}
                 >
-                  <Type className="w-4 h-4 text-slate-400" />
-                  <span>Copy key</span>
+                  <Pencil className="w-4 h-4 text-slate-400" />
+                  <span>Edit title</span>
                 </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setContentTab('details');
+                    setActivityTab('worklog');
+                    activityRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={menuItemCls}
+                >
+                  <Clock className="w-4 h-4 text-slate-400" />
+                  <span>Log work</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setFieldFilter('');
+                    setFindFieldOpen(true);
+                  }}
+                  className={menuItemCls}
+                >
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <span>Find field</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setContentTab('activity');
+                  }}
+                  className={menuItemCls}
+                >
+                  <ListTodo className="w-4 h-4 text-slate-400" />
+                  <span>View activity</span>
+                </button>
+                <div className="my-1 border-t border-slate-100" />
                 <button
                   type="button"
                   disabled={!canEdit}
@@ -1586,6 +2509,40 @@ export function TaskDetailModal({
                 >
                   <GitBranch className="w-4 h-4 text-slate-400" />
                   <span>Create linked work</span>
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setExpanded((v) => !v);
+                  }}
+                  className={menuItemCls}
+                >
+                  {expanded ? (
+                    <Minimize2 className="w-4 h-4 text-slate-400" />
+                  ) : (
+                    <Maximize2 className="w-4 h-4 text-slate-400" />
+                  )}
+                  <span>{expanded ? 'Exit full screen' : 'Expand to full screen'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setRailOpen((v) => {
+                      try {
+                        window.localStorage.setItem('klyro:workitem-rail', v ? 'closed' : 'open');
+                      } catch {
+                        // ignore
+                      }
+                      return !v;
+                    });
+                  }}
+                  className={menuItemCls}
+                >
+                  <PanelRight className="w-4 h-4 text-slate-400" />
+                  <span>{railOpen ? 'Hide activity panel' : 'Show activity panel'}</span>
                 </button>
                 {onArchive && (
                   <button
@@ -1633,7 +2590,7 @@ export function TaskDetailModal({
                     setDeleteOpen(true);
                     setDeleteConfirm('');
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-rose-600 hover:bg-rose-50 transition text-left disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50 transition text-left disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>Delete</span>
@@ -1643,16 +2600,16 @@ export function TaskDetailModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleSafeClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+            className="w-7 h-7 rounded-lg text-[#667085] hover:text-[#101828] hover:bg-[#F8FAFC] flex items-center justify-center transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {saveError && (
-          <div className="px-5 py-2 bg-rose-50 border-b border-rose-100 text-xs font-medium text-rose-700 flex items-center justify-between shrink-0">
+          <div className="px-5 py-2 bg-rose-50 border-b border-rose-100 text-[11px] font-medium text-rose-700 flex items-center justify-between shrink-0">
             <span>{saveError}</span>
             <button
               type="button"
@@ -1713,13 +2670,13 @@ export function TaskDetailModal({
                     if (e.key === 'Enter') void runAiImprove(aiPrompt);
                   }}
                   placeholder="Optional hint, e.g. make it shorter… (Enter to regenerate)"
-                  className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
+                  className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
                 />
                 <button
                   type="button"
                   onClick={() => void runAiImprove(aiPrompt)}
                   disabled={aiLoading}
-                  className="px-3 py-1.5 rounded-lg bg-[#0C66E4] text-white text-xs font-bold disabled:opacity-50 transition inline-flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-lg bg-[#0C66E4] text-white text-[11px] font-bold disabled:opacity-50 transition inline-flex items-center gap-1"
                 >
                   {aiLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{aiLoading ? 'Working…' : 'Generate'}</span>
@@ -1730,21 +2687,21 @@ export function TaskDetailModal({
               <p className="mt-2 text-[11px] font-medium text-rose-600">{aiError}</p>
             )}
             {aiLoading && !aiPreview && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+              <p className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> Thinking…
               </p>
             )}
             {aiPreview && (
               <div className="mt-2 bg-white border border-slate-200 rounded-xl p-3 space-y-2">
                 {aiKind === 'improve' && typeof aiPreview.text === 'string' && (
-                  <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
+                  <p className="text-[11px] text-slate-700 whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
                     {aiPreview.text}
                   </p>
                 )}
                 {aiKind === 'criteria' && Array.isArray(aiPreview.items) && (
                   <div className="space-y-1 max-h-40 overflow-y-auto">
                     {aiPreview.items.map((t: string, i: number) => (
-                      <label key={i} className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                      <label key={i} className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={aiSelected.includes(i)}
@@ -1763,7 +2720,7 @@ export function TaskDetailModal({
                 {aiKind === 'subtasks' && Array.isArray(aiPreview.subtasks) && (
                   <div className="space-y-1 max-h-40 overflow-y-auto">
                     {aiPreview.subtasks.map((s: any, i: number) => (
-                      <label key={i} className="flex items-start gap-2 text-xs cursor-pointer">
+                      <label key={i} className="flex items-start gap-2 text-[11px] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={aiSelected.includes(i)}
@@ -1787,7 +2744,7 @@ export function TaskDetailModal({
                 {aiKind === 'related' && Array.isArray(aiPreview.related) && (
                   <div className="space-y-1 max-h-40 overflow-y-auto">
                     {aiPreview.related.length === 0 && (
-                      <p className="text-xs text-slate-400 italic">No related work found.</p>
+                      <p className="text-[11px] text-slate-400 italic">No related work found.</p>
                     )}
                     {aiPreview.related.map((it: any) => (
                       <button
@@ -1808,7 +2765,7 @@ export function TaskDetailModal({
                         }}
                         className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-50 transition"
                       >
-                        <span className="block text-xs font-bold text-slate-800 truncate">
+                        <span className="block text-[11px] font-bold text-slate-800 truncate">
                           {it.key && (
                             <span className="font-mono text-[10px] text-[#0C66E4] mr-1">
                               {it.key}
@@ -1835,14 +2792,14 @@ export function TaskDetailModal({
                         setAiKind(null);
                         setAiPreview(null);
                       }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 transition"
+                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-slate-100 transition"
                     >
                       Ignore
                     </button>
                     <button
                       type="button"
                       onClick={() => void applyAi()}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] transition"
+                      className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] transition"
                     >
                       Apply
                     </button>
@@ -1853,88 +2810,225 @@ export function TaskDetailModal({
           </div>
         )}
 
-        {/* ── Body: main + details ── */}
+        {/* ── Body: main + details (+ activity rail) ── */}
         <div className="flex-1 overflow-y-auto min-h-0">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div
+            className={`grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] ${
+              railOpen ? 'min-[1200px]:grid-cols-[minmax(0,1fr)_300px_300px]' : ''
+            }`}
+          >
             {/* ═══ LEFT: main column ═══ */}
-            <div className="p-5 sm:p-6 space-y-6 min-w-0">
-              {/* Title (click-to-edit) */}
-              {editingTitle ? (
-                <input
-                  autoFocus
-                  value={titleDraft}
-                  onChange={(e) => setTitleDraft(e.target.value)}
-                  onBlur={saveTitle}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') saveTitle();
-                    if (e.key === 'Escape') {
-                      setTitleDraft(task.title || '');
-                      setEditingTitle(false);
+            <div className="p-5 sm:p-6 space-y-5 min-w-0">
+              {/* Context breadcrumb — same 712px measure so Ask AI sits above Roadmap, flush with inputs */}
+              <div className="flex items-center justify-between gap-2 text-[12px] -mb-2 w-full max-w-full">
+                {(orgName || projectObj) ? (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500 min-w-0">
+                    <span className="w-5 h-5 rounded-md bg-[#0C66E4] text-white flex items-center justify-center font-bold text-[10px] shrink-0 shadow-xs">
+                      {projectObj?.icon && projectObj.icon !== 'folder' ? (
+                        <span>{projectObj.icon}</span>
+                      ) : (
+                        <Layers className="w-3 h-3" />
+                      )}
+                    </span>
+                    {orgName && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const oid = projectObj?.organizationId
+                            ? String(projectObj.organizationId)
+                            : '';
+                          if (oid && onOpenSpace) onOpenSpace(oid);
+                        }}
+                        title={onOpenSpace ? 'Open space' : undefined}
+                        className={`truncate text-[#0C66E4] font-bold ${onOpenSpace ? 'hover:underline' : ''}`}
+                      >
+                        {orgName}
+                      </button>
+                    )}
+                    {orgName && projectObj && <span className="text-slate-300">/</span>}
+                    {projectObj && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenProject?.(projectObj)}
+                        title={onOpenProject ? 'Open space' : undefined}
+                        className={`truncate text-slate-600 font-semibold ${onOpenProject ? 'hover:text-[#0C66E4] hover:underline' : ''}`}
+                      >
+                        {projectObj.name || projectObj.key}
+                      </button>
+                    )}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAiCollapsed(false);
+                    if (aiCardRef.current) {
+                      aiCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } else {
+                      openAi('improve');
                     }
                   }}
-                  disabled={!canEdit}
-                  className="w-full text-xl font-bold text-slate-900 border border-[#0C66E4] rounded-lg px-2 py-1 focus:outline-none"
-                />
-              ) : (
-                <h2
-                  onClick={() => {
-                    if (!canEdit) return;
-                    setTitleDraft(task.title || '');
-                    setEditingTitle(true);
-                  }}
-                  title={canEdit ? 'Click to edit title' : undefined}
-                  className={`text-xl font-bold text-slate-900 leading-snug rounded-lg px-2 -mx-2 py-1 transition ${
-                    canEdit ? 'cursor-text hover:bg-slate-50' : ''
-                  }`}
+                  title="Ask Klyro AI about this work item"
+                  className="inline-flex items-center gap-1.5 h-[28px] px-[10px] rounded-[8px] border border-[#D9D6FE] bg-gradient-to-r from-[#EFF4FF] via-[#F2F0FF] to-[#F5F0FF] hover:from-[#E1E9FF] hover:via-[#E9E4FF] hover:to-[#EDE8FF] text-[11.5px] font-semibold text-[#4338CA] shadow-[0_1px_2px_rgba(67,56,202,0.08)] transition shrink-0 leading-none"
                 >
-                  {task.title || 'Untitled task'}
-                </h2>
-              )}
+                  <svg
+                    className="w-[14px] h-[14px] shrink-0"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M7 1.5 8.05 4.7l3.2 1.05-3.2 1.05L7 10l-1.05-3.2-3.2-1.05 3.2-1.05L7 1.5Z"
+                      fill="#2E6BE6"
+                    />
+                    <path
+                      d="M12.2 8.2l.75 2 2 .75-2 .75-.75 2-.75-2-2-.75 2-.75.75-2Z"
+                      fill="#8B5CF6"
+                    />
+                    <path
+                      d="M3.2 10.2l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45Z"
+                      fill="#8B5CF6"
+                      opacity=".7"
+                    />
+                  </svg>
+                  <span>Ask AI</span>
+                </button>
+              </div>
 
-              {/* Description (click-to-edit, autosave) */}
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <h3 className="text-xs font-bold text-slate-800">Description</h3>
-                  {descSaving && (
-                    <span className="text-[11px] text-slate-400 font-medium">Saving…</span>
-                  )}
-                  {!descSaving && descDirty && (
-                    <span className="text-[11px] text-amber-600 font-medium">Unsaved changes</span>
-                  )}
+              {/* Title — same 712px measure as inputs */}
+              <div className="space-y-1 w-full max-w-full">
+                {editingTitle ? (
+                  <input
+                    autoFocus
+                    value={titleDraft}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    onBlur={saveTitle}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveTitle();
+                      if (e.key === 'Escape') {
+                        setTitleDraft(task.title || '');
+                        setEditingTitle(false);
+                      }
+                    }}
+                    disabled={!canEdit}
+                    className="w-full text-[18px] font-bold text-slate-900 border border-[#0C66E4] rounded-lg px-2 py-1 focus:outline-none"
+                  />
+                ) : (
+                  <h2
+                    onClick={() => {
+                      if (!canEdit) return;
+                      setTitleDraft(task.title || '');
+                      setEditingTitle(true);
+                    }}
+                    title={canEdit ? 'Click to edit title' : undefined}
+                    className={`text-[20px] font-bold text-slate-900 tracking-tight leading-snug rounded-lg px-2 -mx-2 py-0.5 transition ${
+                      canEdit ? 'cursor-text hover:bg-slate-50' : ''
+                    }`}
+                  >
+                    {task.title || 'Untitled task'}
+                  </h2>
+                )}
+
+                {(task.subtitle || task.summary) && (
+                  <p className="text-[13px] text-slate-500 px-2 -mx-2 leading-relaxed">
+                    {task.subtitle || task.summary}
+                  </p>
+                )}
+              </div>
+
+              {/* Content tabs — Roadmap is last tab; description ends 12px past it */}
+              <div className="flex items-center gap-1 -mb-2 border-b border-slate-100 pb-0.5 overflow-x-auto w-full max-w-full">
+                {(
+                  [
+                    { id: 'details', label: 'Details', icon: FileText, count: null },
+                    { id: 'activity', label: 'Activity', icon: Activity, count: null },
+                    {
+                      id: 'comments',
+                      label: 'Comments',
+                      icon: MessageSquare,
+                      count: allComments.length > 0 ? allComments.length : null,
+                    },
+                    {
+                      id: 'files',
+                      label: 'Files',
+                      icon: Paperclip,
+                      count: (task.attachments || []).length > 0 ? (task.attachments || []).length : null,
+                    },
+                    { id: 'development', label: 'Development', icon: Code2, count: null },
+                    { id: 'meetings', label: 'Meetings', icon: CalendarDays, count: null },
+                    { id: 'roadmap', label: 'Roadmap', icon: Workflow, count: null },
+                  ] as const
+                ).map((t) => {
+                  const TabIcon = t.icon;
+                  return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handleSelectTab(t.id)}
+                    className={`px-3 pb-2 text-[12px] font-semibold transition relative whitespace-nowrap inline-flex items-center gap-1.5 ${
+                      contentTab === t.id
+                        ? 'text-[#0C66E4]'
+                        : 'text-slate-400 hover:text-slate-700'
+                    }`}
+                  >
+                    <TabIcon className="w-3.5 h-3.5" />
+                    <span>{t.label}</span>
+                    {t.count !== null && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-slate-100 text-slate-500 inline-flex items-center justify-center text-[10px] font-bold tabular-nums">
+                        {t.count}
+                      </span>
+                    )}
+                    {contentTab === t.id && (
+                      <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#0C66E4] rounded-full" />
+                    )}
+                  </button>
+                  );
+                })}
+              </div>
+
+              {/* Description */}
+              {showSection('details') && (
+              <div className="w-full max-w-full space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[13px] font-bold text-slate-800 flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span>Description</span>
+                  </h3>
+                  <div>
+                    {descSaving ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+                        <Loader2 className="w-3 h-3 animate-spin" /> Saving…
+                      </span>
+                    ) : descDirty ? (
+                      <span className="text-[11px] text-amber-600 font-medium">Unsaved changes</span>
+                    ) : (descSavedAt || task?.updatedAt) ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
+                        <Check className="w-3 h-3 text-emerald-500" /> Saved {relTime(descSavedAt || (task?.updatedAt ? +new Date(task.updatedAt) : null), nowTick) || 'just now'}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
+                <div className="border border-slate-200 rounded-xl p-3 bg-white w-full max-w-full">
                 {editingDesc ? (
                   <div className="border border-slate-300 rounded-xl overflow-hidden focus-within:border-[#0C66E4] transition">
                     <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-slate-100 bg-slate-50/60 flex-wrap">
-                      <button type="button" onClick={() => applyWrap('**', '**')} title="Bold" className={toolbarBtn}>
-                        <Bold className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('*', '*')} title="Italic" className={toolbarBtn}>
-                        <Italic className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('## ', '')} title="Heading" className={toolbarBtn}>
-                        <Type className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('', '', '- ')} title="Bullet list" className={toolbarBtn}>
-                        <List className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('', '', '1. ')} title="Numbered list" className={toolbarBtn}>
-                        <ListOrdered className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('', '', '- [ ] ')} title="Checklist" className={toolbarBtn}>
-                        <CheckSquare className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('[', '](url)')} title="Link" className={toolbarBtn}>
-                        <Link2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => applyWrap('`', '`')} title="Code" className={toolbarBtn}>
-                        <Code2 className="w-3.5 h-3.5" />
-                      </button>
+                      {descToolbarButton('Bold', () => applyWrap('**', '**'), <Bold className="w-3.5 h-3.5" />, activeFormats.bold)}
+                      {descToolbarButton('Italic', () => applyWrap('*', '*'), <Italic className="w-3.5 h-3.5" />, activeFormats.italic)}
+                      {descToolbarButton('Heading', () => applyWrap('## ', ''), <Type className="w-3.5 h-3.5" />, false)}
+                      {descToolbarButton('Bullet list', () => applyWrap('', '', '- '), <List className="w-3.5 h-3.5" />, activeFormats.bullet)}
+                      {descToolbarButton('Numbered list', () => applyWrap('', '', '1. '), <ListOrdered className="w-3.5 h-3.5" />, activeFormats.number)}
+                      {descToolbarButton('Checklist', () => applyWrap('', '', '- [ ] '), <CheckSquare className="w-3.5 h-3.5" />, false)}
+                      {descToolbarButton('Link', handleInsertLink, <Link2 className="w-3.5 h-3.5" />, activeFormats.link)}
+                      {descToolbarButton('Code', () => applyWrap('`', '`'), <Code2 className="w-3.5 h-3.5" />, activeFormats.code)}
                       <div className="relative">
                         <button
                           type="button"
                           onClick={() => setMentionOpen((v) => !v)}
                           title="Mention someone"
-                          className={`${toolbarBtn} font-bold text-[13px] leading-none`}
+                          className={`${toolbarBtn} font-bold text-[11px] leading-none`}
                         >
                           @
                         </button>
@@ -1956,7 +3050,7 @@ export function TaskDetailModal({
                                   onClick={() => insertMention(m)}
                                   className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition"
                                 >
-                                  <span className="block text-xs font-bold text-slate-800 truncate">
+                                  <span className="block text-[11px] font-bold text-slate-800 truncate">
                                     {memberName(m)}
                                   </span>
                                   <span className="block text-[11px] text-[#0C66E4] truncate">
@@ -1977,8 +3071,11 @@ export function TaskDetailModal({
                         setDescDraft(e.target.value);
                         setDescDirty(true);
                       }}
+                      onSelect={updateActiveFormats}
+                      onKeyUp={updateActiveFormats}
+                      onMouseUp={updateActiveFormats}
                       placeholder="Describe the work… (autosaves)"
-                      className="w-full p-3 text-[13px] text-slate-800 leading-relaxed focus:outline-none resize-y min-h-[120px]"
+                      className="w-full p-3 text-[11px] text-slate-800 leading-relaxed focus:outline-none resize-y min-h-[120px]"
                     />
                     <div className="flex items-center justify-end gap-2 px-2.5 py-2 border-t border-slate-100 bg-slate-50/60">
                       <button
@@ -1990,69 +3087,122 @@ export function TaskDetailModal({
                           setDescSaving(false);
                           setEditingDesc(false);
                         }}
-                        className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition"
+                        className="px-3.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 transition"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={saveDescriptionNow}
-                        className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] transition"
+                        className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] transition"
                       >
                         Save now
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div
-                    onClick={() => {
-                      if (!canEdit) return;
-                      setDescDraft(task.description || '');
-                      setDescDirty(false);
-                      setEditingDesc(true);
-                    }}
-                    title={canEdit ? 'Click to edit description' : undefined}
-                    className={`rounded-xl px-3 py-2.5 -mx-3 transition min-h-[44px] ${
-                      canEdit ? 'cursor-text hover:bg-slate-50' : ''
-                    }`}
-                  >
-                    {task.description ? (
-                      <p className="text-[13px] text-slate-800 whitespace-pre-wrap leading-relaxed">
-                        {task.description}
-                      </p>
-                    ) : (
-                      <p className="text-[13px] text-slate-400">Add a description…</p>
-                    )}
-                  </div>
+                  <>
+                    <div className="flex items-center gap-0.5 px-1 pb-1.5 flex-wrap">
+                      {descToolbarButton('Bold', () => { enterDescEdit(); setTimeout(() => applyWrap('**', '**'), 50); }, <Bold className="w-3.5 h-3.5" />)}
+                      {descToolbarButton('Italic', () => { enterDescEdit(); setTimeout(() => applyWrap('*', '*'), 50); }, <Italic className="w-3.5 h-3.5" />)}
+                      {descToolbarButton('Link', handleInsertLink, <Link2 className="w-3.5 h-3.5" />)}
+                      {descToolbarButton('Bullet list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '- '), 50); }, <List className="w-3.5 h-3.5" />)}
+                      {descToolbarButton('Numbered list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '1. '), 50); }, <ListOrdered className="w-3.5 h-3.5" />)}
+                      {descToolbarButton('Code', () => { enterDescEdit(); setTimeout(() => applyWrap('`', '`'), 50); }, <Code2 className="w-3.5 h-3.5" />)}
+                    </div>
+                    <div
+                      onClick={enterDescEdit}
+                      title={canEdit ? 'Click to edit description' : undefined}
+                      className={`rounded-xl px-3 py-2.5 -mx-1 transition min-h-[44px] ${
+                        canEdit ? 'cursor-text hover:bg-slate-50' : ''
+                      }`}
+                    >
+                      {task.description ? (
+                        <p className="text-[12px] text-slate-800 whitespace-pre-wrap leading-relaxed">
+                          {task.description}
+                        </p>
+                      ) : (
+                        <p className="text-[12px] text-slate-400">Add a description…</p>
+                      )}
+                    </div>
+                  </>
                 )}
+                </div>
               </div>
+              )}
 
               {/* Acceptance criteria */}
-              <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <h3 className="text-xs font-bold text-slate-800">Acceptance criteria</h3>
-                  {criteria.length > 0 && (
-                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-                      {doneCriteria}/{criteria.length} complete
-                    </span>
-                  )}
-                </div>
-                {criteria.length > 0 && (
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden mb-2">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full transition-all"
-                      style={{
-                        width: `${Math.round((doneCriteria / criteria.length) * 100)}%`,
-                      }}
-                    />
+              {showSection('details') && (
+              <div className="w-full max-w-full space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[13px] font-bold text-slate-800 flex items-center gap-2">
+                    <CheckSquare className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span>Acceptance Criteria</span>
+                    {criteria.length > 0 && (
+                      <span className="text-slate-400 font-normal">
+                        ({doneCriteria} of {criteria.length})
+                      </span>
+                    )}
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    {criteria.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                          {doneCriteria} / {criteria.length} complete
+                        </span>
+                        <div className="h-1.5 w-20 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 rounded-full transition-all"
+                            style={{
+                              width: `${Math.round((doneCriteria / criteria.length) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {canEdit && !showAddCriterion && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddCriterion(true);
+                          setTimeout(() => criterionInputRef.current?.focus(), 50);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0C66E4] hover:bg-blue-50 border border-blue-200/80 rounded-lg transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add acceptance criterion</span>
+                      </button>
+                    )}
                   </div>
-                )}
-                <div className="space-y-1">
+                </div>
+                <div className="border border-slate-200 rounded-xl p-3 space-y-2 bg-white w-full max-w-full">
+                  {criteria.length === 0 && !showAddCriterion && (
+                    <p className="text-[11px] text-slate-400 italic px-1 py-1">
+                      No acceptance criteria yet.
+                    </p>
+                  )}
                   {criteria.map((c, idx) => (
                     <div
                       key={c.id}
-                      className="group flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition"
+                      draggable={canEdit}
+                      onDragStart={() => canEdit && setDragCriterionId(c.id)}
+                      onDragEnd={() => setDragCriterionId(null)}
+                      onDragOver={(e) => {
+                        if (canEdit && dragCriterionId) e.preventDefault();
+                      }}
+                      onDrop={() => {
+                        if (canEdit && dragCriterionId) {
+                          reorderCriterion(dragCriterionId, c.id);
+                          setDragCriterionId(null);
+                        }
+                      }}
+                      className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition ${
+                        dragCriterionId === c.id ? 'bg-blue-50 ring-1 ring-[#0C66E4]/30' : ''
+                      }`}
                     >
+                      {canEdit && (
+                        <GripVertical className="w-3.5 h-3.5 text-slate-300 opacity-60 group-hover:opacity-100 cursor-grab active:cursor-grabbing shrink-0" />
+                      )}
                       <button
                         type="button"
                         onClick={() => canEdit && toggleCriterion(c.id)}
@@ -2060,8 +3210,8 @@ export function TaskDetailModal({
                         aria-label={c.done ? 'Reopen criterion' : 'Complete criterion'}
                         className={`w-4 h-4 rounded border flex items-center justify-center transition shrink-0 ${
                           c.done
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
-                            : 'border-slate-300 hover:border-emerald-500'
+                            ? 'bg-[#0C66E4] border-[#0C66E4] text-white'
+                            : 'border-slate-300 hover:border-[#0C66E4] bg-white'
                         } ${canEdit ? '' : 'cursor-default'}`}
                       >
                         {c.done && <Check className="w-3 h-3 stroke-[3]" />}
@@ -2077,7 +3227,7 @@ export function TaskDetailModal({
                           }}
                           autoFocus
                           maxLength={300}
-                          className="flex-1 min-w-0 bg-white border border-[#0C66E4] rounded-lg px-2 py-1 text-[13px] focus:outline-none"
+                          className="flex-1 min-w-0 bg-white border border-[#0C66E4] rounded-lg px-2 py-1 text-[11px] focus:outline-none"
                         />
                       ) : (
                         <button
@@ -2088,7 +3238,7 @@ export function TaskDetailModal({
                             setCriterionDraft(c.text);
                           }}
                           title={canEdit ? 'Click to edit' : undefined}
-                          className={`flex-1 min-w-0 text-left text-[13px] ${
+                          className={`flex-1 min-w-0 text-left text-[12px] ${
                             c.done ? 'line-through text-slate-400' : 'text-slate-800'
                           }`}
                         >
@@ -2127,135 +3277,290 @@ export function TaskDetailModal({
                       )}
                     </div>
                   ))}
-                  {canEdit && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        addCriterion();
-                      }}
-                      className="flex items-center gap-2 px-2.5 py-1"
-                    >
+                  {showAddCriterion && (
+                    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#0C66E4] bg-white transition">
                       <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <input
+                        ref={criterionInputRef}
                         value={newCriterion}
                         onChange={(e) => setNewCriterion(e.target.value)}
-                        placeholder="Add acceptance criterion"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (newCriterion.trim()) {
+                              addCriterion();
+                            }
+                          } else if (e.key === 'Escape') {
+                            setNewCriterion('');
+                            setShowAddCriterion(false);
+                          }
+                        }}
+                        placeholder="Add acceptance criterion (Enter to save & next, Esc to cancel)…"
                         maxLength={300}
-                        className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder-slate-400 focus:outline-none py-1"
+                        className="flex-1 min-w-0 bg-transparent text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none"
+                        autoFocus
                       />
-                      {newCriterion.trim() && (
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
-                          type="submit"
-                          className="text-[11px] font-bold text-[#0C66E4] hover:underline"
+                          type="button"
+                          onClick={() => {
+                            setNewCriterion('');
+                            setShowAddCriterion(false);
+                          }}
+                          className="text-[11px] text-slate-400 hover:text-slate-600 px-1.5 py-0.5"
                         >
-                          Add
+                          Cancel
                         </button>
-                      )}
-                    </form>
-                  )}
-                </div>
-              </div>
-
-              {/* Subtasks */}
-              {projectId && (
-                <div id={`subtasks-${taskId}`}>
-                  <h3 className="text-xs font-bold text-slate-800 mb-1.5">
-                    Subtasks{' '}
-                    <span className="text-slate-400 font-medium">
-                      ({subtasks.filter((s) => s.status === 'done').length}/{subtasks.length})
-                    </span>
-                  </h3>
-                  {subtasksLoading ? (
-                    <p className="text-xs text-slate-400">Loading subtasks…</p>
-                  ) : (
-                    <div className="space-y-1">
-                      {subtasks.length === 0 && (
-                        <p className="text-xs text-slate-400 italic py-1">
-                          No subtasks yet. Break this work into smaller pieces.
-                        </p>
-                      )}
-                      {subtasks.map((sub: any) => {
-                        const sid = String(sub.id || sub._id);
-                        const done = sub.status === 'done';
-                        const aname = subtaskAssigneeName(sub);
-                        return (
-                          <div
-                            key={sid}
-                            className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-100 transition group"
+                        {newCriterion.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => addCriterion()}
+                            className="px-2 py-0.5 rounded bg-[#0C66E4] text-white text-[11px] font-bold"
                           >
-                            <button
-                              type="button"
-                              onClick={() => canEdit && void toggleSubtask(sub)}
-                              disabled={!canEdit}
-                              aria-label={done ? 'Reopen subtask' : 'Complete subtask'}
-                              className={`w-4 h-4 rounded border flex items-center justify-center transition shrink-0 ${
-                                done
-                                  ? 'bg-[#0C66E4] border-[#0C66E4] text-white'
-                                  : 'border-slate-300 hover:border-[#0C66E4]'
-                              } ${canEdit ? '' : 'cursor-default'}`}
-                            >
-                              {done && <Check className="w-3 h-3 stroke-[3]" />}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onOpenTask?.(sub)}
-                              title="Open subtask"
-                              className={`min-w-0 text-left text-[13px] font-medium truncate transition ${
-                                done ? 'line-through text-slate-400' : 'text-slate-800 hover:text-[#0C66E4]'
-                              } ${aname ? 'flex-1' : 'flex-1'}`}
-                            >
-                              {sub.key && (
-                                <span className="font-mono text-[11px] text-[#0C66E4] mr-1.5">
-                                  {sub.key}
-                                </span>
-                              )}
-                              {sub.title}
-                            </button>
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${STATUS_STYLES[sub.status] || STATUS_STYLES.todo}`}
-                            >
-                              {STATUS_LABELS[sub.status] || sub.status}
-                            </span>
-                            {aname && (
-                              <span
-                                title={`Assigned to ${aname}`}
-                                className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-bold shrink-0"
-                              >
-                                {aname.slice(0, 1).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {canEdit && (
-                        <form onSubmit={handleAddSubtask} className="flex items-center gap-2 px-2.5 py-1">
-                          <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <input
-                            ref={subtaskInputRef}
-                            value={newSubtask}
-                            onChange={(e) => setNewSubtask(e.target.value)}
-                            placeholder="Add subtask"
-                            disabled={addingSubtask}
-                            className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder-slate-400 focus:outline-none py-1.5"
-                          />
-                          {newSubtask.trim() && (
-                            <button
-                              type="submit"
-                              disabled={addingSubtask}
-                              className="text-[11px] font-bold text-[#0C66E4] hover:underline disabled:opacity-50"
-                            >
-                              {addingSubtask ? 'Adding…' : 'Add'}
-                            </button>
-                          )}
-                        </form>
-                      )}
+                            Add
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
+              </div>
               )}
 
-              {/* Linked work items */}
-              <div ref={depsRef} className="border-t border-slate-100 pt-5">
+              {/* Subtasks */}
+              {showSection('details') && projectId && (
+                <div id={`subtasks-${taskId}`} className="w-full max-w-full space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[13px] font-bold text-slate-800 flex items-center gap-2">
+                      <ListTodo className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span>Subtasks</span>
+                      {subtasksLoaded && !subtasksError && (
+                        <span className="text-slate-400 font-normal">({subtasks.length})</span>
+                      )}
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      {subtasksLoaded && !subtasksError && subtasks.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                            {subtasks.filter((s) => s.status === 'done').length} / {subtasks.length} complete
+                          </span>
+                          <div className="h-1.5 w-20 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full transition-all"
+                              style={{
+                                width: `${Math.round(
+                                  (subtasks.filter((s) => s.status === 'done').length / subtasks.length) * 100
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {canEdit && !addingSubtask && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingSubtask(true);
+                            setTimeout(() => subtaskInputRef.current?.focus(), 50);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#0C66E4] hover:bg-blue-50 border border-blue-200/80 rounded-lg transition"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add subtask</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="border border-slate-200 rounded-xl p-3 bg-white w-full max-w-full space-y-2">
+                    {!subtasksLoaded && subtasksLoading ? (
+                      <div className="space-y-2 animate-pulse p-1">
+                        <div className="h-4 bg-slate-100 rounded w-3/4" />
+                        <div className="h-4 bg-slate-100 rounded w-1/2" />
+                      </div>
+                    ) : subtasksError ? (
+                      <div className="flex items-center justify-between p-3 bg-rose-50 border border-rose-200 rounded-xl text-[12px] text-rose-700">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span className="truncate">{subtasksError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void fetchSubtasks()}
+                          className="ml-3 px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-semibold text-[11px] transition shrink-0"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {subtasks.length === 0 && !addingSubtask && (
+                          <div className="py-2 text-center sm:text-left space-y-1">
+                            <p className="text-[12px] font-medium text-slate-700">No subtasks yet</p>
+                            <p className="text-[11px] text-slate-400">Break this work into smaller pieces to track granular progress.</p>
+                          </div>
+                        )}
+                        {subtasks.map((sub: any) => {
+                          const sid = String(sub.id || sub._id);
+                          const done = sub.status === 'done';
+                          const aname = subtaskAssigneeName(sub);
+                          return (
+                            <div
+                              key={sid}
+                              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-100 transition group"
+                            >
+                              <GripVertical className="w-3.5 h-3.5 text-slate-300 opacity-60 group-hover:opacity-100 shrink-0 cursor-grab" />
+                              <button
+                                type="button"
+                                onClick={() => canEdit && void toggleSubtask(sub)}
+                                disabled={!canEdit}
+                                aria-label={done ? 'Reopen subtask' : 'Complete subtask'}
+                                className={`w-4 h-4 rounded border flex items-center justify-center transition shrink-0 ${
+                                  done
+                                    ? 'bg-[#0C66E4] border-[#0C66E4] text-white'
+                                    : 'border-slate-300 hover:border-[#0C66E4]'
+                                } ${canEdit ? '' : 'cursor-default'}`}
+                              >
+                                {done && <Check className="w-3 h-3 stroke-[3]" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onOpenTask?.(sub)}
+                                title="Open subtask"
+                                className={`min-w-0 text-left text-[12px] font-medium truncate transition ${
+                                  done ? 'line-through text-slate-400' : 'text-slate-800 hover:text-[#0C66E4]'
+                                } ${aname ? 'flex-1' : 'flex-1'}`}
+                              >
+                                {sub.key && (
+                                  <span className="font-mono text-[11px] font-bold text-[#0C66E4] mr-1.5 hover:underline">
+                                    {sub.key}
+                                  </span>
+                                )}
+                                {sub.title}
+                              </button>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${STATUS_STYLES[sub.status] || STATUS_STYLES.todo}`}
+                              >
+                                {STATUS_LABELS[sub.status] || sub.status}
+                              </span>
+                              {aname && (
+                                <span
+                                  title={`Assigned to ${aname}`}
+                                  className="inline-flex items-center gap-1.5 shrink-0"
+                                >
+                                  <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-bold">
+                                    {aname.slice(0, 1).toUpperCase()}
+                                  </span>
+                                  <span className="text-[12px] font-medium text-slate-600 hidden sm:block">
+                                    {aname}
+                                  </span>
+                                </span>
+                              )}
+                              {sub.estimateHours ? (
+                                <span className="text-[12px] font-medium text-slate-400 tabular-nums shrink-0">
+                                  {sub.estimateHours}h
+                                </span>
+                              ) : null}
+                              <div className="relative shrink-0" data-submenu>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSubMenuId((prev) => (prev === sid ? null : sid));
+                                  }}
+                                  aria-label="Subtask options"
+                                  className="p-1 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-100 transition opacity-0 group-hover:opacity-100"
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                                {subMenuId === sid && (
+                                  <div className="absolute right-0 top-full mt-1 z-30 w-40 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSubMenuId(null);
+                                        onOpenTask?.(sub);
+                                      }}
+                                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition"
+                                    >
+                                      Open
+                                    </button>
+                                    {canManage && (
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          setSubMenuId(null);
+                                          if (
+                                            confirm(`Delete subtask “${sub.title || sub.key || ''}”?`)
+                                          ) {
+                                            await onDelete(sid).catch(() => {});
+                                            setSubtasks((prev) =>
+                                              prev.filter((s) => String(s.id || s._id) !== sid)
+                                            );
+                                          }
+                                        }}
+                                        className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-[11px] font-semibold text-rose-600 transition"
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {addingSubtask && (
+                          <form
+                            onSubmit={handleAddSubtask}
+                            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#0C66E4] bg-white transition"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <input
+                              ref={subtaskInputRef}
+                              value={newSubtask}
+                              onChange={(e) => setNewSubtask(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  setNewSubtask('');
+                                  setAddingSubtask(false);
+                                }
+                              }}
+                              placeholder="Subtask title… (Enter to save, Esc to cancel)"
+                              disabled={addingSubtask}
+                              className="flex-1 min-w-0 bg-transparent text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none py-1"
+                              autoFocus
+                            />
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setNewSubtask('');
+                                  setAddingSubtask(false);
+                                }}
+                                className="text-[11px] text-slate-400 hover:text-slate-600 px-1.5 py-0.5"
+                              >
+                                Cancel
+                              </button>
+                              {newSubtask.trim() && (
+                                <button
+                                  type="submit"
+                                  disabled={addingSubtask}
+                                  className="px-2 py-0.5 rounded bg-[#0C66E4] text-white text-[11px] font-bold"
+                                >
+                                  {addingSubtask ? 'Adding…' : 'Add'}
+                                </button>
+                              )}
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Linked work items — same 712px measure */}
+              {showSection('details') && (
+              <div ref={depsRef} className="border-t border-slate-100 pt-5 w-full max-w-full">
                 <TaskDependencies
                   taskId={taskId}
                   workspaceId={workspaceId || undefined}
@@ -2269,25 +3574,31 @@ export function TaskDetailModal({
                   }
                 />
               </div>
+              )}
 
-              {/* Files */}
-              <div className="border-t border-slate-100 pt-5">
+              {/* Files — same 712px measure */}
+              {showSection('files') && (
+              <div className="border-t border-slate-100 pt-5 w-full max-w-full">
                 <TaskAttachments taskId={taskId} initialAttachments={task.attachments} />
               </div>
+              )}
 
-              {/* Development */}
-              <div className="border-t border-slate-100 pt-5">
+              {/* Development — same 712px measure */}
+              {showSection('development') && (
+              <div className="border-t border-slate-100 pt-5 w-full max-w-full">
                 <TaskDevelopmentPanel
                   taskId={taskId}
                   taskKey={taskKey}
                   taskTitle={task.title}
                 />
               </div>
+              )}
 
-              {/* Meetings */}
-              <div className="border-t border-slate-100 pt-5">
+              {/* Meetings — same 712px measure */}
+              {showSection('meetings') && (
+              <div className="border-t border-slate-100 pt-5 w-full max-w-full">
                 <div className="flex items-center justify-between mb-1.5">
-                  <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <h3 className="text-[13px] font-bold text-slate-800 flex items-center gap-1.5">
                     <Video className="w-3.5 h-3.5 text-primary" />
                     <span>Meetings</span>
                     {meetings.length > 0 && (
@@ -2302,7 +3613,7 @@ export function TaskDetailModal({
                             <button
                               type="button"
                               onClick={onScheduleMeeting}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
                             >
                               <Plus className="w-3.5 h-3.5" />
                               <span>Schedule meeting</span>
@@ -2314,7 +3625,7 @@ export function TaskDetailModal({
                               setLinkingMeeting(true);
                               loadMeetingCandidates();
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 rounded-lg transition"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 rounded-lg transition"
                           >
                             <Link2 className="w-3.5 h-3.5" />
                             <span>Link meeting</span>
@@ -2324,7 +3635,7 @@ export function TaskDetailModal({
                         <button
                           type="button"
                           onClick={() => setLinkingMeeting(false)}
-                          className="text-xs font-semibold text-slate-400 hover:text-slate-700 transition"
+                          className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition"
                         >
                           Cancel
                         </button>
@@ -2335,7 +3646,7 @@ export function TaskDetailModal({
                 {linkingMeeting ? (
                   <div className="border border-slate-200 rounded-xl p-2.5 space-y-1 max-h-48 overflow-y-auto">
                     {meetingCandidates.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic px-1 py-1.5">
+                      <p className="text-[11px] text-slate-400 italic px-1 py-1.5">
                         No other meetings in this workspace to link.
                       </p>
                     ) : (
@@ -2346,7 +3657,7 @@ export function TaskDetailModal({
                           onClick={() => void linkMeeting(String(m.id || m._id))}
                           className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition"
                         >
-                          <span className="block text-xs font-bold text-slate-800 truncate">
+                          <span className="block text-[11px] font-bold text-slate-800 truncate">
                             {m.title}
                           </span>
                           <span className="block text-[11px] text-slate-400">
@@ -2359,15 +3670,15 @@ export function TaskDetailModal({
                     )}
                   </div>
                 ) : meetingsLoading ? (
-                  <p className="text-xs text-slate-400">Loading meetings…</p>
+                  <p className="text-[11px] text-slate-400">Loading meetings…</p>
                 ) : meetings.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic py-1">No meetings connected.</p>
+                  <p className="text-[11px] text-slate-400 italic py-1">No meetings connected.</p>
                 ) : (
                   <div className="space-y-1.5">
                     {meetings.map((m: any) => (
                       <div
                         key={String(m.id || m._id)}
-                        className="flex items-center gap-2.5 px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl text-xs"
+                        className="flex items-center gap-2.5 px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl text-[11px]"
                       >
                         <span
                           className={`w-2 h-2 rounded-full shrink-0 ${
@@ -2400,10 +3711,12 @@ export function TaskDetailModal({
                   </div>
                 )}
               </div>
+              )}
 
-              {/* Roadmap context */}
-              <div className="border-t border-slate-100 pt-5">
-                <h3 className="text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
+              {/* Roadmap context — same 712px measure */}
+              {showSection('roadmap') && (
+              <div className="border-t border-slate-100 pt-5 w-full max-w-full">
+                <h3 className="text-[11px] font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
                   <GitBranch className="w-3.5 h-3.5 text-primary" />
                   <span>Roadmap</span>
                   {roadmapLinks.length > 0 && (
@@ -2411,9 +3724,9 @@ export function TaskDetailModal({
                   )}
                 </h3>
                 {roadmapLoading ? (
-                  <p className="text-xs text-slate-400">Loading roadmap context…</p>
+                  <p className="text-[11px] text-slate-400">Loading roadmap context…</p>
                 ) : roadmapLinks.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic py-1">
+                  <p className="text-[11px] text-slate-400 italic py-1">
                     Not on any roadmap yet.
                     {task.milestoneId ? ' It has a milestone — roadmaps can pick it up.' : ''}
                   </p>
@@ -2430,7 +3743,7 @@ export function TaskDetailModal({
                         <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                           {l.roadmapName}
                         </span>
-                        <span className="block text-xs font-bold text-slate-800 truncate mt-0.5">
+                        <span className="block text-[11px] font-bold text-slate-800 truncate mt-0.5">
                           {l.itemTitle}
                         </span>
                         {l.milestoneTitle && (
@@ -2443,16 +3756,18 @@ export function TaskDetailModal({
                   </div>
                 )}
               </div>
+              )}
 
-              {/* Activity */}
-              <div className="border-t border-slate-100 pt-5">
+              {/* Activity — same 712px measure */}
+              {(contentTab === 'details' || contentTab === 'activity') && (
+              <div ref={activityRef} className="border-t border-slate-100 pt-5 w-full max-w-full">
                 <div className="flex items-center gap-1 mb-3 border-b border-slate-100">
                   {tabs.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setActivityTab(t.id)}
-                      className={`px-3 pb-2 text-xs font-bold transition relative ${
+                      className={`px-3 pb-2 text-[11px] font-bold transition relative ${
                         activityTab === t.id
                           ? 'text-[#0C66E4]'
                           : 'text-slate-400 hover:text-slate-700'
@@ -2468,7 +3783,7 @@ export function TaskDetailModal({
                 {activityTab === 'all' && (
                   <div className="space-y-3">
                     {allFeed.length === 0 && (
-                      <p className="text-xs text-slate-400 italic py-2">
+                      <p className="text-[11px] text-slate-400 italic py-2">
                         Nothing yet — comments and history will appear here.
                       </p>
                     )}
@@ -2476,7 +3791,7 @@ export function TaskDetailModal({
                       item.kind === 'comment' ? (
                         <div
                           key={`c-${item.data.id || item.data._id || i}`}
-                          className="flex gap-2.5 p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs"
+                          className="flex gap-2.5 p-3 bg-slate-50 border border-slate-100 rounded-xl text-[11px]"
                         >
                           <span className="w-6 h-6 rounded-full bg-slate-300 text-slate-700 flex items-center justify-center text-[10px] font-bold shrink-0">
                             {(String(item.data.authorId?._id || item.data.authorId || '?')).slice(-2).toUpperCase()}
@@ -2493,7 +3808,7 @@ export function TaskDetailModal({
                       ) : (
                         <div
                           key={`h-${item.data.id || i}`}
-                          className="flex items-start gap-2.5 py-1 text-xs text-slate-600"
+                          className="flex items-start gap-2.5 py-1 text-[11px] text-slate-600"
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-slate-300 mt-1.5 shrink-0" />
                           <div className="flex-1 leading-relaxed">
@@ -2538,169 +3853,221 @@ export function TaskDetailModal({
                   </div>
                 )}
               </div>
+              )}
+              {contentTab === 'comments' && (
+                <div className="border-t border-slate-100 pt-5 w-full max-w-full">
+                  <TaskComments taskId={taskId} currentUserId={currentUserId} />
+                </div>
+              )}
             </div>
 
             {/* ═══ RIGHT: details panel ═══ */}
-            <aside className="border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/50 p-5 min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(90vh-57px)] lg:overflow-y-auto">
+            <aside className="border-t lg:border-t-0 lg:border-l border-slate-100 bg-white p-4 min-w-0 max-w-full overflow-x-hidden lg:sticky lg:top-0 lg:max-h-[calc(100dvh-61px)] lg:overflow-y-auto">
               <div className="space-y-1">
-              {pinned.length > 0 && (
-                <div className="border border-slate-200 rounded-xl bg-white p-3 mb-2">
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Pinned fields
+              <div className="flex items-center justify-between pb-1">
+                <div className="flex items-center gap-1.5">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    PINNED FIELDS
                   </h4>
-                  <div className="space-y-1.5">
-                    {pinned.map((f) => {
-                      const meta = PINNABLE_FIELDS.find((p) => p.id === f);
-                      if (!meta) return null;
-                      return (
-                        <div key={f} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="text-slate-400 font-medium">{meta.label}</span>
-                          <span className="font-semibold text-slate-800 truncate text-right">
-                            {pinnedValue(f)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <Pin className="w-3.5 h-3.5 text-slate-500" />
                 </div>
-              )}
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1">
-                Details
-              </h4>
-
-              {detailRow(
-                'assignee',
-                'Assignee',
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => canEdit && setAssigneeOpen((v) => !v)}
-                    disabled={!canEdit}
-                    className={`w-full flex items-center gap-2 text-left rounded-lg px-1 -mx-1 py-0.5 transition ${
-                      canEdit ? 'hover:bg-slate-100 cursor-pointer' : 'cursor-default'
-                    }`}
-                  >
-                    <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
-                      {assignee && memberAvatar(assignee) ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={memberAvatar(assignee)} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <User className="w-3.5 h-3.5" />
-                      )}
-                    </span>
-                    <span className="flex-1 min-w-0 text-[13px] font-semibold text-slate-800 truncate">
-                      {assignee ? memberName(assignee) : 'Unassigned'}
-                    </span>
-                    {canEdit && <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                  </button>
-                  {assigneeOpen && canEdit && (
-                    <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 min-w-[220px]">
-                      <div className="relative mb-1">
-                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input
-                          value={assigneeSearch}
-                          onChange={(e) => setAssigneeSearch(e.target.value)}
-                          placeholder="Search people…"
-                          autoFocus
-                          className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-2 py-1.5 text-xs focus:outline-none focus:border-[#0C66E4]"
-                        />
-                      </div>
-                      <div className="max-h-44 overflow-y-auto">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAssigneeOpen(false);
-                            setAssigneeSearch('');
-                            void saveField({ assigneeIds: [] });
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-xs font-semibold text-slate-500 transition"
-                        >
-                          Unassigned
-                        </button>
-                        {filteredAssignees.map((m: any) => {
-                          const id = memberId(m);
-                          if (!id) return null;
-                          return (
+                <button
+                  type="button"
+                  onClick={() => setConfigureOpen((v) => !v)}
+                  aria-expanded={configureOpen}
+                  className="text-[11px] font-medium text-[#0C66E4] hover:underline transition"
+                >
+                  Configure
+                </button>
+              </div>
+              {configureOpen && (
+                <div className="border border-slate-200 rounded-xl p-2 space-y-0.5 mb-1 bg-white">
+                  {PINNABLE_FIELDS.map((f) => {
+                    const isPinned = pinned.includes(f.id);
+                    const idx = pinned.indexOf(f.id);
+                    return (
+                      <div
+                        key={f.id}
+                        className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-50 text-[11px] font-medium text-slate-700"
+                      >
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={isPinned}
+                            onChange={() => togglePin(f.id)}
+                            className="rounded border-slate-300 accent-[#0C66E4]"
+                          />
+                          <span className="truncate">{f.label}</span>
+                        </label>
+                        {isPinned && (
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
-                              key={id}
                               type="button"
-                              onClick={() => {
-                                setAssigneeOpen(false);
-                                setAssigneeSearch('');
-                                void saveField({ assigneeIds: [id] });
-                              }}
-                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition text-left"
+                              disabled={idx === 0}
+                              onClick={() => movePinned(f.id, 'up')}
+                              className="p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                              title="Move up"
                             >
-                              <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[9px] overflow-hidden shrink-0">
-                                {memberAvatar(m) ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={memberAvatar(m)} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                  memberName(m).slice(0, 1).toUpperCase()
-                                )}
-                              </span>
-                              <span className="flex-1 min-w-0 text-xs font-semibold text-slate-800 truncate">
-                                {memberName(m)}
-                              </span>
-                              {id === assigneeId && <Check className="w-3.5 h-3.5 text-[#0C66E4] shrink-0" />}
+                              <ArrowUp className="w-3 h-3" />
                             </button>
-                          );
-                        })}
-                        {filteredAssignees.length === 0 && (
-                          <p className="px-2.5 py-2 text-[11px] text-slate-400 italic">
-                            No matching people.
-                          </p>
+                            <button
+                              type="button"
+                              disabled={idx === pinned.length - 1}
+                              onClick={() => movePinned(f.id, 'down')}
+                              className="p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                              title="Move down"
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                            </button>
+                          </div>
                         )}
                       </div>
-                      {currentUserId && assigneeId !== currentUserId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAssigneeOpen(false);
-                            setAssigneeSearch('');
-                            void saveField({ assigneeIds: [currentUserId] });
-                          }}
-                          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-xs font-bold text-[#0C66E4] transition text-left"
-                        >
-                          Assign to me
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {!assignee && currentUserId && !assigneeOpen && canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => void saveField({ assigneeIds: [currentUserId] })}
-                      className="mt-0.5 ml-8 text-[11px] font-semibold text-[#0C66E4] hover:underline"
-                    >
-                      Assign to me
-                    </button>
-                  )}
+                    );
+                  })}
+                </div>
+              )}
+              {pinned.length === 0 && !configureOpen ? (
+                <p className="text-[11px] text-slate-400 italic">
+                  Nothing pinned. Pin fields or open Configure.
+                </p>
+              ) : (
+                <div className="space-y-0.5">
+                  {pinned.map((f) => {
+                    const meta = PINNABLE_FIELDS.find((p) => p.id === f);
+                    if (!meta) return null;
+                    const Icon = FIELD_ICONS[f];
+                    return (
+                      <div key={f} className="flex items-center justify-between gap-3 py-[7px] min-h-[30px] min-w-0">
+                        <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                          <Icon className="w-4 h-4 text-slate-500 shrink-0" />
+                          <span className="truncate leading-4">{meta.label}</span>
+                        </div>
+                        <div className="flex-1 min-w-0 max-w-full flex items-center overflow-hidden">
+                          {renderPinnedFieldControl(f)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="my-3 border-t border-slate-100" />
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 pb-1">
+                DETAILS
+              </h4>
+              {findFieldOpen && (
+                <div className="relative mb-1">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={fieldFilter}
+                    onChange={(e) => setFieldFilter(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setFieldFilter('');
+                        setFindFieldOpen(false);
+                      }
+                    }}
+                    placeholder="Find a field…"
+                    autoFocus
+                    className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-7 py-1.5 text-[11px] focus:outline-none focus:border-[#0C66E4]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFieldFilter('');
+                      setFindFieldOpen(false);
+                    }}
+                    aria-label="Clear field filter"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 transition"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               )}
 
-              {detailRow(
-                'priority',
-                'Priority',
-                <select
-                  value={task.priority === 'no_priority' ? 'none' : task.priority || 'medium'}
-                  onChange={(e) => void saveField({ priority: e.target.value })}
-                  disabled={!canEdit}
-                  className="w-full bg-transparent text-[13px] font-semibold text-slate-800 focus:outline-none cursor-pointer capitalize disabled:cursor-default"
-                >
-                  {PRIORITY_OPTIONS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {!pinned.includes('assignee') &&
+                detailRow(
+                  'assignee',
+                  'Assignee',
+                  <div className="relative w-full" data-details-assignee>
+                    <button
+                      type="button"
+                      onClick={() => canEdit && setAssigneeOpen((v) => !v)}
+                      disabled={!canEdit}
+                      className={`w-full flex items-center justify-between text-left py-0.5 transition ${
+                        canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : 'cursor-default'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
+                          {assignee && memberAvatar(assignee) ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={memberAvatar(assignee)} alt="" className="w-full h-full object-cover" />
+                          ) : assignee ? (
+                            memberName(assignee).slice(0, 1).toUpperCase()
+                          ) : (
+                            <User className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                        </span>
+                        <span className={`text-[12px] font-medium truncate ${!assignee ? 'text-slate-400' : 'text-slate-800'}`}>
+                          {assignee ? memberName(assignee) : 'Unassigned'}
+                        </span>
+                      </div>
+                      {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
+                    </button>
+                    {assigneeOpen && canEdit && renderAssigneeMenu(() => setAssigneeOpen(false))}
+                    {!assignee && currentUserId && !assigneeOpen && canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => void saveField({ assigneeIds: [currentUserId] })}
+                        className="block mt-0.5 ml-8 text-[11px] font-semibold text-[#0C66E4] hover:underline"
+                      >
+                        Assign to me
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              {!pinned.includes('priority') &&
+                detailRow(
+                  'priority',
+                  'Priority',
+                  <div className="relative w-full">
+                    <div
+                      className={`w-full flex items-center justify-between text-left py-0.5 transition ${
+                        canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <PriorityIcon priority={task.priority} />
+                        <span className="text-[12px] font-medium text-slate-800 capitalize">
+                          {PRIORITY_OPTIONS.find((p) => p.id === (task.priority || 'medium'))?.label || 'Medium'}
+                        </span>
+                      </div>
+                      {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
+                    </div>
+                    {canEdit && (
+                      <select
+                        value={task.priority === 'no_priority' ? 'none' : task.priority || 'medium'}
+                        onChange={(e) => void saveField({ priority: e.target.value })}
+                        aria-label="Change priority"
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      >
+                        {PRIORITY_OPTIONS.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
 
               {/* Parent */}
-              <div className="group/row flex items-start gap-2 py-2">
-                <span className="w-24 shrink-0 text-xs font-medium text-slate-500 pt-1.5">
-                  Parent
-                </span>
+              <div id="sidebar-field-parent" className="group/row flex items-center justify-between gap-3 py-[7px] min-h-[30px]" style={hideRow('Parent')}>
+                <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                  <GitFork className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span className="truncate leading-4">Parent</span>
+                </div>
                 <div className="flex-1 min-w-0">
                   {changingParent ? (
                     <div className="space-y-1.5">
@@ -2710,7 +4077,7 @@ export function TaskDetailModal({
                         placeholder="Search work items…"
                         autoFocus
                         disabled={!canEdit}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
+                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
                       />
                       {parentSearching && (
                         <p className="text-[11px] text-slate-400">Searching…</p>
@@ -2725,7 +4092,7 @@ export function TaskDetailModal({
                           onClick={() => void changeParent(String(it.id || it._id))}
                           className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 transition"
                         >
-                          <span className="block text-xs font-bold text-slate-800 truncate">
+                          <span className="block text-[11px] font-bold text-slate-800 truncate">
                             {it.key && (
                               <span className="font-mono text-[10px] text-[#0C66E4] mr-1">
                                 {it.key}
@@ -2753,28 +4120,31 @@ export function TaskDetailModal({
                       </button>
                     </div>
                   ) : parentTask ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => parentTask && onOpenTask?.(parentTask)}
-                        title="Open parent"
-                        className="flex-1 min-w-0 text-left text-[13px] font-semibold text-slate-800 hover:text-[#0C66E4] truncate transition"
-                      >
-                        {parentTask.key && (
-                          <span className="font-mono text-[11px] text-[#0C66E4] mr-1">
-                            {parentTask.key}
-                          </span>
-                        )}
-                        {parentTask.title || 'Parent'}
-                      </button>
+                    <div className="flex items-center justify-between w-full gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        <GitFork className="w-4 h-4 text-slate-400 shrink-0" />
+                        <button
+                          type="button"
+                          onClick={() => parentTask && onOpenTask?.(parentTask)}
+                          title="Open parent"
+                          className="text-left text-[12px] font-medium text-slate-800 hover:text-[#0C66E4] truncate transition"
+                        >
+                          {parentTask.key && (
+                            <span className="font-mono text-[11px] text-[#0C66E4] mr-1">
+                              {parentTask.key}
+                            </span>
+                          )}
+                          {parentTask.title || 'Parent'}
+                        </button>
+                      </div>
                       {canEdit && (
-                        <>
+                        <div className="flex items-center gap-1 shrink-0 ml-auto">
                           <button
                             type="button"
                             onClick={() => void changeParent(null)}
                             title="Remove parent"
                             aria-label="Remove parent"
-                            className="p-1 rounded text-slate-300 hover:text-rose-500 transition shrink-0"
+                            className="p-1 rounded text-slate-300 hover:text-rose-500 transition"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -2782,11 +4152,11 @@ export function TaskDetailModal({
                             type="button"
                             onClick={() => setChangingParent(true)}
                             title="Change parent"
-                            className="text-[11px] font-semibold text-[#0C66E4] hover:underline shrink-0"
+                            className="p-0.5 text-slate-400 hover:text-slate-700 transition"
                           >
-                            Change
+                            <ChevronDown className="w-4 h-4" />
                           </button>
-                        </>
+                        </div>
                       )}
                     </div>
                   ) : (
@@ -2794,282 +4164,679 @@ export function TaskDetailModal({
                       type="button"
                       onClick={() => canEdit && setChangingParent(true)}
                       disabled={!canEdit}
-                      className={`text-[13px] text-slate-400 transition ${
-                        canEdit ? 'hover:text-[#0C66E4]' : 'cursor-default'
+                      className={`w-full flex items-center justify-between text-left py-0.5 transition ${
+                        canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : 'cursor-default'
                       }`}
                     >
-                      None
+                      <div className="flex items-center gap-2 min-w-0">
+                        <GitFork className="w-4 h-4 text-slate-400 shrink-0" />
+                        <span className="text-[12px] font-medium text-slate-400">None</span>
+                      </div>
+                      {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
                     </button>
                   )}
                 </div>
+                <div className="w-6 shrink-0" />
               </div>
 
-              {detailRow(
-                'labels',
-                'Labels',
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => canEdit && setLabelsOpen((v) => !v)}
-                    disabled={!canEdit}
-                    className={`flex flex-wrap items-center gap-1.5 text-left w-full ${
-                      canEdit ? '' : 'cursor-default'
-                    }`}
-                  >
-                    {taskLabelIds.length === 0 ? (
-                      <span className="inline-flex items-center gap-1 text-[13px] text-slate-400">
-                        <CheckSquare className="w-3.5 h-3.5" /> None
-                      </span>
-                    ) : (
-                      taskLabelIds.map((id) => {
-                        const l = labelById.get(id);
-                        return (
-                          <span
-                            key={id}
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold text-white"
-                            style={{ backgroundColor: l?.color || '#6366f1' }}
-                          >
-                            {l?.name || id.slice(-6)}
-                          </span>
-                        );
-                      })
-                    )}
-                  </button>
-                  {labelsOpen && canEdit && (
-                    <div className="mt-1.5 border border-slate-200 rounded-lg bg-white p-1.5 space-y-0.5 max-h-48 overflow-y-auto">
-                      {spaceLabels.length === 0 && !newLabelName && (
-                        <p className="px-2 py-1 text-[11px] text-slate-400">
-                          No labels in this space yet — create the first one below.
-                        </p>
-                      )}
-                      {spaceLabels.map((l: any) => {
-                        const lid = String(l.id || l._id);
-                        const checked = taskLabelIds.includes(lid);
-                        return (
-                          <label
-                            key={lid}
-                            className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer text-xs font-medium text-slate-700"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleLabel(lid)}
-                              className="rounded border-slate-300 accent-[#0C66E4]"
-                            />
-                            <span
-                              className="w-2.5 h-2.5 rounded-sm shrink-0"
-                              style={{ backgroundColor: l.color || '#6366f1' }}
-                            />
-                            <span className="truncate">{l.name}</span>
-                          </label>
-                        );
-                      })}
-                      <div className="pt-1.5 mt-1 border-t border-slate-100">
-                        <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          + Add label
-                        </p>
-                        <div className="flex items-center gap-1.5 px-1">
-                          <input
-                            value={newLabelName}
-                            onChange={(e) => setNewLabelName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') void createLabel();
-                            }}
-                            placeholder="New label name"
-                            maxLength={50}
-                            className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-[#0C66E4]"
-                          />
-                          <input
-                            type="color"
-                            value={newLabelColor}
-                            onChange={(e) => setNewLabelColor(e.target.value)}
-                            title="Label color"
-                            className="w-8 h-8 rounded-lg border border-slate-200 cursor-pointer bg-white p-0.5 shrink-0"
-                          />
+              {!pinned.includes('labels') &&
+                detailRow(
+                  'labels',
+                  'Labels',
+                  <div className="w-full">
+                    <div className="flex items-center justify-between w-full">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                        <Tag className="w-4 h-4 text-slate-400 shrink-0" />
+                        {taskLabelIds.length === 0 ? (
+                          <span className="text-[12px] font-medium text-slate-400">None</span>
+                        ) : (
+                          taskLabelIds.map((id) => {
+                            const l = labelById.get(id);
+                            return (
+                              <span
+                                key={id}
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#E9F2FF] text-[#0C66E4]"
+                              >
+                                {l?.name || id.slice(-6)}
+                              </span>
+                            );
+                          })
+                        )}
+                        {canEdit && (
                           <button
                             type="button"
-                            onClick={() => void createLabel()}
-                            disabled={!newLabelName.trim() || creatingLabel}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#0C66E4] text-white text-[11px] font-bold disabled:opacity-40 transition shrink-0"
+                            onClick={() => setLabelsOpen((v) => !v)}
+                            className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-[11px] font-semibold transition"
+                            aria-label="Add label"
                           >
-                            {creatingLabel ? '…' : 'Add'}
+                            +
+                          </button>
+                        )}
+                      </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setLabelsOpen((v) => !v)}
+                          className="p-0.5 text-slate-400 hover:text-slate-700 transition shrink-0 ml-auto"
+                        >
+                          <ChevronDown className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    {labelsOpen && canEdit && renderLabelsDropdown()}
+                  </div>,
+                  Tag
+                )}
+
+              {/* Start date */}
+              <div id="sidebar-field-startDate" className="group/row flex items-center justify-between gap-3 py-[7px] min-h-[30px]" style={hideRow('Start date')}>
+                <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                  <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span className="truncate leading-4">Start date</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <DateField
+                    value={task.startDate}
+                    canEdit={canEdit}
+                    onSave={(iso) => void saveField({ startDate: iso })}
+                    showChevron={false}
+                    max={task.dueDate ? toDateInputValue(task.dueDate) : undefined}
+                  />
+                </div>
+                <div className="w-6 shrink-0" />
+              </div>
+
+              {!pinned.includes('dueDate') &&
+                detailRow(
+                  'dueDate',
+                  'Due date',
+                  <DateField
+                    value={task.dueDate}
+                    canEdit={canEdit}
+                    onSave={(iso) => void saveField({ dueDate: iso })}
+                    showChevron={false}
+                    min={task.startDate ? toDateInputValue(task.startDate) : undefined}
+                  />
+                )}
+
+              {!pinned.includes('reporter') &&
+                detailRow(
+                  'reporter',
+                  'Reporter',
+                  (() => {
+                    const avatar = reporter ? memberAvatar(reporter) : '';
+                    const name = reporter
+                      ? memberName(reporter)
+                      : reporterId || currentUserName || 'Mohammed Fareed';
+                    return (
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
+                          {avatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={avatar} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            name.slice(0, 1).toUpperCase()
+                          )}
+                        </span>
+                        <span className="text-[12px] font-medium text-slate-800 truncate">
+                          {name}
+                        </span>
+                      </div>
+                    );
+                  })()
+                )}
+
+              {!pinned.includes('estimate') &&
+                detailRow(
+                  'estimate',
+                  'Estimate',
+                  renderEstimateControl(),
+                  Clock
+                )}
+
+              {projectId && (
+                <div id="sidebar-field-milestone" className="group/row flex items-center justify-between gap-3 py-[7px] min-h-[30px]" style={hideRow('Milestone')}>
+                  <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                    <Trophy className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span className="truncate leading-4">Milestone</span>
+                  </div>
+                  <div className="flex-1 min-w-0 flex items-center justify-between gap-2 relative">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <Disc className="w-4 h-4 text-slate-400 shrink-0" />
+                      {canEdit ? (
+                        <select
+                          value={task.milestoneId ? String(task.milestoneId) : ''}
+                          onChange={(e) =>
+                            void saveField({ milestoneId: e.target.value || null })
+                          }
+                          className={`w-full bg-transparent text-[12px] focus:outline-none cursor-pointer truncate appearance-none pr-5 ${
+                            task.milestoneId ? 'text-slate-800 font-medium' : 'text-slate-400 font-medium'
+                          }`}
+                        >
+                          <option value="" className="text-slate-400 font-medium">None</option>
+                          {milestones.map((m: any) => (
+                            <option key={m.id || m._id} value={m.id || m._id} className="text-slate-800 font-medium">
+                              {m.title}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={`text-[12px] truncate ${task.milestoneId ? 'text-slate-800 font-medium' : 'text-slate-400 font-medium'}`}>
+                          {milestones.find((m: any) => String(m.id || m._id) === String(task.milestoneId))?.title || 'None'}
+                        </span>
+                      )}
+                    </div>
+                    {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto pointer-events-none" />}
+                  </div>
+                  <div className="w-6 shrink-0" />
+                </div>
+              )}
+              </div>
+
+              {/* ── Share & Permissions ── */}
+              <div className="my-4 border-t border-slate-100" />
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 pb-1">
+                SHARE &amp; PERMISSIONS
+              </h4>
+              {projectId && (
+                <div className="py-[7px]">
+                  <div className="flex items-center justify-between gap-3 min-h-[30px]">
+                    <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                      <Globe className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span className="truncate leading-4">Visibility</span>
+                    </div>
+                    <div className="flex-1 min-w-0 flex items-center gap-2">
+                      <span className="text-[12px] font-medium text-slate-800 capitalize">
+                        {projectVisibility || 'Public'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setVisibilityOpen((v) => !v)}
+                      aria-expanded={visibilityOpen}
+                      className="ml-2 text-[11px] font-medium text-[#0C66E4] hover:underline shrink-0"
+                    >
+                      Manage
+                    </button>
+                  </div>
+                  {visibilityOpen && (
+                    <div className="mt-2 border border-slate-200 rounded-xl p-2 space-y-1 bg-white shadow-sm">
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Visibility Settings
+                      </p>
+                      {[
+                        { id: 'private', label: 'Private', desc: 'Only invited project members' },
+                        { id: 'workspace', label: 'Workspace', desc: 'Anyone in this workspace' },
+                        { id: 'public', label: 'Public', desc: 'Anyone with the link' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={savingVisibility || !canManage}
+                          onClick={async () => {
+                            await saveVisibility(opt.id);
+                            setVisibilityOpen(false);
+                          }}
+                          className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition flex items-center justify-between ${
+                            (projectVisibility || 'public').toLowerCase() === opt.id
+                              ? 'bg-blue-50 text-[#0C66E4] font-bold'
+                              : 'hover:bg-slate-50 text-slate-700 font-medium'
+                          }`}
+                        >
+                          <div>
+                            <span className="block">{opt.label}</span>
+                            <span className="block text-[10px] text-slate-400 font-normal">{opt.desc}</span>
+                          </div>
+                          {(projectVisibility || 'public').toLowerCase() === opt.id && (
+                            <Check className="w-3.5 h-3.5 text-[#0C66E4]" />
+                          )}
+                        </button>
+                      ))}
+                      {onShare && (
+                        <div className="pt-1.5 mt-1 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVisibilityOpen(false);
+                              onShare(task);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#0C66E4] hover:bg-blue-50 transition flex items-center gap-1.5"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                            <span>Invite people & permissions…</span>
                           </button>
                         </div>
-                      </div>
+                      )}
                     </div>
                   )}
                 </div>
               )}
-
-              {/* Team (project context, read-only) */}
-              {projectTeamName && (
-                <div className="group/row flex items-start gap-2 py-2">
-                  <span className="w-24 shrink-0 text-xs font-medium text-slate-500 pt-1.5">
-                    Team
-                  </span>
-                  <span className="flex-1 min-w-0 text-[13px] font-semibold text-slate-800 truncate pt-1">
-                    {projectTeamName}
-                  </span>
+              <div className="py-[7px]">
+                <div
+                  className="flex items-center justify-between gap-3 min-h-[30px] cursor-pointer"
+                  onClick={() => {
+                    setWatchersOpen((v) => !v);
+                    if (!watchersOpen) void refreshWatchers();
+                  }}
+                >
+                  <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                    <Users className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span className="truncate leading-4">Watchers</span>
+                  </div>
+                  <div className="flex-1 min-w-0 flex items-center gap-2">
+                    <CircleUser className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span className="text-[12px] font-medium text-slate-800 tabular-nums">
+                      {watchCount} member{watchCount === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setWatchersOpen((v) => !v);
+                      if (!watchersOpen) void refreshWatchers();
+                    }}
+                    aria-expanded={watchersOpen}
+                    className="ml-2 text-[11px] font-medium text-[#0C66E4] hover:underline shrink-0"
+                  >
+                    Manage
+                  </button>
                 </div>
-              )}
-
-              <div className="group/row flex items-start gap-2 py-2">
-                <span className="w-24 shrink-0 text-xs font-medium text-slate-500 pt-1.5">
-                  Start date
-                </span>
-                <DateField
-                  value={task.startDate}
-                  canEdit={canEdit}
-                  onSave={(iso) => void saveField({ startDate: iso })}
-                />
+                {watchersOpen && (
+                  <div className="mt-2 border border-slate-200 rounded-xl p-2 space-y-1 max-h-56 overflow-y-auto bg-white shadow-sm">
+                    {watchers.length === 0 && (
+                      <p className="px-2 py-1.5 text-[11px] text-slate-400 italic">
+                        No watchers yet.
+                      </p>
+                    )}
+                    {watchers.map((w: any) => {
+                      const mine = String(w.userId) === String(currentUserId);
+                      return (
+                        <div
+                          key={String(w.userId)}
+                          className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50"
+                        >
+                          <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-bold overflow-hidden shrink-0">
+                            {w.avatarUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={w.avatarUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              (w.name || '?').slice(0, 1).toUpperCase()
+                            )}
+                          </span>
+                          <span className="flex-1 min-w-0 text-[11px] font-semibold text-slate-700 truncate">
+                            {w.name}
+                            {mine && <span className="text-slate-400 font-normal"> (you)</span>}
+                          </span>
+                          {(canManage || mine) && !mine ? (
+                            <button
+                              type="button"
+                              onClick={() => void removeWatcher(String(w.userId))}
+                              title="Remove watcher"
+                              aria-label={`Remove ${w.name} from watchers`}
+                              className="p-1 rounded text-slate-300 hover:text-rose-500 transition shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          ) : mine ? (
+                            <button
+                              type="button"
+                              onClick={() => void toggleWatch()}
+                              title="Stop watching"
+                              className="text-[11px] font-bold text-slate-400 hover:text-rose-500 transition shrink-0"
+                            >
+                              Leave
+                            </button>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    {canEdit && members.some((m) => !watchers.some((w: any) => String(w.userId) === String(memberId(m)))) && (
+                      <div className="pt-2 mt-1 border-t border-slate-100">
+                        <select
+                          aria-label="Add watcher"
+                          defaultValue=""
+                          onChange={async (e) => {
+                            const val = e.target.value;
+                            if (!val) return;
+                            try {
+                              const res = await fetch(`/api/v1/tasks/${taskId}/watchers`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ userId: val }),
+                              });
+                              if (res.ok) await refreshWatchers();
+                            } catch {}
+                            e.target.value = '';
+                          }}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-[#0C66E4]"
+                        >
+                          <option value="" disabled>+ Add watcher…</option>
+                          {members
+                            .filter((m) => !watchers.some((w: any) => String(w.userId) === String(memberId(m))))
+                            .map((m) => (
+                              <option key={memberId(m)} value={memberId(m)}>
+                                {memberName(m)}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {detailRow(
-                'dueDate',
-                'Due date',
-                <DateField
-                  value={task.dueDate}
-                  canEdit={canEdit}
-                  onSave={(iso) => void saveField({ dueDate: iso })}
-                />
-              )}
-
-              {detailRow(
-                'reporter',
-                'Reporter',
-                (() => {
-                  const avatar = reporter ? memberAvatar(reporter) : '';
-                  const name = reporter
-                    ? memberName(reporter)
-                    : reporterId || currentUserName || '—';
-                  return (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0">
-                        {avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={avatar} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          name.slice(0, 1).toUpperCase()
-                        )}
+              {/* ── AI Assistant ── */}
+              <div ref={aiCardRef} className="mt-4">
+                <div className="border border-[#E0E7FF] bg-gradient-to-b from-[#F7F9FF] via-[#F5F3FF] to-[#FAF8FF] rounded-xl p-3.5 shadow-[0_4px_20px_rgba(12,102,228,0.04)] min-w-0 overflow-hidden">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0">
+                        <path d="M4.5 1C4.5 3 3 4.5 1 4.5C3 4.5 4.5 6 4.5 8C4.5 6 6 4.5 8 4.5C6 4.5 4.5 3 4.5 1Z" fill="#0C66E4" />
+                        <path d="M13.5 1C13.5 3 12 4.5 10 4.5C12 4.5 13.5 6 13.5 8C13.5 6 15 4.5 17 4.5C15 4.5 13.5 3 13.5 1Z" fill="#7C3AED" />
+                        <path d="M4.5 10C4.5 12 3 13.5 1 13.5C3 13.5 4.5 15 4.5 17C4.5 15 6 13.5 8 13.5C6 13.5 4.5 12 4.5 10Z" fill="#7C3AED" />
+                        <path d="M13.5 10C13.5 12 12 13.5 10 13.5C12 13.5 13.5 15 13.5 17C13.5 15 15 13.5 17 13.5C15 13.5 13.5 12 13.5 10Z" fill="#0C66E4" />
+                      </svg>
+                      <h4 className="text-[13px] font-bold text-slate-900 truncate">
+                        Klyro AI Assistant
+                      </h4>
+                      <span className="px-2 py-0.5 rounded-md bg-[#EDEFFE] text-[#5243AA] text-[10px] font-semibold">
+                        Beta
                       </span>
-                      <span className="text-[13px] font-semibold text-slate-800 truncate">
-                        {name}
-                      </span>
-                    </span>
-                  );
-                })()
-              )}
-
-              {detailRow(
-                'estimate',
-                'Estimate',
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={estimateAmount}
-                    disabled={!canEdit}
-                    onChange={(e) => setEstimateAmount(e.target.value)}
-                    onBlur={saveEstimate}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                    }}
-                    placeholder="None"
-                    className="w-16 bg-transparent text-[13px] font-semibold text-slate-800 focus:outline-none disabled:cursor-default"
-                  />
-                  <select
-                    value={estimateUnit}
-                    disabled={!canEdit}
-                    onChange={(e) => {
-                      const next = e.target.value as typeof estimateUnit;
-                      const amount = Number(estimateAmount);
-                      if (estimateAmount !== '' && !Number.isNaN(amount)) {
-                        const from = ESTIMATE_UNITS.find((u) => u.id === estimateUnit)?.factor || 1;
-                        const to = ESTIMATE_UNITS.find((u) => u.id === next)?.factor || 1;
-                        const converted = Math.round((amount * from) / to * 100) / 100;
-                        setEstimateAmount(String(converted));
-                      }
-                      setEstimateUnit(next);
-                    }}
-                    aria-label="Estimate unit"
-                    className="bg-transparent text-xs font-semibold text-slate-500 focus:outline-none cursor-pointer"
-                  >
-                    {ESTIMATE_UNITS.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {projectId && (
-                <div className="group/row flex items-start gap-2 py-2">
-                  <span className="w-24 shrink-0 text-xs font-medium text-slate-500 pt-1.5">
-                    Milestone
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <select
-                      value={task.milestoneId ? String(task.milestoneId) : ''}
-                      onChange={(e) =>
-                        void saveField({ milestoneId: e.target.value || null })
-                      }
-                      disabled={!canEdit}
-                      className="w-full bg-transparent text-[13px] font-semibold text-slate-800 focus:outline-none cursor-pointer truncate disabled:cursor-default"
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAiCollapsed((v) => !v)}
+                      aria-expanded={!aiCollapsed}
+                      aria-label={aiCollapsed ? 'Expand AI assistant' : 'Collapse AI assistant'}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/60 transition shrink-0"
                     >
-                      <option value="">None</option>
-                      {milestones.map((m: any) => (
-                        <option key={m.id || m._id} value={m.id || m._id}>
-                          {m.title}
-                        </option>
-                      ))}
-                    </select>
-                    {canEdit &&
-                      (creatingMilestone ? (
-                        <div className="mt-1.5 flex items-center gap-1.5">
-                          <input
-                            value={newMilestoneTitle}
-                            onChange={(e) => setNewMilestoneTitle(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') void createMilestone();
-                              if (e.key === 'Escape') setCreatingMilestone(false);
-                            }}
-                            placeholder="New milestone title"
-                            autoFocus
-                            maxLength={200}
-                            className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#0C66E4]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void createMilestone()}
-                            disabled={!newMilestoneTitle.trim()}
-                            className="text-[11px] font-bold text-[#0C66E4] hover:underline disabled:opacity-40 shrink-0"
-                          >
-                            Create
-                          </button>
-                        </div>
-                      ) : (
+                      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${aiCollapsed ? '-rotate-90' : ''}`} />
+                    </button>
+                  </div>
+                  {!aiCollapsed && (
+                    <>
+                      <p className="mt-2 mb-2.5 text-[11px] text-slate-500 leading-snug">
+                        Need help with this task? Ask AI to:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setNewMilestoneTitle('');
-                            setCreatingMilestone(true);
-                          }}
-                          className="mt-1 text-[11px] font-semibold text-slate-400 hover:text-[#0C66E4] transition"
+                          onClick={() => openAi('criteria')}
+                          disabled={aiAsking}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 whitespace-nowrap transition disabled:opacity-50"
                         >
-                          + Create milestone
+                          <CheckSquare className="w-3.5 h-3.5 text-[#0C66E4]" />
+                          <span>Draft acceptance criteria</span>
                         </button>
-                      ))}
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => openAi('subtasks')}
+                          disabled={aiAsking}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 whitespace-nowrap transition disabled:opacity-50"
+                        >
+                          <GitFork className="w-3.5 h-3.5 text-purple-600" />
+                          <span>Suggest subtasks</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void askAi('Please summarize this work item, its current status, goals, and latest updates.')}
+                          disabled={aiAsking}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 whitespace-nowrap transition disabled:opacity-50"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Summarize</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openAi('improve')}
+                          disabled={aiAsking}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 whitespace-nowrap transition disabled:opacity-50"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Improve description</span>
+                        </button>
+                      </div>
+                      {aiChat.length > 0 && (
+                        <div className="mt-3 space-y-2 max-h-64 overflow-y-auto">
+                          {aiChat.map((m, i) => (
+                            <div key={i} className="bg-white border border-slate-100 rounded-xl p-2.5 shadow-xs">
+                              <p className="text-[11px] font-bold text-slate-800">{m.q}</p>
+                              {m.a ? (
+                                <>
+                                  <p className="mt-1 text-[11px] text-slate-600 whitespace-pre-wrap leading-relaxed">
+                                    {m.a}
+                                  </p>
+                                  {(m.citations || []).length > 0 && (
+                                    <div className="mt-1.5 flex flex-wrap gap-1">
+                                      {(m.citations || []).map((c, j) => (
+                                        <button
+                                          key={j}
+                                          type="button"
+                                          onClick={() => void openCitation(c)}
+                                          title={`Open ${c.label}`}
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[#0C66E4] text-[10px] font-bold transition"
+                                        >
+                                          {c.key && (
+                                            <span className="font-mono">{c.key}</span>
+                                          )}
+                                          <span className="max-w-[140px] truncate">{c.label}</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </>
+                              ) : m.error ? (
+                                <p className="mt-1 text-[11px] text-rose-600">
+                                  {m.error}{' '}
+                                  <button
+                                    type="button"
+                                    onClick={() => void askAi(m.q)}
+                                    className="font-bold underline"
+                                  >
+                                    Try again
+                                  </button>
+                                </p>
+                              ) : (
+                                <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                                  <Loader2 className="w-3 h-3 animate-spin" /> Thinking…
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (aiQ.trim()) {
+                            void askAi(aiQ);
+                            setAiQ('');
+                          }
+                        }}
+                        className="mt-3 relative flex items-center bg-white border border-slate-200 rounded-xl p-1 pl-3.5 shadow-xs"
+                      >
+                        <input
+                          value={aiQ}
+                          onChange={(e) => setAiQ(e.target.value)}
+                          placeholder="Ask anything about this task..."
+                          disabled={aiAsking}
+                          className="w-full bg-transparent text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none pr-10 py-1.5 disabled:opacity-60"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!aiQ.trim() || aiAsking}
+                          aria-label="Ask AI"
+                          className="w-8 h-8 rounded-lg bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-40 text-white flex items-center justify-center transition shrink-0"
+                        >
+                          {aiAsking ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5 stroke-[2.5]" />
+                          )}
+                        </button>
+                      </form>
+                      <p className="mt-2 text-[10px] text-slate-400 leading-snug">
+                        AI can make mistakes. Always review suggestions.
+                      </p>
+                    </>
+                  )}
                 </div>
-              )}
-
-              <p className="pt-2 text-[10px] text-slate-400 leading-relaxed">
-                Click on the pin next to a field label to start pinning.
-              </p>
               </div>
             </aside>
+
+            {/* ═══ RIGHT RAIL: activity + mentions ═══ */}
+            {railOpen && (
+              <aside className="border-t min-[1200px]:border-t-0 min-[1200px]:border-l border-slate-100 bg-white min-w-0 flex flex-col min-[1200px]:sticky min-[1200px]:top-0 min-[1200px]:max-h-[calc(100dvh-61px)] min-[1200px]:overflow-y-auto min-[1200px]:rounded-l-2xl min-[1200px]:shadow-[-12px_0_32px_rgba(16,24,40,0.10)] min-[1200px]:relative min-[1200px]:z-10">
+                <div className="flex items-center gap-4 px-4 pt-4 pb-0 border-b border-slate-100 sticky top-0 bg-white z-10">
+                  {(
+                    [
+                      { id: 'activity', label: 'Activity', icon: Activity },
+                      { id: 'mentions', label: 'Mentions', icon: AtSign },
+                    ] as const
+                  ).map((t) => {
+                    const TabIcon = t.icon;
+                    return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setRailTab(t.id)}
+                      className={`pb-2 text-[11px] font-bold transition relative inline-flex items-center gap-1.5 ${
+                        railTab === t.id
+                          ? 'text-[#0C66E4]'
+                          : 'text-slate-400 hover:text-slate-700'
+                      }`}
+                    >
+                      <TabIcon className="w-3.5 h-3.5" />
+                      <span>{t.label}</span>
+                      {railTab === t.id && (
+                        <span className="absolute bottom-0 left-1 right-1 h-0.5 bg-[#0C66E4] rounded-full" />
+                      )}
+                    </button>
+                    );
+                  })}
+                </div>
+                <div className="p-4 space-y-4">
+                  {railTab === 'activity' ? (
+                    allFeed.length === 0 ? (
+                      <p className="text-[11px] text-slate-400 italic">No activity yet.</p>
+                    ) : (
+                      allFeed.map((item, i) => {
+                        const isComment = item.kind === 'comment';
+                        const authorId = String(
+                          isComment
+                            ? item.data.authorId?._id || item.data.authorId || ''
+                            : item.data.actor?.id || ''
+                        );
+                        const name = isComment
+                          ? authorId === String(currentUserId)
+                            ? currentUserName
+                            : 'Team Member'
+                          : item.data.actor?.name || 'Someone';
+                        return (
+                          <div key={`${item.kind}-${i}`} className="flex gap-2.5">
+                            <span className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0">
+                              {(isComment ? item.data.authorAvatar : item.data.actor?.avatarUrl) ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={
+                                    isComment
+                                      ? item.data.authorAvatar
+                                      : item.data.actor?.avatarUrl
+                                  }
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                (name || '?').slice(0, 1).toUpperCase()
+                              )}
+                            </span>
+                            <div className="flex-1 min-w-0 text-[12px]">
+                              <p className="font-bold text-slate-800">{name}</p>
+                              {isComment ? (
+                                <>
+                                  <p className="text-slate-500">added a comment</p>
+                                  <p className="mt-1 text-slate-700 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5 whitespace-pre-wrap break-words">
+                                    “{String(item.data.body || '').slice(0, 220)}”
+                                  </p>
+                                </>
+                              ) : item.data.action === 'STATUS_CHANGED' ? (
+                                <div className="text-slate-500 leading-relaxed">
+                                  <span>
+                                    {(item.data.actor?.name || 'Someone') + ' changed status'}
+                                  </span>
+                                  <span className="mt-1 flex items-center gap-1.5">
+                                    <span
+                                      className={`px-1.5 py-px rounded text-[10px] font-bold ${STATUS_STYLES[item.data.oldValue?.toLowerCase?.().replace(/ /g, '_')] || 'bg-slate-100 text-slate-500'}`}
+                                    >
+                                      {item.data.oldValue || '—'}
+                                    </span>
+                                    <span className="text-slate-300">→</span>
+                                    <span
+                                      className={`px-1.5 py-px rounded text-[10px] font-bold ${STATUS_STYLES[item.data.newValue?.toLowerCase?.().replace(/ /g, '_')] || 'bg-blue-50 text-blue-600'}`}
+                                    >
+                                      {item.data.newValue || '—'}
+                                    </span>
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="text-slate-500 leading-relaxed">
+                                  {describeHistory(item.data)}
+                                  {item.data.action === 'FILE_ATTACHED' && item.data.newValue && (
+                                    <span className="mt-1 flex items-center gap-1.5 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700">
+                                      📎 {item.data.newValue}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              <p className="mt-0.5 text-[10px] text-slate-400">
+                                {relTime(+new Date(item.data.createdAt || 0), Date.now()) || ''}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )
+                  ) : (() => {
+                    const uname = String((user as any)?.username || '').toLowerCase();
+                    const mentions = allComments.filter((c: any) =>
+                      uname
+                        ? String(c.body || '').toLowerCase().includes(`@${uname}`)
+                        : false
+                    );
+                    if (!uname) {
+                      return (
+                        <p className="text-[11px] text-slate-400 italic">
+                          Sign in with a username to see mentions.
+                        </p>
+                      );
+                    }
+                    return mentions.length === 0 ? (
+                      <p className="text-[11px] text-slate-400 italic">No mentions yet.</p>
+                    ) : (
+                      mentions.map((c: any, i: number) => (
+                        <div key={String(c.id || c._id || i)} className="flex gap-2.5">
+                          <span className="w-7 h-7 rounded-full bg-blue-100 text-[#0C66E4] flex items-center justify-center text-[10px] font-bold shrink-0">
+                            @
+                          </span>
+                          <div className="flex-1 min-w-0 text-[11px]">
+                            <p className="text-slate-500">
+                              You were mentioned in a comment
+                            </p>
+                            <p className="mt-1 text-slate-700 bg-blue-50/60 border border-blue-100 rounded-lg px-2.5 py-1.5 whitespace-pre-wrap break-words">
+                              {String(c.body || '').slice(0, 220)}
+                            </p>
+                            <p className="mt-0.5 text-[10px] text-slate-400">
+                              {relTime(+new Date(c.createdAt || 0), Date.now()) || ''}
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                    );
+                  })()}
+                </div>
+              </aside>
+            )}
           </div>
         </div>
       </div>
@@ -3078,17 +4845,17 @@ export function TaskDetailModal({
       {moveOpen && (
         <div className="absolute inset-0 z-10 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 rounded-2xl">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
-            <h3 className="text-sm font-extrabold text-slate-900">Move work item</h3>
-            <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+            <h3 className="text-[13px] font-extrabold text-slate-900">Move work item</h3>
+            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
               Moving carries subtasks along. Space-scoped labels and milestone are cleared
               unless you re-set them afterwards.
             </p>
-            <label className="block mt-3 text-xs font-semibold text-slate-700">
+            <label className="block mt-3 text-[11px] font-semibold text-slate-700">
               Destination space
               <select
                 value={moveProjectId}
                 onChange={(e) => setMoveProjectId(e.target.value)}
-                className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#0C66E4] bg-white"
+                className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-[13px] focus:outline-none focus:border-[#0C66E4] bg-white"
               >
                 <option value="">Select a space…</option>
                 {projects
@@ -3104,7 +4871,7 @@ export function TaskDetailModal({
               <button
                 type="button"
                 onClick={() => setMoveOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+                className="px-4 py-2 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
               >
                 Cancel
               </button>
@@ -3116,7 +4883,7 @@ export function TaskDetailModal({
                   const ok = await saveField({ projectId: moveProjectId });
                   if (ok) fetchScope();
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-40 transition"
+                className="px-4 py-2 rounded-xl text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-40 transition"
               >
                 Move
               </button>
@@ -3129,8 +4896,8 @@ export function TaskDetailModal({
       {cloneOpen && (
         <div className="absolute inset-0 z-10 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 rounded-2xl">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
-            <h3 className="text-sm font-extrabold text-slate-900">Clone work item</h3>
-            <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+            <h3 className="text-[13px] font-extrabold text-slate-900">Duplicate work item</h3>
+            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
               The copy gets a brand-new key. Choose what to carry over:
             </p>
             <div className="mt-3 space-y-1.5">
@@ -3145,7 +4912,7 @@ export function TaskDetailModal({
               ).map((opt) => (
                 <label
                   key={opt.id}
-                  className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700"
+                  className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-50 cursor-pointer text-[11px] font-semibold text-slate-700"
                 >
                   <input
                     type="checkbox"
@@ -3163,7 +4930,7 @@ export function TaskDetailModal({
               <button
                 type="button"
                 onClick={() => setCloneOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+                className="px-4 py-2 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
               >
                 Cancel
               </button>
@@ -3173,16 +4940,33 @@ export function TaskDetailModal({
                 onClick={async () => {
                   setCloning(true);
                   try {
-                    const copy = await onDuplicate?.(taskId, { ...cloneOpts });
+                    let copy = null;
+                    if (onDuplicate) {
+                      copy = await onDuplicate(taskId, { ...cloneOpts });
+                    } else if (projectId) {
+                      const res = await fetch(`/api/v1/projects/${projectId}/tasks`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          title: `${task.title || 'Untitled'} (Copy)`,
+                          description: cloneOpts.includeDescription ? task.description : '',
+                          priority: task.priority,
+                          assigneeIds: cloneOpts.includeAssignees ? task.assigneeIds : [],
+                          labelIds: cloneOpts.includeLabels ? task.labelIds : [],
+                        }),
+                      });
+                      const json = await res.json().catch(() => ({}));
+                      if (res.ok && json.data) copy = json.data;
+                    }
                     setCloneOpen(false);
                     if (copy) onOpenTask?.(copy);
                   } finally {
                     setCloning(false);
                   }
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-50 transition"
+                className="px-4 py-2 rounded-xl text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-50 transition"
               >
-                {cloning ? 'Cloning…' : 'Clone'}
+                {cloning ? 'Duplicating…' : 'Duplicate'}
               </button>
             </div>
           </div>
@@ -3193,28 +4977,28 @@ export function TaskDetailModal({
       {deleteOpen && (
         <div className="absolute inset-0 z-10 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 rounded-2xl">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
-            <h3 className="text-sm font-extrabold text-slate-900">Delete work item?</h3>
-            <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
+            <h3 className="text-[13px] font-extrabold text-slate-900">Delete work item?</h3>
+            <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
               This will permanently remove <span className="font-mono font-bold">{taskKey}</span>
               {task.title ? ` — “${task.title}”` : ''}, including its comments, files and links.
               This cannot be undone. Prefer <span className="font-semibold">Archive</span> to hide
               it without deleting.
             </p>
-            <label className="block mt-3 text-xs font-semibold text-slate-700">
+            <label className="block mt-3 text-[11px] font-semibold text-slate-700">
               Type <span className="font-mono font-bold">{taskKey}</span> to confirm
               <input
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder={taskKey}
                 autoFocus
-                className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-rose-500"
+                className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-[13px] font-mono focus:outline-none focus:border-rose-500"
               />
             </label>
             <div className="mt-4 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+                className="px-4 py-2 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
               >
                 Cancel
               </button>
@@ -3226,7 +5010,7 @@ export function TaskDetailModal({
                   void onDelete(taskId).catch(() => {});
                   onClose();
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-40 transition"
+                className="px-4 py-2 rounded-xl text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-40 transition"
               >
                 Delete permanently
               </button>

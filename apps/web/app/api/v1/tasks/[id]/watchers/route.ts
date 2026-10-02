@@ -3,6 +3,7 @@ import {
   checkRateLimit,
   getTaskById,
   canReadTask,
+  canUpdateTask,
   watchTask,
   unwatchTask,
   isWatchingTask,
@@ -41,7 +42,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   }
 }
 
-/** POST /api/v1/tasks/:id/watchers — start watching. */
+/** POST /api/v1/tasks/:id/watchers — start watching (current user or target user). */
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
@@ -55,9 +56,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     }
     const g = await gate(id, session.sub);
     if ('error' in g) return NextResponse.json({ error: g.error }, { status: g.status });
-    await watchTask(id, session.sub);
+    const body = await _req.json().catch(() => ({}));
+    const targetUserId = body?.userId ? String(body.userId) : session.sub;
+    if (targetUserId !== session.sub && !(await canUpdateTask(session.sub, g.task))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    await watchTask(id, targetUserId);
     const watchers = await listTaskWatchers(id);
-    return NextResponse.json({ data: { watching: true, count: watchers.length } }, { status: 201 });
+    const watching = await isWatchingTask(id, session.sub);
+    return NextResponse.json({ data: { watching, count: watchers.length, watchers } }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Could not watch' }, { status: 400 });
   }

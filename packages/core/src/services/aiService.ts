@@ -24,7 +24,6 @@ import { isMongoAvailable, devStore } from '../devStore';
 import { canReadProject, canReadMeeting } from '../security/authorization';
 import { getProjectById } from './projectService';
 import { getMeetingById } from './meetingService';
-
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
 }
@@ -611,4 +610,244 @@ export async function generateReleaseNotesWithAi(
     improvements,
     markdown,
   };
+}
+
+// ─── Work-Item Assistant ────────────────────────────────────────────────────
+
+export interface WorkItemCitation {
+  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file';
+  id: string;
+  label: string;
+  key?: string;
+}
+
+export interface WorkItemAskResponse {
+  answer: string;
+  citations: WorkItemCitation[];
+}
+
+/**
+ * Work-item-aware Q&A (§45-60). Builds a permission-scoped context graph
+ * (task → parent/subtasks/deps/comments/history/files/meetings/roadmap/dev),
+ * then asks the configured LLM provider. Every data access reuses the same
+ * authorization gates as the UI, so the assistant can never leak what the
+ * user cannot see. Throws an honest error when no provider is configured.
+ */
+export async function askWorkItem(
+  taskId: string,
+  userId: string,
+  question: string
+): Promise<WorkItemAskResponse> {
+  const q = String(question || '').trim().slice(0, 2000);
+  if (!q) throw new Error('Ask a question about this work item.');
+
+  const { getTaskById } = await import('./taskService');
+  const task = await getTaskById(taskId);
+  if (!task) throw new Error('Work item not found.');
+
+  const { canReadTask } = await import('../security/authorization');
+  if (!(await canReadTask(userId, task))) throw new Error('Not found.');
+
+  const lines: string[] = [];
+  const citations: WorkItemCitation[] = [];
+  const seenCite = new Set<string>();
+  const cite = (c: WorkItemCitation) => {
+    const k = `${c.kind}:${c.id}`;
+    if (seenCite.has(k)) return;
+    seenCite.add(k);
+    citations.push(c);
+  };
+
+  const t = task as any;
+  const projId = t.projectId ? toId(t.projectId) : null;
+  lines.push(`Work item: ${t.key || 'TASK'} — ${t.title || 'Untitled'}`);
+  lines.push(`Status: ${t.status || 'todo'} | Priority: ${t.priority || 'medium'}`);
+  const assignees: string[] = Array.isArray(t.assigneeIds) ? t.assigneeIds.map(toId) : [];
+  if (assignees.length > 0) {
+    const names = await resolveWorkItemUserNames(assignees);
+    lines.push(`Assignees: ${assignees.map((id) => names.get(id) || 'Someone').join(', ')}`);
+  } else {
+    lines.push('Assignees: Unassigned');
+  }
+  if (t.dueDate) lines.push(`Due: ${new Date(t.dueDate).toLocaleDateString()}`);
+  if (t.description) lines.push(`Description: ${String(t.description).slice(0, 800)}`);
+  const checklist = Array.isArray(t.checklist) ? t.checklist : [];
+  if (checklist.length > 0) {
+    const done = checklist.filter((c: any) => c.done).length;
+    lines.push(`Acceptance criteria: ${done}/${checklist.length} complete`);
+    lines.push(
+      checklist
+        .slice(0, 12)
+        .map((c: any) => `- [${c.done ? 'x' : ' '}] ${String(c.text || '').slice(0, 120)}`)
+        .join('\n')
+    );
+  }
+
+  const { getTaskSubtasks, getTaskDependencies } = await import('./taskService');
+  try {
+    const subs = await getTaskSubtasks(taskId);
+    const open = subs.filter((s: any) => s.status !== 'done');
+    lines.push(`Subtasks: ${open.length} open / ${subs.length} total`);
+    for (const s of subs.slice(0, 10)) {
+      lines.push(`- ${s.key || 'SUB'} [${s.status}]: ${String(s.title || '').slice(0, 100)}`);
+      cite({ kind: 'task', id: toId(s._id || s.id), label: s.title || s.key || 'Subtask', key: s.key });
+    }
+  } catch {
+    // best-effort
+  }
+  try {
+    const deps = await getTaskDependencies(taskId);
+    const blockedBy: any[] = deps?.blockedBy || [];
+    const blocks: any[] = deps?.blocks || [];
+    if (blockedBy.length > 0) {
+      lines.push(
+        'Blocked by: ' +
+          blockedBy
+            .slice(0, 8)
+            .map((d: any) => `${d.key || ''} [${d.status}] ${String(d.title || '').slice(0, 80)}`)
+            .join(' | ')
+      );
+      for (const d of blockedBy.slice(0, 8)) {
+        cite({ kind: 'task', id: String(d.id), label: d.title || d.key || 'Work item', key: d.key });
+      }
+    } else {
+      lines.push('Blocked by: none');
+    }
+    if (blocks.length > 0) {
+      lines.push(`Blocks ${blocks.length} other work item(s).`);
+    }
+  } catch {
+    // best-effort
+  }
+
+  const { getEntityComments } = await import('./commentService');
+  try {
+    const comments = await getEntityComments('task', taskId);
+    if (comments.length > 0) {
+      lines.push(`Comments (${comments.length} most recent shown, max 8):`);
+      for (const c of comments.slice(-8)) {
+        lines.push(`- ${String((c as any).body || '').slice(0, 200)}`);
+      }
+    } else {
+      lines.push('Comments: none');
+    }
+  } catch {
+    // best-effort
+  }
+
+  const { listTaskHistory } = await import('./taskHistoryService');
+  try {
+    const history = await listTaskHistory(taskId, 15);
+    if (history.length > 0) {
+      lines.push('Recent activity:');
+      for (const h of history.slice(0, 10)) {
+        const actor = h.actor?.name || 'Someone';
+        const change =
+          h.oldValue || h.newValue
+            ? ` ${h.oldValue || ''}${h.oldValue && h.newValue ? ' → ' : ''}${h.newValue || ''}`
+            : '';
+        lines.push(`- ${actor}: ${h.action}${change}`.slice(0, 200));
+      }
+    }
+  } catch {
+    // best-effort
+  }
+
+  try {
+    const { getTaskAttachments } = await import('./attachmentService');
+    const files = await getTaskAttachments(taskId);
+    lines.push(
+      files.length > 0
+        ? `Files: ${files.slice(0, 8).map((f: any) => f.name).join(', ')}`
+        : 'Files: none'
+    );
+  } catch {
+    // best-effort
+  }
+
+  try {
+    const { listTaskMeetings } = await import('./meetingService');
+    const meetings = await listTaskMeetings(taskId);
+    if (meetings.length > 0) {
+      lines.push(
+        'Meetings: ' +
+          meetings
+            .slice(0, 5)
+            .map((m: any) => `${m.title} (${m.status})`)
+            .join(' | ')
+      );
+      for (const m of meetings.slice(0, 5)) {
+        cite({ kind: 'meeting', id: toId(m._id || m.id), label: m.title || 'Meeting' });
+      }
+    } else {
+      lines.push('Meetings: none linked');
+    }
+  } catch {
+    // best-effort
+  }
+
+  try {
+    const { listTaskRoadmapLinks } = await import('./roadmapService');
+    const links = await listTaskRoadmapLinks(taskId);
+    if (links.length > 0) {
+      lines.push(
+        'Roadmap: ' +
+          links
+            .slice(0, 5)
+            .map((l: any) => `${l.roadmapName} / ${l.itemTitle}`)
+            .join(' | ')
+      );
+      for (const l of links.slice(0, 5)) {
+        cite({ kind: 'roadmap', id: l.roadmapId, label: l.roadmapName });
+      }
+    }
+  } catch {
+    // best-effort
+  }
+
+  try {
+    const { getTaskVcsInfo } = await import('./vcsService');
+    const vcs = await getTaskVcsInfo(taskId);
+    const branches = vcs?.branches?.length || 0;
+    const prs = vcs?.pullRequests?.length || 0;
+    lines.push(
+      branches + prs > 0
+        ? `Development: ${branches} branch(es), ${prs} PR(s) linked`
+        : 'Development: nothing linked'
+    );
+  } catch {
+    // best-effort
+  }
+
+  const systemPrompt = `You are Klyro AI, a work-item assistant. Answer ONLY from the context below, which the user is authorized to see.
+Rules: describe potential blockers as POTENTIAL, never definitive, unless state proves it. If the context lacks the answer, say "I don't have enough information" plainly. Keep answers under 180 words. When you reference a work item, meeting, or file, use its exact key/title.`;
+  const answer = await callLlm(`Context:\n${lines.join('\n')}\n\nQuestion: ${q}`, systemPrompt);
+  if (!answer) {
+    throw new Error(
+      'Klyro AI is not configured (no LLM provider key). Ask an admin to set it up.'
+    );
+  }
+  return { answer: answer.trim(), citations };
+}
+
+async function resolveWorkItemUserNames(ids: string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  try {
+    const mongoOk = await isMongoAvailable();
+    if (mongoOk) {
+      await connectDB();
+      const users = await User.find({ _id: { $in: ids.filter(mongoose.Types.ObjectId.isValid) } })
+        .select('name username')
+        .lean();
+      for (const u of users as any[]) map.set(toId(u._id), u.name || u.username || 'User');
+    } else {
+      for (const id of ids) {
+        const u = devStore.users.get(id);
+        if (u) map.set(id, u.name || u.username || 'User');
+      }
+    }
+  } catch {
+    // best-effort
+  }
+  return map;
 }

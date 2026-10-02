@@ -63,10 +63,22 @@ export async function checkSiteSlugAvailable(rawSlug: string): Promise<{
   return { slug, available: true };
 }
 
-/** Seed tasks for the first project, derived from the chosen use cases. */
-function seedTaskTitles(useCases: string[], projectName: string): string[] {
-  if (useCases.length > 0) return useCases.slice(0, 3).map((u) => u.trim()).filter(Boolean);
-  return [`Plan ${projectName}`, `Set up ${projectName}`, `Invite the team`];
+/** Seed starter tasks for the first project with proper onboarding copy. */
+function seedStarterTasks(useCases: string[], projectName: string, workType: string): Array<{ title: string; description: string }> {
+  return [
+    {
+      title: 'Explore your new project workspace',
+      description: 'Welcome to Klyro! Use this starter task to explore key features:\n• Add acceptance criteria to define requirements\n• Break down work into subtasks\n• Link related tasks and track dependencies\n• Collaborate with comments and team activity',
+    },
+    {
+      title: `Plan deliverables for ${projectName || 'your team'}`,
+      description: 'Set priorities, assign work items to team members, and define due dates to keep progress on schedule.',
+    },
+    {
+      title: 'Invite teammates and collaborate',
+      description: 'Add members to your space, configure project permissions, and start collaborating in real-time.',
+    },
+  ];
 }
 
 /**
@@ -175,17 +187,17 @@ export async function completeTeamSiteOnboarding(
   });
   const projectId = toId((project as any)._id || (project as any).id);
 
-  // 5. Seed starter tasks.
+  // 5. Seed starter tasks with proper onboarding copy.
   const tasks: any[] = [];
-  const titles = seedTaskTitles(input.useCases, input.projectName.trim());
+  const starterTemplates = seedStarterTasks(input.useCases, input.projectName.trim(), input.workType);
   const statuses = ['todo', 'in_progress', 'todo'];
-  for (let i = 0; i < titles.length; i++) {
+  for (let i = 0; i < starterTemplates.length; i++) {
     try {
       const t = await createTask(projectId, workspaceId, userId, {
-        title: titles[i],
-        description: `Starter task from team site setup (${input.workType}).`,
+        title: starterTemplates[i].title,
+        description: starterTemplates[i].description,
         status: statuses[i % statuses.length],
-        priority: 'medium',
+        priority: i === 0 ? 'high' : 'medium',
         projectId,
       } as any);
       tasks.push(toJSON(t as any) ?? t);

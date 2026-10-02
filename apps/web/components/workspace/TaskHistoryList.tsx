@@ -156,7 +156,7 @@ export function TaskHistoryList({
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 py-6 text-xs text-slate-400">
+      <div className="flex items-center gap-2 py-6 text-[12px] text-slate-400">
         <Loader2 className="w-4 h-4 animate-spin" /> Loading history…
       </div>
     );
@@ -166,8 +166,8 @@ export function TaskHistoryList({
     return (
       <div className="text-center py-6 bg-slate-50 border border-slate-100 rounded-xl">
         <History className="w-6 h-6 text-slate-300 mx-auto mb-2" />
-        <p className="text-xs text-slate-400 font-medium">No history yet.</p>
-        <p className="text-[11px] text-slate-400 mt-0.5">
+        <p className="text-[12px] text-slate-400 font-medium">No history yet.</p>
+        <p className="text-[12px] text-slate-400 mt-0.5">
           Changes to this work item will appear here.
         </p>
       </div>
@@ -184,7 +184,7 @@ export function TaskHistoryList({
         return (
           <React.Fragment key={h.id}>
             {showDay && (
-              <p className="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 first:pt-0">
+              <p className="pt-3 pb-1 text-[12px] font-bold uppercase tracking-wider text-slate-400 first:pt-0">
                 {day}
               </p>
             )}
@@ -197,7 +197,7 @@ export function TaskHistoryList({
                   (h.actor?.name || '?').slice(0, 1).toUpperCase()
                 )}
               </span>
-              <div className="flex-1 min-w-0 text-xs text-slate-600 leading-relaxed">
+              <div className="flex-1 min-w-0 text-[12px] text-slate-600 leading-relaxed">
                 {describeHistory(h)}
                 <span className="block text-[10px] text-slate-400">{timeLabel(h.createdAt)}</span>
               </div>

@@ -1351,13 +1351,14 @@ export default function WorkspaceDashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        setModalForm({
+                        setModalForm((prev) => ({
+                          ...prev,
                           name: '',
                           key: '',
                           description: '',
                           visibility: 'workspace',
                           color: '#0C66E4',
-                        });
+                        }));
                         setActiveModal('create-project');
                       }}
                       aria-label="Create space"
@@ -1380,13 +1381,14 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => {
-                            setModalForm({
+                            setModalForm((prev) => ({
+                              ...prev,
                               name: '',
                               key: '',
                               description: '',
                               visibility: 'workspace',
                               color: '#0C66E4',
-                            });
+                            }));
                             setActiveModal('create-project');
                           }}
                           className="mt-2 text-xs font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:underline"
@@ -2330,6 +2332,7 @@ export default function WorkspaceDashboard() {
                         {/* Assignee avatar filter */}
                         <div className="flex items-center -space-x-1.5" role="group" aria-label="Filter by assignee">
                           <button
+                            key="all"
                             type="button"
                             onClick={() => setSpaceAssigneeFilter('all')}
                             title="All assignees"
@@ -2348,16 +2351,17 @@ export default function WorkspaceDashboard() {
                               const cid = currentProject.id || currentProject._id;
                               if (pid && cid && pid !== cid) continue;
                               const a = assigneeOf(t);
-                              if (a && !seen.has(String(a.id))) seen.set(String(a.id), a);
+                              const aid = a ? String(a.id ?? a._id ?? a.userId ?? a.email ?? a.name ?? '') : '';
+                              if (aid && !seen.has(aid)) seen.set(aid, a);
                               if (seen.size >= 6) break;
                             }
-                            return [...seen.values()].map((a) => {
-                              const active = spaceAssigneeFilter === String(a.id);
+                            return [...seen.entries()].map(([aid, a]) => {
+                              const active = spaceAssigneeFilter === aid;
                               return (
                                 <button
-                                  key={a.id}
+                                  key={aid}
                                   type="button"
-                                  onClick={() => setSpaceAssigneeFilter(active ? 'all' : String(a.id))}
+                                  onClick={() => setSpaceAssigneeFilter(active ? 'all' : aid)}
                                   title={a.name || 'Assignee'}
                                   className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-[9px] font-bold transition overflow-hidden ${
                                     active ? 'border-[#0C66E4]' : 'border-white dark:border-zinc-900 hover:opacity-80'
@@ -3341,6 +3345,15 @@ export default function WorkspaceDashboard() {
           onScheduleMeeting={() => setActiveModal('schedule-meeting')}
           onOpenMeeting={() => setActiveNav('Meetings')}
           onOpenRoadmap={() => setActiveNav('Roadmaps')}
+          onOpenProject={(p) => {
+            setSelectedTask(null);
+            setCurrentProject(p);
+            setActiveNav('Spaces');
+          }}
+          onOpenSpace={(orgId) => {
+            setSelectedTask(null);
+            handleOrgSelect(orgId);
+          }}
         />
       )}
 

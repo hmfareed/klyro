@@ -312,13 +312,34 @@ export async function createWorkspaceTask(
 }
 
 export async function getTaskById(taskId: string) {
+  if (!taskId) return null;
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
-    const task = await Task.findById(taskId).lean();
+    let task = null;
+    if (mongoose.isValidObjectId(taskId)) {
+      task = await Task.findById(taskId).lean();
+    }
+    if (!task) {
+      task = await Task.findOne({
+        $or: [
+          { key: taskId },
+          { key: taskId.toUpperCase() },
+        ],
+      }).lean();
+    }
     return task ? toJSON(task) : null;
   }
-  const t = devStore.tasks.get(taskId);
+  let t = devStore.tasks.get(taskId);
+  if (!t) {
+    const upper = taskId.toUpperCase();
+    for (const item of devStore.tasks.values()) {
+      if (item.key?.toUpperCase() === upper) {
+        t = item;
+        break;
+      }
+    }
+  }
   return t ? toJSON(t) : null;
 }
 
@@ -528,6 +549,13 @@ export async function getWorkspaceTasks(
 
 export async function updateTask(taskId: string, updates: Record<string, any>, opts?: { actorId?: string }) {
   const mongoOk = await isMongoAvailable();
+  if (mongoOk && !mongoose.isValidObjectId(taskId)) {
+    const existing = await getTaskById(taskId);
+    if (existing?.id) taskId = existing.id;
+  } else if (!mongoOk && !devStore.tasks.has(taskId)) {
+    const existing = await getTaskById(taskId);
+    if (existing?.id) taskId = existing.id;
+  }
   const { expectedVersion, ...rest } = updates;
   const normalized: Record<string, any> = { ...rest };
   if (normalized.status) normalized.status = normalizeStatus(normalized.status);
@@ -883,7 +911,15 @@ export async function deleteTask(taskId: string) {
   if (mongoOk) {
     await connectDB();
     const { TaskShareLink } = await import('@klyro/db');
-    const task = await Task.findById(taskId);
+    let task = null;
+    if (mongoose.isValidObjectId(taskId)) {
+      task = await Task.findById(taskId);
+    }
+    if (!task) {
+      task = await Task.findOne({
+        $or: [{ key: taskId }, { key: taskId.toUpperCase() }],
+      });
+    }
     if (!task) throw new Error('Task not found');
 
     const session = await mongoose.startSession();
@@ -1163,7 +1199,9 @@ export async function getTaskDependencies(taskId: string) {
   if (mongoOk) {
     await connectDB();
     if (!mongoose.Types.ObjectId.isValid(taskId)) {
-      return { blockedBy: [], blocks: [], isBlocked: false, unresolvedBlockersCount: 0 };
+      const existing = await getTaskById(taskId);
+      if (existing?.id) taskId = existing.id;
+      else return { blockedBy: [], blocks: [], isBlocked: false, unresolvedBlockersCount: 0 };
     }
     const currentTask = await Task.findById(taskId).select('blockedBy blocks').lean();
     if (!currentTask) {
@@ -1175,28 +1213,39 @@ export async function getTaskDependencies(taskId: string) {
 
     const [blockedByTasks, blocksTasks] = await Promise.all([
       blockedByIds.length > 0
-        ? Task.find({ _id: { $in: blockedByIds } }).select('id key number title status priority').lean()
+        ? Task.find({ _id: { $in: blockedByIds } })
+            .select('id key number title status priority assigneeIds')
+            .populate('assigneeIds', 'name avatarUrl username email')
+            .lean()
         : [],
       blocksIds.length > 0
-        ? Task.find({ _id: { $in: blocksIds } }).select('id key number title status priority').lean()
+        ? Task.find({ _id: { $in: blocksIds } })
+            .select('id key number title status priority assigneeIds')
+            .populate('assigneeIds', 'name avatarUrl username email')
+            .lean()
         : [],
     ]);
 
-    const formattedBlockedBy = blockedByTasks.map((t: any) => ({
-      id: toId(t._id || t.id),
-      key: t.key || `KLY-${t.number || 0}`,
-      title: t.title,
-      status: t.status,
-      priority: t.priority,
-    }));
+    const formatDep = (t: any) => {
+      const firstAssignee = Array.isArray(t.assigneeIds) ? t.assigneeIds[0] : null;
+      return {
+        id: toId(t._id || t.id),
+        key: t.key || `KLY-${t.number || 0}`,
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        assignee: firstAssignee
+          ? {
+              id: toId(firstAssignee._id || firstAssignee.id),
+              name: firstAssignee.name || firstAssignee.username || 'Assignee',
+              avatarUrl: firstAssignee.avatarUrl || '',
+            }
+          : null,
+      };
+    };
 
-    const formattedBlocks = blocksTasks.map((t: any) => ({
-      id: toId(t._id || t.id),
-      key: t.key || `KLY-${t.number || 0}`,
-      title: t.title,
-      status: t.status,
-      priority: t.priority,
-    }));
+    const formattedBlockedBy = blockedByTasks.map(formatDep);
+    const formattedBlocks = blocksTasks.map(formatDep);
 
     const unresolvedCount = formattedBlockedBy.filter(
       (t) => t.status !== 'done' && t.status !== 'canceled'
@@ -1210,7 +1259,11 @@ export async function getTaskDependencies(taskId: string) {
     };
   }
 
-  const currentTask = devStore.tasks.get(taskId);
+  let currentTask = devStore.tasks.get(taskId);
+  if (!currentTask) {
+    const existing = await getTaskById(taskId);
+    if (existing?.id) currentTask = devStore.tasks.get(existing.id);
+  }
   if (!currentTask) {
     return { blockedBy: [], blocks: [], isBlocked: false, unresolvedBlockersCount: 0 };
   }
@@ -1218,19 +1271,29 @@ export async function getTaskDependencies(taskId: string) {
   const blockedByIds: string[] = currentTask.blockedBy || [];
   const blocksIds: string[] = currentTask.blocks || [];
 
-  const formattedBlockedBy = blockedByIds.map((id) => {
+  const formatDevDep = (id: string) => {
     const t = devStore.tasks.get(id);
-    return t
-      ? { id: toId(t._id || t.id), key: t.key || `KLY-${t.number || 0}`, title: t.title, status: t.status, priority: t.priority }
-      : { id, key: 'TASK', title: 'Task', status: 'todo', priority: 'medium' };
-  });
+    if (!t) return { id, key: 'TASK', title: 'Task', status: 'todo', priority: 'medium', assignee: null };
+    const firstUid = t.assigneeIds?.[0];
+    const u = firstUid ? devStore.users.get(firstUid) : null;
+    return {
+      id: toId(t._id || t.id),
+      key: t.key || `KLY-${t.number || 0}`,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+      assignee: u
+        ? {
+            id: toId(u._id || u.id),
+            name: u.name || u.username || 'Assignee',
+            avatarUrl: u.avatarUrl || '',
+          }
+        : null,
+    };
+  };
 
-  const formattedBlocks = blocksIds.map((id) => {
-    const t = devStore.tasks.get(id);
-    return t
-      ? { id: toId(t._id || t.id), key: t.key || `KLY-${t.number || 0}`, title: t.title, status: t.status, priority: t.priority }
-      : { id, key: 'TASK', title: 'Task', status: 'todo', priority: 'medium' };
-  });
+  const formattedBlockedBy = blockedByIds.map(formatDevDep);
+  const formattedBlocks = blocksIds.map(formatDevDep);
 
   const unresolvedCount = formattedBlockedBy.filter(
     (t) => t.status !== 'done' && t.status !== 'canceled'
