@@ -136,9 +136,10 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
 
   // ── 3. Google Gemini ──────────────────────────────────────────────────────
   if (geminiKey) {
+    const geminiModel = getEnvVar('GEMINI_MODEL') || 'gemini-1.5-flash';
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -150,9 +151,12 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
       if (res.ok) {
         const json = await res.json();
         return json.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      } else {
+        const errText = await res.text().catch(() => '');
+        console.error(`[aiService] Google Gemini returned ${res.status}:`, errText);
       }
-    } catch {
-      // Fall through
+    } catch (err: any) {
+      console.error('[aiService] Google Gemini network error:', err?.message);
     }
   }
 
@@ -256,25 +260,56 @@ export async function callLlmWithHistory(
     } catch { /* fall through */ }
   }
 
-  // ── 3. Gemini — flatten history into a single prompt ─────────────────────
+  // ── 3. Gemini — multi-turn / flattened prompt ─────────────────────────────
   if (geminiKey) {
+    const geminiModel = getEnvVar('GEMINI_MODEL') || 'gemini-1.5-flash';
     try {
-      const flat = messages
-        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-        .join('\n\n');
+      const contents = messages.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      }));
+
+      const bodyPayload: any = { contents };
+      if (sysContent) {
+        bodyPayload.system_instruction = {
+          parts: [{ text: sysContent }],
+        };
+      }
+
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: `${sysContent}\n\n${flat}` }] }] }),
+          body: JSON.stringify(bodyPayload),
         }
       );
       if (res.ok) {
         const json = await res.json();
         return json.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      } else {
+        // Fallback: flattened prompt
+        const flat = messages
+          .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+          .join('\n\n');
+        const fallbackRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: `${sysContent}\n\n${flat}` }] }] }),
+          }
+        );
+        if (fallbackRes.ok) {
+          const json = await fallbackRes.json();
+          return json.candidates?.[0]?.content?.parts?.[0]?.text || null;
+        }
+        const errText = await res.text().catch(() => '');
+        console.error(`[aiService] Google Gemini (history) returned ${res.status}:`, errText);
       }
-    } catch { /* fall through */ }
+    } catch (err: any) {
+      console.error('[aiService] Google Gemini network error (history):', err?.message);
+    }
   }
 
   // ── 4. Anthropic (supports multi-turn natively) ───────────────────────────
