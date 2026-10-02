@@ -12,7 +12,7 @@ import {
   callLlmWithHistory,
   type LlmMessage,
 } from './aiService';
-import type { AiChatMessageInput, AiChatResponse } from '@klyro/types';
+import type { AiChatMessageInput, AiChatResponse, AiEventDraft } from '@klyro/types';
 
 
 function toOid(id?: string | null): mongoose.Types.ObjectId | null {
@@ -34,6 +34,7 @@ export type AiIntent =
   | 'release_notes'
   | 'task_search'
   | 'meeting_summary'
+  | 'schedule_event'
   | 'freeform';
 
 /**
@@ -42,6 +43,15 @@ export type AiIntent =
  */
 export function detectIntent(message: string): AiIntent {
   const m = message.toLowerCase();
+
+  // Calendar / Meeting scheduling intent
+  if (
+    /\b(schedule|book|set up|create|plan|organize)\b.*\b(meeting|event|sync|standup|call|calendar|retro|retrospective|review|session)\b/i.test(m) ||
+    /\b(add to|put on)\b.*\bcalendar\b/i.test(m) ||
+    /\bcalendar event\b/i.test(m)
+  ) {
+    return 'schedule_event';
+  }
 
   if (/\b(summar(ize|y)|overview|status|progress|how (are|is) (we|it) doing|project (status|update))\b/.test(m)) {
     return 'project_summary';
@@ -71,6 +81,7 @@ export function detectIntent(message: string): AiIntent {
   return 'freeform';
 }
 
+
 /**
  * Main entry point: process a user chat message.
  * 1. Detects intent
@@ -87,6 +98,7 @@ export async function processAiChatMessage(
 
   let answer = '';
   let citations: AiChatResponse['citations'] = [];
+  let eventDraft: AiEventDraft | null = null;
 
   try {
     // If project awareness is explicitly disabled, route all non-writing requests to general freeform chat
@@ -94,6 +106,26 @@ export async function processAiChatMessage(
       answer = await freeformWorkspaceChat(userId, input);
     } else {
       switch (intent) {
+        case 'schedule_event': {
+          const { draftMeetingSchedule } = await import('./aiMeetingService');
+          const result = await draftMeetingSchedule(
+            userId,
+            input.workspaceId || '',
+            input.message,
+            input.projectId || undefined
+          );
+          answer = result.answer;
+          eventDraft = result.eventDraft;
+          citations = [
+            {
+              kind: 'meeting' as const,
+              id: 'draft-meeting',
+              label: result.eventDraft.title,
+            },
+          ];
+          break;
+        }
+
         case 'project_summary': {
           if (!input.projectId) {
             answer = 'Please open or select a project first so I can summarize it for you.';
@@ -187,7 +219,8 @@ export async function processAiChatMessage(
     input,
     intent,
     answer,
-    citations
+    citations,
+    eventDraft
   );
 
   return {
@@ -196,8 +229,10 @@ export async function processAiChatMessage(
     answer,
     intent,
     citations,
+    eventDraft,
   };
 }
+
 
 /**
  * Handles general freeform questions about the workspace.
@@ -326,7 +361,8 @@ async function persistConversation(
   input: AiChatMessageInput,
   intent: AiIntent,
   answer: string,
-  citations: AiChatResponse['citations']
+  citations: AiChatResponse['citations'],
+  eventDraft?: AiEventDraft | null
 ): Promise<{ conversationId: string; messageId: string }> {
   const mongoOk = await isMongoAvailable();
   if (!mongoOk) {
@@ -380,6 +416,7 @@ async function persistConversation(
         label: c.label,
         key: c.key,
       })),
+      eventDraft: eventDraft || null,
     });
 
     return {
@@ -387,6 +424,7 @@ async function persistConversation(
       messageId: assistantMsg._id.toString(),
     };
   } catch (err: any) {
+
     console.error('[aiChatService] Error persisting conversation:', err);
     return {
       conversationId: input.conversationId || `fallback-conv-${Date.now()}`,
@@ -481,8 +519,10 @@ export async function getAiConversation(conversationId: string, userId: string) 
         content: m.content,
         intent: m.intent,
         citations: m.citations || [],
+        eventDraft: m.eventDraft || null,
         createdAt: m.createdAt.toISOString(),
       })),
+
     };
   } catch (err: any) {
     console.error('[aiChatService] Error fetching conversation:', err);

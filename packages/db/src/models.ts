@@ -3228,6 +3228,7 @@ export interface IAiMessageDocument extends Document {
   content: string;
   intent?: string;
   citations?: IAiMessageCitation[];
+  eventDraft?: any;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -3246,9 +3247,11 @@ const AiMessageSchema = new Schema<IAiMessageDocument>(
         key: { type: String },
       },
     ],
+    eventDraft: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );
+
 
 AiMessageSchema.index({ conversationId: 1, createdAt: 1 });
 

@@ -2,10 +2,11 @@ import mongoose from 'mongoose';
 import { connectDB, Meeting, User } from '@klyro/db';
 import { isMongoAvailable, devStore } from '../devStore';
 import { canReadMeeting } from '../security/authorization';
-import { getMeetingById, updateMeeting, linkTaskToMeeting } from './meetingService';
+import { getMeetingById, updateMeeting, linkTaskToMeeting, getWorkspaceMeetings } from './meetingService';
 import { createTask } from './taskService';
 import { callLlmPublic } from './aiService';
-import type { AiMeetingSummaryResponse, AiDraftTask } from '@klyro/types';
+import type { AiMeetingSummaryResponse, AiDraftTask, AiEventDraft } from '@klyro/types';
+
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -207,3 +208,140 @@ export async function createConfirmedMeetingTasks(
     taskIds: createdIds,
   };
 }
+
+/**
+ * Intelligently parse a natural language scheduling request into a structured event draft,
+ * check for calendar conflicts against workspace meetings, and return a propose-then-confirm
+ * response.
+ */
+export async function draftMeetingSchedule(
+  userId: string,
+  workspaceId: string,
+  userMessage: string,
+  projectId?: string
+): Promise<{
+  answer: string;
+  eventDraft: AiEventDraft;
+}> {
+  const now = new Date();
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayOfWeek = days[now.getDay()];
+
+  let projectName = '';
+  if (projectId) {
+    try {
+      const { getProjectById } = await import('./projectService');
+      const p = await getProjectById(projectId);
+      if (p) projectName = p.name;
+    } catch { /* ignore */ }
+  }
+
+  // Load existing meetings to detect potential schedule conflicts
+  const existingMeetings = workspaceId
+    ? await getWorkspaceMeetings(workspaceId).catch(() => [])
+    : [];
+
+  const prompt = `Current Reference Time: ${now.toISOString()} (${now.toUTCString()}, Day: ${dayOfWeek})
+${projectName ? `Project Context: "${projectName}"` : ''}
+User request: "${userMessage}"
+
+You are an AI calendar event parser for a software team.
+Extract and compute the intended event schedule from the user's message.
+Requirements:
+1. "title": Clean, professional event title (e.g. "Sprint Retrospective", "Architecture Review", "Team Sync", "Bug Triage").
+2. "scheduledStart": An exact ISO-8601 UTC date string (e.g. "2026-10-03T14:00:00.000Z") computed relative to the Current Reference Time.
+   - If the user says "tomorrow at 2pm", add 1 day to current reference date and set time to 14:00:00.
+   - If the user says "Friday at 10am", calculate the upcoming Friday.
+   - If no time is specified, default to 10:00:00 AM on the target date.
+   - If no date is specified, choose the next business day at 10:00:00 AM.
+3. "scheduledEnd": An exact ISO-8601 UTC date string. If duration is not specified, default to 30 or 60 minutes after scheduledStart.
+4. "notes": 1-2 sentence description summarizing the meeting purpose or context.
+5. "agenda": An array of 2 to 4 agenda topics for the discussion.
+
+Respond with strictly valid JSON matching this schema with NO markdown code fences and NO surrounding text:
+{
+  "title": string,
+  "scheduledStart": string,
+  "scheduledEnd": string,
+  "notes": string,
+  "agenda": string[]
+}`;
+
+  let parsed: any = null;
+  if (callLlmPublic) {
+    const raw = await callLlmPublic(prompt, 'You are Klyro AI Calendar Assistant. Output only valid JSON.');
+    if (raw) {
+      try {
+        const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+        parsed = JSON.parse(cleaned);
+      } catch (err) {
+        console.error('[aiMeetingService] Failed to parse calendar draft JSON:', err);
+      }
+    }
+  }
+
+  // Fallback defaults if LLM did not return parseable JSON
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  tomorrow.setHours(14, 0, 0, 0);
+  const tomorrowEnd = new Date(tomorrow.getTime() + 45 * 60 * 1000);
+
+  const title = (parsed?.title || userMessage.replace(/^(schedule|book|set up|create)\s*(a|an)?\s*/i, '').slice(0, 60)).trim() || 'Team Meeting';
+  let start = parsed?.scheduledStart ? new Date(parsed.scheduledStart) : tomorrow;
+  if (isNaN(start.getTime())) start = tomorrow;
+
+  let end = parsed?.scheduledEnd ? new Date(parsed.scheduledEnd) : tomorrowEnd;
+  if (isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+    end = new Date(start.getTime() + 45 * 60 * 1000);
+  }
+
+  const notes = parsed?.notes || `Scheduled via Klyro AI Assistant`;
+  const agenda: string[] = Array.isArray(parsed?.agenda) && parsed.agenda.length > 0
+    ? parsed.agenda
+    : ['Review project progress and updates', 'Address blockers and open questions', 'Next steps and action items'];
+
+  // Check for conflicts
+  let conflictWarning: string | undefined;
+  const startTime = start.getTime();
+  const endTime = end.getTime();
+  const conflict = existingMeetings.find((m: any) => {
+    if (!m.scheduledStart || !m.scheduledEnd) return false;
+    const mStart = new Date(m.scheduledStart).getTime();
+    const mEnd = new Date(m.scheduledEnd).getTime();
+    return startTime < mEnd && endTime > mStart;
+  });
+
+  if (conflict) {
+    conflictWarning = `Note: You have an existing meeting "${conflict.title}" during this time window.`;
+  }
+
+  const formattedDate = start.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const formattedStartTime = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const formattedEndTime = end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+  const eventDraft: AiEventDraft = {
+    title,
+    scheduledStart: start.toISOString(),
+    scheduledEnd: end.toISOString(),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    notes,
+    agenda,
+    projectId: projectId || undefined,
+    projectName: projectName || undefined,
+    conflictWarning,
+  };
+
+  const answer = `I've prepared a calendar event for **${title}** on **${formattedDate}** from **${formattedStartTime}** to **${formattedEndTime}**${
+    conflictWarning ? `\n\n⚠️ **${conflictWarning}**` : ''
+  }.\n\nPlease review the details in the draft card below and confirm to schedule it on your team's calendar.`;
+
+  return {
+    answer,
+    eventDraft,
+  };
+}
+

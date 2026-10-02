@@ -3065,12 +3065,25 @@ export interface AiCitationRef {
   key?: string;
 }
 
+export interface AiEventDraft {
+  title: string;
+  scheduledStart: string; // ISO 8601 string
+  scheduledEnd: string;   // ISO 8601 string
+  timezone?: string;
+  notes?: string;
+  agenda?: string[];
+  projectId?: string;
+  projectName?: string;
+  conflictWarning?: string;
+}
+
 export interface AiChatResponse {
   conversationId: string;
   messageId: string;
   answer: string;
   intent: string;
   citations: AiCitationRef[];
+  eventDraft?: AiEventDraft | null;
 }
 
 export const AiConversationListInputSchema = z.object({
@@ -3095,6 +3108,7 @@ export interface AiMessageRecord {
   content: string;
   intent?: string;
   citations?: AiCitationRef[];
+  eventDraft?: AiEventDraft | null;
   createdAt: string;
 }
 
@@ -3102,6 +3116,7 @@ export interface AiConversationDetail {
   conversation: AiConversationSummary;
   messages: AiMessageRecord[];
 }
+
 
 // AI Search
 export const AiSearchInputSchema = z.object({

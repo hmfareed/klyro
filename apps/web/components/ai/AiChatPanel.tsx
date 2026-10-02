@@ -20,8 +20,16 @@ import {
   Paperclip,
   Clock,
   ArrowRight,
+  CheckCircle2,
+  Video,
+  Folder,
 } from 'lucide-react';
-import type { AiChatResponse, AiConversationSummary, AiMessageRecord } from '@klyro/types';
+import type {
+  AiChatResponse,
+  AiConversationSummary,
+  AiMessageRecord,
+  AiEventDraft,
+} from '@klyro/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,9 +39,14 @@ interface ChatMessage {
   content: string;
   intent?: string;
   citations?: AiChatResponse['citations'];
+  eventDraft?: AiEventDraft | null;
+  scheduledMeeting?: any | null;
+  isScheduling?: boolean;
+  scheduleError?: string | null;
   createdAt: string;
   isLoading?: boolean;
 }
+
 
 interface AiChatPanelProps {
   workspaceId: string;
@@ -70,6 +83,7 @@ const INTENT_META: Record<string, { label: string; icon: React.ElementType; colo
   writing_assist:  { label: 'Writing',           icon: FileText,    color: 'text-amber-500' },
   release_notes:   { label: 'Release Notes',     icon: Sparkles,    color: 'text-indigo-500' },
   task_search:     { label: 'Search',            icon: Search,      color: 'text-cyan-500' },
+  schedule_event:  { label: 'Calendar Schedule', icon: Calendar,    color: 'text-purple-600' },
   freeform:        { label: 'AI',                icon: Bot,         color: 'text-slate-500' },
 };
 
@@ -85,6 +99,14 @@ const ACTION_CARDS = [
     iconColor: 'text-blue-600 dark:text-blue-400',
   },
   {
+    title: 'Schedule team sync',
+    description: 'Book a meeting, retro or standup directly on your calendar.',
+    prompt: 'Schedule a 30-minute team sync for tomorrow at 2 PM',
+    icon: Calendar,
+    iconBg: 'bg-purple-50 dark:bg-purple-950/40',
+    iconColor: 'text-purple-600 dark:text-purple-400',
+  },
+  {
     title: 'Find blockers',
     description: "Detect issues, risks and what's slowing down your team.",
     prompt: 'What is currently blocked or at risk?',
@@ -93,22 +115,15 @@ const ACTION_CARDS = [
     iconColor: 'text-red-500 dark:text-red-400',
   },
   {
-    title: 'Prepare standup',
-    description: 'Get a ready-to-share summary of yesterday, today and upcoming work.',
-    prompt: 'Generate my daily standup for today',
-    icon: Calendar,
-    iconBg: 'bg-emerald-50 dark:bg-emerald-950/40',
-    iconColor: 'text-emerald-600 dark:text-emerald-400',
-  },
-  {
     title: 'Draft release notes',
     description: 'Turn changes and commits into clear, clean release notes.',
     prompt: 'Generate release notes for completed work',
     icon: Sparkles,
-    iconBg: 'bg-purple-50 dark:bg-purple-950/40',
-    iconColor: 'text-purple-600 dark:text-purple-400',
+    iconBg: 'bg-emerald-50 dark:bg-emerald-950/40',
+    iconColor: 'text-emerald-600 dark:text-emerald-400',
   },
 ];
+
 
 // ─── Markdown renderer ────────────────────────────────────────────────────────
 // Supports: fenced code blocks, headings (h1-h3), ordered & unordered lists,
@@ -272,6 +287,7 @@ export function AiChatPanel({
           content: m.content,
           intent: m.intent,
           citations: m.citations as AiChatResponse['citations'],
+          eventDraft: m.eventDraft,
           createdAt: m.createdAt,
         }))
       );
@@ -293,6 +309,71 @@ export function AiChatPanel({
     setInput('');
     setShowHistory(false);
     inputRef.current?.focus();
+  };
+
+  const confirmScheduleMeeting = async (messageId: string, draft: AiEventDraft) => {
+    if (!workspaceId) return;
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, isScheduling: true, scheduleError: null } : m
+      )
+    );
+
+    try {
+      const agendaPayload = (draft.agenda || []).map((text, i) => ({
+        id: `agenda-${Date.now()}-${i}`,
+        text,
+        done: false,
+        order: i,
+      }));
+
+      const res = await fetch(`/api/v1/workspaces/${workspaceId}/meetings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: draft.title,
+          projectId: draft.projectId || projectId || undefined,
+          scheduledStart: draft.scheduledStart,
+          scheduledEnd: draft.scheduledEnd,
+          timezone: draft.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          notes: draft.notes || '',
+          agenda: agendaPayload,
+          participantIds: [],
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error?.message || json.error || 'Failed to schedule meeting');
+      }
+
+      const scheduledData = json.data;
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                isScheduling: false,
+                scheduledMeeting: scheduledData,
+              }
+            : m
+        )
+      );
+    } catch (err: any) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                isScheduling: false,
+                scheduleError: err.message || 'Failed to schedule meeting',
+              }
+            : m
+        )
+      );
+    }
   };
 
   const sendMessage = async (messageText?: string) => {
@@ -330,7 +411,6 @@ export function AiChatPanel({
         }),
       });
 
-
       const json = await res.json();
       if (!res.ok) throw new Error(json.error?.message || json.error || 'Failed to get response');
 
@@ -349,12 +429,14 @@ export function AiChatPanel({
                 content: data.answer,
                 intent: data.intent,
                 citations: data.citations,
+                eventDraft: data.eventDraft,
                 createdAt: new Date().toISOString(),
                 isLoading: false,
               }
             : m
         )
       );
+
     } catch (err: any) {
       setMessages((prev) =>
         prev.map((m) =>
@@ -580,6 +662,156 @@ export function AiChatPanel({
                         <RenderMessage content={msg.content} />
                       )}
                     </div>
+
+                    {/* ── Calendar Event Draft / Confirmed Card ── */}
+                    {(msg.eventDraft || msg.scheduledMeeting) && (
+                      <div className="w-full mt-2 rounded-xl border border-purple-200 dark:border-purple-900/50 bg-gradient-to-b from-purple-50/70 to-white dark:from-purple-950/20 dark:to-surface p-3.5 shadow-sm space-y-3">
+                        {/* Card Header */}
+                        <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/40 pb-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-purple-900 dark:text-purple-300">
+                            <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                            <span>{msg.scheduledMeeting ? 'Calendar Event Confirmed' : 'Proposed Calendar Event'}</span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                              msg.scheduledMeeting
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                : 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
+                            }`}
+                          >
+                            {msg.scheduledMeeting ? '✓ Added to Calendar' : 'Pending Confirmation'}
+                          </span>
+                        </div>
+
+                        {/* Event Details */}
+                        <div className="space-y-1.5 text-xs">
+                          <p className="font-bold text-slate-900 dark:text-ink-primary text-sm">
+                            {msg.scheduledMeeting?.title || msg.eventDraft?.title}
+                          </p>
+
+                          {/* Date & Time */}
+                          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                            <Clock className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                            <span>
+                              {new Date(
+                                msg.scheduledMeeting?.scheduledStart || msg.eventDraft?.scheduledStart || ''
+                              ).toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })}
+                              {' · '}
+                              {new Date(
+                                msg.scheduledMeeting?.scheduledStart || msg.eventDraft?.scheduledStart || ''
+                              ).toLocaleTimeString('en-US', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                              {' – '}
+                              {new Date(
+                                msg.scheduledMeeting?.scheduledEnd || msg.eventDraft?.scheduledEnd || ''
+                              ).toLocaleTimeString('en-US', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+
+                          {/* Project context */}
+                          {(msg.eventDraft?.projectName || msg.eventDraft?.projectId) && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <Folder className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>Project: {msg.eventDraft.projectName || 'Active Project'}</span>
+                            </div>
+                          )}
+
+                          {/* Notes */}
+                          {(msg.scheduledMeeting?.notes || msg.eventDraft?.notes) && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-white/60 dark:bg-surface/60 rounded-lg p-2 border border-slate-100 dark:border-line-soft/60">
+                              {msg.scheduledMeeting?.notes || msg.eventDraft?.notes}
+                            </p>
+                          )}
+
+                          {/* Agenda topics */}
+                          {((msg.eventDraft?.agenda && msg.eventDraft.agenda.length > 0) ||
+                            (msg.scheduledMeeting?.agenda && msg.scheduledMeeting.agenda.length > 0)) && (
+                            <div className="pt-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Agenda Topics
+                              </span>
+                              <ul className="mt-1 space-y-1 pl-1">
+                                {(msg.scheduledMeeting?.agenda || msg.eventDraft?.agenda || []).map(
+                                  (ag: any, idx: number) => (
+                                    <li
+                                      key={idx}
+                                      className="flex items-start gap-1.5 text-[11px] text-slate-600 dark:text-slate-400"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3 text-purple-400 shrink-0 mt-0.5" />
+                                      <span>{typeof ag === 'string' ? ag : ag.text}</span>
+                                    </li>
+                                  )
+                                )}
+                              </ul>
+                            </div>
+                          )}
+
+                          {/* Conflict Warning */}
+                          {msg.eventDraft?.conflictWarning && !msg.scheduledMeeting && (
+                            <div className="p-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{msg.eventDraft.conflictWarning}</span>
+                            </div>
+                          )}
+
+                          {/* Schedule Error */}
+                          {msg.scheduleError && (
+                            <div className="p-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg text-[11px] text-red-700 dark:text-red-300 flex items-center gap-1.5">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{msg.scheduleError}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Card Actions */}
+                        {!msg.scheduledMeeting ? (
+                          <div className="pt-1 flex items-center gap-2">
+                            <button
+                              onClick={() => confirmScheduleMeeting(msg.id, msg.eventDraft!)}
+                              disabled={msg.isScheduling}
+                              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+                            >
+                              {msg.isScheduling ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>Scheduling event...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Calendar className="w-3.5 h-3.5" />
+                                  <span>Confirm & Add to Calendar</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="pt-1 flex items-center gap-2">
+                            {msg.scheduledMeeting.roomName && (
+                              <a
+                                href={`/rooms/${msg.scheduledMeeting.roomName}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+                              >
+                                <Video className="w-3.5 h-3.5" />
+                                <span>Join Meeting Room</span>
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
 
                     {/* Citations */}
                     {msg.citations && msg.citations.length > 0 && (
