@@ -3053,8 +3053,10 @@ export const AiChatMessageInputSchema = z.object({
   conversationId: z.string().nullish(), // allows undefined, null, or string
   workspaceId: z.string().nullish(),    // allows undefined, null, or string
   projectId: z.string().nullish(),      // allows undefined, null, or string
+  projectAware: z.boolean().nullish(),  // allows toggling project/workspace context awareness
 });
 export type AiChatMessageInput = z.infer<typeof AiChatMessageInputSchema>;
+
 
 export interface AiCitationRef {
   kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project';

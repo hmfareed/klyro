@@ -83,93 +83,99 @@ export async function processAiChatMessage(
   input: AiChatMessageInput
 ): Promise<AiChatResponse> {
   const intent = detectIntent(input.message);
+  const isProjectAware = input.projectAware !== false;
 
   let answer = '';
   let citations: AiChatResponse['citations'] = [];
 
   try {
-    switch (intent) {
-      case 'project_summary': {
-        if (!input.projectId) {
-          answer = 'Please open a project first so I can summarize it for you.';
+    // If project awareness is explicitly disabled, route all non-writing requests to general freeform chat
+    if (!isProjectAware && intent !== 'writing_assist') {
+      answer = await freeformWorkspaceChat(userId, input);
+    } else {
+      switch (intent) {
+        case 'project_summary': {
+          if (!input.projectId) {
+            answer = 'Please open or select a project first so I can summarize it for you.';
+            break;
+          }
+          const result = await generateProjectSummary(userId, input.projectId);
+          answer = result.summary + '\n\n' + result.highlights.map((h) => `• ${h}`).join('\n');
+          citations = result.citations.map((c) => ({
+            kind: 'task' as const,
+            id: c.id,
+            label: c.title,
+            key: c.key,
+          }));
           break;
         }
-        const result = await generateProjectSummary(userId, input.projectId);
-        answer = result.summary + '\n\n' + result.highlights.map((h) => `• ${h}`).join('\n');
-        citations = result.citations.map((c) => ({
-          kind: 'task' as const,
-          id: c.id,
-          label: c.title,
-          key: c.key,
-        }));
-        break;
-      }
 
-      case 'blockers': {
-        if (!input.projectId) {
-          answer = 'Please open a project first so I can analyze blockers.';
+        case 'blockers': {
+          if (!input.projectId) {
+            answer = 'Please open or select a project first so I can analyze blockers.';
+            break;
+          }
+          const result = await identifyProjectBlockers(userId, input.projectId);
+          if (result.blockers.length === 0) {
+            answer = `No blockers detected. Overall risk level is **${result.riskLevel}**. The sprint looks healthy!`;
+          } else {
+            answer =
+              `Found **${result.blockers.length} blocker(s)** — Risk level: **${result.riskLevel}**\n\n` +
+              result.blockers
+                .map((b) => `• **${b.taskKey || b.title}**: ${b.reason} → _${b.suggestedAction}_`)
+                .join('\n');
+          }
+          citations = result.blockers.map((b) => ({
+            kind: 'task' as const,
+            id: b.taskId,
+            label: b.title,
+            key: b.taskKey,
+          }));
           break;
         }
-        const result = await identifyProjectBlockers(userId, input.projectId);
-        if (result.blockers.length === 0) {
-          answer = `No blockers detected. Overall risk level is **${result.riskLevel}**. The sprint looks healthy!`;
-        } else {
-          answer =
-            `Found **${result.blockers.length} blocker(s)** — Risk level: **${result.riskLevel}**\n\n` +
-            result.blockers
-              .map((b) => `• **${b.taskKey || b.title}**: ${b.reason} → _${b.suggestedAction}_`)
-              .join('\n');
-        }
-        citations = result.blockers.map((b) => ({
-          kind: 'task' as const,
-          id: b.taskId,
-          label: b.title,
-          key: b.taskKey,
-        }));
-        break;
-      }
 
-      case 'standup': {
-        const result = await generateDailyStandup(
-          userId,
-          input.workspaceId || '',
-          input.projectId || undefined
-        );
-        answer = result.summaryText;
-        break;
-      }
-
-      case 'release_notes': {
-        if (!input.projectId) {
-          answer = 'Please open a project first so I can generate release notes.';
+        case 'standup': {
+          const result = await generateDailyStandup(
+            userId,
+            input.workspaceId || '',
+            input.projectId || undefined
+          );
+          answer = result.summaryText;
           break;
         }
-        const result = await generateReleaseNotesWithAi(userId, { projectId: input.projectId });
-        answer = result.markdown;
-        break;
-      }
 
-      case 'writing_assist': {
-        // Route to the dedicated writing assistant service
-        const result = await assistWritingWithAi(userId, {
-          text: input.message,
-          action: 'improve',
-        });
-        answer = result.result;
-        break;
-      }
+        case 'release_notes': {
+          if (!input.projectId) {
+            answer = 'Please open or select a project first so I can generate release notes.';
+            break;
+          }
+          const result = await generateReleaseNotesWithAi(userId, { projectId: input.projectId });
+          answer = result.markdown;
+          break;
+        }
 
-      case 'freeform':
-      case 'task_search':
-      case 'meeting_summary':
-      default: {
-        // Use free-form LLM call with workspace context + conversation history
-        answer = await freeformWorkspaceChat(userId, input);
-        break;
-      }
+        case 'writing_assist': {
+          // Route to the dedicated writing assistant service
+          const result = await assistWritingWithAi(userId, {
+            text: input.message,
+            action: 'improve',
+          });
+          answer = result.result;
+          break;
+        }
 
+        case 'freeform':
+        case 'task_search':
+        case 'meeting_summary':
+        default: {
+          // Use free-form LLM call with workspace context + conversation history
+          answer = await freeformWorkspaceChat(userId, input);
+          break;
+        }
+      }
     }
   } catch (err: any) {
+
     answer = err.message?.includes('not configured')
       ? 'Klyro AI is not configured yet. Please add an NVIDIA_API_KEY (or OpenAI/Gemini/Anthropic) to the environment.'
       : `I encountered an error: ${err.message}`;
@@ -202,59 +208,63 @@ async function freeformWorkspaceChat(
   userId: string,
   input: AiChatMessageInput
 ): Promise<string> {
-  // 1. Gather live workspace context for the system prompt
+  const isProjectAware = input.projectAware !== false;
+  // 1. Gather live workspace context for the system prompt if projectAware is enabled
   const contextSections: string[] = [];
 
-  try {
-    // A. Gather meetings / calendar
-    if (input.workspaceId) {
-      const { getWorkspaceMeetings } = await import('./meetingService');
-      const meetings = await getWorkspaceMeetings(input.workspaceId, {
-        projectId: input.projectId || undefined,
-      }).catch(() => []);
+  if (isProjectAware) {
+    try {
+      // A. Gather meetings / calendar
+      if (input.workspaceId) {
+        const { getWorkspaceMeetings } = await import('./meetingService');
+        const meetings = await getWorkspaceMeetings(input.workspaceId, {
+          projectId: input.projectId || undefined,
+        }).catch(() => []);
 
-      if (meetings && meetings.length > 0) {
-        const meetingLines = meetings.slice(0, 8).map((m: any) => {
-          const start = m.scheduledStart ? new Date(m.scheduledStart).toLocaleString() : 'TBD';
-          return `- "${m.title}" scheduled for ${start} (Status: ${m.status || 'scheduled'}${m.roomName ? `, Room: ${m.roomName}` : ''})`;
-        });
-        contextSections.push(`### UPCOMING MEETINGS & CALENDAR:\n${meetingLines.join('\n')}`);
-      } else {
-        contextSections.push(`### UPCOMING MEETINGS & CALENDAR:\nNo upcoming meetings scheduled in this workspace.`);
+        if (meetings && meetings.length > 0) {
+          const meetingLines = meetings.slice(0, 8).map((m: any) => {
+            const start = m.scheduledStart ? new Date(m.scheduledStart).toLocaleString() : 'TBD';
+            return `- "${m.title}" scheduled for ${start} (Status: ${m.status || 'scheduled'}${m.roomName ? `, Room: ${m.roomName}` : ''})`;
+          });
+          contextSections.push(`### UPCOMING MEETINGS & CALENDAR:\n${meetingLines.join('\n')}`);
+        } else {
+          contextSections.push(`### UPCOMING MEETINGS & CALENDAR:\nNo upcoming meetings scheduled in this workspace.`);
+        }
       }
-    }
 
-    // B. Gather active tasks if project or workspace is available
-    if (input.projectId) {
-      const { getProjectTasks } = await import('./taskService');
-      const res = await getProjectTasks(input.projectId, { limit: 10 }).catch(() => null);
-      const tasks: any[] = Array.isArray(res) ? res : (res as any)?.data || [];
-      if (tasks.length > 0) {
-        const taskLines = tasks.slice(0, 10).map((t: any) => {
-          return `- [${t.key || 'TASK'}] ${t.title} (Status: ${t.status}, Priority: ${t.priority})`;
-        });
-        contextSections.push(`### ACTIVE PROJECT TASKS:\n${taskLines.join('\n')}`);
+      // B. Gather active tasks if project or workspace is available
+      if (input.projectId) {
+        const { getProjectTasks } = await import('./taskService');
+        const res = await getProjectTasks(input.projectId, { limit: 10 }).catch(() => null);
+        const tasks: any[] = Array.isArray(res) ? res : (res as any)?.data || [];
+        if (tasks.length > 0) {
+          const taskLines = tasks.slice(0, 10).map((t: any) => {
+            return `- [${t.key || 'TASK'}] ${t.title} (Status: ${t.status}, Priority: ${t.priority})`;
+          });
+          contextSections.push(`### ACTIVE PROJECT TASKS:\n${taskLines.join('\n')}`);
+        }
+      } else if (input.workspaceId) {
+        const { getWorkspaceTasks } = await import('./taskService');
+        const res = await getWorkspaceTasks(input.workspaceId, userId, { limit: 10 }).catch(() => null);
+        const tasks: any[] = Array.isArray(res) ? res : (res as any)?.data || [];
+        if (tasks.length > 0) {
+          const taskLines = tasks.slice(0, 10).map((t: any) => {
+            return `- [${t.key || 'TASK'}] ${t.title} (Status: ${t.status}, Priority: ${t.priority})`;
+          });
+          contextSections.push(`### RECENT WORKSPACE TASKS:\n${taskLines.join('\n')}`);
+        }
       }
-    } else if (input.workspaceId) {
-      const { getWorkspaceTasks } = await import('./taskService');
-      const res = await getWorkspaceTasks(input.workspaceId, userId, { limit: 10 }).catch(() => null);
-      const tasks: any[] = Array.isArray(res) ? res : (res as any)?.data || [];
-      if (tasks.length > 0) {
-        const taskLines = tasks.slice(0, 10).map((t: any) => {
-          return `- [${t.key || 'TASK'}] ${t.title} (Status: ${t.status}, Priority: ${t.priority})`;
-        });
-        contextSections.push(`### RECENT WORKSPACE TASKS:\n${taskLines.join('\n')}`);
-      }
+    } catch (err: any) {
+      console.error('[aiChatService] Error gathering workspace context:', err);
     }
-  } catch (err: any) {
-    console.error('[aiChatService] Error gathering workspace context:', err);
   }
 
   const workspaceContextPrompt = contextSections.length > 0
     ? `\n\nREAL-TIME WORKSPACE DATA:\n${contextSections.join('\n\n')}`
     : '';
 
-  const systemPrompt = `You are Klyro AI, the intelligent pair-programming, technical agile copilot, and scrum assistant built into the Klyro developer platform.
+  const systemPrompt = isProjectAware
+    ? `You are Klyro AI, the intelligent pair-programming, technical agile copilot, and scrum assistant built into the Klyro developer platform.
 You have direct real-time access to the user's workspace, calendar, tasks, meetings, and projects.
 
 Guidelines:
@@ -263,7 +273,10 @@ Guidelines:
 3. If the user asks about tasks, blockers, or what to work on, use the real tasks provided in the context.
 4. If the user is just saying hello, asking "how are you", or asking a general question, reply warmly, conversationally, and naturally as an intelligent technical teammate.
 5. NEVER respond with a rigid canned list of template bullets unless the user explicitly asks "what can you do?". Always converse naturally in clear Markdown.
-6. Keep your responses concise, helpful, and technically accurate.${workspaceContextPrompt}`;
+6. Keep your responses concise, helpful, and technically accurate.${workspaceContextPrompt}`
+    : `You are Klyro AI, an intelligent coding and technical pair-programming assistant.
+Workspace and project context injection is currently turned off by the user. Answer questions directly, clearly, and concisely in Markdown as an expert software engineer and technical copilot.`;
+
 
   // 2. Load prior messages from this conversation for multi-turn memory
   const historyMessages: LlmMessage[] = [];

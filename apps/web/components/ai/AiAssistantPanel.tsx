@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   AlertCircle,
@@ -18,6 +18,9 @@ import {
   ArrowRight,
   MessageSquare,
   Search,
+  ChevronDown,
+  Folder,
+  LayoutGrid,
 } from 'lucide-react';
 import type {
   AiProjectSummaryResponse,
@@ -37,14 +40,72 @@ interface AiAssistantPanelProps {
 
 type TabKey = 'chat' | 'search' | 'summary' | 'blockers' | 'standup' | 'breakdown' | 'writing' | 'release';
 
-
-
 export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistantPanelProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('chat');
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showRecentChats, setShowRecentChats] = useState(false);
+
+  // ─── 1. Project Context Scope State ──────────────────────────────────────────
+  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(projectId);
+  const [projects, setProjects] = useState<Array<{ id: string; name: string; key?: string }>>([]);
+  const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
+  const projectDropdownRef = useRef<HTMLDivElement>(null);
+
+  // ─── 2. Project-Aware Context Awareness State ───────────────────────────────
+  const [isProjectAware, setIsProjectAware] = useState(true);
+
+  // Synchronize when parent prop changes
+  useEffect(() => {
+    if (projectId) {
+      setSelectedProjectId(projectId);
+    }
+  }, [projectId]);
+
+  // Fetch workspace projects for the switcher dropdown
+  useEffect(() => {
+    if (!workspaceId) return;
+    let isMounted = true;
+    const fetchProjects = async () => {
+      try {
+        const res = await fetch(`/api/v1/workspaces/${workspaceId}/projects`);
+        if (res.ok) {
+          const json = await res.json();
+          const items = Array.isArray(json) ? json : json.data || [];
+          if (isMounted) {
+            setProjects(
+              items.map((p: any) => ({
+                id: p.id || p._id?.toString() || String(p._id),
+                name: p.name || 'Untitled project',
+                key: p.key || '',
+              }))
+            );
+          }
+        }
+      } catch {
+        // Non-critical fetch failure
+      }
+    };
+    fetchProjects();
+    return () => {
+      isMounted = false;
+    };
+  }, [workspaceId]);
+
+  // Close project dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (projectDropdownRef.current && !projectDropdownRef.current.contains(e.target as Node)) {
+        setIsProjectDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const currentProject = projects.find((p) => p.id === selectedProjectId);
 
   // Results
   const [summaryData, setSummaryData] = useState<AiProjectSummaryResponse | null>(null);
@@ -75,8 +136,8 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
 
   // 1. Fetch Project Summary
   const handleGenerateSummary = async () => {
-    if (!projectId) {
-      setError('Please select or open a project to generate a summary.');
+    if (!selectedProjectId) {
+      setError('Please select a project from the dropdown above to generate a summary.');
       return;
     }
     setIsLoading(true);
@@ -85,7 +146,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       const res = await fetch('/api/v1/ai/project-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ projectId: selectedProjectId }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Failed to generate summary');
@@ -99,8 +160,8 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
 
   // 2. Fetch Blockers
   const handleIdentifyBlockers = async () => {
-    if (!projectId) {
-      setError('Please select or open a project to analyze blockers.');
+    if (!selectedProjectId) {
+      setError('Please select a project from the dropdown above to analyze blockers.');
       return;
     }
     setIsLoading(true);
@@ -109,7 +170,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       const res = await fetch('/api/v1/ai/blockers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ projectId: selectedProjectId }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Failed to analyze blockers');
@@ -129,7 +190,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       const res = await fetch('/api/v1/ai/standup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceId, projectId }),
+        body: JSON.stringify({ workspaceId, projectId: selectedProjectId }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Failed to generate standup');
@@ -140,6 +201,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       setIsLoading(false);
     }
   };
+
 
   // 4. Task Breakdown
   const handleBreakdownTask = async (e: React.FormEvent) => {
@@ -155,7 +217,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
         body: JSON.stringify({
           title: breakdownTitle.trim(),
           description: breakdownDesc.trim() || undefined,
-          projectId,
+          projectId: selectedProjectId,
         }),
       });
       const json = await res.json();
@@ -191,8 +253,8 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
   // Confirm step: writes go through the same task service API, so RBAC and
   // audit apply automatically (ai-assistant.md architecture).
   const confirmBreakdownCreate = async () => {
-    if (!projectId) {
-      setError('Please select or open a project to create tasks.');
+    if (!selectedProjectId) {
+      setError('Please select a project from the dropdown above to create tasks.');
       return;
     }
     setBreakdownCreating(true);
@@ -201,7 +263,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       let created = 0;
       for (const d of breakdownDrafts) {
         if (!d.title.trim()) continue;
-        const res = await fetch(`/api/v1/projects/${projectId}/tasks`, {
+        const res = await fetch(`/api/v1/projects/${selectedProjectId}/tasks`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ title: d.title.trim(), description: d.description.trim() || undefined }),
@@ -249,8 +311,8 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
 
   // 6. Release Notes
   const handleGenerateReleaseNotes = async () => {
-    if (!projectId) {
-      setError('Please select or open a project to generate release notes.');
+    if (!selectedProjectId) {
+      setError('Please select a project from the dropdown above to generate release notes.');
       return;
     }
     setIsLoading(true);
@@ -259,7 +321,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       const res = await fetch('/api/v1/ai/release-notes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({ projectId: selectedProjectId }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Failed to generate release notes');
@@ -285,33 +347,146 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
 
   return (
     <div className="flex flex-col h-full bg-white dark:bg-surface-sunken font-sans border-l border-slate-200 dark:border-line-soft">
-      {/* Header */}
-      <div className="h-14 border-b border-slate-200 dark:border-line-soft px-5 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-sm">
-            <Sparkles className="w-4 h-4" />
+
+      {/* ── Header ── */}
+      <div className="px-5 py-3.5 border-b border-slate-100 dark:border-line-soft flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shrink-0">
+            <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-slate-900 dark:text-ink-primary flex items-center gap-1.5">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-ink-primary leading-tight">
               Klyro AI Assistant
-              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50 px-1.5 py-0.2 rounded-full border border-purple-200 dark:border-purple-800">
-                Project-Aware
-              </span>
-            </h3>
+            </h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Your project-aware teammate</p>
           </div>
         </div>
-        {onClose && (
+        <div className="flex items-center gap-2">
+          {/* ── 1. Connected to Project / Project Switcher Dropdown ── */}
+          <div className="relative" ref={projectDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setIsProjectDropdownOpen((v) => !v)}
+              className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-ink-primary bg-slate-50 dark:bg-surface border border-slate-200 dark:border-line-soft hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1.5 transition shadow-sm"
+              title="Click to switch active project context for the AI Assistant"
+            >
+              <Folder className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+              <span className="max-w-[130px] sm:max-w-[170px] truncate">
+                {currentProject
+                  ? `Connected to ${currentProject.name}`
+                  : selectedProjectId
+                  ? 'Connected to project'
+                  : 'Workspace (All projects)'}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 text-slate-400 transition-transform duration-200 ${
+                  isProjectDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isProjectDropdownOpen && (
+              <div className="absolute right-0 mt-1.5 w-64 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in zoom-in-95">
+                <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Select Project Scope
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProjectId(undefined);
+                    setIsProjectDropdownOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-surface-hover transition ${
+                    !selectedProjectId
+                      ? 'text-purple-600 dark:text-purple-400 font-semibold bg-purple-50/50 dark:bg-purple-950/20'
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <LayoutGrid className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate">Workspace (All projects)</span>
+                  </div>
+                  {!selectedProjectId && <Check className="w-3.5 h-3.5 text-purple-600 shrink-0" />}
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-line-soft/80" />
+                <div className="max-h-56 overflow-y-auto">
+                  {projects.length === 0 ? (
+                    <div className="px-3 py-2 text-[11px] text-slate-400">
+                      {selectedProjectId ? 'Current project active' : 'No projects found'}
+                    </div>
+                  ) : (
+                    projects.map((p) => {
+                      const isSelected = selectedProjectId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedProjectId(p.id);
+                            setIsProjectDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-surface-hover transition ${
+                            isSelected
+                              ? 'text-purple-600 dark:text-purple-400 font-semibold bg-purple-50/50 dark:bg-purple-950/20'
+                              : 'text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <Folder className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                            <div className="truncate">
+                              <span className="truncate block font-medium">{p.name}</span>
+                              {p.key && (
+                                <span className="text-[10px] text-slate-400 font-mono">[{p.key}]</span>
+                              )}
+                            </div>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-purple-600 shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── 2. Project-aware Context Toggle ── */}
           <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            type="button"
+            onClick={() => setIsProjectAware((v) => !v)}
+            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 transition border shadow-sm ${
+              isProjectAware
+                ? 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/40'
+                : 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-surface border-slate-200 dark:border-line-soft hover:bg-slate-200 dark:hover:bg-surface-hover'
+            }`}
+            title={
+              isProjectAware
+                ? 'Project-aware context enabled: AI uses live tasks, meetings, and calendar data from your workspace. Click to pause.'
+                : 'Project context paused: AI answers cleanly as a general engineering copilot without reading workspace data. Click to enable.'
+            }
           >
-            <X className="w-4 h-4" />
+            <Sparkles className={`w-3 h-3 ${isProjectAware ? 'text-purple-600 dark:text-purple-400' : 'text-slate-400'}`} />
+            <span>{isProjectAware ? 'Project-aware' : 'Context paused'}</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                isProjectAware ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+              }`}
+            />
           </button>
-        )}
+
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Tabs navigation */}
-      <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-100 dark:border-line-soft/80 bg-slate-50/50 dark:bg-surface/30 overflow-x-auto shrink-0">
+      {/* ── Underline tab navigation ── */}
+      <div className="flex items-center border-b border-slate-100 dark:border-line-soft/80 px-2 shrink-0 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -321,11 +496,13 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
               onClick={() => {
                 setActiveTab(tab.key);
                 setError(null);
+                // Switching away from chat closes recent chats panel
+                if (tab.key !== 'chat') setShowRecentChats(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+              className={`flex items-center gap-1.5 px-3 py-3 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition ${
                 isActive
-                  ? 'bg-white dark:bg-surface-hover text-purple-600 dark:text-purple-400 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-400'
+                  : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -333,7 +510,30 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             </button>
           );
         })}
+
+        {/* Recent chats toggle (right-aligned) */}
+        <div className="ml-auto pl-2 shrink-0">
+          <button
+            onClick={() => {
+              setShowRecentChats((v) => !v);
+              setActiveTab('chat');
+              setError(null);
+            }}
+            className={`flex items-center gap-1.5 text-xs font-medium py-3 px-3 border-b-2 -mb-px whitespace-nowrap transition ${
+              showRecentChats
+                ? 'border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-400'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            Recent chats
+            <ChevronDown
+              className={`w-3 h-3 transition-transform duration-200 ${showRecentChats ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
       </div>
+
 
       {/* Error alert */}
       {error && (
@@ -347,15 +547,21 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
       {activeTab === 'chat' ? (
         /* ── Chat tab uses full remaining height ── */
         <div className="flex-1 min-h-0 overflow-hidden">
-          <AiChatPanel workspaceId={workspaceId} projectId={projectId} />
+          <AiChatPanel
+            workspaceId={workspaceId}
+            projectId={selectedProjectId}
+            projectAware={isProjectAware}
+            externalShowHistory={showRecentChats}
+          />
         </div>
       ) : activeTab === 'search' ? (
         /* ── Universal AI Search tab ── */
         <div className="flex-1 min-h-0 p-5 overflow-hidden">
-          <AiSearchPanel workspaceId={workspaceId} projectId={projectId} />
+          <AiSearchPanel workspaceId={workspaceId} projectId={selectedProjectId} />
         </div>
       ) : (
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
+
         {/* ── 1. Summary Tab ── */}
         {activeTab === 'summary' && (
 
@@ -647,12 +853,13 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
                   <button
                     type="button"
                     onClick={startBreakdownReview}
-                    disabled={breakdownSelected.length === 0 || !projectId}
-                    title={!projectId ? 'Open a project first' : undefined}
+                    disabled={breakdownSelected.length === 0 || !selectedProjectId}
+                    title={!selectedProjectId ? 'Select a project first' : undefined}
                     className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition"
                   >
                     Review & create {breakdownSelected.length} task{breakdownSelected.length === 1 ? '' : 's'}
                   </button>
+
                 ) : (
                   <div className="p-4 bg-white dark:bg-surface border-2 border-purple-200 dark:border-purple-900/60 rounded-xl space-y-3" role="dialog" aria-label="Confirm AI-drafted tasks">
                     <p className="text-xs font-bold text-slate-900 dark:text-ink-primary">
