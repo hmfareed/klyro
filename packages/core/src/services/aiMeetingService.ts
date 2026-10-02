@@ -314,6 +314,64 @@ Respond with strictly valid JSON matching this schema with NO markdown code fenc
     conflictWarning = `Note: You have an existing meeting "${conflict.title}" during this time window.`;
   }
 
+  // Resolve team members to invite as attendees
+  let availableMembers: Array<{ id: string; name: string; username: string }> = [];
+  if (projectId) {
+    try {
+      const { getProjectMembers } = await import('./projectService');
+      const pm = await getProjectMembers(projectId);
+      availableMembers = (pm || []).map((m: any) => ({
+        id: (m.userId?._id || m.userId || m.id)?.toString?.() || String(m.userId),
+        name: m.user?.name || m.user?.username || 'Team Member',
+        username: m.user?.username || '',
+      }));
+    } catch { /* ignore */ }
+  }
+
+  if (availableMembers.length === 0 && workspaceId) {
+    try {
+      const { getWorkspaceMembers } = await import('./workspaceService');
+      const wm = await getWorkspaceMembers(workspaceId);
+      availableMembers = (wm || []).map((m: any) => ({
+        id: (m.userId?._id || m.userId || m.id)?.toString?.() || String(m.userId),
+        name: m.user?.name || m.user?.username || 'Team Member',
+        username: m.user?.username || '',
+      }));
+    } catch { /* ignore */ }
+  }
+
+  // Filter out the current user (host) and duplicates
+  const currentUserIdStr = userId.toString();
+  const otherMembersMap = new Map<string, { id: string; name: string; username: string }>();
+  for (const m of availableMembers) {
+    if (m.id && m.id !== currentUserIdStr && !otherMembersMap.has(m.id)) {
+      otherMembersMap.set(m.id, m);
+    }
+  }
+  const otherMembers = Array.from(otherMembersMap.values());
+
+  const lowerMsg = userMessage.toLowerCase();
+  const isTeamScope = /\b(team|everyone|all members|all hands|all-hands|sprint retro|retrospective|standup|project sync|group)\b/i.test(lowerMsg);
+
+  // Check if specific members are mentioned by first name or username
+  const matchedMembers = otherMembers.filter((m) => {
+    if (!m.name && !m.username) return false;
+    const firstName = m.name ? m.name.toLowerCase().split(' ')[0] : '';
+    const username = m.username ? m.username.toLowerCase() : '';
+    return (firstName.length > 2 && lowerMsg.includes(firstName)) || (username.length > 2 && lowerMsg.includes(username));
+  });
+
+  let participantIds: string[] = [];
+  let participantNames: string[] = [];
+
+  if (matchedMembers.length > 0) {
+    participantIds = matchedMembers.map((m) => m.id);
+    participantNames = matchedMembers.map((m) => m.name);
+  } else if (isTeamScope && otherMembers.length > 0) {
+    participantIds = otherMembers.map((m) => m.id);
+    participantNames = otherMembers.map((m) => m.name);
+  }
+
   const formattedDate = start.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'short',
@@ -333,9 +391,15 @@ Respond with strictly valid JSON matching this schema with NO markdown code fenc
     projectId: projectId || undefined,
     projectName: projectName || undefined,
     conflictWarning,
+    participantIds,
+    participantNames,
   };
 
-  const answer = `I've prepared a calendar event for **${title}** on **${formattedDate}** from **${formattedStartTime}** to **${formattedEndTime}**${
+  const attendeePhrase = participantNames.length > 0
+    ? ` with **${participantNames.length} attendee${participantNames.length > 1 ? 's' : ''}** (${participantNames.slice(0, 3).join(', ')}${participantNames.length > 3 ? ` +${participantNames.length - 3} more` : ''})`
+    : '';
+
+  const answer = `I've prepared a calendar event for **${title}** on **${formattedDate}** from **${formattedStartTime}** to **${formattedEndTime}**${attendeePhrase}${
     conflictWarning ? `\n\n⚠️ **${conflictWarning}**` : ''
   }.\n\nPlease review the details in the draft card below and confirm to schedule it on your team's calendar.`;
 
@@ -344,4 +408,5 @@ Respond with strictly valid JSON matching this schema with NO markdown code fenc
     eventDraft,
   };
 }
+
 

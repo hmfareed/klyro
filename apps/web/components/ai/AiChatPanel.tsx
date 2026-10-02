@@ -23,7 +23,9 @@ import {
   CheckCircle2,
   Video,
   Folder,
+  Users,
 } from 'lucide-react';
+
 import type {
   AiChatResponse,
   AiConversationSummary,
@@ -339,7 +341,7 @@ export function AiChatPanel({
           timezone: draft.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           notes: draft.notes || '',
           agenda: agendaPayload,
-          participantIds: [],
+          participantIds: draft.participantIds || [],
         }),
       });
 
@@ -679,7 +681,9 @@ export function AiChatPanel({
                                 : 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800'
                             }`}
                           >
-                            {msg.scheduledMeeting ? '✓ Added to Calendar' : 'Pending Confirmation'}
+                            {msg.scheduledMeeting
+                              ? `✓ Added to Calendar · ${msg.scheduledMeeting.participants?.length || 1} participant${(msg.scheduledMeeting.participants?.length || 1) === 1 ? '' : 's'}`
+                              : 'Pending Confirmation'}
                           </span>
                         </div>
 
@@ -717,6 +721,21 @@ export function AiChatPanel({
                               })}
                             </span>
                           </div>
+
+                          {/* Attendees */}
+                          {(msg.scheduledMeeting?.participants?.length > 0 || (msg.eventDraft?.participantNames && msg.eventDraft.participantNames.length > 0)) && (
+                            <div className="flex items-start gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                              <Users className="w-3.5 h-3.5 text-purple-500 shrink-0 mt-0.5" />
+                              <div>
+                                <span className="font-semibold text-slate-700 dark:text-slate-200">Attendees: </span>
+                                <span>
+                                  {msg.scheduledMeeting?.participants
+                                    ? `You (Host) + ${msg.scheduledMeeting.participants.length - 1} invited member${msg.scheduledMeeting.participants.length - 1 === 1 ? '' : 's'}`
+                                    : `You (Host), ${msg.eventDraft?.participantNames?.join(', ')}`}
+                                </span>
+                              </div>
+                            </div>
+                          )}
 
                           {/* Project context */}
                           {(msg.eventDraft?.projectName || msg.eventDraft?.projectId) && (

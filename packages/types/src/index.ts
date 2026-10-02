@@ -3075,7 +3075,10 @@ export interface AiEventDraft {
   projectId?: string;
   projectName?: string;
   conflictWarning?: string;
+  participantIds?: string[];
+  participantNames?: string[];
 }
+
 
 export interface AiChatResponse {
   conversationId: string;
