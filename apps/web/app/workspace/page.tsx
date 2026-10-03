@@ -2558,6 +2558,7 @@ export default function WorkspaceDashboard() {
                       showCreatedCol={showCreatedCol}
                       showUpdatedCol={showUpdatedCol}
                       showDueCol={showDueCol}
+                      labels={spaceLabels}
                       expandedRows={expandedRows}
                       onToggleRow={toggleRowExpanded}
                       onSelectTask={(task) => setSelectedTask(task)}
@@ -2722,6 +2723,7 @@ export default function WorkspaceDashboard() {
                       showCreatedCol={showCreatedCol}
                       showUpdatedCol={showUpdatedCol}
                       showDueCol={showDueCol}
+                      labels={spaceLabels}
                       expandedRows={expandedRows}
                       onToggleRow={toggleRowExpanded}
                       onSelectTask={(task) => setSelectedTask(task)}
