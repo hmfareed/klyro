@@ -7,6 +7,8 @@ import {
   FolderKanban,
   CheckSquare,
   Flag,
+  Pencil,
+  Package,
   GitBranch,
   Calendar,
   Users,
@@ -1176,7 +1178,6 @@ export default function WorkspaceDashboard() {
       return [];
     }
   });
-  const [showAllSpaces, setShowAllSpaces] = useState(false);
   const [spacesExpanded, setSpacesExpanded] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('klyro:spacesExpanded') !== 'collapsed';
@@ -1209,9 +1210,6 @@ export default function WorkspaceDashboard() {
   const spaceIdOf = (p: any) => String(p.id || p._id);
   const starredSpaces = displayProjects.filter((p) => starredIds.includes(spaceIdOf(p)));
   const unstarredSpaces = displayProjects.filter((p) => !starredIds.includes(spaceIdOf(p)));
-  const SIDEBAR_SPACE_LIMIT = 6;
-  const visibleUnstarred = showAllSpaces ? unstarredSpaces : unstarredSpaces.slice(0, SIDEBAR_SPACE_LIMIT);
-  const hiddenSpaceCount = unstarredSpaces.length - visibleUnstarred.length;
 
   // Jira-style list directory: resolve assignee/reporter ids to people.
   const spaceUserById = useMemo(() => {
@@ -1328,7 +1326,6 @@ export default function WorkspaceDashboard() {
               <nav className="px-3 space-y-1 text-[13px]">
                 {[
                   { name: 'Home', icon: Home },
-                  { name: 'Projects', icon: FolderKanban },
                   { name: 'Milestones', icon: Flag },
                   { name: 'Roadmaps', icon: GitBranch },
                 ].map((item) => {
@@ -1510,12 +1507,12 @@ export default function WorkspaceDashboard() {
                           })}
                         </div>
                       )}
-                      {visibleUnstarred.length > 0 && (
+                      {unstarredSpaces.length > 0 && (
                         <p className="px-3 pt-1 text-[13px] font-medium text-slate-500 dark:text-zinc-400">
                           Recent
                         </p>
                       )}
-                      {visibleUnstarred.map((proj) => {
+                      {unstarredSpaces.map((proj) => {
                         const pid = spaceIdOf(proj);
                         const isSelected =
                           String(currentProject?.id || currentProject?._id) === pid &&
@@ -1558,28 +1555,19 @@ export default function WorkspaceDashboard() {
                           </div>
                         );
                       })}
-                      {hiddenSpaceCount > 0 && !showAllSpaces && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllSpaces(true)}
-                          className="w-full flex items-center gap-2 px-3 py-[7px] rounded-lg bg-slate-100 dark:bg-zinc-800 text-[13px] font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-200/70 dark:hover:bg-zinc-700 transition text-left"
-                        >
-                          <span className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-slate-500 dark:text-zinc-400">
-                            <List className="w-4 h-4" />
-                          </span>
-                          <span className="flex-1">More spaces</span>
-                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                        </button>
-                      )}
-                      {showAllSpaces && unstarredSpaces.length > SIDEBAR_SPACE_LIMIT && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAllSpaces(false)}
-                          className="w-full px-2.5 py-1 text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition text-left"
-                        >
-                          Show fewer
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveNav('Projects')}
+                        title="View all projects"
+                        aria-label="View all projects"
+                        className="w-full flex items-center gap-2 px-3 py-[7px] rounded-lg bg-slate-100 dark:bg-zinc-800 text-[13px] font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-200/70 dark:hover:bg-zinc-700 transition text-left"
+                      >
+                        <span className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-slate-500 dark:text-zinc-400">
+                          <List className="w-4 h-4" />
+                        </span>
+                        <span className="flex-1">More spaces</span>
+                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      </button>
                     </>
                   )}
                 </div>
@@ -2787,33 +2775,157 @@ export default function WorkspaceDashboard() {
                 )}
 
                 {spaceTab === 'overview' && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
-                      <div className="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Total Tasks</div>
-                      <div className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
-                        {tasks.filter((t) => {
-                          const pid = t.projectId?.id || t.projectId?._id || t.projectId;
-                          const cid = currentProject.id || currentProject._id;
-                          return !pid || !cid || pid === cid;
-                        }).length}
-                      </div>
-                    </div>
-                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
-                      <div className="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Completed</div>
-                      <div className="text-3xl font-bold text-emerald-600 mt-2">
-                        {tasks.filter((t) => {
-                          const pid = t.projectId?.id || t.projectId?._id || t.projectId;
-                          const cid = currentProject.id || currentProject._id;
-                          return (!pid || !cid || pid === cid) && t.status === 'done';
-                        }).length}
-                      </div>
-                    </div>
-                    <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
-                      <div className="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Members</div>
-                      <div className="text-3xl font-bold text-[#0C66E4] mt-2">
-                        {members.length || 1}
-                      </div>
-                    </div>
+                  <div className="space-y-4">
+                    {(() => {
+                      const list = tasks.filter((t) => {
+                        const pid = t.projectId?.id || t.projectId?._id || t.projectId;
+                        const cid = currentProject.id || currentProject._id;
+                        return !pid || !cid || pid === cid;
+                      });
+                      const now = Date.now();
+                      const DAY = 86400000;
+                      const inLast7 = (v: any) => {
+                        if (!v) return false;
+                        const ts = new Date(v).getTime();
+                        return !Number.isNaN(ts) && now - ts <= 7 * DAY && now - ts >= 0;
+                      };
+                      const isDueSoon = (t: any) => {
+                        if (!t.dueDate || t.status === 'done') return false;
+                        const ts = new Date(t.dueDate).getTime();
+                        return !Number.isNaN(ts) && ts >= now - DAY && ts <= now + 7 * DAY;
+                      };
+                      const completed7 = list.filter(
+                        (t) => t.status === 'done' && (inLast7(t.updatedAt) || (!t.updatedAt && inLast7(t.createdAt)))
+                      ).length;
+                      const updated7 = list.filter((t) => inLast7(t.updatedAt)).length;
+                      const created7 = list.filter((t) => inLast7(t.createdAt)).length;
+                      const due7 = list.filter(isDueSoon).length;
+                      const stats = [
+                        { label: 'completed', sub: 'in the last 7 days', value: completed7, Icon: CheckSquare },
+                        { label: 'updated', sub: 'in the last 7 days', value: updated7, Icon: Pencil },
+                        { label: 'created', sub: 'in the last 7 days', value: created7, Icon: Package },
+                        { label: 'due soon', sub: 'in the next 7 days', value: due7, Icon: Calendar },
+                      ];
+                      const STATUS_COLORS: Record<string, string> = {
+                        backlog: '#A855F7',
+                        todo: '#64748B',
+                        in_progress: '#2563EB',
+                        in_review: '#F59E0B',
+                        done: '#10B981',
+                      };
+                      const FALLBACK_COLORS = ['#6366F1', '#EC4899', '#14B8A6', '#F97316', '#8B5CF6'];
+                      const KNOWN_FILTERS = ['backlog', 'todo', 'in_progress', 'in_review', 'done'];
+                      const counts = new Map<string, number>();
+                      for (const t of list) {
+                        const k = String(t.status || 'todo');
+                        counts.set(k, (counts.get(k) || 0) + 1);
+                      }
+                      let fi = 0;
+                      const segments = [...counts.entries()].map(([key, count]) => {
+                        const color = STATUS_COLORS[key] || FALLBACK_COLORS[fi++ % FALLBACK_COLORS.length];
+                        return { key, count, color };
+                      });
+                      const total = list.length;
+                      const R = 70;
+                      const CIRC = 2 * Math.PI * R;
+                      let acc = 0;
+                      const arcs = segments.map((s) => {
+                        const frac = total > 0 ? s.count / total : 0;
+                        const len = Math.max(frac * CIRC - 3, 0.5);
+                        const off = acc;
+                        acc += frac * CIRC;
+                        return { ...s, len, off };
+                      });
+                      const prettyLabel = (k: string) =>
+                        ({ backlog: 'Backlog', todo: 'To Do', in_progress: 'In Progress', in_review: 'In Review', done: 'Done' } as Record<string, string>)[k] ||
+                        k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+                      const goList = (statusKey?: string) => {
+                        if (statusKey && KNOWN_FILTERS.includes(statusKey)) setSpaceStatusFilter(statusKey);
+                        else if (!statusKey) setSpaceStatusFilter('all');
+                        setSpaceTab('list');
+                      };
+                      return (
+                        <>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {stats.map((s) => (
+                              <div
+                                key={s.label}
+                                className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex items-center gap-4"
+                              >
+                                <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
+                                  <s.Icon className="w-5 h-5 text-slate-600 dark:text-zinc-300" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">
+                                    {s.value} {s.label}
+                                  </p>
+                                  <p className="text-xs text-slate-400 mt-0.5">{s.sub}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white">Status overview</h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                              Get a snapshot of the status of your work items.{' '}
+                              <button
+                                type="button"
+                                onClick={() => goList()}
+                                className="font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:underline"
+                              >
+                                View all work items
+                              </button>
+                            </p>
+                            {total === 0 ? (
+                              <p className="text-xs text-slate-400 mt-6 text-center">No work items in this space yet.</p>
+                            ) : (
+                              <div className="mt-5 flex flex-col sm:flex-row items-center gap-8">
+                                <div className="relative shrink-0">
+                                  <svg viewBox="0 0 180 180" className="w-48 h-48" role="img" aria-label={`${total} total work items by status`}>
+                                    <circle cx="90" cy="90" r={R} fill="none" strokeWidth="24" className="stroke-slate-100 dark:stroke-zinc-800" />
+                                    {arcs.map((a) => (
+                                      <circle
+                                        key={a.key}
+                                        cx="90"
+                                        cy="90"
+                                        r={R}
+                                        fill="none"
+                                        stroke={a.color}
+                                        strokeWidth="24"
+                                        strokeDasharray={`${a.len} ${CIRC - a.len}`}
+                                        strokeDashoffset={-a.off}
+                                        transform="rotate(-90 90 90)"
+                                      />
+                                    ))}
+                                  </svg>
+                                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                    <span className="text-3xl font-bold text-slate-900 dark:text-white tabular-nums">{total}</span>
+                                    <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">Total work items</span>
+                                  </div>
+                                </div>
+                                <ul className="space-y-2.5 w-full sm:w-auto sm:min-w-[220px]">
+                                  {arcs.map((a) => (
+                                    <li key={a.key}>
+                                      <button
+                                        type="button"
+                                        onClick={() => goList(a.key)}
+                                        title="View in list"
+                                        className="w-full flex items-center gap-2.5 text-sm hover:opacity-80 transition text-left"
+                                      >
+                                        <span className="w-3 h-3 rounded-[4px] shrink-0" style={{ backgroundColor: a.color }} />
+                                        <span className="text-slate-700 dark:text-zinc-300 font-medium truncate">
+                                          {prettyLabel(a.key)}: <span className="tabular-nums font-bold">{a.count}</span>
+                                        </span>
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
 
