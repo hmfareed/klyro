@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Search, Users, Loader2 } from 'lucide-react';
 import { TeamCard } from './TeamCard';
 import { CreateTeamDialog } from './CreateTeamDialog';
+import { CreateOrgTeamDialog } from './CreateOrgTeamDialog';
 
 const FILTERS = [
   { key: 'all', label: 'All Teams' },
@@ -116,7 +117,7 @@ export function TeamsPage({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              disabled={!workspaceId}
+              disabled={!scopeId}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-bold transition flex-shrink-0"
             >
               <Plus className="w-3.5 h-3.5" /> Create Team
@@ -171,10 +172,10 @@ export function TeamsPage({
               Try again
             </button>
           </div>
-        ) : !workspaceId ? (
+        ) : !scopeId ? (
           <EmptyState
-            title="No workspace yet"
-            body="Teams live inside a workspace. Create a workspace first, then come back to organize your people."
+            title="No workspace or organization"
+            body="Teams live inside a workspace or organization. Select one to organize your people."
           />
         ) : !hasTeams ? (
           <EmptyState
@@ -216,7 +217,16 @@ export function TeamsPage({
         )}
       </div>
 
-      {showCreate && workspaceId && (
+      {showCreate && organizationId ? (
+        <CreateOrgTeamDialog
+          organizationId={organizationId}
+          onClose={() => setShowCreate(false)}
+          onCreated={(team) => {
+            load();
+            if (team) onOpenTeam(team);
+          }}
+        />
+      ) : showCreate && workspaceId ? (
         <CreateTeamDialog
           workspaceId={workspaceId}
           onClose={() => setShowCreate(false)}
@@ -225,7 +235,7 @@ export function TeamsPage({
             if (team) onOpenTeam(team);
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }

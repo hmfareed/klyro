@@ -254,9 +254,9 @@ export function OrganizationView({
                 <button
                   type="button"
                   onClick={() => setShowAdminPanel(true)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-[#0F172A] hover:bg-[#1E293B] text-white rounded-xl text-xs font-semibold shadow-sm transition"
                 >
-                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <Shield className="w-3.5 h-3.5 text-white" />
                   <span>Admin Panel</span>
                 </button>
               )}

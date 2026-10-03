@@ -273,10 +273,10 @@ export function AdminPanelView({ organizationId, onBack }: AdminPanelViewProps) 
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                   active
                     ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-200 dark:hover:text-white dark:hover:bg-zinc-800'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-amber-400' : 'text-slate-400'}`} />
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-amber-400' : 'text-slate-400 dark:text-zinc-300'}`} />
                 <span>{t.label}</span>
               </button>
             );

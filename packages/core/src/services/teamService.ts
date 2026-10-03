@@ -981,6 +981,70 @@ export async function listOutgoingTeamInvitations(userId: string, teamId: string
     const users = await batchUserMap([toId(r.invitedUserId), toId(r.invitedByUserId)]);
     out.push(invitationShape(swept, null, '', users.get(toId(r.invitedByUserId)), users.get(toId(r.invitedUserId))));
   }
+
+  // Also include scoped Invitation records (e.g. invited by email or invited to org with this team pre-assigned)
+  if (mongoOk) {
+    const { Invitation } = await import('@klyro/db');
+    if (isOid(teamId)) {
+      const orgInvs = await Invitation.find({
+        teamIds: oid(teamId),
+        status: 'pending',
+        expiresAt: { $gt: new Date() },
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const userIds = orgInvs.map((i: any) => toId(i.userId)).filter(Boolean);
+      const inviterIds = orgInvs.map((i: any) => toId(i.invitedBy)).filter(Boolean);
+      const uMap = await batchUserMap([...userIds, ...inviterIds]);
+
+      for (const i of orgInvs as any[]) {
+        const uid = toId(i.userId);
+        const inviterId = toId(i.invitedBy);
+        const u = uid ? uMap.get(uid) : null;
+        const inviter = inviterId ? uMap.get(inviterId) : null;
+        out.push({
+          id: toId(i._id),
+          teamId,
+          invitedUserId: uid || undefined,
+          invitedUser: u || (i.email ? { id: toId(i._id), name: i.email, username: i.email, email: i.email } : undefined),
+          invitedByUserId: inviterId,
+          invitedByUser: inviter,
+          role: i.role || 'member',
+          message: '',
+          status: 'pending',
+          expiresAt: i.expiresAt,
+          respondedAt: null,
+          createdAt: i.createdAt,
+        });
+      }
+    }
+  } else {
+    for (const inv of devStore.invitations.values()) {
+      const tIds = (inv.teamIds || []).map(toId);
+      if (tIds.includes(teamId) && inv.status === 'pending' && new Date(inv.expiresAt).getTime() > Date.now()) {
+        const uid = toId(inv.userId);
+        const inviterId = toId(inv.invitedBy);
+        const u = uid ? devStore.users.get(uid) : null;
+        const inviter = inviterId ? devStore.users.get(inviterId) : null;
+        out.push({
+          id: toId(inv._id || inv.id),
+          teamId,
+          invitedUserId: uid || undefined,
+          invitedUser: u ? memberShape(u) : (inv.email ? { id: toId(inv._id || inv.id), name: inv.email, username: inv.email, email: inv.email } : undefined),
+          invitedByUserId: inviterId,
+          invitedByUser: inviter ? memberShape(inviter) : undefined,
+          role: inv.role || 'member',
+          message: '',
+          status: 'pending',
+          expiresAt: inv.expiresAt,
+          respondedAt: null,
+          createdAt: inv.createdAt,
+        });
+      }
+    }
+  }
+
   return out;
 }
 
@@ -1049,6 +1113,48 @@ export async function acceptTeamInvitation(userId: string, invitationId: string)
 
   const team = mongoOk ? await Team.findById(tid).lean() : devStore.teams.get(tid);
   if (team) {
+    // If this is a space sub-team, ensure user is added to the space members (membership nesting invariant)
+    if (team.scope === 'space' && team.projectId) {
+      const pid = toId(team.projectId);
+      if (mongoOk) {
+        const { ProjectMember, Project } = await import('@klyro/db');
+        const pmExists = await ProjectMember.findOne({ projectId: new mongoose.Types.ObjectId(pid), userId: new mongoose.Types.ObjectId(userId) }).lean();
+        if (!pmExists) {
+          const proj = await Project.findById(pid).lean();
+          if (proj) {
+            await ProjectMember.create({
+              projectId: new mongoose.Types.ObjectId(pid),
+              workspaceId: proj.workspaceId,
+              userId: new mongoose.Types.ObjectId(userId),
+              role: 'contributor',
+              status: 'active',
+            });
+            await Project.updateOne({ _id: new mongoose.Types.ObjectId(pid) }, { $inc: { 'counters.members': 1 } });
+          }
+        }
+      } else {
+        const pmKey = `${pid}:${userId}`;
+        if (!devStore.projectMembers.has(pmKey)) {
+          const proj = devStore.projects.get(pid);
+          if (proj) {
+            devStore.projectMembers.set(pmKey, {
+              _id: pmKey,
+              id: pmKey,
+              projectId: pid,
+              workspaceId: toId(proj.workspaceId),
+              userId,
+              role: 'contributor',
+              status: 'active',
+              joinedAt: new Date(),
+            });
+            proj.counters = proj.counters || { members: 0, stars: 0, bookmarks: 0 };
+            proj.counters.members = (proj.counters.members || 0) + 1;
+            devStore.projects.set(pid, proj);
+          }
+        }
+      }
+    }
+
     // Profile-visible activity (§29) — the join itself is the event.
     try {
       await emitActivity({
@@ -1103,7 +1209,28 @@ export async function declineTeamInvitation(userId: string, invitationId: string
 /** Cancel a pending invitation (inviter or team owner/admin). */
 export async function cancelTeamInvitation(userId: string, invitationId: string) {
   const inv = await findInvitationById(invitationId);
-  if (!inv) throw new Error('Invitation not found.');
+  if (!inv) {
+    const mongoOk = await isMongoAvailable();
+    if (mongoOk) {
+      await connectDB();
+      const { Invitation } = await import('@klyro/db');
+      if (isOid(invitationId)) {
+        const orgInv = await Invitation.findById(invitationId).lean();
+        if (orgInv && orgInv.status === 'pending') {
+          await Invitation.updateOne({ _id: oid(invitationId) }, { $set: { status: 'revoked' } });
+          return { success: true };
+        }
+      }
+    } else {
+      const orgInv = devStore.invitations.get(invitationId);
+      if (orgInv && orgInv.status === 'pending') {
+        orgInv.status = 'revoked';
+        devStore.invitations.set(invitationId, orgInv);
+        return { success: true };
+      }
+    }
+    throw new Error('Invitation not found.');
+  }
   const tid = toId(inv.teamId);
   const mem = await teamMembership(tid, userId);
   const isPrivileged = mem && (mem.role === 'owner' || mem.role === 'admin');
@@ -2159,10 +2286,12 @@ export async function listTeamActivity(viewerId: string, teamId: string, query: 
  * §23/§25 — workspace members who can still be added to this team.
  * Excludes current members and anyone with a pending invitation.
  */
-export async function listInvitablePeople(actorId: string, teamId: string) {
+export async function listInvitablePeople(actorId: string, teamId: string, searchQuery?: string) {
   const { team, membership } = await requireTeamRole(teamId, actorId, ['owner', 'admin']);
   const tid = toId(team._id || team.id);
   const workspaceId = toId(team.workspaceId);
+  const orgId = toId(team.organizationId);
+  const projectId = toId(team.projectId);
 
   const mongoOk = await isMongoAvailable();
   const existing = new Set<string>();
@@ -2175,31 +2304,125 @@ export async function listInvitablePeople(actorId: string, teamId: string) {
     const invs = await TeamInvitation.find({ teamId: oid(tid), status: 'pending' }).select('invitedUserId').lean();
     for (const i of invs as any[]) invited.add(toId(i.invitedUserId));
 
-    const wsMembers = await WorkspaceMember.find({ workspaceId: oid(workspaceId), status: 'active' })
-      .select('userId role')
-      .lean();
-    const ids = (wsMembers as any[]).map((m) => toId(m.userId)).filter((u) => !existing.has(u) && !invited.has(u));
+    const needle = (searchQuery || '').trim().replace(/^@/, '');
+    if (needle.length >= 1) {
+      // Dynamic search across users by username, name, or email
+      const rx = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const matched = await User.find({
+        status: 'active',
+        $or: [{ username: rx }, { name: rx }, { email: rx }],
+      })
+        .select('username name email avatarUrl headline jobTitle isVerified')
+        .limit(20)
+        .lean();
+
+      return (matched as any[])
+        .filter((u) => !existing.has(toId(u._id)))
+        .map((u) => ({
+          ...memberShape(u),
+          email: u.email || undefined,
+          isPending: invited.has(toId(u._id)),
+        }));
+    }
+
+    // Default load: gather all eligible members in the team's scope (organization, space, or workspace)
+    const eligibleUserIds = new Set<string>();
+    if (orgId && isOid(orgId)) {
+      const { OrganizationMember } = await import('@klyro/db');
+      const orgMembers = await OrganizationMember.find({ organizationId: oid(orgId), status: 'active' })
+        .select('userId')
+        .lean();
+      for (const m of orgMembers as any[]) eligibleUserIds.add(toId(m.userId));
+    }
+    if (projectId && isOid(projectId)) {
+      const { ProjectMember } = await import('@klyro/db');
+      const projMembers = await ProjectMember.find({ projectId: oid(projectId), status: 'active' })
+        .select('userId')
+        .lean();
+      for (const m of projMembers as any[]) eligibleUserIds.add(toId(m.userId));
+    }
+    if (workspaceId && isOid(workspaceId)) {
+      const wsMembers = await WorkspaceMember.find({ workspaceId: oid(workspaceId), status: 'active' })
+        .select('userId role')
+        .lean();
+      for (const m of wsMembers as any[]) eligibleUserIds.add(toId(m.userId));
+    }
+
+    const ids = Array.from(eligibleUserIds).filter((u) => !existing.has(u) && !invited.has(u));
     if (ids.length === 0) return [];
     const users = await User.find({ _id: { $in: ids.map((i) => oid(i)) } })
-      .select('username name avatarUrl headline jobTitle isVerified')
+      .select('username name email avatarUrl headline jobTitle isVerified')
+      .limit(50)
       .lean();
-    return (users as any[]).map(memberShape).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    return (users as any[])
+      .map((u) => ({
+        ...memberShape(u),
+        email: u.email || undefined,
+      }))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }
 
+  // devStore fallback
   for (const m of devStore.teamMembers.values()) {
     if (toId(m.teamId) === tid) existing.add(toId(m.userId));
   }
   for (const i of devStore.teamInvitations.values()) {
     if (toId(i.teamId) === tid && i.status === 'pending') invited.add(toId(i.invitedUserId));
   }
+
+  const needle = (searchQuery || '').trim().replace(/^@/, '').toLowerCase();
+  if (needle.length >= 1) {
+    const out: any[] = [];
+    for (const u of devStore.users.values()) {
+      const uid = toId((u as any)._id || (u as any).id);
+      if (existing.has(uid)) continue;
+      const uname = (u.username || '').toLowerCase();
+      const name = (u.name || '').toLowerCase();
+      const email = (u.email || '').toLowerCase();
+      if (uname.includes(needle) || name.includes(needle) || email.includes(needle)) {
+        out.push({
+          ...memberShape(u),
+          email: u.email || undefined,
+          isPending: invited.has(uid),
+        });
+        if (out.length >= 20) break;
+      }
+    }
+    return out;
+  }
+
+  const eligibleUserIds = new Set<string>();
+  if (orgId) {
+    for (const m of devStore.organizationMembers.values()) {
+      if (toId(m.organizationId) === orgId && (m.status || 'active') === 'active') {
+        eligibleUserIds.add(toId(m.userId));
+      }
+    }
+  }
+  if (projectId) {
+    for (const m of devStore.projectMembers.values()) {
+      if (toId(m.projectId) === projectId && (m.status || 'active') === 'active') {
+        eligibleUserIds.add(toId(m.userId));
+      }
+    }
+  }
+  if (workspaceId) {
+    for (const m of devStore.workspaceMembers.values()) {
+      if (toId(m.workspaceId) === workspaceId && m.status === 'active') {
+        eligibleUserIds.add(toId(m.userId));
+      }
+    }
+  }
+
   const out: any[] = [];
-  for (const m of devStore.workspaceMembers.values()) {
-    if (toId(m.workspaceId) !== workspaceId || m.status !== 'active') continue;
-    const uid = toId(m.userId);
+  for (const uid of eligibleUserIds) {
     if (existing.has(uid) || invited.has(uid)) continue;
     const u = devStore.users.get(uid);
     if (!u) continue;
-    out.push(memberShape(u));
+    out.push({
+      ...memberShape(u),
+      email: u.email || undefined,
+    });
   }
   out.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   void membership;

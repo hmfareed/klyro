@@ -4,7 +4,7 @@ import { getSession } from '@/lib/session';
 
 /** §23/§25 — workspace members eligible to be added to this team. */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ teamId: string }> }
 ) {
   try {
@@ -20,7 +20,8 @@ export async function GET(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const people = await listInvitablePeople(session.sub, teamId);
+    const q = req.nextUrl.searchParams.get('q') || undefined;
+    const people = await listInvitablePeople(session.sub, teamId, q);
     return NextResponse.json({ data: people });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to load people' }, { status: 400 });

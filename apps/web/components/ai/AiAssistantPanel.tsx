@@ -360,7 +360,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             <h2 className="text-lg font-bold text-slate-900 dark:text-ink-primary leading-tight">
               Kai
             </h2>
-            <p className="text-[13px] text-slate-500 dark:text-slate-400">Your AI teammate & agile copilot</p>
+            <p className="text-[13px] text-slate-500 dark:text-zinc-400">Your AI teammate & agile copilot</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -369,7 +369,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             <button
               type="button"
               onClick={() => setIsProjectDropdownOpen((v) => !v)}
-              className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-ink-primary bg-slate-50 dark:bg-surface border border-slate-200 dark:border-line-soft hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1.5 transition shadow-sm"
+              className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-ink-primary bg-slate-50 dark:bg-surface border border-slate-200 dark:border-line-soft hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1.5 transition shadow-sm"
               title="Click to switch active project context for Kai"
             >
               <Folder className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
@@ -504,7 +504,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
               className={`flex items-center gap-1.5 px-3 py-3 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition ${
                 isActive
                   ? 'border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                  : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-zinc-300 dark:hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -524,7 +524,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             className={`flex items-center gap-1.5 text-xs font-medium py-3 px-3 border-b-2 -mb-px whitespace-nowrap transition ${
               showRecentChats
                 ? 'border-purple-600 text-purple-700 dark:text-purple-400 dark:border-purple-400'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-zinc-300 dark:hover:text-white'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />

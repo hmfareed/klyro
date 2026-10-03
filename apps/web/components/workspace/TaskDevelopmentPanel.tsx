@@ -153,8 +153,8 @@ export function TaskDevelopmentPanel({
 
       {/* Suggested Branch with Copy Command */}
       {vcsData?.suggestedBranch && (
-        <div className="bg-slate-900 text-slate-200 rounded-xl p-3 space-y-2">
-          <div className="flex items-center justify-between text-[12px] text-slate-400">
+        <div className="bg-[#0F172A] text-[#E2E8F0] rounded-xl p-3 space-y-2">
+          <div className="flex items-center justify-between text-[12px] text-[#94A3B8]">
             <span className="flex items-center gap-1.5 font-medium">
               <Terminal className="w-3.5 h-3.5 text-emerald-400" />
               <span>Checkout branch</span>
@@ -162,7 +162,7 @@ export function TaskDevelopmentPanel({
             <button
               type="button"
               onClick={copyBranchCommand}
-              className="flex items-center gap-1 text-[10px] font-semibold text-slate-300 hover:text-white transition px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700"
+              className="flex items-center gap-1 text-[10px] font-semibold text-[#CBD5E1] hover:text-white transition px-2 py-0.5 rounded bg-[#1E293B] hover:bg-[#334155]"
             >
               {copied ? (
                 <>

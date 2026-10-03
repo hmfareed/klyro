@@ -15,6 +15,7 @@ import {
   Files,
   Code2,
   Users,
+  Users2,
   Settings,
   MoreHorizontal,
   Pencil,
@@ -45,6 +46,7 @@ export const DEFAULT_SPACE_TABS: SpaceTabDef[] = [
   { id: 'files', label: 'Files', icon: Files },
   { id: 'development', label: 'Development', icon: Code2 },
   { id: 'members', label: 'Members', icon: Users },
+  { id: 'teams', label: 'Teams', icon: Users2 },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -279,7 +281,7 @@ export function SpaceTabBar({ projectKey, spaceTab, onSelectTab }: SpaceTabBarPr
               className={`pb-2.5 transition relative whitespace-nowrap flex items-center gap-1.5 ${
                 active
                   ? 'text-[#0C66E4] dark:text-white font-semibold'
-                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-500 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <span

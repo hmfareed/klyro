@@ -840,11 +840,16 @@ export const TeamIconSchema = z.enum([
 export type TeamIcon = z.infer<typeof TeamIconSchema>;
 export const TEAM_ICONS = TeamIconSchema.options;
 
+export const TeamScopeSchema = z.enum(['organization', 'space']);
+export type TeamScope = z.infer<typeof TeamScopeSchema>;
+
 export const CreateTeamInputSchema = z.object({
   /** §40 — the owning organization. Takes precedence over workspaceId. */
   organizationId: z.string().min(1).optional(),
   /** Optional when organizationId is given; the service resolves a fallback. */
   workspaceId: z.string().min(1).optional(),
+  scope: TeamScopeSchema.default('organization'),
+  projectId: z.string().optional(),
   name: z.string().min(2, 'Team name must be at least 2 characters').max(80).trim(),
   description: z.string().max(500).default(''),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').default('#2563EB'),
@@ -855,6 +860,30 @@ export const CreateTeamInputSchema = z.object({
   leadIds: z.array(z.string()).optional(),
 });
 export type CreateTeamInput = z.infer<typeof CreateTeamInputSchema>;
+
+export const CreateSpaceTeamInputSchema = z.object({
+  name: z.string().min(2, 'Team name must be at least 2 characters').max(80).trim(),
+  description: z.string().max(500).default(''),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex code').default('#2563EB'),
+  icon: TeamIconSchema.default('code'),
+  leadUserId: z.string().optional(),
+  invites: z.array(z.string().trim().min(1)).max(50).optional(),
+  inviteRole: z.enum(['admin', 'member']).default('member'),
+});
+export type CreateSpaceTeamInput = z.infer<typeof CreateSpaceTeamInputSchema>;
+
+export const InviteToSpaceTeamInputSchema = z.object({
+  invites: z.array(z.string().trim().min(1)).min(1, 'Enter at least one username or email').max(50),
+  role: z.enum(['admin', 'member']).optional().default('member'),
+  message: z.string().max(300).optional().default(''),
+});
+export type InviteToSpaceTeamInput = z.infer<typeof InviteToSpaceTeamInputSchema>;
+
+export type SpaceTeamInviteOutcome =
+  | { input: string; status: 'invited'; targetUserId?: string; email?: string; channel: 'team_invite' | 'org_invite' }
+  | { input: string; status: 'already_member'; user?: any }
+  | { input: string; status: 'already_invited' }
+  | { input: string; status: 'skipped'; reason: string };
 
 /** §42 General settings — every field optional; at least one is required at the service. */
 export const UpdateTeamInputSchema = z
@@ -940,6 +969,8 @@ export const ListTeamsQuerySchema = z.object({
   /** §40 — organization scope takes precedence over workspaceId. */
   organizationId: z.string().optional(),
   workspaceId: z.string().optional(),
+  scope: TeamScopeSchema.optional(),
+  projectId: z.string().optional(),
   q: z.string().max(100).optional(),
   filter: TeamDirectoryFilterSchema.default('all'),
   limit: z.coerce.number().int().min(1).max(100).default(60),
@@ -1838,6 +1869,7 @@ export const CreateTaskInputSchema = z.object({
   priority: TaskPrioritySchema.default('medium'),
   // §4 Create Task Modal: project optional (personal task), assignee optional
   projectId: z.string().optional(),
+  teamId: z.string().nullable().optional(),
   assigneeIds: z.array(z.string()).default([]),
   ownerId: z.string().optional(),
   labelIds: z.array(z.string()).default([]),
@@ -1858,6 +1890,7 @@ export const UpdateTaskInputSchema = z.object({
   status: TaskStatusSchema.optional(),
   priority: TaskPrioritySchema.optional(),
   projectId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
   ownerId: z.string().optional(),
   assigneeIds: z.array(z.string()).optional(),
   labelIds: z.array(z.string()).optional(),

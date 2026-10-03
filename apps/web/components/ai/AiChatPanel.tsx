@@ -526,7 +526,7 @@ export function AiChatPanel({
               <h2 className="text-xl font-bold text-slate-900 dark:text-ink-primary mb-2 text-center">
                 What can I help you ship today?
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-7 max-w-xs leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-zinc-300 text-center mb-7 max-w-xs leading-relaxed">
                 {projectAware
                   ? "I'm Kai — your project-aware agile teammate. Ask me anything about your project, and I'll use your workspace context to give you the best answers."
                   : "I'm Kai — your technical pair-programming copilot. Workspace context is paused; answers are generated directly without injecting workspace tasks or schedule."}
@@ -547,10 +547,10 @@ export function AiChatPanel({
                         <Icon className={`w-4 h-4 ${card.iconColor}`} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-tight mb-0.5">
+                        <p className="text-xs font-semibold text-slate-800 dark:text-zinc-100 leading-tight mb-0.5">
                           {card.title}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug">
                           {card.description}
                         </p>
                       </div>
@@ -564,7 +564,7 @@ export function AiChatPanel({
               {conversations.length > 0 && (
                 <div className="w-full border border-slate-200 dark:border-line-soft rounded-xl overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-surface/60 border-b border-slate-200 dark:border-line-soft">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
                       <Clock className="w-3.5 h-3.5" />
                       Recent activity
                     </div>
@@ -587,10 +587,10 @@ export function AiChatPanel({
                           <MessageSquare className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                          <p className="text-xs font-medium text-slate-800 dark:text-zinc-100 truncate">
                             {conv.title}
                           </p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">
                             You asked for an AI summary
                           </p>
                         </div>
@@ -884,7 +884,7 @@ export function AiChatPanel({
               placeholder={projectAware ? "Ask Kai anything about your project, calendar, or tasks…" : "Ask Kai anything (project context paused)…"}
 
               disabled={isLoading}
-              className="flex-1 resize-none text-xs text-slate-900 dark:text-ink-primary placeholder-slate-400 bg-transparent focus:outline-none min-h-[20px] max-h-[120px] leading-relaxed"
+              className="flex-1 resize-none text-xs text-slate-900 dark:text-ink-primary placeholder-slate-400 dark:placeholder-zinc-500 bg-transparent focus:outline-none min-h-[20px] max-h-[120px] leading-relaxed"
               style={{ height: '20px' }}
             />
 

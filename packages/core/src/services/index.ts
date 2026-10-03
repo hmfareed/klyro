@@ -45,3 +45,4 @@ export * from './webhookService';
 export * from './vcsService';
 export * from './attachmentService';
 export * from './automationService';
+export * from './spaceTeamService';

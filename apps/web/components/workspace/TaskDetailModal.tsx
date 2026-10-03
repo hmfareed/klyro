@@ -59,6 +59,7 @@ import {
   Maximize2,
   Minimize2,
   Users,
+  Users2,
   Tag,
   Clock,
   Flag,
@@ -416,6 +417,7 @@ export function TaskDetailModal({
   const [creatingLabel, setCreatingLabel] = useState(false);
   const [pinned, setPinned] = useState<PinnableField[]>([]);
   const [milestones, setMilestones] = useState<any[]>([]);
+  const [spaceTeams, setSpaceTeams] = useState<any[]>([]);
   const [creatingMilestone, setCreatingMilestone] = useState(false);
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [estimateAmount, setEstimateAmount] = useState('');
@@ -614,6 +616,7 @@ export function TaskDetailModal({
       setMembers([]);
       setSpaceLabels([]);
       setMilestones([]);
+      setSpaceTeams([]);
       setSubtasks([]);
       return;
     }
@@ -629,6 +632,10 @@ export function TaskDetailModal({
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((j) => setMilestones(j?.data || []))
       .catch(() => setMilestones([]));
+    fetch(`/api/v1/projects/${projectId}/teams`)
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((j) => setSpaceTeams(j?.data || []))
+      .catch(() => setSpaceTeams([]));
     void fetchSubtasks();
     fetch(`/api/v1/projects/${projectId}`)
       .then((r: any) => (r.ok ? r.json() : null))
@@ -743,6 +750,7 @@ export function TaskDetailModal({
     setParentResults([]);
     setChangingParent(false);
     setProjectTeamName(null);
+    setSpaceTeams([]);
     try {
       const raw = window.localStorage.getItem(pinnedKey(taskId));
       const defaultPinned: PinnableField[] = ['assignee', 'priority', 'dueDate'];
@@ -2516,15 +2524,15 @@ export function TaskDetailModal({
               onChange={(e) => changeStatus(e.target.value)}
               disabled={!canEdit}
               aria-label="Change status"
-              className="appearance-none h-6 pl-2 pr-6 text-[11px] font-semibold rounded-[8px] border border-transparent bg-[#EAF1FF] text-[#2E6BE6] hover:bg-[#DFE9FF] focus:outline-none cursor-pointer disabled:cursor-not-allowed leading-none"
+              className="appearance-none h-6 pl-2 pr-6 text-[11px] font-semibold rounded-[8px] border border-transparent bg-[#EAF1FF] text-[#2E6BE6] hover:bg-[#DFE9FF] dark:bg-[#1E2A4A] dark:text-[#7AA5FF] dark:hover:bg-[#26355C] dark:[color-scheme:dark] focus:outline-none cursor-pointer disabled:cursor-not-allowed leading-none"
             >
               {statusOptions.map((id) => (
-                <option key={id} value={id} className="text-slate-800 bg-white">
+                <option key={id} value={id} className="text-slate-800 bg-white dark:text-zinc-100 dark:bg-zinc-900">
                   {STATUS_LABELS[id] || id}
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3 h-3 absolute right-1.5 pointer-events-none text-[#2E6BE6]" />
+            <ChevronDown className="w-3 h-3 absolute right-1.5 pointer-events-none text-[#2E6BE6] dark:text-[#7AA5FF]" />
           </span>
           {task.archivedAt && (
             <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
@@ -2553,15 +2561,15 @@ export function TaskDetailModal({
             aria-pressed={watching}
             className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition shrink-0 ${
               watching
-                ? 'border-[#2563EB] bg-[#EFF4FF] text-[#2563EB]'
-                : 'border-[#E2E8F0] bg-white text-[#475569] hover:text-[#101828] hover:border-[#D0D5DD]'
+                ? 'border-[#2563EB] bg-[#EFF4FF] text-[#2563EB] dark:border-[#2E5CB8] dark:bg-[#14294D] dark:text-[#7AA5FF]'
+                : 'border-[#E2E8F0] bg-white text-[#475569] hover:text-[#101828] hover:border-[#D0D5DD] dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-white dark:hover:border-zinc-500'
             }`}
           >
             <Eye className="w-[13px] h-[13px]" />
             <span>{watching ? 'Watching' : 'Watch'}</span>
             <span
               className={`w-4 h-4 rounded-full inline-flex items-center justify-center text-[10px] font-bold tabular-nums ${
-                watching ? 'bg-[#2563EB] text-white' : 'bg-[#F2F4F7] text-[#667085]'
+                watching ? 'bg-[#2563EB] text-white' : 'bg-[#F2F4F7] text-[#667085] dark:bg-zinc-700 dark:text-zinc-200'
               }`}
             >
               {watchCount}
@@ -2571,7 +2579,7 @@ export function TaskDetailModal({
             <button
               type="button"
               onClick={() => onShare(task)}
-              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#475569] hover:text-[#101828] hover:border-[#D0D5DD] inline-flex items-center gap-1 transition shrink-0"
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#475569] hover:text-[#101828] hover:border-[#D0D5DD] dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-white dark:hover:border-zinc-500 inline-flex items-center gap-1 transition shrink-0"
             >
               <UserPlus className="w-[13px] h-[13px]" />
               <span>Share</span>
@@ -2583,7 +2591,7 @@ export function TaskDetailModal({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="More actions"
               aria-expanded={menuOpen}
-              className="w-7 h-7 rounded-lg text-[#667085] hover:text-[#344054] hover:bg-[#F8FAFC] flex items-center justify-center transition"
+              className="w-7 h-7 rounded-lg text-[#667085] hover:text-[#344054] hover:bg-[#F8FAFC] dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 flex items-center justify-center transition"
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -2822,7 +2830,7 @@ export function TaskDetailModal({
             type="button"
             onClick={handleSafeClose}
             aria-label="Close"
-            className="w-7 h-7 rounded-lg text-[#667085] hover:text-[#101828] hover:bg-[#F8FAFC] flex items-center justify-center transition shrink-0"
+            className="w-7 h-7 rounded-lg text-[#667085] hover:text-rose-600 hover:bg-rose-50 dark:text-zinc-400 dark:hover:text-rose-400 dark:hover:bg-rose-950 flex items-center justify-center transition shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -3155,7 +3163,7 @@ export function TaskDetailModal({
                     className={`px-3 pb-2 text-[12px] font-semibold transition relative whitespace-nowrap inline-flex items-center gap-1.5 ${
                       contentTab === t.id
                         ? 'text-[#0C66E4]'
-                        : 'text-slate-400 hover:text-slate-700'
+                        : 'text-slate-400 hover:text-slate-700 dark:text-zinc-300 dark:hover:text-white'
                     }`}
                   >
                     <TabIcon className="w-3.5 h-3.5" />
@@ -4789,6 +4797,42 @@ export function TaskDetailModal({
                   <div className="w-6 shrink-0" />
                 </div>
               )}
+              {projectId && (
+                <div id="sidebar-field-team" className="group/row flex items-center justify-between gap-3 py-[7px] min-h-[30px]" style={hideRow('Team')}>
+                  <div className="w-[96px] shrink-0 flex items-center gap-2 h-[22px] text-[12px] font-medium text-slate-600 overflow-hidden">
+                    <Users2 className="w-4 h-4 text-slate-500 shrink-0" />
+                    <span className="truncate leading-4">Team</span>
+                  </div>
+                  <div className="flex-1 min-w-0 flex items-center justify-between gap-2 relative">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      {canEdit ? (
+                        <select
+                          value={task.teamId ? String(task.teamId) : ''}
+                          onChange={(e) =>
+                            void saveField({ teamId: e.target.value || null })
+                          }
+                          className={`w-full bg-transparent text-[12px] focus:outline-none cursor-pointer truncate appearance-none pr-5 ${
+                            task.teamId ? 'text-slate-800 font-medium' : 'text-slate-400 font-medium'
+                          }`}
+                        >
+                          <option value="" className="text-slate-400 font-medium">None</option>
+                          {spaceTeams.map((t: any) => (
+                            <option key={t.id || t._id} value={t.id || t._id} className="text-slate-800 font-medium">
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={`text-[12px] truncate ${task.teamId ? 'text-slate-800 font-medium' : 'text-slate-400 font-medium'}`}>
+                          {spaceTeams.find((t: any) => String(t.id || t._id) === String(task.teamId))?.name || 'None'}
+                        </span>
+                      )}
+                    </div>
+                    {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto pointer-events-none" />}
+                  </div>
+                  <div className="w-6 shrink-0" />
+                </div>
+              )}
               </div>
 
               {/* ── Share & Permissions ── */}
@@ -4986,7 +5030,7 @@ export function TaskDetailModal({
 
               {/* ── AI Assistant ── */}
               <div ref={aiCardRef} className="mt-4">
-                <div className="border border-[#E0E7FF] bg-gradient-to-b from-[#F7F9FF] via-[#F5F3FF] to-[#FAF8FF] rounded-xl p-3.5 shadow-[0_4px_20px_rgba(12,102,228,0.04)] min-w-0 overflow-hidden">
+                <div className="border border-[#E0E7FF] dark:border-zinc-800 bg-gradient-to-b from-[#F7F9FF] via-[#F5F3FF] to-[#FAF8FF] dark:from-[#1C1B3D] dark:via-[#16162E] dark:to-[#101828] rounded-xl p-3.5 shadow-[0_4px_20px_rgba(12,102,228,0.04)] min-w-0 overflow-hidden">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <img src="/brand/kai-logo.png" alt="Kai" width={18} height={18} className="shrink-0 w-[18px] h-[18px] object-contain" />

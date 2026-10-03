@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Plus } from 'lucide-react';
 
 interface CreateTaskModalProps {
@@ -27,11 +27,25 @@ export function CreateTaskModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [projectId, setProjectId] = useState<string>(defaultProjectId || '');
+  const [teamId, setTeamId] = useState<string>('');
+  const [spaceTeams, setSpaceTeams] = useState<any[]>([]);
   const [status, setStatus] = useState(defaultStatus || 'backlog');
   const [priority, setPriority] = useState('medium');
   const [dueDate, setDueDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!projectId) {
+      setSpaceTeams([]);
+      setTeamId('');
+      return;
+    }
+    fetch(`/api/v1/projects/${projectId}/teams`)
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((j) => setSpaceTeams(j.data || []))
+      .catch(() => setSpaceTeams([]));
+  }, [projectId]);
 
   if (!open) return null;
 
@@ -55,6 +69,7 @@ export function CreateTaskModal({
           title: title.trim(),
           description: description.trim(),
           projectId: projectId || undefined,
+          teamId: teamId || undefined,
           status,
           priority,
           dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
@@ -69,6 +84,7 @@ export function CreateTaskModal({
       setTitle('');
       setDescription('');
       setDueDate('');
+      setTeamId('');
       onClose();
     } catch {
       setError('Failed to create task. Try again.');
@@ -177,6 +193,23 @@ export function CreateTaskModal({
                 className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
               />
             </div>
+            {spaceTeams.length > 0 && (
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-slate-500 mb-1">Sub-Team</label>
+                <select
+                  value={teamId}
+                  onChange={(e) => setTeamId(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
+                >
+                  <option value="">No sub-team assigned</option>
+                  {spaceTeams.map((t) => (
+                    <option key={t.id || t._id} value={t.id || t._id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {error && (

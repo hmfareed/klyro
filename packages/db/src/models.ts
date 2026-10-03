@@ -379,6 +379,7 @@ export interface ITaskDocument extends Document {
   assigneeIds: mongoose.Types.ObjectId[];
   reporterId: mongoose.Types.ObjectId;
   labelIds: mongoose.Types.ObjectId[];
+  teamId?: mongoose.Types.ObjectId | null;
   milestoneId?: mongoose.Types.ObjectId;
   sprintId?: mongoose.Types.ObjectId | null;
   storyPoints?: number;
@@ -466,6 +467,7 @@ const TaskSchema = new Schema<ITaskDocument>(
     },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     assigneeIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    teamId: { type: Schema.Types.ObjectId, ref: 'Team', default: null, index: true },
     reporterId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     labelIds: [{ type: Schema.Types.ObjectId }],
     milestoneId: { type: Schema.Types.ObjectId },
@@ -1728,11 +1730,21 @@ TeamJoinLinkSchema.index({ expiresAt: 1 });
 // -------------------------------------------------------------
 export type TeamRole = 'owner' | 'admin' | 'member';
 
+/**
+ * 'organization' — an org-wide (or legacy workspace) team, linkable to many spaces.
+ * 'space'        — a sub-team (e.g. Frontend, Backend) that lives inside ONE space
+ *                  (`projectId`). Its members are always a subset of the space's members.
+ */
+export type TeamScope = 'organization' | 'space';
+
 export interface ITeamDocument extends Document {
   /** Legacy personal-space owner. Retained so existing teams keep working. */
   workspaceId?: mongoose.Types.ObjectId | null;
   /** §40 — the owning organization. Null for legacy workspace-scoped teams. */
   organizationId?: mongoose.Types.ObjectId | null;
+  scope: TeamScope;
+  /** The owning Space (Project) when scope === 'space'. */
+  projectId?: mongoose.Types.ObjectId | null;
   name: string;
   slug: string;
   normalizedName: string;
@@ -1758,6 +1770,8 @@ const TeamSchema = new Schema<ITeamDocument>(
   {
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', default: null, index: true },
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', default: null, index: true },
+    scope: { type: String, enum: ['organization', 'space'], default: 'organization', index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 80 },
     // §11 — uniqueness is enforced on the normalized form, not the raw name.
     normalizedName: { type: String, required: true, trim: true },
@@ -1785,23 +1799,61 @@ const TeamSchema = new Schema<ITeamDocument>(
 );
 
 // §11 / §40 — uniqueness is per owning scope, among live teams. A team is
-// unique inside exactly one scope: its organization, or (for legacy teams)
-// its workspace. Partial filters keep the two index families from colliding.
+// unique inside exactly one scope: its organization, (for legacy teams) its
+// workspace, or (for sub-teams) its space. `scope` in the partial filter keeps
+// space sub-teams out of the org/workspace families, so "Frontend" can exist in
+// several spaces of the same organization.
+//
+// Explicit `_v2` names: the legacy indexes (same keys, no `scope` filter) are
+// dropped by scripts/migrations/2026-10-space-sub-teams.ts.
+const ORG_SCOPE_FILTER = { scope: 'organization', deletedAt: null };
 TeamSchema.index(
   { workspaceId: 1, slug: 1 },
-  { unique: true, partialFilterExpression: { workspaceId: { $type: 'objectId' }, deletedAt: null } }
+  {
+    name: 'ws_slug_unique_v2',
+    unique: true,
+    partialFilterExpression: { workspaceId: { $type: 'objectId' }, ...ORG_SCOPE_FILTER },
+  }
 );
 TeamSchema.index(
   { organizationId: 1, slug: 1 },
-  { unique: true, partialFilterExpression: { organizationId: { $type: 'objectId' }, deletedAt: null } }
+  {
+    name: 'org_slug_unique_v2',
+    unique: true,
+    partialFilterExpression: { organizationId: { $type: 'objectId' }, ...ORG_SCOPE_FILTER },
+  }
 );
 TeamSchema.index(
   { workspaceId: 1, normalizedName: 1 },
-  { unique: true, partialFilterExpression: { workspaceId: { $type: 'objectId' }, deletedAt: null } }
+  {
+    name: 'ws_name_unique_v2',
+    unique: true,
+    partialFilterExpression: { workspaceId: { $type: 'objectId' }, ...ORG_SCOPE_FILTER },
+  }
 );
 TeamSchema.index(
   { organizationId: 1, normalizedName: 1 },
-  { unique: true, partialFilterExpression: { organizationId: { $type: 'objectId' }, deletedAt: null } }
+  {
+    name: 'org_name_unique_v2',
+    unique: true,
+    partialFilterExpression: { organizationId: { $type: 'objectId' }, ...ORG_SCOPE_FILTER },
+  }
+);
+TeamSchema.index(
+  { projectId: 1, slug: 1 },
+  {
+    name: 'space_slug_unique',
+    unique: true,
+    partialFilterExpression: { projectId: { $type: 'objectId' }, scope: 'space', deletedAt: null },
+  }
+);
+TeamSchema.index(
+  { projectId: 1, normalizedName: 1 },
+  {
+    name: 'space_name_unique',
+    unique: true,
+    partialFilterExpression: { projectId: { $type: 'objectId' }, scope: 'space', deletedAt: null },
+  }
 );
 TeamSchema.index({ workspaceId: 1, name: 1 });
 TeamSchema.index({ organizationId: 1, name: 1 });

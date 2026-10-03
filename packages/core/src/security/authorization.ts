@@ -441,6 +441,25 @@ export async function canReadTeam(userId: string, team: any): Promise<boolean> {
   if (!team || team.deletedAt) return false;
   const teamId = toId(team._id || team.id);
   if (await getTeamMembership(teamId, userId)) return true;
+
+  if (team.scope === 'space' && team.projectId) {
+    const { Project } = await import('@klyro/db');
+    const mongoOk = await isMongoAvailable();
+    let proj: any = null;
+    if (mongoOk) {
+      proj = await Project.findById(team.projectId).lean();
+    } else {
+      proj = devStore.projects.get(toId(team.projectId));
+    }
+    if (proj && (await canReadProject(userId, proj))) {
+      if (team.visibility === 'private') {
+        return canUpdateProject(userId, proj);
+      }
+      return true;
+    }
+    return false;
+  }
+
   if (!(await viewerInTeamScope(userId, team))) return false;
   if (team.visibility === 'private') {
     const role = await getViewerOrganizationRole(userId, team);
@@ -456,15 +475,38 @@ export async function canReadTeam(userId: string, team: any): Promise<boolean> {
 export async function canUpdateTeam(userId: string, team: any): Promise<boolean> {
   if (!team || team.deletedAt) return false;
   const mem = await getTeamMembership(toId(team._id || team.id), userId);
-  if (!mem) return false;
-  return mem.role === 'owner' || mem.role === 'admin';
+  if (mem && (mem.role === 'owner' || mem.role === 'admin')) return true;
+
+  if (team.scope === 'space' && team.projectId) {
+    const { Project } = await import('@klyro/db');
+    const mongoOk = await isMongoAvailable();
+    const proj = mongoOk ? await Project.findById(team.projectId).lean() : devStore.projects.get(toId(team.projectId));
+    if (proj && (await canUpdateProject(userId, proj))) return true;
+  }
+
+  const orgRole = await getViewerOrganizationRole(userId, team);
+  if (orgRole === 'owner' || orgRole === 'admin') return true;
+
+  return false;
 }
 
 /** §44/§54 — Owner only. Admins explicitly cannot delete the team. */
 export async function canDeleteTeam(userId: string, team: any): Promise<boolean> {
   if (!team || team.deletedAt) return false;
   const mem = await getTeamMembership(toId(team._id || team.id), userId);
-  return mem?.role === 'owner';
+  if (mem?.role === 'owner') return true;
+
+  if (team.scope === 'space' && team.projectId) {
+    const { Project } = await import('@klyro/db');
+    const mongoOk = await isMongoAvailable();
+    const proj = mongoOk ? await Project.findById(team.projectId).lean() : devStore.projects.get(toId(team.projectId));
+    if (proj && (await canDeleteProject(userId, proj))) return true;
+  }
+
+  const orgRole = await getViewerOrganizationRole(userId, team);
+  if (orgRole === 'owner') return true;
+
+  return false;
 }
 
 /** §21/§54 — invite / remove / change roles: Owner and Admin. */

@@ -3,6 +3,7 @@ import { connectDB, Project, User } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
 import { createPrimaryProjectLink } from './projectKey';
 import { emitActivity } from './activityService';
+import { onSpaceMemberRemoved, onSpaceDeleted } from './spaceTeamService';
 
 function slugify(text: string): string {
   return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -663,6 +664,7 @@ export async function deleteProject(projectId: string, workspaceId: string) {
           { session }
         );
       });
+      await onSpaceDeleted(projectId);
       return { success: true };
     } finally {
       await session.endSession();
@@ -728,6 +730,7 @@ export async function deleteProject(projectId: string, workspaceId: string) {
   }
   const ws = devStore.workspaces.get(workspaceId);
   if (ws?.counters) ws.counters.projects = Math.max(0, (ws.counters.projects || 1) - 1);
+  await onSpaceDeleted(projectId);
   return { success: true };
 }
 
@@ -889,6 +892,7 @@ export async function removeProjectMember(projectId: string, userId: string) {
           { session }
         );
       });
+      await onSpaceMemberRemoved(projectId, userId);
       return { success: true };
     } finally {
       await session.endSession();
@@ -899,6 +903,7 @@ export async function removeProjectMember(projectId: string, userId: string) {
   devStore.projectMembers.delete(key);
   const p = devStore.projects.get(projectId);
   if (p?.counters) p.counters.members = Math.max(1, (p.counters.members || 1) - 1);
+  await onSpaceMemberRemoved(projectId, userId);
   return { success: true };
 }
 

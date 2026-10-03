@@ -1390,6 +1390,49 @@ export async function acceptOrganizationInvitation(userId: string, rawToken: str
     }
   }
 
+  // 1b. If the invitation is scoped to a Space (Project), add to Space
+  if (inv.projectId) {
+    const pid = toId(inv.projectId);
+    if (mongoOk) {
+      await connectDB();
+      const { ProjectMember, Project } = await import('@klyro/db');
+      const pmExists = await ProjectMember.findOne({ projectId: oid(pid), userId: oid(userId) }).lean();
+      if (!pmExists) {
+        const proj = await Project.findById(pid).lean();
+        if (proj) {
+          await ProjectMember.create({
+            projectId: oid(pid),
+            workspaceId: proj.workspaceId,
+            userId: oid(userId),
+            role: 'contributor',
+            status: 'active',
+          });
+          await Project.updateOne({ _id: oid(pid) }, { $inc: { 'counters.members': 1 } });
+        }
+      }
+    } else {
+      const pmKey = `${pid}:${userId}`;
+      if (!devStore.projectMembers.has(pmKey)) {
+        const proj = devStore.projects.get(pid);
+        if (proj) {
+          devStore.projectMembers.set(pmKey, {
+            _id: pmKey,
+            id: pmKey,
+            projectId: pid,
+            workspaceId: toId(proj.workspaceId),
+            userId,
+            role: 'contributor',
+            status: 'active',
+            joinedAt: new Date(),
+          });
+          proj.counters = proj.counters || { members: 0, stars: 0, bookmarks: 0 };
+          proj.counters.members = (proj.counters.members || 0) + 1;
+          devStore.projects.set(pid, proj);
+        }
+      }
+    }
+  }
+
   // 2. Add to pre-selected teams
   const teamIds = (inv.teamIds || []).map(toId);
   for (const tid of teamIds) {

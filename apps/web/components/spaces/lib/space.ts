@@ -7,6 +7,7 @@ import {
   Calendar,
   FolderOpen,
   Users,
+  Users2,
   Settings2,
   type LucideIcon,
 } from 'lucide-react';
@@ -113,6 +114,7 @@ export const SPACE_TABS = [
   { key: 'calendar', label: 'Calendar', path: 'calendar', Icon: Calendar },
   { key: 'files', label: 'Files', path: 'files', Icon: FolderOpen },
   { key: 'members', label: 'Members', path: 'members', Icon: Users },
+  { key: 'teams', label: 'Teams', path: 'teams', Icon: Users2 },
   { key: 'settings', label: 'Settings', path: 'settings', Icon: Settings2 },
 ] as const satisfies readonly {
   key: string;

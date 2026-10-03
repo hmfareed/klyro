@@ -71,6 +71,7 @@ export interface CreateTaskOptions {
   status?: string;
   priority?: string;
   projectId?: string | null;
+  teamId?: string | null;
   assigneeIds?: string[];
   ownerId?: string;
   labelIds?: string[];
@@ -142,6 +143,7 @@ export async function createTask(
               status: normalized.status || 'todo',
               priority: normalized.priority || 'medium',
               ownerId: new mongoose.Types.ObjectId(normalized.ownerId || userId),
+              teamId: normalized.teamId ? new mongoose.Types.ObjectId(normalized.teamId) : undefined,
               assigneeIds: (normalized.assigneeIds || []).map((id) => new mongoose.Types.ObjectId(id)),
               reporterId: new mongoose.Types.ObjectId(userId),
               labelIds: (normalized.labelIds || []).map((id) => new mongoose.Types.ObjectId(id)),
@@ -244,6 +246,7 @@ export async function createTask(
     status: normalized.status || 'todo',
     priority: normalized.priority || 'medium',
     ownerId: normalized.ownerId || userId,
+    teamId: normalized.teamId || null,
     assigneeIds: normalized.assigneeIds || [],
     reporterId: userId,
     labelIds: normalized.labelIds || [],
@@ -658,6 +661,8 @@ export async function updateTask(taskId: string, updates: Record<string, any>, o
     if (setDoc.milestoneId) setDoc.milestoneId = new mongoose.Types.ObjectId(setDoc.milestoneId);
     if (setDoc.milestoneId === null) setDoc.milestoneId = null;
     if (setDoc.ownerId) setDoc.ownerId = new mongoose.Types.ObjectId(setDoc.ownerId);
+    if (setDoc.teamId === null) setDoc.teamId = null;
+    else if (setDoc.teamId) setDoc.teamId = new mongoose.Types.ObjectId(setDoc.teamId);
     if (setDoc.projectId === null) setDoc.projectId = null;
     else if (setDoc.projectId) setDoc.projectId = new mongoose.Types.ObjectId(setDoc.projectId);
 

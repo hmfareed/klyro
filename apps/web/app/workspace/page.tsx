@@ -29,7 +29,6 @@ import {
   Moon,
   Code2,
   Zap,
-  LayoutGrid,
   MoreHorizontal,
   Star,
   ChevronDown,
@@ -43,6 +42,8 @@ import {
   RefreshCw,
   Columns3,
   Link2,
+  Orbit,
+  List,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -68,6 +69,7 @@ import { ChannelChat } from '@/components/chat/ChannelChat';
 import { CalendarView } from '@/components/workspace/CalendarView';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { TeamsPage } from '@/components/teams/TeamsPage';
+import { SpaceTeamsView } from '@/components/spaces/space/SpaceTeamsView';
 import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
 import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
@@ -175,7 +177,7 @@ export default function WorkspaceDashboard() {
     'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
     'Drive', 'Development', 'Automations',
   ];
-  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'settings'];
+  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'teams', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
   const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
   const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
@@ -248,7 +250,7 @@ export default function WorkspaceDashboard() {
 
   // Space View State (Jira spaces + JSM portal + ours)
   const [spaceTab, setSpaceTab] = useState<
-    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'settings'
+    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'teams' | 'settings'
   >(() => {
     const s = urlState.current?.stab;
     return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
@@ -1175,6 +1177,24 @@ export default function WorkspaceDashboard() {
     }
   });
   const [showAllSpaces, setShowAllSpaces] = useState(false);
+  const [spacesExpanded, setSpacesExpanded] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('klyro:spacesExpanded') !== 'collapsed';
+    } catch {
+      return true;
+    }
+  });
+  const toggleSpacesExpanded = () => {
+    setSpacesExpanded((v) => {
+      try {
+        window.localStorage.setItem('klyro:spacesExpanded', v ? 'collapsed' : 'expanded');
+      } catch {
+        /* storage unavailable */
+      }
+      return !v;
+    });
+  };
+  const [spacesHover, setSpacesHover] = useState(false);
   const toggleStarredSpace = (id: string) => {
     setStarredIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
@@ -1308,14 +1328,11 @@ export default function WorkspaceDashboard() {
               <nav className="px-3 space-y-1 text-[13px]">
                 {[
                   { name: 'Home', icon: Home },
-                  { name: 'Spaces', icon: LayoutGrid },
                   { name: 'Projects', icon: FolderKanban },
                   { name: 'Milestones', icon: Flag },
                   { name: 'Roadmaps', icon: GitBranch },
-                  { name: 'People', icon: Users },
-                  { name: 'Settings', icon: Settings },
                 ].map((item) => {
-                  const active = activeNav === item.name || (item.name === 'Spaces' && activeNav === 'Spaces');
+                  const active = activeNav === item.name;
                   return (
                     <button
                       key={item.name}
@@ -1339,12 +1356,44 @@ export default function WorkspaceDashboard() {
                 })}
               </nav>
 
-              {/* Your Spaces Section (§4.2) */}
-              <div className="mt-3 flex min-h-0 flex-1 flex-col px-3">
-                <div className="flex shrink-0 items-center justify-between px-2 pb-2 pt-1">
-                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                    Your Spaces
-                  </h2>
+              {/* Spaces — inline expandable nav group (row + collapsible projects) */}
+              <div className="mt-1 flex min-h-0 flex-1 flex-col px-3">
+                <div
+                  className="flex shrink-0 items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] hover:bg-slate-50 dark:hover:bg-zinc-900 transition"
+                  onMouseEnter={() => setSpacesHover(true)}
+                  onMouseLeave={() => setSpacesHover(false)}
+                >
+                  <button
+                    type="button"
+                    onClick={toggleSpacesExpanded}
+                    aria-expanded={spacesExpanded}
+                    aria-label={spacesExpanded ? 'Collapse spaces' : 'Expand spaces'}
+                    title={spacesExpanded ? 'Collapse' : 'Expand'}
+                    className="w-[18px] h-[18px] flex items-center justify-center rounded text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition shrink-0"
+                  >
+                    {spacesHover ? (
+                      spacesExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                      )
+                    ) : (
+                      <Orbit className="h-4 w-4" aria-hidden />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSpacesExpanded}
+                    aria-expanded={spacesExpanded}
+                    title={spacesExpanded ? 'Collapse spaces' : 'Expand spaces'}
+                    className={`flex-1 min-w-0 truncate text-left font-medium transition ${
+                      activeNav === 'Spaces'
+                        ? 'text-[#0C66E4] dark:text-white font-semibold'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Spaces
+                  </button>
                   {canCreateSpace && (
                     <button
                       type="button"
@@ -1363,13 +1412,23 @@ export default function WorkspaceDashboard() {
                       title="Create space"
                       className="rounded-md p-1 text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
                     >
-                      <Plus className="h-4 w-4" aria-hidden />
+                      <Plus className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('Spaces')}
+                    aria-label="Open all spaces"
+                    title="All spaces"
+                    className="rounded-md p-1 text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+                  >
+                    <MoreHorizontal className="h-4 w-4" aria-hidden />
+                  </button>
                 </div>
 
                 {/* Spaces List — starred section + capped recents + More spaces */}
-                <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-3">
+                {spacesExpanded && (
+                <div className="ml-4 min-h-0 flex-1 space-y-1 overflow-y-auto pb-3">
                   {displayProjects.length === 0 ? (
                     <div className="px-2 py-3 text-center">
                       <p className="text-[11px] text-slate-400 dark:text-zinc-500">
@@ -1403,7 +1462,7 @@ export default function WorkspaceDashboard() {
                     <>
                       {starredSpaces.length > 0 && (
                         <div className="space-y-1">
-                          <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                             Starred
                           </p>
                           {starredSpaces.map((proj) => {
@@ -1414,7 +1473,7 @@ export default function WorkspaceDashboard() {
                             return (
                               <div
                                 key={pid}
-                                className={`group w-full flex items-center gap-2 px-2 py-[5px] rounded-lg text-[13px] font-medium transition ${
+                                className={`group w-full flex items-center gap-2 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
                                   isSelected
                                     ? 'bg-[#E9F2FF] text-[#0C66E4] font-semibold dark:bg-[#0C66E4] dark:text-white'
                                     : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1427,10 +1486,10 @@ export default function WorkspaceDashboard() {
                                     setProjectFilter(proj.id || proj._id);
                                     setActiveNav('Spaces');
                                   }}
-                                  className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
+                                  className="flex items-center gap-2 flex-1 min-w-0 text-left"
                                 >
                                   <div
-                                    className="w-6 h-6 rounded-md flex items-center justify-center font-bold text-[11px] text-white shrink-0 shadow-sm"
+                                    className="w-5 h-5 rounded-md flex items-center justify-center font-bold text-[10px] text-white shrink-0 shadow-sm"
                                     style={{ backgroundColor: proj.color || getSpaceColor(proj.name || proj.key || 'S') }}
                                   >
                                     {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
@@ -1451,6 +1510,11 @@ export default function WorkspaceDashboard() {
                           })}
                         </div>
                       )}
+                      {visibleUnstarred.length > 0 && (
+                        <p className="px-3 pt-1 text-[13px] font-medium text-slate-500 dark:text-zinc-400">
+                          Recent
+                        </p>
+                      )}
                       {visibleUnstarred.map((proj) => {
                         const pid = spaceIdOf(proj);
                         const isSelected =
@@ -1459,7 +1523,7 @@ export default function WorkspaceDashboard() {
                         return (
                           <div
                             key={pid}
-                            className={`group w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[13px] font-medium transition ${
+                            className={`group w-full flex items-center gap-2 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
                               isSelected
                                 ? 'bg-[#E9F2FF] text-[#0C66E4] font-semibold dark:bg-[#0C66E4] dark:text-white'
                                 : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
@@ -1475,7 +1539,7 @@ export default function WorkspaceDashboard() {
                               className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
                             >
                               <div
-                                className="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-sm"
+                                className="w-5 h-5 rounded-md flex items-center justify-center font-bold text-[10px] text-white shrink-0 shadow-sm"
                                 style={{ backgroundColor: proj.color || getSpaceColor(proj.name || proj.key || 'S') }}
                               >
                                 {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
@@ -1498,12 +1562,13 @@ export default function WorkspaceDashboard() {
                         <button
                           type="button"
                           onClick={() => setShowAllSpaces(true)}
-                          className="w-full flex items-center gap-2 px-2 py-[5px] rounded-lg text-[13px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
+                          className="w-full flex items-center gap-2 px-3 py-[7px] rounded-lg bg-slate-100 dark:bg-zinc-800 text-[13px] font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-200/70 dark:hover:bg-zinc-700 transition text-left"
                         >
-                          <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-slate-400">
-                            <MoreHorizontal className="w-4 h-4" />
+                          <span className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-slate-500 dark:text-zinc-400">
+                            <List className="w-4 h-4" />
                           </span>
-                          <span>More spaces ({hiddenSpaceCount})</span>
+                          <span className="flex-1">More spaces</span>
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                         </button>
                       )}
                       {showAllSpaces && unstarredSpaces.length > SIDEBAR_SPACE_LIMIT && (
@@ -1518,7 +1583,26 @@ export default function WorkspaceDashboard() {
                     </>
                   )}
                 </div>
+                )}
               </div>
+              {/* People — below the Spaces section */}
+              <nav className="px-3 pb-2 space-y-1 text-[13px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTeamId(null);
+                    setActiveNav('People');
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
+                    activeNav === 'People'
+                      ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
+                  }`}
+                >
+                  <Users className={`w-[18px] h-[18px] shrink-0 ${activeNav === 'People' ? 'text-[#0C66E4] dark:text-white' : 'text-slate-400 dark:text-zinc-400'}`} />
+                  <span className="truncate">People</span>
+                </button>
+              </nav>
             </div>
           ) : (
             <>
@@ -1637,10 +1721,10 @@ export default function WorkspaceDashboard() {
               onClick={() => setActiveNav('AI Assistant')}
               title="Open Kai — AI Assistant"
               aria-label="Open Kai AI Assistant"
-              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bg-gradient-to-r from-[#FFE9E7] via-[#EFE9FF] to-[#E3F3FE] text-[12px] font-semibold transition shrink-0 ${
+              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bg-gradient-to-r from-[#FFE9E7] via-[#EFE9FF] to-[#E3F3FE] dark:from-[#33244A] dark:via-[#26224F] dark:to-[#14324A] text-[12px] font-semibold transition shrink-0 ${
                 activeNav === 'AI Assistant' || activeNav === 'Ai'
                   ? 'border-[#6366F1] text-[#4338CA] dark:text-white shadow-xs'
-                  : 'border-[#6366F1]/50 text-[#4338CA] dark:text-zinc-200 hover:border-[#6366F1] hover:shadow-xs'
+                  : 'border-[#6366F1]/50 text-[#4338CA] dark:text-indigo-200 hover:border-[#6366F1] hover:shadow-xs'
               }`}
             >
               <img src="/brand/kai-logo.png" alt="Kai" className="w-5 h-5 object-contain shrink-0" />
@@ -1656,8 +1740,14 @@ export default function WorkspaceDashboard() {
             </button>
             <button
               type="button"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
+              onClick={() => setActiveNav('Settings')}
+              title="Settings"
               aria-label="Settings"
+              className={`p-1.5 rounded-lg transition ${
+                activeNav === 'Settings'
+                  ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white'
+                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900'
+              }`}
             >
               <Settings className="w-[18px] h-[18px]" />
             </button>
@@ -2941,6 +3031,14 @@ export default function WorkspaceDashboard() {
                       </div>
                     )}
                   </div>
+                )}
+
+                {spaceTab === 'teams' && (
+                  <SpaceTeamsView
+                    spaceId={currentProject.id || currentProject._id}
+                    spaceName={currentProject.name}
+                    canManage={canCreateSpace}
+                  />
                 )}
 
                 {spaceTab === 'settings' && (
