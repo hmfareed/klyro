@@ -17,6 +17,9 @@ import {
 interface TaskCommentsProps {
   taskId: string;
   currentUserId: string;
+  taskTitle?: string;
+  taskDescription?: string;
+  taskStatus?: string;
   /** Hide the section header/wrapper when embedded in activity tabs. */
   bare?: boolean;
   /** Fired whenever the comment list changes (for merged views). */
@@ -58,7 +61,7 @@ function formatRelativeTime(dateString: string) {
 const uidOf = (c: any): string => String(c.id || c._id || '');
 const authorOf = (c: any): string => String(c.authorId?._id || c.authorId?.id || c.authorId || '');
 
-export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLoaded }: TaskCommentsProps) {
+export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription, taskStatus, bare = false, onCommentsLoaded }: TaskCommentsProps) {
   const [comments, setComments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [newComment, setNewComment] = useState('');
@@ -71,6 +74,10 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
   const [replyDraft, setReplyDraft] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [reactPickerFor, setReactPickerFor] = useState<string | null>(null);
+  // Inline Kai — comment draft suggestions (auto-runs once on first focus when empty).
+  const [kai, setKai] = useState<null | { loading: boolean; error: string | null; ready: boolean }>(null);
+  const kaiAuto = useRef(false);
+  const kaiDraftRef = useRef('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -78,6 +85,9 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
     setEditingId(null);
     setReplyTo(null);
     setReactPickerFor(null);
+    setKai(null);
+    kaiAuto.current = false;
+    kaiDraftRef.current = '';
     fetchComments();
   }, [taskId]);
 
@@ -123,6 +133,55 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
     textareaRef.current?.focus();
   };
 
+  const runCommentKai = async () => {
+    setKai({ loading: true, error: null, ready: false });
+    try {
+      const context = [
+        `Task title: ${taskTitle || 'Untitled task'}`,
+        taskDescription ? `Task description: ${taskDescription}` : '',
+        taskStatus ? `Task status: ${taskStatus}` : '',
+        'Request: draft a brief, professional status-update comment (2-3 sentences) for this work item, written in first person as the assignee. Return only the comment text, no quotes or preamble.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const res = await fetch('/api/v1/ai/writing-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: context.slice(0, 4000), action: 'improve' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error?.message || json.error || 'Kai could not draft a comment');
+      const draft = String(json.data?.result || '').trim();
+      if (!draft) throw new Error('Kai returned an empty draft');
+      setNewComment((prev) => {
+        const prevDraft = kaiDraftRef.current;
+        let base = prev;
+        if (prevDraft && base.includes(prevDraft)) base = base.replace(prevDraft, '');
+        base = base.replace(/\n{3,}/g, '\n\n').trim();
+        return base ? `${base}\n${draft}` : draft;
+      });
+      kaiDraftRef.current = draft;
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+        textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 100)}px`;
+      }
+      setKai({ loading: false, error: null, ready: true });
+    } catch (err: any) {
+      setKai({ loading: false, error: err?.message || 'Kai failed', ready: false });
+    }
+  };
+
+  const discardCommentKai = () => {
+    const d = kaiDraftRef.current;
+    if (d) {
+      setNewComment((prev) =>
+        prev.includes(d) ? prev.replace(d, '').replace(/\n{3,}/g, '\n\n').trim() : prev
+      );
+      kaiDraftRef.current = '';
+    }
+    setKai(null);
+  };
+
   const postComment = async (body: string, parentId?: string) => {
     const res = await fetch(`/api/v1/tasks/${taskId}/comments`, {
       method: 'POST',
@@ -154,6 +213,8 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
 
     setComments((prev) => [...prev, newCommentObj]);
     setNewComment('');
+    setKai(null);
+    kaiDraftRef.current = '';
     setIsSending(true);
 
     if (textareaRef.current) {
@@ -552,7 +613,13 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
               ref={textareaRef}
               data-comment-input
               value={newComment}
-              onFocus={() => setFocused(true)}
+              onFocus={() => {
+                setFocused(true);
+                if (!kai && !kaiAuto.current && !newComment.trim()) {
+                  kaiAuto.current = true;
+                  void runCommentKai();
+                }
+              }}
               onBlur={() => setFocused(false)}
               onChange={(e) => {
                 setNewComment(e.target.value);
@@ -561,7 +628,7 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
               }}
               onKeyDown={handleKeyDown}
               placeholder="Add a comment... use @username to mention"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-2.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary focus:bg-white resize-none min-h-[40px] max-h-[100px]"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-14 py-2.5 text-[12px] text-slate-800 focus:outline-none focus:border-primary focus:bg-white resize-none min-h-[40px] max-h-[100px]"
               rows={1}
             />
             <button
@@ -576,6 +643,14 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
               ) : (
                 <Paperclip className="w-3.5 h-3.5" />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void runCommentKai()}
+              title="Ask Kai to draft a comment"
+              className="absolute right-9 top-2.5 p-1 text-slate-400 hover:text-[#0C66E4] transition rounded-lg hover:bg-slate-200/50"
+            >
+              <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
             </button>
             <input
               ref={fileInputRef}
@@ -600,6 +675,44 @@ export function TaskComments({ taskId, currentUserId, bare = false, onCommentsLo
             )}
           </button>
         </div>
+        {kai?.loading && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] shadow-[0_0_22px_rgba(99,102,241,0.45)] animate-pulse">
+            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+            <span className="text-[11px] font-bold text-[#4338CA]">Kai is drafting a comment…</span>
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+          </div>
+        )}
+        {kai && !kai.loading && kai.error && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[12px] font-medium text-rose-700">
+            <span className="flex-1 truncate">{kai.error}</span>
+            <button type="button" onClick={() => void runCommentKai()} className="font-bold underline shrink-0">
+              Retry
+            </button>
+            <button type="button" onClick={() => setKai(null)} className="font-bold underline shrink-0">
+              Dismiss
+            </button>
+          </div>
+        )}
+        {kai?.ready && (
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE]">
+            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+            <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai drafted this comment — edit freely, then Send</span>
+            <button
+              type="button"
+              onClick={() => void runCommentKai()}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#4338CA] hover:bg-white/70 transition"
+            >
+              Refine
+            </button>
+            <button
+              type="button"
+              onClick={discardCommentKai}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-white/70 transition"
+            >
+              Discard
+            </button>
+          </div>
+        )}
         <div className="text-[10px] text-slate-400 text-right">
           Pro tip: press <kbd className="font-sans font-semibold border border-slate-200 rounded px-1 py-0.5 bg-slate-50">M</kbd> to comment
         </div>

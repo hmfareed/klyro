@@ -1333,7 +1333,7 @@ export default function WorkspaceDashboard() {
                       }`}
                     >
                       <item.icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-[#0C66E4] dark:text-white' : 'text-slate-400 dark:text-zinc-400'}`} />
-                      <span className="truncate">{item.label || item.name}</span>
+                      <span className="truncate">{item.name}</span>
                     </button>
                   );
                 })}

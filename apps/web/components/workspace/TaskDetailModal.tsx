@@ -509,6 +509,34 @@ export function TaskDetailModal({
   const [aiPreview, setAiPreview] = useState<any>(null);
   const [aiSelected, setAiSelected] = useState<number[]>([]);
 
+  // Inline field Kai — per-box suggestions (no top panel). Each field owns its flow:
+  // description auto-fills + refine/ignore/apply; criteria & subtasks auto-run on
+  // focus, then collapse to a "View N suggestions" pill with add/refine/ignore/accept.
+  const [descKai, setDescKai] = useState<null | {
+    status: 'thinking' | 'ready' | 'error';
+    original: string;
+    wasEditing: boolean;
+    error?: string;
+    showRefine: boolean;
+    refinePrompt: string;
+  }>(null);
+  const [critKai, setCritKai] = useState<null | {
+    items: string[];
+    selected: number[];
+    expanded: boolean;
+    loading: boolean;
+    error: string | null;
+  }>(null);
+  const critKaiAuto = useRef(false);
+  const [subKai, setSubKai] = useState<null | {
+    items: Array<{ title: string; description?: string }>;
+    selected: number[];
+    expanded: boolean;
+    loading: boolean;
+    error: string | null;
+  }>(null);
+  const subKaiAuto = useRef(false);
+
   // Header menu + dialogs + save state
   const [menuOpen, setMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -680,6 +708,11 @@ export function TaskDetailModal({
     setAiKind(null);
     setAiPreview(null);
     setAiError(null);
+    setDescKai(null);
+    setCritKai(null);
+    critKaiAuto.current = false;
+    setSubKai(null);
+    subKaiAuto.current = false;
     const hours = task.estimateHours;
     if (hours != null && hours !== '') {
       setEstimateAmount(String(hours));
@@ -1482,6 +1515,164 @@ export function TaskDetailModal({
     setAiKind(null);
     setAiPreview(null);
   };
+
+  // ── Inline field Kai runners (never touch the top aiKind panel) ──
+  const runDescKai = async (prompt?: string) => {
+    if (!canEdit) return;
+    const prev = descKai;
+    const original = prev?.original ?? (editingDesc ? descDraft : task.description || '');
+    const wasEditing = prev?.wasEditing ?? editingDesc;
+    if (!editingDesc) {
+      setDescDraft(original);
+      setEditingDesc(true);
+    }
+    if (descTimer.current) clearTimeout(descTimer.current);
+    setDescDirty(false);
+    setDescKai({ status: 'thinking', original, wasEditing, showRefine: prev?.showRefine ?? false, refinePrompt: '' });
+    try {
+      const context = [
+        `Task title: ${task.title || 'Untitled task'}`,
+        original ? `Current description: ${original}` : '',
+        prompt?.trim() ? `Request: ${prompt.trim()}` : 'Request: improve this description',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const res = await fetch('/api/v1/ai/writing-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: context.slice(0, 4000), action: 'improve' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Kai could not improve the description');
+      const text = String(json.data?.result || '').trim();
+      if (!text) throw new Error('Kai returned an empty suggestion');
+      // Auto-fill the box as a draft (NOT dirty, so autosave stays quiet until Apply).
+      setDescDraft(text);
+      setDescDirty(false);
+      setDescKai({ status: 'ready', original, wasEditing, showRefine: false, refinePrompt: '' });
+    } catch (err: any) {
+      setDescKai({ status: 'error', original, wasEditing, error: err?.message || 'Kai failed', showRefine: false, refinePrompt: '' });
+    }
+  };
+
+  const ignoreDescKai = () => {
+    if (!descKai) return;
+    if (descTimer.current) clearTimeout(descTimer.current);
+    setDescDraft(descKai.original);
+    setDescDirty(false);
+    setEditingDesc(descKai.wasEditing);
+    setDescKai(null);
+  };
+
+  const applyDescKai = async () => {
+    if (!descKai || descKai.status !== 'ready') return;
+    await saveDescriptionNow();
+    setDescKai(null);
+  };
+
+  const runCritKai = async (prompt?: string) => {
+    if (!canEdit) return;
+    setCritKai({ items: [], selected: [], expanded: false, loading: true, error: null });
+    try {
+      const context = [
+        `Task title: ${task.title || 'Untitled task'}`,
+        task.description ? `Description: ${task.description}` : '',
+        prompt?.trim() ? `Request: ${prompt.trim()}` : 'Request: suggest acceptance criteria as a short list, one per line',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const res = await fetch('/api/v1/ai/writing-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: context.slice(0, 4000), action: 'generate_acceptance_criteria' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Kai suggest failed');
+      const items: string[] = String(json.data?.result || '')
+        .split('\n')
+        .map((l: string) => l.replace(/^[\s*\-\d.)\]•✓✔☐☑]+/, '').trim())
+        .filter((l: string) => l.length > 1)
+        .slice(0, 10);
+      if (items.length === 0) throw new Error('Kai returned no suggestions');
+      setCritKai({ items, selected: items.map((_, i) => i), expanded: false, loading: false, error: null });
+    } catch (err: any) {
+      setCritKai({ items: [], selected: [], expanded: false, loading: false, error: err?.message || 'Kai suggest failed' });
+    }
+  };
+
+  const applyCritKai = () => {
+    if (!critKai || critKai.selected.length === 0) return;
+    const existing = new Set(criteria.map((c) => c.text.toLowerCase()));
+    const fresh = critKai.items
+      .filter((_: string, i: number) => critKai.selected.includes(i))
+      .map((t: string) => String(t).trim())
+      .filter((t: string) => t && !existing.has(t.toLowerCase()))
+      .map((t: string) => ({
+        id: `c-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+        text: t.slice(0, 300),
+        done: false,
+      }));
+    if (fresh.length > 0) persistCriteria([...criteria, ...fresh]);
+    setCritKai(null);
+  };
+
+  const runSubKai = async () => {
+    if (!canEdit) return;
+    setSubKai({ items: [], selected: [], expanded: false, loading: true, error: null });
+    try {
+      const res = await fetch('/api/v1/ai/task-breakdown', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: task.title || 'Untitled task',
+          description: task.description || undefined,
+          projectId: projectId || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Kai breakdown failed');
+      const items = (json.data?.subtasks || []).slice(0, 10);
+      if (items.length === 0) throw new Error('Kai returned no suggestions');
+      setSubKai({ items, selected: items.map((_: any, i: number) => i), expanded: false, loading: false, error: null });
+    } catch (err: any) {
+      setSubKai({ items: [], selected: [], expanded: false, loading: false, error: err?.message || 'Kai breakdown failed' });
+    }
+  };
+
+  const applySubKai = async () => {
+    if (!subKai || subKai.selected.length === 0 || !projectId) return;
+    for (const i of subKai.selected) {
+      const s = subKai.items[i];
+      if (!s?.title?.trim()) continue;
+      try {
+        const res = await fetch(`/api/v1/projects/${projectId}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: String(s.title).trim().slice(0, 500),
+            description: String(s.description || '').slice(0, 5000),
+            parentId: taskId,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.data) {
+          setSubtasks((prev) => [...prev, json.data]);
+        }
+      } catch {
+        // keep going with the rest
+      }
+    }
+    setSubKai(null);
+  };
+
+  // Glowing "Kai is thinking" pill rendered on top of a field's text area.
+  const kaiThinkingPill = (label: string) => (
+    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] shadow-[0_0_22px_rgba(99,102,241,0.45)] animate-pulse">
+      <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+      <span className="text-[11px] font-bold text-[#4338CA]">{label}</span>
+      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+    </div>
+  );
 
   // ── Acceptance criteria ──
   const persistCriteria = (next: Array<{ id: string; text: string; done: boolean }>) => {
@@ -2310,22 +2501,6 @@ export function TaskDetailModal({
           <span className="flex-1" />
           <button
             type="button"
-            onClick={() => {
-              setAiCollapsed(false);
-              if (aiCardRef.current) {
-                aiCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              } else {
-                openAi('improve');
-              }
-            }}
-            title="Ask Kai about this work item"
-            className="h-7 px-2.5 rounded-lg border border-[#D9D6FE] bg-gradient-to-r from-[#EFF4FF] via-[#F2F0FF] to-[#F5F0FF] hover:from-[#E1E9FF] hover:via-[#E9E4FF] hover:to-[#EDE8FF] text-[11px] font-semibold text-[#4338CA] shadow-xs inline-flex items-center gap-1.5 transition shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
-            <span>Ask AI</span>
-          </button>
-          <button
-            type="button"
             onClick={toggleWatch}
             disabled={watchBusy}
             title={watching ? 'Stop watching' : 'Watch this work item'}
@@ -2819,7 +2994,7 @@ export function TaskDetailModal({
           >
             {/* ═══ LEFT: main column ═══ */}
             <div className="p-5 sm:p-6 space-y-5 min-w-0">
-              {/* Context breadcrumb — same 712px measure so Ask AI sits above Roadmap, flush with inputs */}
+              {/* Context breadcrumb — same 712px measure, flush with inputs */}
               <div className="flex items-center justify-between gap-2 text-[12px] -mb-2 w-full max-w-full">
                 {(orgName || projectObj) ? (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500 min-w-0">
@@ -2860,42 +3035,6 @@ export function TaskDetailModal({
                 ) : (
                   <span />
                 )}
-                <span className="flex-1" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAiCollapsed(false);
-                    if (aiCardRef.current) {
-                      aiCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    } else {
-                      openAi('improve');
-                    }
-                  }}
-                  title="Ask Kai about this work item"
-                  className="inline-flex items-center gap-1.5 h-[28px] px-[10px] rounded-[8px] border border-[#D9D6FE] bg-gradient-to-r from-[#EFF4FF] via-[#F2F0FF] to-[#F5F0FF] hover:from-[#E1E9FF] hover:via-[#E9E4FF] hover:to-[#EDE8FF] text-[11.5px] font-semibold text-[#4338CA] shadow-[0_1px_2px_rgba(67,56,202,0.08)] transition shrink-0 leading-none"
-                >
-                  <svg
-                    className="w-[14px] h-[14px] shrink-0"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M7 1.5 8.05 4.7l3.2 1.05-3.2 1.05L7 10l-1.05-3.2-3.2-1.05 3.2-1.05L7 1.5Z"
-                      fill="#2E6BE6"
-                    />
-                    <path
-                      d="M12.2 8.2l.75 2 2 .75-2 .75-.75 2-.75-2-2-.75 2-.75.75-2Z"
-                      fill="#8B5CF6"
-                    />
-                    <path
-                      d="M3.2 10.2l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45Z"
-                      fill="#8B5CF6"
-                      opacity=".7"
-                    />
-                  </svg>
-                  <span>Ask AI</span>
-                </button>
               </div>
 
               {/* Title — same 712px measure as inputs */}
@@ -3023,6 +3162,7 @@ export function TaskDetailModal({
                       {descToolbarButton('Checklist', () => applyWrap('', '', '- [ ] '), <CheckSquare className="w-3.5 h-3.5" />, false)}
                       {descToolbarButton('Link', handleInsertLink, <Link2 className="w-3.5 h-3.5" />, activeFormats.link)}
                       {descToolbarButton('Code', () => applyWrap('`', '`'), <Code2 className="w-3.5 h-3.5" />, activeFormats.code)}
+                      {descToolbarButton('Ask Kai to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />)}
                       <div className="relative">
                         <button
                           type="button"
@@ -3063,6 +3203,73 @@ export function TaskDetailModal({
                         )}
                       </div>
                     </div>
+                    {/* ── Inline Kai (description): thinking pill / refine-ignore-apply ── */}
+                    {descKai?.status === 'thinking' && (
+                      <div className="px-2.5 pt-2">{kaiThinkingPill('Kai is improving your description…')}</div>
+                    )}
+                    {descKai?.status === 'error' && (
+                      <div className="mx-2.5 mt-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
+                        <span className="flex-1 truncate">{descKai.error}</span>
+                        <button type="button" onClick={() => void runDescKai()} className="font-bold underline shrink-0">
+                          Retry
+                        </button>
+                        <button type="button" onClick={ignoreDescKai} className="font-bold underline shrink-0">
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
+                    {descKai?.status === 'ready' && (
+                      <div className="px-2.5 pt-2 space-y-2">
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE]">
+                          <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+                          <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai rewrote your description — review it below</span>
+                          <button
+                            type="button"
+                            onClick={() => setDescKai((p) => (p ? { ...p, showRefine: !p.showRefine } : p))}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#4338CA] hover:bg-white/70 transition"
+                          >
+                            Refine
+                          </button>
+                          <button
+                            type="button"
+                            onClick={ignoreDescKai}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-white/70 transition"
+                          >
+                            Ignore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void applyDescKai()}
+                            className="px-3 py-1 rounded-lg text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] transition"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                        {descKai.showRefine && (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (descKai.refinePrompt.trim()) void runDescKai(descKai.refinePrompt);
+                            }}
+                            className="flex items-center gap-1.5"
+                          >
+                            <input
+                              value={descKai.refinePrompt}
+                              onChange={(e) => setDescKai((p) => (p ? { ...p, refinePrompt: e.target.value } : p))}
+                              placeholder="Tell Kai how to refine it… (e.g. make it shorter)"
+                              className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
+                            />
+                            <button
+                              type="submit"
+                              disabled={!descKai.refinePrompt.trim()}
+                              className="px-3 py-1.5 rounded-lg bg-[#0C66E4] text-white text-[11px] font-bold disabled:opacity-50 transition"
+                            >
+                              Regenerate
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    )}
                     <textarea
                       ref={descRef}
                       rows={6}
@@ -3109,6 +3316,7 @@ export function TaskDetailModal({
                       {descToolbarButton('Bullet list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '- '), 50); }, <List className="w-3.5 h-3.5" />)}
                       {descToolbarButton('Numbered list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '1. '), 50); }, <ListOrdered className="w-3.5 h-3.5" />)}
                       {descToolbarButton('Code', () => { enterDescEdit(); setTimeout(() => applyWrap('`', '`'), 50); }, <Code2 className="w-3.5 h-3.5" />)}
+                      {descToolbarButton('Ask Kai to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />)}
                     </div>
                     <div
                       onClick={enterDescEdit}
@@ -3175,10 +3383,19 @@ export function TaskDetailModal({
                     )}
                   </div>
                 </div>
-                <div className="border border-slate-200 rounded-xl p-3 space-y-2 bg-white w-full max-w-full">
+                <div
+                  className={`border border-slate-200 rounded-xl p-3 space-y-2 bg-white w-full max-w-full ${canEdit && !showAddCriterion ? 'cursor-text' : ''}`}
+                  title={canEdit && !showAddCriterion ? 'Click anywhere to add — Kai will suggest criteria' : undefined}
+                  onClick={(e) => {
+                    if (!canEdit || showAddCriterion) return;
+                    if ((e.target as HTMLElement).closest('button, input, label, a, textarea')) return;
+                    setShowAddCriterion(true);
+                    setTimeout(() => criterionInputRef.current?.focus(), 50);
+                  }}
+                >
                   {criteria.length === 0 && !showAddCriterion && (
                     <p className="text-[11px] text-slate-400 italic px-1 py-1">
-                      No acceptance criteria yet.
+                      No acceptance criteria yet. Click anywhere here — Kai will draft some for you.
                     </p>
                   )}
                   {criteria.map((c, idx) => (
@@ -3277,6 +3494,75 @@ export function TaskDetailModal({
                       )}
                     </div>
                   ))}
+                  {/* ── Inline Kai (criteria): thinking → View N suggestions → list ── */}
+                  {critKai?.loading && kaiThinkingPill('Kai is drafting acceptance criteria…')}
+                  {critKai && !critKai.loading && critKai.error && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
+                      <span className="flex-1 truncate">{critKai.error}</span>
+                      <button type="button" onClick={() => void runCritKai()} className="font-bold underline shrink-0">
+                        Retry
+                      </button>
+                      <button type="button" onClick={() => setCritKai(null)} className="font-bold underline shrink-0">
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
+                  {critKai && !critKai.loading && !critKai.error && critKai.items.length > 0 && !critKai.expanded && (
+                    <button
+                      type="button"
+                      onClick={() => setCritKai((p) => (p ? { ...p, expanded: true } : p))}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
+                    >
+                      <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+                      <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai drafted {critKai.items.length} suggestions</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
+                        View {critKai.items.length} suggestion{critKai.items.length === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                  )}
+                  {critKai && !critKai.loading && !critKai.error && critKai.expanded && (
+                    <div className="rounded-xl border border-[#C9D4FE] bg-[#F8FAFF] p-2.5 space-y-1">
+                      {critKai.items.map((t, i) => (
+                        <label key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer transition">
+                          <input
+                            type="checkbox"
+                            checked={critKai.selected.includes(i)}
+                            onChange={() =>
+                              setCritKai((p) =>
+                                p ? { ...p, selected: p.selected.includes(i) ? p.selected.filter((x) => x !== i) : [...p.selected, i] } : p
+                              )
+                            }
+                            className="mt-0.5 rounded border-slate-300 accent-[#0C66E4] shrink-0"
+                          />
+                          <span className="text-[11px] text-slate-700 leading-snug">{t}</span>
+                        </label>
+                      ))}
+                      <div className="flex items-center justify-end gap-1.5 pt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void runCritKai()}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#4338CA] hover:bg-white transition"
+                        >
+                          Refine
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCritKai(null)}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-white transition"
+                        >
+                          Ignore
+                        </button>
+                        <button
+                          type="button"
+                          onClick={applyCritKai}
+                          disabled={critKai.selected.length === 0}
+                          className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-50 transition"
+                        >
+                          Add{critKai.selected.length > 0 ? ` (${critKai.selected.length})` : ''}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {showAddCriterion && (
                     <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#0C66E4] bg-white transition">
                       <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -3295,12 +3581,27 @@ export function TaskDetailModal({
                             setShowAddCriterion(false);
                           }
                         }}
+                        onFocus={() => {
+                          if (!canEdit || critKai || critKaiAuto.current) return;
+                          critKaiAuto.current = true;
+                          void runCritKai();
+                        }}
                         placeholder="Add acceptance criterion (Enter to save & next, Esc to cancel)…"
                         maxLength={300}
                         className="flex-1 min-w-0 bg-transparent text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none"
                         autoFocus
                       />
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {canEdit && !critKai && (
+                          <button
+                            type="button"
+                            onClick={() => void runCritKai()}
+                            title="Ask Kai for suggestions"
+                            className="p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0"
+                          >
+                            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -3371,7 +3672,16 @@ export function TaskDetailModal({
                       )}
                     </div>
                   </div>
-                  <div className="border border-slate-200 rounded-xl p-3 bg-white w-full max-w-full space-y-2">
+                  <div
+                    className={`border border-slate-200 rounded-xl p-3 bg-white w-full max-w-full space-y-2 ${canEdit && !addingSubtask ? 'cursor-text' : ''}`}
+                    title={canEdit && !addingSubtask ? 'Click anywhere to add — Kai will suggest subtasks' : undefined}
+                    onClick={(e) => {
+                      if (!canEdit || addingSubtask) return;
+                      if ((e.target as HTMLElement).closest('button, input, label, a, textarea, select')) return;
+                      setAddingSubtask(true);
+                      setTimeout(() => subtaskInputRef.current?.focus(), 50);
+                    }}
+                  >
                     {!subtasksLoaded && subtasksLoading ? (
                       <div className="space-y-2 animate-pulse p-1">
                         <div className="h-4 bg-slate-100 rounded w-3/4" />
@@ -3396,7 +3706,7 @@ export function TaskDetailModal({
                         {subtasks.length === 0 && !addingSubtask && (
                           <div className="py-2 text-center sm:text-left space-y-1">
                             <p className="text-[12px] font-medium text-slate-700">No subtasks yet</p>
-                            <p className="text-[11px] text-slate-400">Break this work into smaller pieces to track granular progress.</p>
+                            <p className="text-[11px] text-slate-400">Break this work into smaller pieces to track granular progress. Click anywhere here — Kai will suggest some.</p>
                           </div>
                         )}
                         {subtasks.map((sub: any) => {
@@ -3508,6 +3818,80 @@ export function TaskDetailModal({
                             </div>
                           );
                         })}
+                        {/* ── Inline Kai (subtasks): thinking → View N suggestions → list ── */}
+                        {subKai?.loading && kaiThinkingPill('Kai is breaking this work down…')}
+                        {subKai && !subKai.loading && subKai.error && (
+                          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
+                            <span className="flex-1 truncate">{subKai.error}</span>
+                            <button type="button" onClick={() => void runSubKai()} className="font-bold underline shrink-0">
+                              Retry
+                            </button>
+                            <button type="button" onClick={() => setSubKai(null)} className="font-bold underline shrink-0">
+                              Dismiss
+                            </button>
+                          </div>
+                        )}
+                        {subKai && !subKai.loading && !subKai.error && subKai.items.length > 0 && !subKai.expanded && (
+                          <button
+                            type="button"
+                            onClick={() => setSubKai((p) => (p ? { ...p, expanded: true } : p))}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
+                          >
+                            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+                            <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai suggested {subKai.items.length} subtasks</span>
+                            <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
+                              View {subKai.items.length} suggestion{subKai.items.length === 1 ? '' : 's'}
+                            </span>
+                          </button>
+                        )}
+                        {subKai && !subKai.loading && !subKai.error && subKai.expanded && (
+                          <div className="rounded-xl border border-[#C9D4FE] bg-[#F8FAFF] p-2.5 space-y-1">
+                            {subKai.items.map((s, i) => (
+                              <label key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer transition">
+                                <input
+                                  type="checkbox"
+                                  checked={subKai.selected.includes(i)}
+                                  onChange={() =>
+                                    setSubKai((p) =>
+                                      p ? { ...p, selected: p.selected.includes(i) ? p.selected.filter((x) => x !== i) : [...p.selected, i] } : p
+                                    )
+                                  }
+                                  className="mt-0.5 rounded border-slate-300 accent-[#0C66E4] shrink-0"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-[11px] font-bold text-slate-800 leading-snug">{s.title}</span>
+                                  {s.description && (
+                                    <span className="block text-[11px] text-slate-500 leading-snug">{s.description}</span>
+                                  )}
+                                </span>
+                              </label>
+                            ))}
+                            <div className="flex items-center justify-end gap-1.5 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void runSubKai()}
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#4338CA] hover:bg-white transition"
+                              >
+                                Refine
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSubKai(null)}
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-white transition"
+                              >
+                                Ignore
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void applySubKai()}
+                                disabled={subKai.selected.length === 0}
+                                className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0C66E4] hover:bg-[#0B5BD3] disabled:opacity-50 transition"
+                              >
+                                Add{subKai.selected.length > 0 ? ` (${subKai.selected.length})` : ''}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                         {addingSubtask && (
                           <form
                             onSubmit={handleAddSubtask}
@@ -3524,12 +3908,27 @@ export function TaskDetailModal({
                                   setAddingSubtask(false);
                                 }
                               }}
+                              onFocus={() => {
+                                if (!canEdit || subKai || subKaiAuto.current) return;
+                                subKaiAuto.current = true;
+                                void runSubKai();
+                              }}
                               placeholder="Subtask title… (Enter to save, Esc to cancel)"
                               disabled={addingSubtask}
                               className="flex-1 min-w-0 bg-transparent text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none py-1"
                               autoFocus
                             />
                             <div className="flex items-center gap-1.5 shrink-0">
+                              {canEdit && !subKai && (
+                                <button
+                                  type="button"
+                                  onClick={() => void runSubKai()}
+                                  title="Ask Kai for suggestions"
+                                  className="p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0"
+                                >
+                                  <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -3564,6 +3963,8 @@ export function TaskDetailModal({
                 <TaskDependencies
                   taskId={taskId}
                   workspaceId={workspaceId || undefined}
+                  taskTitle={task.title}
+                  taskDescription={task.description}
                   onSelectTask={(depId) =>
                     fetch(`/api/v1/tasks/${depId}`)
                       .then((r) => (r.ok ? r.json() : null))
@@ -3826,6 +4227,9 @@ export function TaskDetailModal({
                   <TaskComments
                     taskId={taskId}
                     currentUserId={currentUserId}
+                    taskTitle={task.title}
+                    taskDescription={task.description}
+                    taskStatus={task.status}
                     bare
                     onCommentsLoaded={setAllComments}
                   />
@@ -3842,6 +4246,9 @@ export function TaskDetailModal({
                     <TaskComments
                       taskId={taskId}
                       currentUserId={currentUserId}
+                      taskTitle={task.title}
+                      taskDescription={task.description}
+                      taskStatus={task.status}
                       bare
                       onCommentsLoaded={setAllComments}
                     />
@@ -3856,7 +4263,7 @@ export function TaskDetailModal({
               )}
               {contentTab === 'comments' && (
                 <div className="border-t border-slate-100 pt-5 w-full max-w-full">
-                  <TaskComments taskId={taskId} currentUserId={currentUserId} />
+                  <TaskComments taskId={taskId} currentUserId={currentUserId} taskTitle={task.title} taskDescription={task.description} taskStatus={task.status} />
                 </div>
               )}
             </div>
