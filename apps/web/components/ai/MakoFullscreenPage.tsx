@@ -1,0 +1,413 @@
+'use client';
+
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  Sparkles, Send, Loader2, Trash2, Plus, MessageSquare,
+  AlertCircle, Calendar, ListTodo, FileText, Search,
+  ChevronRight, Bot, User, Paperclip, Clock, ArrowRight,
+  Video, Folder, X, TrendingUp, LayoutGrid, ChevronDown,
+  Check, Menu, SquarePen, PenSquare,
+} from 'lucide-react';
+import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft } from '@klyro/types';
+
+interface ChatMessage {
+  id: string; role: 'user' | 'assistant'; content: string; intent?: string;
+  citations?: AiChatResponse['citations']; eventDraft?: AiEventDraft | null;
+  scheduledMeeting?: any | null; isScheduling?: boolean; scheduleError?: string | null;
+  createdAt: string; isLoading?: boolean;
+}
+interface MakoFullscreenPageProps {
+  workspaceId: string; projectId?: string; onClose: () => void;
+  onMeetingScheduled?: (meeting: any) => void;
+}
+function formatRelativeTime(iso: string): string {
+  const d = new Date(iso), diff = Date.now() - d.getTime();
+  const m = Math.floor(diff/60000), h = Math.floor(diff/3600000), dy = Math.floor(diff/86400000);
+  if (m < 1) return 'Just now'; if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`; if (dy === 1) return 'Yesterday'; return `${dy}d ago`;
+}
+function groupByDate(convs: AiConversationSummary[]): { label: string; items: AiConversationSummary[] }[] {
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yest = new Date(today.getTime()-86400000), week = new Date(today.getTime()-7*86400000), month = new Date(today.getTime()-30*86400000);
+  const gs = [{label:'Today',items:[]},{label:'Yesterday',items:[]},{label:'Previous 7 days',items:[]},{label:'Previous 30 days',items:[]},{label:'Older',items:[]}] as {label:string;items:AiConversationSummary[]}[];
+  for (const c of convs) {
+    const cd = new Date(c.updatedAt), cday = new Date(cd.getFullYear(), cd.getMonth(), cd.getDate());
+    if (cday >= today) gs[0].items.push(c); else if (cday >= yest) gs[1].items.push(c);
+    else if (cday >= week) gs[2].items.push(c); else if (cday >= month) gs[3].items.push(c); else gs[4].items.push(c);
+  }
+  return gs.filter(g => g.items.length > 0);
+}
+const INTENT_META: Record<string,{label:string;icon:React.ElementType;color:string}> = {
+  project_summary:{label:'Project Summary',icon:TrendingUp,color:'text-purple-500'},
+  blockers:{label:'Blockers',icon:AlertCircle,color:'text-red-500'},
+  standup:{label:'Standup',icon:Calendar,color:'text-blue-500'},
+  task_breakdown:{label:'Task Breakdown',icon:ListTodo,color:'text-emerald-500'},
+  writing_assist:{label:'Writing',icon:FileText,color:'text-amber-500'},
+  release_notes:{label:'Release Notes',icon:Sparkles,color:'text-indigo-500'},
+  task_search:{label:'Search',icon:Search,color:'text-cyan-500'},
+  schedule_event:{label:'Calendar Schedule',icon:Calendar,color:'text-purple-600'},
+  freeform:{label:'Mako',icon:Sparkles,color:'text-violet-500'},
+};
+const CARDS = [
+  {title:'Summarize project',desc:'Get a quick overview of progress and recent updates.',prompt:'Summarize the current project progress',icon:FileText,bg:'bg-blue-50 dark:bg-blue-950/40',ic:'text-blue-600 dark:text-blue-400'},
+  {title:'Schedule team sync',desc:'Book a meeting or standup on your calendar.',prompt:'Schedule a 30-minute team sync for tomorrow at 2 PM',icon:Calendar,bg:'bg-purple-50 dark:bg-purple-950/40',ic:'text-purple-600 dark:text-purple-400'},
+  {title:'Find blockers',desc:"Detect issues and risks slowing down your team.",prompt:'What is currently blocked or at risk?',icon:AlertCircle,bg:'bg-red-50 dark:bg-red-950/40',ic:'text-red-500 dark:text-red-400'},
+  {title:'Draft release notes',desc:'Turn changes into clear release notes.',prompt:'Generate release notes for completed work',icon:Sparkles,bg:'bg-emerald-50 dark:bg-emerald-950/40',ic:'text-emerald-600 dark:text-emerald-400'},
+];
+type MdBlock = {type:'code';lang:string;body:string}|{type:'lines';lines:string[]};
+function parseBlocks(content: string): MdBlock[] {
+  const blocks: MdBlock[] = [], raw = content.split('\n'); let i = 0, lb: string[] = [];
+  while (i < raw.length) {
+    const fm = raw[i].match(/^```(\w*)$/);
+    if (fm) {
+      if (lb.length) { blocks.push({type:'lines',lines:lb}); lb=[]; }
+      const lang = fm[1]||'text', body: string[] = []; i++;
+      while (i<raw.length && !raw[i].match(/^```$/)) { body.push(raw[i]); i++; }
+      blocks.push({type:'code',lang,body:body.join('\n')});
+    } else { lb.push(raw[i]); } i++;
+  }
+  if (lb.length) blocks.push({type:'lines',lines:lb}); return blocks;
+}
+function ri(t: string): string {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/_(.+?)_/g,'<em>$1</em>')
+    .replace(/`(.+?)`/g,'<code class="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded text-[10px] font-mono">$1</code>');
+}
+function RenderLines({ lines: rl }: { lines: string[] }) {
+  const el: React.ReactNode[] = []; let i = 0;
+  while (i < rl.length) {
+    const line = rl[i];
+    if (!line.trim()) { el.push(<div key={i} className="h-1.5"/>); i++; continue; }
+    const h3=line.match(/^###\s+(.*)/),h2=line.match(/^##\s+(.*)/),h1=line.match(/^#\s+(.*)/);
+    if (h3){el.push(<p key={i} className="font-bold text-slate-900 dark:text-zinc-100 mt-2 text-xs" dangerouslySetInnerHTML={{__html:ri(h3[1])}}/>);i++;continue;}
+    if (h2){el.push(<p key={i} className="font-bold text-slate-900 dark:text-zinc-100 mt-3 text-[13px]" dangerouslySetInnerHTML={{__html:ri(h2[1])}}/>);i++;continue;}
+    if (h1){el.push(<p key={i} className="font-bold text-slate-900 dark:text-zinc-100 mt-3 text-sm" dangerouslySetInnerHTML={{__html:ri(h1[1])}}/>);i++;continue;}
+    if (line.match(/^\d+\.\s+(.*)/)) {
+      const its:string[]=[];
+      while(i<rl.length&&rl[i].match(/^\d+\.\s+(.*)/)){its.push(rl[i].match(/^\d+\.\s+(.*)/)?.[1]??'');i++;}
+      el.push(<ol key={'ol'+i} className="list-decimal list-inside space-y-0.5 pl-1">{its.map((t,j)=><li key={j} className="text-sm leading-relaxed" dangerouslySetInnerHTML={{__html:ri(t)}}/>)}</ol>);continue;
+    }
+    if (line.match(/^[-*]\s+(.*)/)) {
+      const its:string[]=[];
+      while(i<rl.length&&rl[i].match(/^[-*]\s+(.*)/)){its.push(rl[i].match(/^[-*]\s+(.*)/)?.[1]??'');i++;}
+      el.push(<ul key={'ul'+i} className="space-y-0.5 pl-1">{its.map((t,j)=><li key={j} className="flex gap-1.5 items-start text-sm leading-relaxed"><span className="text-violet-400 mt-0.5 shrink-0">•</span><span dangerouslySetInnerHTML={{__html:ri(t)}}/></li>)}</ul>);continue;
+    }
+    el.push(<p key={i} className="text-sm leading-relaxed" dangerouslySetInnerHTML={{__html:ri(line)}}/>); i++;
+  }
+  return <>{el}</>;
+}
+function RenderMessage({content}:{content:string}) {
+  const blocks=parseBlocks(content);
+  return (<div className="space-y-2">{blocks.map((b,i)=>b.type==='code'?(<div key={i} className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">{b.lang&&b.lang!=='text'&&(<div className="px-4 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-500 border-b border-slate-200 dark:border-slate-700">{b.lang}</div>)}<pre className="p-4 bg-slate-50 dark:bg-slate-900 overflow-x-auto"><code className="text-[12px] font-mono text-slate-800 dark:text-zinc-200 whitespace-pre">{b.body}</code></pre></div>):(<RenderLines key={i} lines={b.lines}/>))}</div>);
+}
+export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingScheduled}:MakoFullscreenPageProps) {
+  const [messages,setMessages]=useState<ChatMessage[]>([]);
+  const [input,setInput]=useState('');
+  const [isLoading,setIsLoading]=useState(false);
+  const [conversationId,setConversationId]=useState<string|null>(null);
+  const [conversations,setConversations]=useState<AiConversationSummary[]>([]);
+  const [sidebarOpen,setSidebarOpen]=useState(true);
+  const [selProjId,setSelProjId]=useState<string|undefined>(projectId);
+  const [projects,setProjects]=useState<Array<{id:string;name:string;key?:string}>>([]);
+  const [projDDOpen,setProjDDOpen]=useState(false);
+  const [projAware,setProjAware]=useState(true);
+  const projDDRef=useRef<HTMLDivElement>(null);
+  const bottomRef=useRef<HTMLDivElement>(null);
+  const inputRef=useRef<HTMLTextAreaElement>(null);
+
+  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:'smooth'});},[messages]);
+  useEffect(()=>{if(workspaceId)loadConvs();},[workspaceId]);
+  useEffect(()=>{
+    if(!workspaceId)return; let m=true;
+    fetch(`/api/v1/workspaces/${workspaceId}/projects`).then(r=>r.ok?r.json():null).then(j=>{
+      if(!j||!m)return;
+      const items=Array.isArray(j)?j:j.data||[];
+      setProjects(items.map((p:any)=>({id:p.id||p._id?.toString()||String(p._id),name:p.name||'Untitled project',key:p.key||''})));
+    }).catch(()=>{});
+    return()=>{m=false;};
+  },[workspaceId]);
+  useEffect(()=>{
+    const h=(e:MouseEvent)=>{if(projDDRef.current&&!projDDRef.current.contains(e.target as Node))setProjDDOpen(false);};
+    document.addEventListener('mousedown',h); return()=>document.removeEventListener('mousedown',h);
+  },[]);
+
+  useEffect(()=>{
+    const onKeyDown=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};
+    window.addEventListener('keydown',onKeyDown);
+    return()=>window.removeEventListener('keydown',onKeyDown);
+  },[onClose]);
+
+  const curProj=projects.find(p=>p.id===selProjId);
+  const loadConvs=useCallback(async()=>{
+    try{const u=`/api/v1/ai/conversations?workspaceId=${workspaceId}&limit=50`;
+    const r=await fetch(u);if(r.ok){const j=await r.json();setConversations(j.data||[]);}}catch{}
+  },[workspaceId]);
+
+  const loadConv=async(id:string)=>{
+    try{const r=await fetch(`/api/v1/ai/conversations/${id}`);if(!r.ok)return;
+    const j=await r.json();const data=j.data as{conversation:AiConversationSummary;messages:AiMessageRecord[]};
+    setConversationId(id);
+    setMessages(data.messages.map(m=>({id:m.id,role:m.role,content:m.content,intent:m.intent,citations:m.citations as AiChatResponse['citations'],eventDraft:m.eventDraft,createdAt:m.createdAt})));}catch{}
+  };
+  const delConv=async(id:string,e:React.MouseEvent)=>{
+    e.stopPropagation();
+    try{await fetch(`/api/v1/ai/conversations/${id}`,{method:'DELETE'});
+    setConversations(prev=>prev.filter(c=>c.id!==id));if(conversationId===id)newChat();}catch{}
+  };
+  const newChat=()=>{setMessages([]);setConversationId(null);setInput('');setTimeout(()=>inputRef.current?.focus(),100);};
+  const confirmMtg=async(msgId:string,draft:AiEventDraft)=>{
+    if(!workspaceId)return;
+    setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:true,scheduleError:null}:m));
+    try{
+      const agenda=(draft.agenda||[]).map((t,i)=>({id:`ag-${Date.now()}-${i}`,text:t,done:false,order:i}));
+      const r=await fetch(`/api/v1/workspaces/${workspaceId}/meetings`,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({title:draft.title,projectId:draft.projectId||projectId||undefined,
+          scheduledStart:draft.scheduledStart,scheduledEnd:draft.scheduledEnd,
+          timezone:draft.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',
+          notes:draft.notes||'',agenda,participantIds:draft.participantIds||[]})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error?.message||j.error||'Failed');
+      setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:false,scheduledMeeting:j.data}:m));
+      try{onMeetingScheduled?.(j.data);}catch{}
+    }catch(e:any){setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:false,scheduleError:e.message||'Failed'}:m));}
+  };
+  const send=async(txt?:string)=>{
+    const text=(txt??input).trim();if(!text||isLoading)return;
+    setInput('');
+    const um:ChatMessage={id:`u-${Date.now()}`,role:'user',content:text,createdAt:new Date().toISOString()};
+    const lm:ChatMessage={id:`l-${Date.now()}`,role:'assistant',content:'',createdAt:new Date().toISOString(),isLoading:true};
+    setMessages(prev=>[...prev,um,lm]);setIsLoading(true);
+    try{
+      const r=await fetch('/api/v1/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message:text,workspaceId:workspaceId||undefined,projectId:selProjId||undefined,
+          projectAware:projAware!==false,conversationId:conversationId||undefined})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error?.message||j.error||'Failed');
+      const data=j.data as AiChatResponse;
+      if(!conversationId){setConversationId(data.conversationId);loadConvs();}
+      setMessages(prev=>prev.map(m=>m.isLoading?{id:data.messageId,role:'assistant' as const,content:data.answer,intent:data.intent,citations:data.citations,eventDraft:data.eventDraft,createdAt:new Date().toISOString(),isLoading:false}:m));
+    }catch(e:any){
+      setMessages(prev=>prev.map(m=>m.isLoading?{id:`e-${Date.now()}`,role:'assistant' as const,content:`Sorry, I hit an error: ${e.message}`,createdAt:new Date().toISOString(),isLoading:false}:m));
+    }finally{setIsLoading(false);setTimeout(()=>inputRef.current?.focus(),100);}
+  };
+  const onKey=(e:React.KeyboardEvent<HTMLTextAreaElement>)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}};
+  const empty=messages.length===0;
+  const grouped=groupByDate(conversations);
+  return (
+    <div className="fixed inset-0 z-50 flex bg-white dark:bg-[#0A0A0A] font-sans">
+      {/* SIDEBAR */}
+      <aside className={`${sidebarOpen?'w-64':'w-0'} shrink-0 flex flex-col bg-[#F7F8FA] dark:bg-[#111111] border-r border-slate-200 dark:border-zinc-800 transition-all duration-300 overflow-hidden`}>
+        <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <img src="/brand/kai-logo.png" alt="Mako" className="w-10 h-10 object-contain shrink-0"/>
+            <span className="text-lg font-bold tracking-tight text-slate-800 dark:text-zinc-100">Mako</span>
+          </div>
+          <button onClick={newChat} title="New chat" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-zinc-700 transition"><SquarePen className="w-4 h-4"/></button>
+        </div>
+        <div className="px-3 py-3 shrink-0">
+          <button onClick={newChat} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-[13px] font-semibold shadow-sm transition">
+            <Plus className="w-4 h-4 shrink-0"/>New chat
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-2 pb-4 min-h-0">
+          {conversations.length===0?(
+            <div className="px-3 py-8 text-center">
+              <MessageSquare className="w-6 h-6 text-slate-300 dark:text-zinc-600 mx-auto mb-2"/>
+              <p className="text-[12px] text-slate-400 dark:text-zinc-500">No conversations yet</p>
+              <p className="text-[11px] text-slate-400 dark:text-zinc-600 mt-0.5">Start chatting with Mako!</p>
+            </div>
+          ):(
+            grouped.map(g=>(
+              <div key={g.label} className="mb-3">
+                <div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 select-none">{g.label}</div>
+                <div className="space-y-0.5">
+                  {g.items.map(c=>(
+                    <div key={c.id} onClick={()=>loadConv(c.id)} className={`group relative flex items-center gap-2 px-2.5 py-2 rounded-lg cursor-pointer transition ${conversationId===c.id?'bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300':'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'}`}>
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-zinc-500"/>
+                      <span className="flex-1 min-w-0 text-[12px] leading-snug truncate pr-5">{c.title}</span>
+                      <button onClick={e=>delConv(c.id,e)} className="absolute right-1.5 opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition" title="Delete"><Trash2 className="w-3 h-3"/></button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </aside>
+      {/* MAIN */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top bar */}
+        <header className="h-14 flex items-center justify-between px-4 border-b border-slate-200 dark:border-zinc-800 shrink-0 bg-white dark:bg-[#0A0A0A]">
+          <div className="flex items-center gap-2.5">
+            <button onClick={()=>setSidebarOpen(v=>!v)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"><Menu className="w-4 h-4"/></button>
+            {!sidebarOpen&&(<div className="flex items-center gap-2.5 mr-2"><img src="/brand/kai-logo.png" alt="Mako" className="w-9 h-9 object-contain shrink-0"/><span className="text-base font-bold text-slate-800 dark:text-zinc-100">Mako</span></div>)}
+            {/* Project dropdown */}
+            <div className="relative" ref={projDDRef}>
+              <button type="button" onClick={()=>setProjDDOpen(v=>!v)} className="flex items-center gap-1.5 text-[12px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 transition">
+                <Folder className="w-3.5 h-3.5 text-violet-500 shrink-0"/>
+                <span className="max-w-[140px] truncate">{curProj?curProj.name:'All projects'}</span>
+                <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${projDDOpen?'rotate-180':''}`}/>
+              </button>
+              {projDDOpen&&(
+                <div className="absolute left-0 top-full mt-1.5 w-64 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 py-1.5">
+                  <div className="px-3 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Project Scope</div>
+                  <button type="button" onClick={()=>{setSelProjId(undefined);setProjDDOpen(false);}} className={`w-full flex items-center justify-between px-3 py-2 text-left text-[13px] hover:bg-slate-50 dark:hover:bg-zinc-800 transition ${!selProjId?'text-violet-600 dark:text-violet-400 font-semibold':'text-slate-700 dark:text-zinc-300'}`}>
+                    <div className="flex items-center gap-2"><LayoutGrid className="w-3.5 h-3.5 text-slate-400 shrink-0"/><span>All projects</span></div>
+                    {!selProjId&&<Check className="w-3.5 h-3.5 text-violet-600"/>}
+                  </button>
+                  <div className="my-1 border-t border-slate-100 dark:border-zinc-800"/>
+                  <div className="max-h-52 overflow-y-auto">
+                    {projects.map(p=>{const s=selProjId===p.id;return(
+                      <button key={p.id} type="button" onClick={()=>{setSelProjId(p.id);setProjDDOpen(false);}} className={`w-full flex items-center justify-between px-3 py-2 text-left text-[13px] hover:bg-slate-50 dark:hover:bg-zinc-800 transition ${s?'text-violet-600 dark:text-violet-400 font-semibold':'text-slate-700 dark:text-zinc-300'}`}>
+                        <div className="flex items-center gap-2 truncate"><Folder className="w-3.5 h-3.5 text-violet-500 shrink-0"/><span className="truncate">{p.name}</span></div>
+                        {s&&<Check className="w-3.5 h-3.5 text-violet-600 shrink-0"/>}
+                      </button>);
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+            {/* Project-aware toggle */}
+            <button type="button" onClick={()=>setProjAware(v=>!v)} className={`inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 border transition ${projAware?'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 hover:bg-violet-100':'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 hover:bg-slate-200'}`}>
+              <Sparkles className={`w-3 h-3 ${projAware?'text-violet-500':'text-slate-400'}`}/>
+              <span>{projAware?'Project-aware':'Context paused'}</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${projAware?'bg-emerald-500 animate-pulse':'bg-slate-400'}`}/>
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={newChat} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[12px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition">
+              <PenSquare className="w-3.5 h-3.5"/>New chat
+            </button>
+            <button onClick={onClose} title="Return to workspace" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"><X className="w-4 h-4"/></button>
+          </div>
+        </header>
+        {/* Chat body */}
+        <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
+          <div className="flex-1 overflow-y-auto min-h-0 pb-36">
+            {empty?(
+              <div className="flex flex-col items-center px-6 pt-16 pb-8 max-w-2xl mx-auto w-full">
+                <h1 className="text-[28px] sm:text-[32px] font-bold text-slate-900 dark:text-zinc-50 mb-2.5 text-center tracking-tight">What can I help you ship today?</h1>
+                <p className="text-sm text-slate-500 dark:text-zinc-400 text-center mb-8 max-w-sm leading-relaxed">
+                  {projAware?"I'm Mako — your project-aware AI teammate. Ask anything about your workspace.":"I'm Mako — your AI copilot. Project context is paused."}
+                </p>
+                <div className="grid grid-cols-2 gap-3 w-full mb-8">
+                  {CARDS.map(card=>{const Icon=card.icon;return(
+                    <button key={card.prompt} onClick={()=>send(card.prompt)} className="flex items-start gap-3 p-4 bg-white dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-700/80 rounded-2xl hover:border-violet-300 dark:hover:border-violet-700 hover:shadow-md transition text-left">
+                      <div className={`w-9 h-9 rounded-xl ${card.bg} flex items-center justify-center shrink-0`}><Icon className={`w-[18px] h-[18px] ${card.ic}`}/></div>
+                      <div className="flex-1 min-w-0"><p className="text-[13px] font-semibold text-slate-800 dark:text-zinc-100 leading-tight mb-1">{card.title}</p><p className="text-[12px] text-slate-500 dark:text-zinc-400 leading-snug">{card.desc}</p></div>
+                    </button>);
+                  })}
+                </div>
+                {conversations.length>0&&(
+                  <div className="w-full border border-slate-200 dark:border-zinc-700/80 rounded-2xl overflow-hidden">
+                    <div className="flex items-center gap-1.5 px-4 py-3 bg-slate-50 dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-700/80 text-[12px] font-semibold text-slate-600 dark:text-zinc-400">
+                      <Clock className="w-3.5 h-3.5"/>Recent conversations
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                      {conversations.slice(0,4).map(c=>(
+                        <button key={c.id} onClick={()=>loadConv(c.id)} className="w-full flex items-center gap-3 px-4 py-3 bg-white dark:bg-zinc-900/50 hover:bg-slate-50 dark:hover:bg-zinc-800 text-left transition group">
+                          <div className="w-8 h-8 rounded-xl bg-violet-50 dark:bg-violet-950/50 flex items-center justify-center shrink-0"><MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-400"/></div>
+                          <div className="flex-1 min-w-0"><p className="text-[13px] font-medium text-slate-800 dark:text-zinc-100 truncate">{c.title}</p><p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">{formatRelativeTime(c.updatedAt)}</p></div>
+                          <ArrowRight className="w-4 h-4 text-slate-300 dark:text-zinc-600 group-hover:text-violet-400 transition"/>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ):(
+              <div className="max-w-3xl mx-auto w-full px-6 py-6 space-y-6">
+                {messages.map(msg=>(
+                  <div key={msg.id} className={`flex gap-3 ${msg.role==='user'?'justify-end':'justify-start'}`}>
+                    {msg.role==='assistant'&&(
+                      <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-zinc-800/90 border border-slate-200/80 dark:border-zinc-700/80 flex items-center justify-center shrink-0 mt-0.5 shadow-sm p-1">
+                        <img src="/brand/kai-logo.png" alt="Mako" className="w-full h-full object-contain" />
+                      </div>
+                    )}
+                    <div className={`flex flex-col gap-1 max-w-[82%] ${msg.role==='user'?'items-end':'items-start'}`}>
+                      {msg.role==='assistant'&&(
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          {msg.isLoading ? (
+                            <span className="text-[12px] font-medium text-slate-400 dark:text-zinc-400 flex items-center gap-1.5">
+                              <span>Thinking</span>
+                              <span className="flex gap-0.5">
+                                <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+                                <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '150ms' }} />
+                                <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+                              </span>
+                            </span>
+                          ) : (
+                            <>
+                              <span className="text-[12px] font-semibold text-slate-800 dark:text-zinc-200">Mako</span>
+                              {msg.intent&&msg.intent!=='freeform'&&INTENT_META[msg.intent]&&(
+                                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 dark:text-zinc-500 font-medium">
+                                  <span>·</span>
+                                  {React.createElement(INTENT_META[msg.intent].icon,{className:`w-3 h-3 ${INTENT_META[msg.intent].color}`})}
+                                  <span>{INTENT_META[msg.intent].label}</span>
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                      <div className={`rounded-2xl px-4 py-3 ${msg.role==='user'?'bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-tr-sm shadow-md shadow-violet-200/60 dark:shadow-violet-950/40':'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'}`}>
+                        {msg.isLoading?(<div className="flex gap-1 py-1"><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'0ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'150ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'300ms'}}/></div>
+                        ):msg.role==='user'?(<p className="text-sm leading-relaxed">{msg.content}</p>):(<RenderMessage content={msg.content}/>)}
+                      </div>
+                      {(msg.eventDraft||msg.scheduledMeeting)&&(
+                        <div className="w-full mt-1 rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-gradient-to-b from-violet-50/80 to-white dark:from-violet-950/20 dark:to-zinc-900 p-4 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between border-b border-violet-100 dark:border-violet-900/40 pb-2.5">
+                            <div className="flex items-center gap-1.5 text-[13px] font-bold text-violet-900 dark:text-violet-300"><Calendar className="w-4 h-4 text-violet-600 dark:text-violet-400"/><span>{msg.scheduledMeeting?'Calendar Event Confirmed':'Proposed Calendar Event'}</span></div>
+                            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${msg.scheduledMeeting?'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800':'bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800'}`}>{msg.scheduledMeeting?'Confirmed':'Pending'}</span>
+                          </div>
+                          <p className="font-bold text-slate-900 dark:text-zinc-100">{msg.scheduledMeeting?.title||msg.eventDraft?.title}</p>
+                          <div className="flex items-center gap-2 text-[13px] text-slate-600 dark:text-zinc-300">
+                            <Clock className="w-3.5 h-3.5 text-violet-500 shrink-0"/>
+                            <span>{new Date(msg.scheduledMeeting?.scheduledStart||msg.eventDraft?.scheduledStart||'').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}{' · '}{new Date(msg.scheduledMeeting?.scheduledStart||msg.eventDraft?.scheduledStart||'').toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}{' – '}{new Date(msg.scheduledMeeting?.scheduledEnd||msg.eventDraft?.scheduledEnd||'').toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span>
+                          </div>
+                          {msg.scheduleError&&(<div className="flex items-center gap-1.5 p-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-[12px] text-red-700 dark:text-red-300"><AlertCircle className="w-3.5 h-3.5 shrink-0"/><span>{msg.scheduleError}</span></div>)}
+                          {!msg.scheduledMeeting?(
+                            <button onClick={()=>confirmMtg(msg.id,msg.eventDraft!)} disabled={msg.isScheduling} className="w-full flex items-center justify-center gap-2 py-2.5 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white rounded-xl text-[13px] font-semibold transition">
+                              {msg.isScheduling?<><Loader2 className="w-3.5 h-3.5 animate-spin"/><span>Scheduling...</span></>:<><Calendar className="w-3.5 h-3.5"/><span>Confirm and Add to Calendar</span></>}
+                            </button>
+                          ):msg.scheduledMeeting.roomName?(<a href={`/rooms/${msg.scheduledMeeting.roomName}`} target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[13px] font-semibold transition"><Video className="w-3.5 h-3.5"/><span>Join Meeting Room</span></a>):null}
+                        </div>
+                      )}
+                      {msg.citations&&msg.citations.length>0&&(
+                        <div className="flex flex-wrap gap-1 px-1">
+                          {msg.citations.slice(0,6).map((c,i)=>(<span key={`${c.id}-${i}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-[11px] font-medium text-slate-500 dark:text-zinc-400" title={c.label}><ChevronRight className="w-2.5 h-2.5 text-violet-400"/>{c.key||c.label.slice(0,20)}</span>))}
+                        </div>
+                      )}
+                    </div>
+                    {msg.role==='user'&&(<div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 mt-0.5"><User className="w-4 h-4 text-slate-500 dark:text-zinc-400"/></div>)}
+                  </div>
+                ))}
+                <div ref={bottomRef}/>
+              </div>
+            )}
+          </div>
+          {/* Input */}
+          <div className="absolute bottom-0 inset-x-0 z-10 px-6 py-4 bg-gradient-to-t from-white dark:from-[#0A0A0A] via-white/95 dark:via-[#0A0A0A]/95 to-transparent">
+            <div className="max-w-3xl mx-auto">
+              <div className="flex items-end gap-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-2xl px-4 py-3 focus-within:border-violet-400 dark:focus-within:border-violet-600 transition shadow-lg dark:shadow-black/30">
+                <button type="button" disabled title="Attach file (coming soon)" className="text-slate-300 dark:text-zinc-600 shrink-0 mb-0.5 cursor-default"><Paperclip className="w-4 h-4"/></button>
+                <textarea ref={inputRef} rows={1} value={input}
+                  onChange={e=>{setInput(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px';}}
+                  onKeyDown={onKey}
+                  placeholder={projAware?'Ask Mako anything about your project, calendar, or tasks…':'Ask Mako anything (project context paused)…'}
+                  disabled={isLoading}
+                  className="flex-1 resize-none text-sm text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 bg-transparent focus:outline-none min-h-[24px] max-h-[160px] leading-relaxed"
+                  style={{height:'24px'}}/>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10px] text-slate-300 dark:text-zinc-600 font-medium hidden sm:block select-none">Enter</span>
+                  <button onClick={()=>send()} disabled={!input.trim()||isLoading} className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition shadow-sm">
+                    {isLoading?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<Send className="w-3.5 h-3.5"/>}
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-400 dark:text-zinc-500 text-center mt-2 select-none">Mako can make mistakes. Review important information carefully.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

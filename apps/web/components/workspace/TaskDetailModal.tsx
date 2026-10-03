@@ -1189,7 +1189,7 @@ export function TaskDetailModal({
         body: JSON.stringify({ question: q }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Kai could not answer.');
+      if (!res.ok) throw new Error(json.error || 'Mako could not answer.');
       setAiChat((prev) => {
         const next = [...prev];
         next[next.length - 1] = {
@@ -1200,7 +1200,7 @@ export function TaskDetailModal({
         return next;
       });
     } catch (err: any) {
-      const message = err.message || 'Kai could not answer.';
+      const message = err.message || 'Mako could not answer.';
       setAiChat((prev) => {
         const next = [...prev];
         next[next.length - 1] = { q, a: null, error: message };
@@ -1596,15 +1596,15 @@ export function TaskDetailModal({
         body: JSON.stringify({ text: context.slice(0, 4000), action: 'improve' }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Kai could not improve the description');
+      if (!res.ok) throw new Error(json.error || 'Mako could not improve the description');
       const text = String(json.data?.result || '').trim();
-      if (!text) throw new Error('Kai returned an empty suggestion');
+      if (!text) throw new Error('Mako returned an empty suggestion');
       // Auto-fill the box as a draft (NOT dirty, so autosave stays quiet until Apply).
       setDescDraft(text);
       setDescDirty(false);
       setDescKai({ status: 'ready', original, wasEditing, showRefine: false, refinePrompt: '' });
     } catch (err: any) {
-      setDescKai({ status: 'error', original, wasEditing, error: err?.message || 'Kai failed', showRefine: false, refinePrompt: '' });
+      setDescKai({ status: 'error', original, wasEditing, error: err?.message || 'Mako failed', showRefine: false, refinePrompt: '' });
     }
   };
 
@@ -1640,16 +1640,16 @@ export function TaskDetailModal({
         body: JSON.stringify({ text: context.slice(0, 4000), action: 'generate_acceptance_criteria' }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Kai suggest failed');
+      if (!res.ok) throw new Error(json.error || 'Mako suggest failed');
       const items: string[] = String(json.data?.result || '')
         .split('\n')
         .map((l: string) => l.replace(/^[\s*\-\d.)\]•✓✔☐☑]+/, '').trim())
         .filter((l: string) => l.length > 1)
         .slice(0, 10);
-      if (items.length === 0) throw new Error('Kai returned no suggestions');
+      if (items.length === 0) throw new Error('Mako returned no suggestions');
       setCritKai({ items, selected: items.map((_, i) => i), expanded: false, loading: false, error: null });
     } catch (err: any) {
-      setCritKai({ items: [], selected: [], expanded: false, loading: false, error: err?.message || 'Kai suggest failed' });
+      setCritKai({ items: [], selected: [], expanded: false, loading: false, error: err?.message || 'Mako suggest failed' });
     }
   };
 
@@ -1683,12 +1683,12 @@ export function TaskDetailModal({
         }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Kai breakdown failed');
+      if (!res.ok) throw new Error(json.error || 'Mako breakdown failed');
       const items = (json.data?.subtasks || []).slice(0, 10);
-      if (items.length === 0) throw new Error('Kai returned no suggestions');
+      if (items.length === 0) throw new Error('Mako returned no suggestions');
       setSubKai({ items, selected: items.map((_: any, i: number) => i), expanded: false, loading: false, error: null });
     } catch (err: any) {
-      setSubKai({ items: [], selected: [], expanded: false, loading: false, error: err?.message || 'Kai breakdown failed' });
+      setSubKai({ items: [], selected: [], expanded: false, loading: false, error: err?.message || 'Mako breakdown failed' });
     }
   };
 
@@ -1721,7 +1721,7 @@ export function TaskDetailModal({
   // Glowing "Kai is thinking" pill rendered on top of a field's text area.
   const kaiThinkingPill = (label: string) => (
     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] shadow-[0_0_22px_rgba(99,102,241,0.45)] animate-pulse">
-      <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+      <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
       <span className="text-[11px] font-bold text-[#4338CA]">{label}</span>
       <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
     </div>
@@ -3215,7 +3215,7 @@ export function TaskDetailModal({
                       {descToolbarButton('Checklist', () => applyWrap('', '', '- [ ] '), <CheckSquare className="w-3.5 h-3.5" />, false)}
                       {descToolbarButton('Link', handleInsertLink, <Link2 className="w-3.5 h-3.5" />, activeFormats.link)}
                       {descToolbarButton('Code', () => applyWrap('`', '`'), <Code2 className="w-3.5 h-3.5" />, activeFormats.code)}
-                      {descToolbarButton('Ask Kai to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />)}
+                      {descToolbarButton('Ask Mako to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />)}
                       <div className="relative">
                         <button
                           type="button"
@@ -3258,7 +3258,7 @@ export function TaskDetailModal({
                     </div>
                     {/* ── Inline Kai (description): thinking pill / refine-ignore-apply ── */}
                     {descKai?.status === 'thinking' && (
-                      <div className="px-2.5 pt-2">{kaiThinkingPill('Kai is improving your description…')}</div>
+                      <div className="px-2.5 pt-2">{kaiThinkingPill('Mako is improving your description…')}</div>
                     )}
                     {descKai?.status === 'error' && (
                       <div className="mx-2.5 mt-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
@@ -3274,8 +3274,8 @@ export function TaskDetailModal({
                     {descKai?.status === 'ready' && (
                       <div className="px-2.5 pt-2 space-y-2">
                         <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE]">
-                          <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
-                          <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai rewrote your description — review it below</span>
+                          <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+                          <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako rewrote your description — review it below</span>
                           <button
                             type="button"
                             onClick={() => setDescKai((p) => (p ? { ...p, showRefine: !p.showRefine } : p))}
@@ -3309,7 +3309,7 @@ export function TaskDetailModal({
                             <input
                               value={descKai.refinePrompt}
                               onChange={(e) => setDescKai((p) => (p ? { ...p, refinePrompt: e.target.value } : p))}
-                              placeholder="Tell Kai how to refine it… (e.g. make it shorter)"
+                              placeholder="Tell Mako how to refine it… (e.g. make it shorter)"
                               className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
                             />
                             <button
@@ -3369,7 +3369,7 @@ export function TaskDetailModal({
                       {descToolbarButton('Bullet list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '- '), 50); }, <List className="w-3.5 h-3.5" />)}
                       {descToolbarButton('Numbered list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '1. '), 50); }, <ListOrdered className="w-3.5 h-3.5" />)}
                       {descToolbarButton('Code', () => { enterDescEdit(); setTimeout(() => applyWrap('`', '`'), 50); }, <Code2 className="w-3.5 h-3.5" />)}
-                      {descToolbarButton('Ask Kai to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />)}
+                      {descToolbarButton('Ask Mako to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />)}
                     </div>
                     <div
                       onClick={enterDescEdit}
@@ -3438,7 +3438,7 @@ export function TaskDetailModal({
                 </div>
                 <div
                   className={`border border-slate-200 rounded-xl p-3 space-y-2 bg-white w-full max-w-full ${canEdit && !showAddCriterion ? 'cursor-text' : ''}`}
-                  title={canEdit && !showAddCriterion ? 'Click anywhere to add — Kai will suggest criteria' : undefined}
+                  title={canEdit && !showAddCriterion ? 'Click anywhere to add — Mako will suggest criteria' : undefined}
                   onClick={(e) => {
                     if (!canEdit || showAddCriterion) return;
                     if ((e.target as HTMLElement).closest('button, input, label, a, textarea')) return;
@@ -3448,7 +3448,7 @@ export function TaskDetailModal({
                 >
                   {criteria.length === 0 && !showAddCriterion && (
                     <p className="text-[11px] text-slate-400 italic px-1 py-1">
-                      No acceptance criteria yet. Click anywhere here — Kai will draft some for you.
+                      No acceptance criteria yet. Click anywhere here — Mako will draft some for you.
                     </p>
                   )}
                   {criteria.map((c, idx) => (
@@ -3548,7 +3548,7 @@ export function TaskDetailModal({
                     </div>
                   ))}
                   {/* ── Inline Kai (criteria): thinking → View N suggestions → list ── */}
-                  {critKai?.loading && kaiThinkingPill('Kai is drafting acceptance criteria…')}
+                  {critKai?.loading && kaiThinkingPill('Mako is drafting acceptance criteria…')}
                   {critKai && !critKai.loading && critKai.error && (
                     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
                       <span className="flex-1 truncate">{critKai.error}</span>
@@ -3566,8 +3566,8 @@ export function TaskDetailModal({
                       onClick={() => setCritKai((p) => (p ? { ...p, expanded: true } : p))}
                       className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
                     >
-                      <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
-                      <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai drafted {critKai.items.length} suggestions</span>
+                      <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+                      <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako drafted {critKai.items.length} suggestions</span>
                       <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
                         View {critKai.items.length} suggestion{critKai.items.length === 1 ? '' : 's'}
                       </span>
@@ -3649,10 +3649,10 @@ export function TaskDetailModal({
                           <button
                             type="button"
                             onClick={() => void runCritKai()}
-                            title="Ask Kai for suggestions"
+                            title="Ask Mako for suggestions"
                             className="p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0"
                           >
-                            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
+                            <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
                           </button>
                         )}
                         <button
@@ -3727,7 +3727,7 @@ export function TaskDetailModal({
                   </div>
                   <div
                     className={`border border-slate-200 rounded-xl p-3 bg-white w-full max-w-full space-y-2 ${canEdit && !addingSubtask ? 'cursor-text' : ''}`}
-                    title={canEdit && !addingSubtask ? 'Click anywhere to add — Kai will suggest subtasks' : undefined}
+                    title={canEdit && !addingSubtask ? 'Click anywhere to add — Mako will suggest subtasks' : undefined}
                     onClick={(e) => {
                       if (!canEdit || addingSubtask) return;
                       if ((e.target as HTMLElement).closest('button, input, label, a, textarea, select')) return;
@@ -3759,7 +3759,7 @@ export function TaskDetailModal({
                         {subtasks.length === 0 && !addingSubtask && (
                           <div className="py-2 text-center sm:text-left space-y-1">
                             <p className="text-[12px] font-medium text-slate-700">No subtasks yet</p>
-                            <p className="text-[11px] text-slate-400">Break this work into smaller pieces to track granular progress. Click anywhere here — Kai will suggest some.</p>
+                            <p className="text-[11px] text-slate-400">Break this work into smaller pieces to track granular progress. Click anywhere here — Mako will suggest some.</p>
                           </div>
                         )}
                         {subtasks.map((sub: any) => {
@@ -3872,7 +3872,7 @@ export function TaskDetailModal({
                           );
                         })}
                         {/* ── Inline Kai (subtasks): thinking → View N suggestions → list ── */}
-                        {subKai?.loading && kaiThinkingPill('Kai is breaking this work down…')}
+                        {subKai?.loading && kaiThinkingPill('Mako is breaking this work down…')}
                         {subKai && !subKai.loading && subKai.error && (
                           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
                             <span className="flex-1 truncate">{subKai.error}</span>
@@ -3890,8 +3890,8 @@ export function TaskDetailModal({
                             onClick={() => setSubKai((p) => (p ? { ...p, expanded: true } : p))}
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
                           >
-                            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
-                            <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai suggested {subKai.items.length} subtasks</span>
+                            <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+                            <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako suggested {subKai.items.length} subtasks</span>
                             <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
                               View {subKai.items.length} suggestion{subKai.items.length === 1 ? '' : 's'}
                             </span>
@@ -3976,10 +3976,10 @@ export function TaskDetailModal({
                                 <button
                                   type="button"
                                   onClick={() => void runSubKai()}
-                                  title="Ask Kai for suggestions"
+                                  title="Ask Mako for suggestions"
                                   className="p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0"
                                 >
-                                  <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
+                                  <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
                                 </button>
                               )}
                               <button
@@ -5033,9 +5033,9 @@ export function TaskDetailModal({
                 <div className="border border-[#E0E7FF] dark:border-zinc-800 bg-gradient-to-b from-[#F7F9FF] via-[#F5F3FF] to-[#FAF8FF] dark:from-[#1C1B3D] dark:via-[#16162E] dark:to-[#101828] rounded-xl p-3.5 shadow-[0_4px_20px_rgba(12,102,228,0.04)] min-w-0 overflow-hidden">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <img src="/brand/kai-logo.png" alt="Kai" width={18} height={18} className="shrink-0 w-[18px] h-[18px] object-contain" />
+                      <img src="/brand/kai-logo.png" alt="Mako" width={18} height={18} className="shrink-0 w-[18px] h-[18px] object-contain" />
                       <h4 className="text-[13px] font-bold text-slate-900 truncate">
-                        Ask Kai
+                        Ask Mako
                       </h4>
                       <span className="px-2 py-0.5 rounded-md bg-[#EDEFFE] text-[#5243AA] text-[10px] font-semibold">
                         Beta

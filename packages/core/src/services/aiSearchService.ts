@@ -188,7 +188,7 @@ ${contextLines.join('\n\n')}
 
 Provide a direct, concise 2-to-3 sentence answer addressing the user's search query based on the retrieved items above. Reference specific task keys (e.g. TASK-12) or meeting titles where applicable.`;
 
-    const systemPrompt = 'You are Kai Search. Answer queries concisely using only the provided context.';
+    const systemPrompt = 'You are Mako Search. Answer queries concisely using only the provided context.';
     const llmAnswer = await callLlmPublic(prompt, systemPrompt);
 
     answer =

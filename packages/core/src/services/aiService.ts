@@ -88,7 +88,7 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
         body: JSON.stringify({
           model: nvidiaModel,
           messages: [
-            { role: 'system', content: systemPrompt || 'You are Kai, Klyro\'s developer platform assistant.' },
+            { role: 'system', content: systemPrompt || 'You are Mako, Klyro\'s developer platform assistant.' },
             { role: 'user', content: prompt },
           ],
           temperature: 0.3,
@@ -119,7 +119,7 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           messages: [
-            { role: 'system', content: systemPrompt || 'You are Kai, Klyro\'s developer platform assistant.' },
+            { role: 'system', content: systemPrompt || 'You are Mako, Klyro\'s developer platform assistant.' },
             { role: 'user', content: prompt },
           ],
           temperature: 0.3,
@@ -173,7 +173,7 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
         body: JSON.stringify({
           model: 'claude-3-5-haiku-20241022',
           max_tokens: 1500,
-          system: systemPrompt || 'You are Kai, Klyro\'s developer platform assistant.',
+          system: systemPrompt || 'You are Mako, Klyro\'s developer platform assistant.',
           messages: [{ role: 'user', content: prompt }],
         }),
       });
@@ -212,7 +212,7 @@ export async function callLlmWithHistory(
   const geminiKey = getEnvVar('GEMINI_API_KEY');
   const anthropicKey = getEnvVar('ANTHROPIC_API_KEY');
 
-  const sysContent = systemPrompt || 'You are Kai, Klyro\'s developer platform assistant.';
+  const sysContent = systemPrompt || 'You are Mako, Klyro\'s developer platform assistant.';
 
   // Build the full message array with system at the front
   const fullMessages = [
@@ -1045,12 +1045,12 @@ export async function askWorkItem(
     // best-effort
   }
 
-  const systemPrompt = `You are Kai, a work-item assistant. Answer ONLY from the context below, which the user is authorized to see.
+  const systemPrompt = `You are Mako, a work-item assistant. Answer ONLY from the context below, which the user is authorized to see.
 Rules: describe potential blockers as POTENTIAL, never definitive, unless state proves it. If the context lacks the answer, say "I don't have enough information" plainly. Keep answers under 180 words. When you reference a work item, meeting, or file, use its exact key/title.`;
   const answer = await callLlm(`Context:\n${lines.join('\n')}\n\nQuestion: ${q}`, systemPrompt);
   if (!answer) {
     throw new Error(
-      'Kai is not configured (no LLM provider key). Ask an admin to set it up.'
+      'Mako is not configured (no LLM provider key). Ask an admin to set it up.'
     );
   }
   return { answer: answer.trim(), citations };

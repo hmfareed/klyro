@@ -321,7 +321,7 @@ export function AiChatPanel({
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
-            ? { ...m, isScheduling: false, scheduleError: 'Missing workspace context — please reopen Kai from your workspace and try again.' }
+            ? { ...m, isScheduling: false, scheduleError: 'Missing workspace context — please reopen Mako from your workspace and try again.' }
             : m
         )
       );
@@ -547,8 +547,8 @@ export function AiChatPanel({
               </h2>
               <p className="text-xs text-slate-500 dark:text-zinc-300 text-center mb-7 max-w-xs leading-relaxed">
                 {projectAware
-                  ? "I'm Kai — your project-aware agile teammate. Ask me anything about your project, and I'll use your workspace context to give you the best answers."
-                  : "I'm Kai — your technical pair-programming copilot. Workspace context is paused; answers are generated directly without injecting workspace tasks or schedule."}
+                  ? "I'm Mako — your project-aware agile teammate. Ask me anything about your project, and I'll use your workspace context to give you the best answers."
+                  : "I'm Mako — your technical pair-programming copilot. Workspace context is paused; answers are generated directly without injecting workspace tasks or schedule."}
               </p>
 
 
@@ -900,7 +900,7 @@ export function AiChatPanel({
                 e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
               }}
               onKeyDown={handleKeyDown}
-              placeholder={projectAware ? "Ask Kai anything about your project, calendar, or tasks…" : "Ask Kai anything (project context paused)…"}
+              placeholder={projectAware ? "Ask Mako anything about your project, calendar, or tasks…" : "Ask Mako anything (project context paused)…"}
 
               disabled={isLoading}
               className="flex-1 resize-none text-xs text-slate-900 dark:text-ink-primary placeholder-slate-400 dark:placeholder-zinc-500 bg-transparent focus:outline-none min-h-[20px] max-h-[120px] leading-relaxed"

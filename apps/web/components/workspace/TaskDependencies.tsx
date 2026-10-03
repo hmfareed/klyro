@@ -388,10 +388,10 @@ export function TaskDependencies({
                 <button
                   type="button"
                   onClick={() => void runDepKai()}
-                  title="Ask Kai to find related work"
+                  title="Ask Mako to find related work"
                   className="p-1 rounded-lg hover:bg-slate-200/50 transition"
                 >
-                  <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
+                  <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
                 </button>
               )}
               <button

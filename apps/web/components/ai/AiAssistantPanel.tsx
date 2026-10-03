@@ -356,11 +356,11 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
       <div className="px-5 py-3.5 border-b border-slate-100 dark:border-line-soft flex items-center justify-between">
         <div className="flex items-center gap-3.5">
           <div className="w-16 h-16 shrink-0">
-            <img src="/brand/kai-logo.png" alt="Kai" className="w-full h-full object-contain" />
+            <img src="/brand/kai-logo.png" alt="Mako" className="w-full h-full object-contain" />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-ink-primary leading-tight">
-              Kai
+              Mako
             </h2>
             <p className="text-[13px] text-slate-500 dark:text-zinc-400">Your AI teammate & agile copilot</p>
           </div>
@@ -372,7 +372,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
               type="button"
               onClick={() => setIsProjectDropdownOpen((v) => !v)}
               className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-ink-primary bg-slate-50 dark:bg-surface border border-slate-200 dark:border-line-soft hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1.5 transition shadow-sm"
-              title="Click to switch active project context for Kai"
+              title="Click to switch active project context for Mako"
             >
               <Folder className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
               <span className="max-w-[130px] sm:max-w-[170px] truncate">

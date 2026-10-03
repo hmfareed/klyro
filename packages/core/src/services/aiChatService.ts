@@ -209,7 +209,7 @@ export async function processAiChatMessage(
   } catch (err: any) {
 
     answer = err.message?.includes('not configured')
-      ? 'Kai is not configured yet. Please add an NVIDIA_API_KEY (or OpenAI/Gemini/Anthropic) to the environment.'
+      ? 'Mako is not configured yet. Please add an NVIDIA_API_KEY (or OpenAI/Gemini/Anthropic) to the environment.'
       : `I encountered an error: ${err.message}`;
   }
 
@@ -299,19 +299,19 @@ async function freeformWorkspaceChat(
     : '';
 
   const systemPrompt = isProjectAware
-    ? `You are Kai (short for Klyro AI), the intelligent pair-programming, technical agile copilot, and scrum assistant built into the Klyro developer platform.
+    ? `You are Mako, the intelligent pair-programming, technical agile copilot, and scrum assistant built into the Klyro developer platform.
 You have direct real-time access to the user's workspace, calendar, tasks, meetings, and projects.
 
 Guidelines:
-1. Your name is Kai. Always introduce yourself as Kai when asked your name or who you are.
+1. Your name is Mako. Always introduce yourself as Mako when asked your name or who you are.
 2. Always understand and respond directly to the user's natural language question.
 3. If the user asks about their calendar, schedule, or meetings (e.g. "Can you check my calendar", "Do I have any meetings today?"), inspect the REAL-TIME WORKSPACE DATA below and give a direct, helpful, and natural answer.
 4. If the user asks about tasks, blockers, or what to work on, use the real tasks provided in the context.
 5. If the user is just saying hello, asking "how are you", or asking a general question, reply warmly, conversationally, and naturally as an intelligent technical teammate.
 6. NEVER respond with a rigid canned list of template bullets unless the user explicitly asks "what can you do?". Always converse naturally in clear Markdown.
 7. Keep your responses concise, helpful, and technically accurate.${workspaceContextPrompt}`
-    : `You are Kai (short for Klyro AI), an intelligent coding and technical pair-programming assistant.
-Your name is Kai. Workspace and project context injection is currently turned off by the user. Answer questions directly, clearly, and concisely in Markdown as an expert software engineer and technical copilot.`;
+    : `You are Mako, an intelligent coding and technical pair-programming assistant.
+Your name is Mako. Workspace and project context injection is currently turned off by the user. Answer questions directly, clearly, and concisely in Markdown as an expert software engineer and technical copilot.`;
 
 
   // 2. Load prior messages from this conversation for multi-turn memory
@@ -350,7 +350,7 @@ Your name is Kai. Workspace and project context injection is currently turned of
 
   // 4. Call the LLM with the full history
   const answer = await callLlmWithHistory(allMessages, systemPrompt);
-  return answer || "I'm Kai, here to help with your projects, tasks, and meetings. Could you clarify what you'd like to check?";
+  return answer || "I'm Mako, here to help with your projects, tasks, and meetings. Could you clarify what you'd like to check?";
 }
 
 

@@ -657,10 +657,10 @@ export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription
             <button
               type="button"
               onClick={() => void runCommentKai()}
-              title="Ask Kai to draft a comment"
+              title="Ask Mako to draft a comment"
               className="absolute right-9 top-2.5 p-1 text-slate-400 hover:text-[#0C66E4] transition rounded-lg hover:bg-slate-200/50"
             >
-              <img src="/brand/kai-logo-black.png" alt="Kai" className="w-3.5 h-3.5 object-contain" />
+              <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
             </button>
             <input
               ref={fileInputRef}
