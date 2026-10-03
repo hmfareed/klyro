@@ -14,7 +14,6 @@ import {
   MessageSquare,
   Video,
   HardDrive,
-  Sparkles,
   HelpCircle,
   Settings,
   Search,
@@ -1314,7 +1313,6 @@ export default function WorkspaceDashboard() {
                   { name: 'Milestones', icon: Flag },
                   { name: 'Roadmaps', icon: GitBranch },
                   { name: 'People', icon: Users },
-                  { name: 'AI Assistant', label: 'AI Assistant', icon: Sparkles },
                   { name: 'Settings', icon: Settings },
                 ].map((item) => {
                   const active = activeNav === item.name || (item.name === 'Spaces' && activeNav === 'Spaces');
@@ -1607,24 +1605,6 @@ export default function WorkspaceDashboard() {
                     </button>
                   ))}
                 </div>
-
-                {/* AI Assistant */}
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav('AI Assistant')}
-                    className={`w-full flex items-center justify-between px-3 py-[7px] rounded-lg font-medium transition ${
-                      activeNav === 'AI Assistant'
-                        ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Sparkles className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-                      <span>AI Assistant</span>
-                    </span>
-                  </button>
-                </div>
               </nav>
             </>
           )}
@@ -1654,12 +1634,26 @@ export default function WorkspaceDashboard() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setActiveNav('AI Assistant')}
+              title="Open Kai — AI Assistant"
+              aria-label="Open Kai AI Assistant"
+              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-lg border bg-gradient-to-r from-[#FFE9E7] via-[#EFE9FF] to-[#E3F3FE] text-[12px] font-semibold transition shrink-0 ${
+                activeNav === 'AI Assistant' || activeNav === 'Ai'
+                  ? 'border-[#6366F1] text-[#4338CA] dark:text-white shadow-xs'
+                  : 'border-[#6366F1]/50 text-[#4338CA] dark:text-zinc-200 hover:border-[#6366F1] hover:shadow-xs'
+              }`}
+            >
+              <img src="/brand/kai-logo.png" alt="Kai" className="w-5 h-5 object-contain shrink-0" />
+              <span>Ask Kai</span>
+            </button>
+            <NotificationCenter />
+            <button
+              type="button"
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
               aria-label="Help"
             >
               <HelpCircle className="w-[18px] h-[18px]" />
             </button>
-            <NotificationCenter />
             <button
               type="button"
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
@@ -2803,7 +2797,7 @@ export default function WorkspaceDashboard() {
                 )}
 
                 {spaceTab === 'components' && (
-                  <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 shadow-sm">
+            <div className="bg-white dark:bg-black -m-6 rounded-none border-0 shadow-none h-[calc(100vh-3rem)] min-h-[560px] flex flex-col overflow-hidden">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">Components</h3>
                     <p className="text-xs text-slate-400 mt-0.5">Labels grouping work in {currentProject.name}.</p>
                     {labelsLoading ? (

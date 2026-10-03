@@ -346,19 +346,21 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
 
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-surface-sunken font-sans border-l border-slate-200 dark:border-line-soft">
+    <div className="flex flex-col h-full min-h-0 bg-white dark:bg-surface-sunken font-sans">
 
+      {/* ── Fixed header + tabs (chat scrolls underneath) ── */}
+      <div className="sticky top-0 z-20 bg-white dark:bg-surface-sunken shrink-0">
       {/* ── Header ── */}
-      <div className="px-5 py-3.5 border-b border-slate-100 dark:border-line-soft flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shrink-0">
-            <Sparkles className="w-5 h-5" />
+      <div className="px-5 py-3.5 border-b border-slate-100 dark:border-line-soft flex items-center justify-between">
+        <div className="flex items-center gap-3.5">
+          <div className="w-16 h-16 shrink-0">
+            <img src="/brand/kai-logo.png" alt="Kai" className="w-full h-full object-contain" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-ink-primary leading-tight">
-              Klyro AI Assistant
+            <h2 className="text-lg font-bold text-slate-900 dark:text-ink-primary leading-tight">
+              Kai
             </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Your project-aware teammate</p>
+            <p className="text-[13px] text-slate-500 dark:text-slate-400">Your AI teammate & agile copilot</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -368,7 +370,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
               type="button"
               onClick={() => setIsProjectDropdownOpen((v) => !v)}
               className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-ink-primary bg-slate-50 dark:bg-surface border border-slate-200 dark:border-line-soft hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1.5 transition shadow-sm"
-              title="Click to switch active project context for the AI Assistant"
+              title="Click to switch active project context for Kai"
             >
               <Folder className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
               <span className="max-w-[130px] sm:max-w-[170px] truncate">
@@ -532,6 +534,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             />
           </button>
         </div>
+      </div>
       </div>
 
 

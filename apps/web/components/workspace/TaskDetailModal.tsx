@@ -1103,7 +1103,7 @@ export function TaskDetailModal({
         body: JSON.stringify({ question: q }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Klyro AI could not answer.');
+      if (!res.ok) throw new Error(json.error || 'Kai could not answer.');
       setAiChat((prev) => {
         const next = [...prev];
         next[next.length - 1] = {
@@ -1114,7 +1114,7 @@ export function TaskDetailModal({
         return next;
       });
     } catch (err: any) {
-      const message = err.message || 'Klyro AI could not answer.';
+      const message = err.message || 'Kai could not answer.';
       setAiChat((prev) => {
         const next = [...prev];
         next[next.length - 1] = { q, a: null, error: message };
@@ -2318,7 +2318,7 @@ export function TaskDetailModal({
                 openAi('improve');
               }
             }}
-            title="Ask Klyro AI about this work item"
+            title="Ask Kai about this work item"
             className="h-7 px-2.5 rounded-lg border border-[#D9D6FE] bg-gradient-to-r from-[#EFF4FF] via-[#F2F0FF] to-[#F5F0FF] hover:from-[#E1E9FF] hover:via-[#E9E4FF] hover:to-[#EDE8FF] text-[11px] font-semibold text-[#4338CA] shadow-xs inline-flex items-center gap-1.5 transition shrink-0"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
@@ -2871,7 +2871,7 @@ export function TaskDetailModal({
                       openAi('improve');
                     }
                   }}
-                  title="Ask Klyro AI about this work item"
+                  title="Ask Kai about this work item"
                   className="inline-flex items-center gap-1.5 h-[28px] px-[10px] rounded-[8px] border border-[#D9D6FE] bg-gradient-to-r from-[#EFF4FF] via-[#F2F0FF] to-[#F5F0FF] hover:from-[#E1E9FF] hover:via-[#E9E4FF] hover:to-[#EDE8FF] text-[11.5px] font-semibold text-[#4338CA] shadow-[0_1px_2px_rgba(67,56,202,0.08)] transition shrink-0 leading-none"
                 >
                   <svg
@@ -4531,14 +4531,9 @@ export function TaskDetailModal({
                 <div className="border border-[#E0E7FF] bg-gradient-to-b from-[#F7F9FF] via-[#F5F3FF] to-[#FAF8FF] rounded-xl p-3.5 shadow-[0_4px_20px_rgba(12,102,228,0.04)] min-w-0 overflow-hidden">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0">
-                        <path d="M4.5 1C4.5 3 3 4.5 1 4.5C3 4.5 4.5 6 4.5 8C4.5 6 6 4.5 8 4.5C6 4.5 4.5 3 4.5 1Z" fill="#0C66E4" />
-                        <path d="M13.5 1C13.5 3 12 4.5 10 4.5C12 4.5 13.5 6 13.5 8C13.5 6 15 4.5 17 4.5C15 4.5 13.5 3 13.5 1Z" fill="#7C3AED" />
-                        <path d="M4.5 10C4.5 12 3 13.5 1 13.5C3 13.5 4.5 15 4.5 17C4.5 15 6 13.5 8 13.5C6 13.5 4.5 12 4.5 10Z" fill="#7C3AED" />
-                        <path d="M13.5 10C13.5 12 12 13.5 10 13.5C12 13.5 13.5 15 13.5 17C13.5 15 15 13.5 17 13.5C15 13.5 13.5 12 13.5 10Z" fill="#0C66E4" />
-                      </svg>
+                      <img src="/brand/kai-logo.png" alt="Kai" width={18} height={18} className="shrink-0 w-[18px] h-[18px] object-contain" />
                       <h4 className="text-[13px] font-bold text-slate-900 truncate">
-                        Klyro AI Assistant
+                        Ask Kai
                       </h4>
                       <span className="px-2 py-0.5 rounded-md bg-[#EDEFFE] text-[#5243AA] text-[10px] font-semibold">
                         Beta

@@ -28,6 +28,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const result = await askWorkItem(id, session.sub, body.question);
     return NextResponse.json({ data: result });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Klyro AI could not answer.' }, { status: 400 });
+    return NextResponse.json({ error: err.message || 'Kai could not answer.' }, { status: 400 });
   }
 }

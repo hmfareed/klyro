@@ -78,7 +78,7 @@ Analyze this engineering meeting and output JSON with:
 
 Respond with strictly valid JSON format.`;
 
-  const systemPrompt = 'You are Klyro AI, an expert technical agile meeting analyst and scrum master.';
+  const systemPrompt = 'You are Kai, an expert technical agile meeting analyst and scrum master.';
   const llmRes = await callLlmPublic(prompt, systemPrompt);
 
   let summary = '';
@@ -269,7 +269,7 @@ Respond with strictly valid JSON matching this schema with NO markdown code fenc
 
   let parsed: any = null;
   if (callLlmPublic) {
-    const raw = await callLlmPublic(prompt, 'You are Klyro AI Calendar Assistant. Output only valid JSON.');
+    const raw = await callLlmPublic(prompt, 'You are Kai, Klyro\'s AI Calendar Assistant. Output only valid JSON.');
     if (raw) {
       try {
         const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
@@ -294,7 +294,7 @@ Respond with strictly valid JSON matching this schema with NO markdown code fenc
     end = new Date(start.getTime() + 45 * 60 * 1000);
   }
 
-  const notes = parsed?.notes || `Scheduled via Klyro AI Assistant`;
+  const notes = parsed?.notes || `Scheduled via Kai`;
   const agenda: string[] = Array.isArray(parsed?.agenda) && parsed.agenda.length > 0
     ? parsed.agenda
     : ['Review project progress and updates', 'Address blockers and open questions', 'Next steps and action items'];

@@ -44,7 +44,7 @@ const STATIC_ACTIONS: GlobalSearchResultItem[] = [
   { id: 'action-new-task', title: 'Create new task', subtitle: 'Shortcut: C', url: '#action-new-task', category: 'action' },
   { id: 'action-new-project', title: 'Create new project', subtitle: 'Start a new project', url: '#action-new-project', category: 'action' },
   { id: 'action-new-channel', title: 'Create new channel', subtitle: 'Start a discussion channel', url: '#action-new-channel', category: 'action' },
-  { id: 'action-open-ai', title: 'Ask Klyro AI', subtitle: 'Summarize, breakdown, or query project', url: '#action-open-ai', category: 'action' },
+  { id: 'action-open-ai', title: 'Ask Kai', subtitle: 'Summarize, breakdown, or query project', url: '#action-open-ai', category: 'action' },
 ];
 
 /**

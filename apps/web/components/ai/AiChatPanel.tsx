@@ -514,26 +514,22 @@ export function AiChatPanel({
       )}
 
       {/* ── Main chat area ── */}
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0 relative">
 
-        {/* Messages / Empty state */}
-        <div className="flex-1 overflow-y-auto min-h-0">
+        {/* Messages / Empty state (scrolls under the fixed input) */}
+        <div className="flex-1 overflow-y-auto min-h-0 pb-36">
           {isEmptyChat ? (
 
-            /* ── Hero empty state ── */
+            /* ── Hero empty state (headline only — no logo) ── */
             <div className="flex flex-col items-center px-5 pt-8 pb-6">
 
-              {/* Sparkle icon + headline */}
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg mb-5 shrink-0">
-                <Sparkles className="w-7 h-7" />
-              </div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-ink-primary mb-2 text-center">
                 What can I help you ship today?
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-7 max-w-xs leading-relaxed">
                 {projectAware
-                  ? "I'm Klyro AI — your project-aware teammate. Ask me anything about your project, and I'll use your workspace context to give you the best answers."
-                  : "I'm Klyro AI — your technical pair-programming copilot. Workspace context is paused; answers are generated directly without injecting workspace tasks or schedule."}
+                  ? "I'm Kai — your project-aware agile teammate. Ask me anything about your project, and I'll use your workspace context to give you the best answers."
+                  : "I'm Kai — your technical pair-programming copilot. Workspace context is paused; answers are generated directly without injecting workspace tasks or schedule."}
               </p>
 
 
@@ -861,8 +857,8 @@ export function AiChatPanel({
           )}
         </div>
 
-        {/* ── Input area ── */}
-        <div className="border-t border-slate-100 dark:border-line-soft/80 px-4 py-3 shrink-0">
+        {/* ── Input area (fixed — chats scroll underneath) ── */}
+        <div className="absolute bottom-0 inset-x-0 z-10 bg-white/95 dark:bg-surface-sunken/95 backdrop-blur-sm border-t border-slate-100 dark:border-line-soft/80 px-4 py-3">
           <div className="flex items-end gap-2 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-2xl px-3 py-2.5 focus-within:border-purple-400 dark:focus-within:border-purple-600 transition shadow-sm">
             {/* Attachment button */}
             <button
@@ -885,7 +881,7 @@ export function AiChatPanel({
                 e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
               }}
               onKeyDown={handleKeyDown}
-              placeholder={projectAware ? "Ask anything about your project…" : "Ask anything (project context paused)…"}
+              placeholder={projectAware ? "Ask Kai anything about your project, calendar, or tasks…" : "Ask Kai anything (project context paused)…"}
 
               disabled={isLoading}
               className="flex-1 resize-none text-xs text-slate-900 dark:text-ink-primary placeholder-slate-400 bg-transparent focus:outline-none min-h-[20px] max-h-[120px] leading-relaxed"
