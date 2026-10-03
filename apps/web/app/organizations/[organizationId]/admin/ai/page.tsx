@@ -109,7 +109,7 @@ export default function AdminAiSettingsPage({
         <button
           onClick={() => loadSettings(orgId)}
           disabled={isLoading}
-          className="p-2 border border-slate-200 dark:border-line-soft rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition"
+          className="p-2 border border-slate-200 dark:border-line-soft rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white transition"
           title="Refresh status"
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -147,7 +147,7 @@ export default function AdminAiSettingsPage({
 
             <p className="text-xs text-slate-500 leading-relaxed">
               Klyro cascades providers in priority order:{' '}
-              <strong className="text-slate-700 dark:text-slate-300">NVIDIA NIM → OpenAI → Google Gemini → Anthropic Claude</strong>.
+              <strong className="text-slate-700 dark:text-zinc-200">NVIDIA NIM → OpenAI → Google Gemini → Anthropic Claude</strong>.
               Set keys in your environment to switch or fallback automatically.
             </p>
 
@@ -168,7 +168,7 @@ export default function AdminAiSettingsPage({
                         : 'border-slate-200 bg-slate-50/50 dark:border-line-soft dark:bg-surface-sunken opacity-60'
                     }`}
                   >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{p.name}</span>
+                    <span className="font-semibold text-slate-800 dark:text-zinc-200">{p.name}</span>
                     <span
                       className={`text-[10px] font-bold ${
                         isConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
@@ -218,7 +218,7 @@ export default function AdminAiSettingsPage({
 
             {/* Daily limit input */}
             <div className="space-y-2 pt-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300">
                 Adjust Daily Token Limit
               </label>
               <div className="flex items-center gap-3">

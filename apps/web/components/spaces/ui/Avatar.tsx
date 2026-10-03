@@ -40,7 +40,7 @@ export function Avatar({
     <span
       title={title ?? label}
       className={cn(
-        'inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-slate-200 font-bold uppercase text-slate-600 ring-1 ring-inset ring-black/5 dark:bg-surface-hover dark:text-slate-200',
+        'inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-slate-200 font-bold uppercase text-slate-600 ring-1 ring-inset ring-black/5 dark:bg-surface-hover dark:text-zinc-200',
         SIZES[size],
         className,
       )}
@@ -99,7 +99,7 @@ export function AvatarStack({
       {rest > 0 ? (
         <span
           className={cn(
-            'inline-flex items-center justify-center rounded-full bg-slate-100 font-bold text-slate-600 ring-2 ring-white dark:bg-surface-hover dark:text-slate-300 dark:ring-surface-raised',
+            'inline-flex items-center justify-center rounded-full bg-slate-100 font-bold text-slate-600 ring-2 ring-white dark:bg-surface-hover dark:text-zinc-300 dark:ring-surface-raised',
             SIZES[size],
           )}
         >

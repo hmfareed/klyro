@@ -99,7 +99,7 @@ export function AiSearchPanel({ workspaceId, projectId, onSelectItem }: AiSearch
                   AI Answer
                 </span>
               </div>
-              <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed font-sans">
+              <p className="text-xs text-slate-800 dark:text-zinc-200 leading-relaxed font-sans">
                 {data.answer}
               </p>
 
@@ -108,7 +108,7 @@ export function AiSearchPanel({ workspaceId, projectId, onSelectItem }: AiSearch
                   {data.citations.map((c, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white dark:bg-surface border border-purple-200 dark:border-purple-800 text-[10px] font-medium text-slate-700 dark:text-slate-300"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white dark:bg-surface border border-purple-200 dark:border-purple-800 text-[10px] font-medium text-slate-700 dark:text-zinc-300"
                     >
                       <ChevronRight className="w-2.5 h-2.5 text-purple-500" />
                       {c.key ? `${c.key}: ` : ''}{c.label.slice(0, 24)}

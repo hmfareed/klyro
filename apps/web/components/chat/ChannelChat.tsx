@@ -1014,7 +1014,7 @@ export function ChannelChat({
                       ))}
                       <button
                         onClick={() => setActiveThreadRoot(msg)}
-                        className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded text-xs"
+                        className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white rounded text-xs"
                         title="Reply in thread"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
@@ -1027,7 +1027,7 @@ export function ChannelChat({
                               setEditingMessageId(msg.id);
                               setEditMessageBody(msg.body);
                             }}
-                            className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 rounded text-xs"
+                            className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white rounded text-xs"
                             title="Edit message"
                           >
                             <Edit2 className="w-3.5 h-3.5" />

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateCommentInputSchema } from '@klyro/types';
-import { checkRateLimit, createComment, getEntityComments, getTaskById } from '@klyro/core';
+import { checkRateLimit, createComment, getEntityComments, getTaskById, canReadTask } from '@klyro/core';
 import { getSession } from '@/lib/session';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -14,6 +14,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const rl = await checkRateLimit(`rl:api.read:${session.sub}`, 'api.read');
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+    }
+
+    const task = await getTaskById(id);
+    if (!task) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    if (!(await canReadTask(session.sub, task))) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
     const comments = await getEntityComments('task', id);

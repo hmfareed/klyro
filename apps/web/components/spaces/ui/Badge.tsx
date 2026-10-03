@@ -26,15 +26,15 @@ type Tone = {
 
 const NEUTRAL: Tone = {
   label: 'Unknown',
-  className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-slate-200 dark:border-line',
+  className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-zinc-200 dark:border-line',
   glyph: '○',
 };
 
 const STATUS_TONES: Record<string, Tone> = {
-  backlog: { label: 'Backlog', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-slate-200 dark:border-line', glyph: '○' },
-  planned: { label: 'Planned', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-slate-200 dark:border-line', glyph: '○' },
+  backlog: { label: 'Backlog', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-zinc-200 dark:border-line', glyph: '○' },
+  planned: { label: 'Planned', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-zinc-200 dark:border-line', glyph: '○' },
   ready: { label: 'Ready', className: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900', glyph: '◔' },
-  todo: { label: 'To Do', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-slate-200 dark:border-line', glyph: '○' },
+  todo: { label: 'To Do', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-zinc-200 dark:border-line', glyph: '○' },
   in_progress: { label: 'In Progress', className: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900', glyph: '◑' },
   in_review: { label: 'Review', className: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-900', glyph: '◕' },
   blocked: { label: 'Blocked', className: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900', glyph: '⊘' },
@@ -45,7 +45,7 @@ const STATUS_TONES: Record<string, Tone> = {
 const PRIORITY_TONES: Record<string, Tone> = {
   urgent: { label: 'Urgent', className: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900', glyph: '↑↑' },
   high: { label: 'High', className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900', glyph: '↑' },
-  medium: { label: 'Medium', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-slate-200 dark:border-line', glyph: '→' },
+  medium: { label: 'Medium', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-zinc-200 dark:border-line', glyph: '→' },
   low: { label: 'Low', className: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-surface-sunken dark:text-slate-400 dark:border-line', glyph: '↓' },
   none: { label: 'No priority', className: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-surface-sunken dark:text-slate-400 dark:border-line', glyph: '—' },
   no_priority: { label: 'No priority', className: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-surface-sunken dark:text-slate-400 dark:border-line', glyph: '—' },
@@ -117,7 +117,7 @@ export function Tag({
   className?: string;
 }) {
   const tones = {
-    neutral: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-surface-sunken dark:text-slate-300 dark:border-line',
+    neutral: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-surface-sunken dark:text-zinc-300 dark:border-line',
     primary: 'bg-primary-soft text-primary border-primary-border',
     success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
     warning: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',

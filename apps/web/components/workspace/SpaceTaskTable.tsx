@@ -267,15 +267,15 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
       <React.Fragment>
         <tr
           onClick={() => onSelectTask(task)}
-          className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 cursor-pointer transition"
+          className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/60 cursor-pointer transition divide-x divide-[#EDF1F7] dark:divide-zinc-800"
         >
           <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" aria-label={`Select ${key || task.title}`} />
           </td>
           <td className="py-3 pl-4 pr-2">
-            <div className="flex items-center gap-1.5">
+            <div className="relative flex min-h-[24px] items-center">
               {depth === 0 ? (
-                kids.length > 0 ? (
+                kids.length > 0 && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -285,15 +285,13 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
                     title={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
                     aria-label={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
                     aria-expanded={subsOpen}
-                    className="p-0.5 rounded text-slate-400 hover:text-[#0C66E4] hover:bg-slate-100 dark:hover:bg-zinc-800 transition shrink-0"
+                    className="absolute -left-[22px] top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#0C66E4] hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
                   >
                     {subsOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                   </button>
-                ) : (
-                  <span className="w-[18px] shrink-0" />
                 )
               ) : (
-                <span className="w-[18px] flex justify-center shrink-0" title="Subtask">
+                <span className="absolute -left-[22px] top-1/2 -translate-y-1/2 w-[18px] flex justify-center" title="Subtask">
                   <Link2 className="w-3.5 h-3.5 text-[#0C66E4] dark:text-[#579DFF]" />
                 </span>
               )}
@@ -304,7 +302,7 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
               )}
             </div>
           </td>
-          <td className="py-3 px-2 whitespace-nowrap">
+          <td className="py-3 px-4 whitespace-nowrap">
             {key ? (
               <span className="font-mono text-[11px] font-semibold text-[#0C66E4] dark:text-[#579DFF] whitespace-nowrap">
                 {key}
@@ -561,7 +559,7 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-[#EDF1F7] dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 text-slate-400 dark:text-zinc-500 font-semibold">
+            <tr className="border-b border-[#EDF1F7] dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 text-slate-400 dark:text-zinc-500 font-semibold divide-x divide-[#EDF1F7] dark:divide-zinc-800">
               <th className="py-3 px-4 w-10">
                 <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" aria-label="Select all" />
               </th>

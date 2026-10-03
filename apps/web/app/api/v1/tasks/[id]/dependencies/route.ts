@@ -4,7 +4,7 @@ import {
   getTaskById,
   getTaskDependencies,
   addTaskDependency,
-  canReadWorkspace,
+  canReadTask,
   canUpdateTask,
 } from '@klyro/core';
 import { getSession } from '@/lib/session';
@@ -27,6 +27,9 @@ export async function GET(
 
     const task = await getTaskById(id);
     if (!task) {
+      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+    }
+    if (!(await canReadTask(session.sub, task))) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
     }
 

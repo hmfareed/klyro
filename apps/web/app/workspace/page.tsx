@@ -1707,7 +1707,7 @@ export default function WorkspaceDashboard() {
               placeholder="Search anything..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-lg pl-9 pr-14 py-1.5 text-xs text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-[#0C66E4] dark:focus:border-[#0C66E4] transition"
+              className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-lg pl-9 pr-14 py-1.5 text-xs text-slate-700 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-[#0C66E4] dark:focus:border-[#0C66E4] transition"
             />
             <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-zinc-400 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded px-1 py-px">
               ⌘K
@@ -1733,7 +1733,7 @@ export default function WorkspaceDashboard() {
             <NotificationCenter />
             <button
               type="button"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-900 transition"
               aria-label="Help"
             >
               <HelpCircle className="w-[18px] h-[18px]" />
@@ -1746,7 +1746,7 @@ export default function WorkspaceDashboard() {
               className={`p-1.5 rounded-lg transition ${
                 activeNav === 'Settings'
                   ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-900'
+                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-900'
               }`}
             >
               <Settings className="w-[18px] h-[18px]" />

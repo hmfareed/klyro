@@ -209,7 +209,7 @@ export function MeetingAiSummaryPanel({
             <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wide">
               Executive Summary
             </span>
-            <p className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-800 dark:text-zinc-300 leading-relaxed">
               {data.summary}
             </p>
           </div>
@@ -222,7 +222,7 @@ export function MeetingAiSummaryPanel({
               </span>
               <div className="space-y-1.5">
                 {data.keyDecisions.map((decision, i) => (
-                  <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 p-2 rounded-lg bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800">
+                    <div key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-zinc-300 p-2 rounded-lg bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                     <span>{decision}</span>
                   </div>

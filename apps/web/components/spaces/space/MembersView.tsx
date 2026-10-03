@@ -25,7 +25,7 @@ const ROLES = [
 const ROLE_TONE: Record<string, string> = {
   owner: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
   maintainer: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
-  contributor: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-slate-200 dark:border-line',
+  contributor: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-surface-sunken dark:text-zinc-200 dark:border-line',
   viewer: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-surface-sunken dark:text-slate-400 dark:border-line',
 };
 

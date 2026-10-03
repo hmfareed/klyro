@@ -403,7 +403,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
                   className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-surface-hover transition ${
                     !selectedProjectId
                       ? 'text-purple-600 dark:text-purple-400 font-semibold bg-purple-50/50 dark:bg-purple-950/20'
-                      : 'text-slate-700 dark:text-slate-300'
+                      : 'text-slate-700 dark:text-zinc-300'
                   }`}
                 >
                   <div className="flex items-center gap-2 truncate">
@@ -432,7 +432,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
                           className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-surface-hover transition ${
                             isSelected
                               ? 'text-purple-600 dark:text-purple-400 font-semibold bg-purple-50/50 dark:bg-purple-950/20'
-                              : 'text-slate-700 dark:text-slate-300'
+                              : 'text-slate-700 dark:text-zinc-300'
                           }`}
                         >
                           <div className="flex items-center gap-2 truncate">
@@ -481,7 +481,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
           {onClose && (
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               <X className="w-4 h-4" />
             </button>

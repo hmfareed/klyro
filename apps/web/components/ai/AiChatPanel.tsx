@@ -220,7 +220,7 @@ function RenderMessage({ content }: { content: string }) {
               </div>
             )}
             <pre className="p-3 bg-slate-50 dark:bg-slate-900 overflow-x-auto">
-              <code className="text-[11px] font-mono text-slate-800 dark:text-slate-200 whitespace-pre">{block.body}</code>
+              <code className="text-[11px] font-mono text-slate-800 dark:text-zinc-200 whitespace-pre">{block.body}</code>
             </pre>
           </div>
         ) : (
@@ -665,7 +665,7 @@ export function AiChatPanel({
                       className={`rounded-2xl px-3.5 py-2.5 ${
                         msg.role === 'user'
                           ? 'bg-purple-600 text-white rounded-tr-sm'
-                          : 'bg-white dark:bg-surface border border-slate-200 dark:border-line-soft text-slate-800 dark:text-slate-300 rounded-tl-sm shadow-sm'
+                          : 'bg-white dark:bg-surface border border-slate-200 dark:border-line-soft text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'
                       }`}
                     >
                       {msg.isLoading ? (
@@ -709,7 +709,7 @@ export function AiChatPanel({
                           </p>
 
                           {/* Date & Time */}
-                          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                          <div className="flex items-center gap-2 text-slate-600 dark:text-zinc-300">
                             <Clock className="w-3.5 h-3.5 text-purple-500 shrink-0" />
                             <span>
                               {new Date(
@@ -739,10 +739,10 @@ export function AiChatPanel({
 
                           {/* Attendees */}
                           {(msg.scheduledMeeting?.participants?.length > 0 || (msg.eventDraft?.participantNames && msg.eventDraft.participantNames.length > 0)) && (
-                            <div className="flex items-start gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                            <div className="flex items-start gap-1.5 text-[11px] text-slate-600 dark:text-zinc-300">
                               <Users className="w-3.5 h-3.5 text-purple-500 shrink-0 mt-0.5" />
                               <div>
-                                <span className="font-semibold text-slate-700 dark:text-slate-200">Attendees: </span>
+                                <span className="font-semibold text-slate-700 dark:text-zinc-200">Attendees: </span>
                                 <span>
                                   {msg.scheduledMeeting?.participants
                                     ? `You (Host) + ${msg.scheduledMeeting.participants.length - 1} invited member${msg.scheduledMeeting.participants.length - 1 === 1 ? '' : 's'}`
