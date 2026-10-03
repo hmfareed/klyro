@@ -1357,7 +1357,7 @@ export default function WorkspaceDashboard() {
               </nav>
 
               {/* Spaces — inline expandable nav group (row + collapsible projects) */}
-              <div className="mt-1 flex min-h-0 flex-1 flex-col px-3">
+              <div className="mt-1 flex min-h-0 flex-col px-3">
                 <div
                   className="flex shrink-0 items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] hover:bg-slate-50 dark:hover:bg-zinc-900 transition"
                   onMouseEnter={() => setSpacesHover(true)}
@@ -1428,7 +1428,7 @@ export default function WorkspaceDashboard() {
 
                 {/* Spaces List — starred section + capped recents + More spaces */}
                 {spacesExpanded && (
-                <div className="ml-4 min-h-0 flex-1 space-y-1 overflow-y-auto pb-3">
+                <div className="ml-4 min-h-0 max-h-80 space-y-1 overflow-y-auto pb-3">
                   {displayProjects.length === 0 ? (
                     <div className="px-2 py-3 text-center">
                       <p className="text-[11px] text-slate-400 dark:text-zinc-500">
