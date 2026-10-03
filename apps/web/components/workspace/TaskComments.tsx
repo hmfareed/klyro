@@ -20,6 +20,10 @@ interface TaskCommentsProps {
   taskTitle?: string;
   taskDescription?: string;
   taskStatus?: string;
+  /** Bundle-seeded data from the parent (avoids a second fetch on open). */
+  initialComments?: any[] | null;
+  /** When false the parent bundle is still pending — hold stale content. */
+  relationsReady?: boolean;
   /** Hide the section header/wrapper when embedded in activity tabs. */
   bare?: boolean;
   /** Fired whenever the comment list changes (for merged views). */
@@ -61,9 +65,9 @@ function formatRelativeTime(dateString: string) {
 const uidOf = (c: any): string => String(c.id || c._id || '');
 const authorOf = (c: any): string => String(c.authorId?._id || c.authorId?.id || c.authorId || '');
 
-export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription, taskStatus, bare = false, onCommentsLoaded }: TaskCommentsProps) {
-  const [comments, setComments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription, taskStatus, initialComments, relationsReady = true, bare = false, onCommentsLoaded }: TaskCommentsProps) {
+  const [comments, setComments] = useState<any[]>(initialComments ?? []);
+  const [loading, setLoading] = useState(!initialComments);
   const [newComment, setNewComment] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [attaching, setAttaching] = useState(false);
@@ -88,8 +92,14 @@ export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription
     setKai(null);
     kaiAuto.current = false;
     kaiDraftRef.current = '';
-    fetchComments();
-  }, [taskId]);
+    if (!relationsReady) return; // bundle pending — hold stale content, no flash
+    if (initialComments) {
+      setComments(initialComments);
+      setLoading(false);
+    } else {
+      fetchComments();
+    }
+  }, [taskId, relationsReady, initialComments]);
 
   // Jira-style: press M (when not typing) to jump into the comment box.
   useEffect(() => {

@@ -537,6 +537,14 @@ export function TaskDetailModal({
   }>(null);
   const subKaiAuto = useRef(false);
 
+  // Bundled relations — one ?include= fetch seeds subtasks/dependencies/
+  // comments so sections paint with the popup instead of N round trips.
+  const [initialDeps, setInitialDeps] = useState<any | null>(null);
+  const [initialComments, setInitialComments] = useState<any[] | null>(null);
+  const [relationsReady, setRelationsReady] = useState(false);
+  const bundleReqRef = useRef(0);
+  const bundlePromiseRef = useRef<Promise<boolean> | null>(null);
+
   // Header menu + dialogs + save state
   const [menuOpen, setMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -579,6 +587,9 @@ export function TaskDetailModal({
       setSubtasksLoaded(true);
       return;
     }
+    // If the open-bundle already delivered subtasks, skip the extra fetch.
+    const seeded = await (bundlePromiseRef.current ?? Promise.resolve(false));
+    if (seeded) return;
     setSubtasksLoading(true);
     setSubtasksError(null);
     try {
@@ -746,6 +757,40 @@ export function TaskDetailModal({
     } catch {
       setPinned(['assignee', 'priority', 'dueDate']);
     }
+    // Single bundled fetch for relations (subtasks/dependencies/comments).
+    // fetchSubtasks + the sections below wait on it: seeded data paints
+    // instantly with the popup and nobody fires a duplicate request.
+    setRelationsReady(false);
+    setInitialDeps(null);
+    setInitialComments(null);
+    setSubtasks([]);
+    setSubtasksLoading(true);
+    setSubtasksLoaded(false);
+    setSubtasksError(null);
+    const bundleReq = ++bundleReqRef.current;
+    bundlePromiseRef.current = (async (): Promise<boolean> => {
+      try {
+        const res = await fetch(`/api/v1/tasks/${taskId}?include=subtasks,dependencies,comments`);
+        const j = res.ok ? await res.json().catch(() => null) : null;
+        if (!j || bundleReq !== bundleReqRef.current) return false;
+        const inc = j.included || {};
+        let seededSubs = false;
+        if (Array.isArray(inc.subtasks)) {
+          setSubtasks(inc.subtasks);
+          setSubtasksLoaded(true);
+          setSubtasksLoading(false);
+          setSubtasksError(null);
+          seededSubs = true;
+        }
+        if (inc.dependencies) setInitialDeps(inc.dependencies);
+        if (Array.isArray(inc.comments)) setInitialComments(inc.comments);
+        return seededSubs;
+      } catch {
+        return false;
+      } finally {
+        if (bundleReq === bundleReqRef.current) setRelationsReady(true);
+      }
+    })();
     fetchScope();
     fetchConnections();
     const pid = task.parentId ? String(task.parentId) : '';
@@ -3965,6 +4010,8 @@ export function TaskDetailModal({
                   workspaceId={workspaceId || undefined}
                   taskTitle={task.title}
                   taskDescription={task.description}
+                  initialDependencies={initialDeps}
+                  relationsReady={relationsReady}
                   onSelectTask={(depId) =>
                     fetch(`/api/v1/tasks/${depId}`)
                       .then((r) => (r.ok ? r.json() : null))
@@ -4230,6 +4277,8 @@ export function TaskDetailModal({
                     taskTitle={task.title}
                     taskDescription={task.description}
                     taskStatus={task.status}
+                    initialComments={initialComments}
+                    relationsReady={relationsReady}
                     bare
                     onCommentsLoaded={setAllComments}
                   />
@@ -4249,6 +4298,8 @@ export function TaskDetailModal({
                       taskTitle={task.title}
                       taskDescription={task.description}
                       taskStatus={task.status}
+                      initialComments={initialComments}
+                      relationsReady={relationsReady}
                       bare
                       onCommentsLoaded={setAllComments}
                     />
@@ -4263,7 +4314,7 @@ export function TaskDetailModal({
               )}
               {contentTab === 'comments' && (
                 <div className="border-t border-slate-100 pt-5 w-full max-w-full">
-                  <TaskComments taskId={taskId} currentUserId={currentUserId} taskTitle={task.title} taskDescription={task.description} taskStatus={task.status} />
+                  <TaskComments taskId={taskId} currentUserId={currentUserId} taskTitle={task.title} taskDescription={task.description} taskStatus={task.status} initialComments={initialComments} relationsReady={relationsReady} />
                 </div>
               )}
             </div>

@@ -32,6 +32,17 @@ interface TaskDependenciesProps {
   workspaceId?: string;
   taskTitle?: string;
   taskDescription?: string;
+  /** Bundle-seeded data from the parent (avoids a second fetch on open). */
+  initialDependencies?: {
+    blockedBy: DependencyTaskSummary[];
+    blocks: DependencyTaskSummary[];
+    relatesTo?: DependencyTaskSummary[];
+    duplicates?: DependencyTaskSummary[];
+    isBlocked: boolean;
+    unresolvedBlockersCount: number;
+  } | null;
+  /** When false the parent bundle is still pending — hold stale content. */
+  relationsReady?: boolean;
   onDependenciesChanged?: () => void;
   onSelectTask?: (taskId: string) => void;
 }
@@ -55,6 +66,8 @@ export function TaskDependencies({
   workspaceId,
   taskTitle,
   taskDescription,
+  initialDependencies,
+  relationsReady = true,
   onDependenciesChanged,
   onSelectTask,
 }: TaskDependenciesProps) {
@@ -65,17 +78,19 @@ export function TaskDependencies({
     duplicates?: DependencyTaskSummary[];
     isBlocked: boolean;
     unresolvedBlockersCount: number;
-  }>({
-    blockedBy: [],
-    blocks: [],
-    relatesTo: [],
-    duplicates: [],
-    isBlocked: false,
-    unresolvedBlockersCount: 0,
-  });
+  }>(
+    initialDependencies ?? {
+      blockedBy: [],
+      blocks: [],
+      relatesTo: [],
+      duplicates: [],
+      isBlocked: false,
+      unresolvedBlockersCount: 0,
+    }
+  );
 
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(!initialDependencies);
+  const [loaded, setLoaded] = useState(!!initialDependencies);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [relationType, setRelationType] = useState<RelationType>('blocked_by');
@@ -98,9 +113,24 @@ export function TaskDependencies({
     if (taskId) {
       setDepKai(null);
       depKaiAuto.current = false;
+      if (!relationsReady) return; // bundle pending — hold stale content, no flash
+      if (initialDependencies) {
+        setDependencies({
+          blockedBy: initialDependencies.blockedBy || [],
+          blocks: initialDependencies.blocks || [],
+          relatesTo: initialDependencies.relatesTo || [],
+          duplicates: initialDependencies.duplicates || [],
+          isBlocked: Boolean(initialDependencies.isBlocked),
+          unresolvedBlockersCount: initialDependencies.unresolvedBlockersCount || 0,
+        });
+        setLoaded(true);
+        setLoading(false);
+        setFetchError(null);
+        return;
+      }
       void fetchDependencies();
     }
-  }, [taskId]);
+  }, [taskId, relationsReady, initialDependencies]);
 
   const fetchDependencies = async () => {
     if (!taskId) return;
