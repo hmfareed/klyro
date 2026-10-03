@@ -57,6 +57,8 @@ interface AiChatPanelProps {
   projectAware?: boolean;
   /** Controlled from parent (e.g. "Recent chats" button in tab bar) */
   externalShowHistory?: boolean;
+  /** Fired after a draft is confirmed so parents (e.g. calendar) can refresh */
+  onMeetingScheduled?: (meeting: any) => void;
 }
 
 
@@ -236,6 +238,7 @@ export function AiChatPanel({
   projectId,
   projectAware = true,
   externalShowHistory,
+  onMeetingScheduled,
 }: AiChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -314,7 +317,16 @@ export function AiChatPanel({
   };
 
   const confirmScheduleMeeting = async (messageId: string, draft: AiEventDraft) => {
-    if (!workspaceId) return;
+    if (!workspaceId) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? { ...m, isScheduling: false, scheduleError: 'Missing workspace context — please reopen Kai from your workspace and try again.' }
+            : m
+        )
+      );
+      return;
+    }
 
     setMessages((prev) =>
       prev.map((m) =>
@@ -363,6 +375,13 @@ export function AiChatPanel({
             : m
         )
       );
+      // Notify the parent so lists showing meetings (e.g. the calendar)
+      // refresh immediately instead of staying stale.
+      try {
+        onMeetingScheduled?.(scheduledData);
+      } catch {
+        // parent notification is best-effort
+      }
     } catch (err: any) {
       setMessages((prev) =>
         prev.map((m) =>

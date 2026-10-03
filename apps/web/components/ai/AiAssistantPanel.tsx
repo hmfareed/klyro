@@ -36,11 +36,13 @@ interface AiAssistantPanelProps {
   workspaceId: string;
   projectId?: string;
   onClose?: () => void;
+  /** Fired after Kai confirms a meeting so parents can refresh (e.g. calendar) */
+  onMeetingScheduled?: (meeting: any) => void;
 }
 
 type TabKey = 'chat' | 'search' | 'summary' | 'blockers' | 'standup' | 'breakdown' | 'writing' | 'release';
 
-export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistantPanelProps) {
+export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingScheduled }: AiAssistantPanelProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('chat');
 
   const [isLoading, setIsLoading] = useState(false);
@@ -555,6 +557,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose }: AiAssistan
             projectId={selectedProjectId}
             projectAware={isProjectAware}
             externalShowHistory={showRecentChats}
+            onMeetingScheduled={onMeetingScheduled}
           />
         </div>
       ) : activeTab === 'search' ? (

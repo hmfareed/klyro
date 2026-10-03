@@ -3126,6 +3126,13 @@ export default function WorkspaceDashboard() {
                 workspaceId={currentWorkspace?.id || currentWorkspace?._id || ''}
                 projectId={currentProject?.id || currentProject?._id}
                 onClose={() => setActiveNav('Home')}
+                onMeetingScheduled={(m) =>
+                  setMeetings((prev) =>
+                    prev.some((x) => String(x.id || x._id) === String(m?.id || m?._id))
+                      ? prev
+                      : [...prev, m]
+                  )
+                }
               />
             </div>
           )}
