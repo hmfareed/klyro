@@ -653,8 +653,10 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Open Canvas — primary entry to the visual workspace */}
-          {activeRoadmap && (
+          {/* Open Canvas — primary entry to the visual workspace.
+              Renders immediately (disabled while loading) so it paints with
+              the other header buttons instead of popping in late. */}
+          {activeRoadmap ? (
             <button
               type="button"
               onClick={() => setCanvasMode(true)}
@@ -664,7 +666,18 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               <PenLine className="w-3.5 h-3.5" />
               <span>Open Canvas</span>
             </button>
-          )}
+          ) : loading ? (
+            <button
+              type="button"
+              disabled
+              aria-label="Loading canvas"
+              title="Loading roadmap…"
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold shadow-sm transition opacity-60 animate-pulse cursor-wait"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              <span>Open Canvas</span>
+            </button>
+          ) : null}
 
           {/* View mode switcher */}
           <div className="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-sm text-xs">
