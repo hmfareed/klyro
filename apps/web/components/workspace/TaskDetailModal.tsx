@@ -3576,9 +3576,9 @@ export function TaskDetailModal({
                     </button>
                   )}
                   {critKai && !critKai.loading && !critKai.error && critKai.expanded && (
-                    <div className="rounded-xl border border-[#C9D4FE] bg-[#F8FAFF] p-2.5 space-y-1">
+                    <div className="rounded-xl border border-[#C9D4FE] dark:border-zinc-700 bg-[#F8FAFF] dark:bg-zinc-900 p-2.5 space-y-1">
                       {critKai.items.map((t, i) => (
-                        <label key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer transition">
+                        <label key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer transition">
                           <input
                             type="checkbox"
                             checked={critKai.selected.includes(i)}
@@ -3589,21 +3589,21 @@ export function TaskDetailModal({
                             }
                             className="mt-0.5 rounded border-slate-300 accent-[#0C66E4] shrink-0"
                           />
-                          <span className="text-[11px] text-slate-700 leading-snug">{t}</span>
+                          <span className="text-[11px] text-slate-700 dark:text-zinc-200 leading-snug">{t}</span>
                         </label>
                       ))}
                       <div className="flex items-center justify-end gap-1.5 pt-1.5">
                         <button
                           type="button"
                           onClick={() => void runCritKai()}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#4338CA] hover:bg-white transition"
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#4338CA] dark:text-indigo-300 hover:bg-white dark:hover:bg-zinc-800 transition"
                         >
                           Refine
                         </button>
                         <button
                           type="button"
                           onClick={() => setCritKai(null)}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-white transition"
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800 transition"
                         >
                           Ignore
                         </button>
@@ -3900,9 +3900,9 @@ export function TaskDetailModal({
                           </button>
                         )}
                         {subKai && !subKai.loading && !subKai.error && subKai.expanded && (
-                          <div className="rounded-xl border border-[#C9D4FE] bg-[#F8FAFF] p-2.5 space-y-1">
+                          <div className="rounded-xl border border-[#C9D4FE] dark:border-zinc-700 bg-[#F8FAFF] dark:bg-zinc-900 p-2.5 space-y-1">
                             {subKai.items.map((s, i) => (
-                              <label key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer transition">
+                              <label key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-800 cursor-pointer transition">
                                 <input
                                   type="checkbox"
                                   checked={subKai.selected.includes(i)}
@@ -3914,9 +3914,9 @@ export function TaskDetailModal({
                                   className="mt-0.5 rounded border-slate-300 accent-[#0C66E4] shrink-0"
                                 />
                                 <span className="min-w-0">
-                                  <span className="block text-[11px] font-bold text-slate-800 leading-snug">{s.title}</span>
+                                  <span className="block text-[11px] font-bold text-slate-800 dark:text-zinc-100 leading-snug">{s.title}</span>
                                   {s.description && (
-                                    <span className="block text-[11px] text-slate-500 leading-snug">{s.description}</span>
+                                    <span className="block text-[11px] text-slate-500 dark:text-zinc-400 leading-snug">{s.description}</span>
                                   )}
                                 </span>
                               </label>
@@ -3925,14 +3925,14 @@ export function TaskDetailModal({
                               <button
                                 type="button"
                                 onClick={() => void runSubKai()}
-                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#4338CA] hover:bg-white transition"
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#4338CA] dark:text-indigo-300 hover:bg-white dark:hover:bg-zinc-800 transition"
                               >
                                 Refine
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setSubKai(null)}
-                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-white transition"
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800 transition"
                               >
                                 Ignore
                               </button>
