@@ -150,11 +150,6 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
   const draftUsername = `${rawPrefix || 'user'}_${randomSuffix}`;
 
-  // Generate a 6-digit OTP (cryptographically secure)
-  const otp = String(crypto.randomInt(100000, 999999));
-  const otpHash = hashToken(otp);
-  const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
   let newUser: any;
   if (mongoOk) {
     newUser = await User.create({
@@ -165,9 +160,9 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       onboardingCompleted: false,
       platformRole: 'user',
       status: 'active',
-      emailVerifiedAt: null,
-      emailVerificationTokenHash: otpHash,
-      emailVerificationExpiresAt: otpExpiresAt,
+      emailVerifiedAt: new Date(),
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
       skills: [],
       interests: [],
       counters: { followers: 0, following: 0, posts: 0, publicProjects: 0 },
@@ -180,10 +175,10 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       passwordHash: pHash,
       name: input.name.trim(),
       username: draftUsername,
-      emailVerifiedAt: null,
-      emailVerificationTokenHash: otpHash,
-      emailVerificationExpiresAt: otpExpiresAt,
-      devOtp: process.env.NODE_ENV !== 'production' ? otp : null,
+      emailVerifiedAt: new Date(),
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+      devOtp: null,
       skills: [],
       interests: [],
       onboardingCompleted: false,
@@ -195,21 +190,6 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
     };
     memoryUsers.set(id, devUser);
     newUser = devUser;
-  }
-
-  // Send OTP email via Resend — best-effort so registration isn't blocked
-  // if email delivery fails in dev (no key configured).
-  try {
-    const { sendEmailVerificationCode } = await import('./services/emailService');
-    await sendEmailVerificationCode(email, input.name.trim(), otp);
-  } catch (err) {
-    // In development without RESEND_API_KEY, log the code for testing.
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn(`[AUTH DEV] Email verification OTP for ${email}: ${otp}`);
-    } else {
-      // In production re-throw — email delivery failure is critical.
-      throw err;
-    }
   }
 
   return sanitizeUser(newUser);

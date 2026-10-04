@@ -99,7 +99,7 @@ export default function RegisterPage() {
       setLoading(false);
       return;
     }
-    let next = res.redirectUrl || `/auth/verify-email?email=${encodeURIComponent(email)}`;
+    let next = res.redirectUrl || '/onboarding';
     if (mode) {
       const sep = next.includes('?') ? '&' : '?';
       next = `${next}${sep}mode=${mode}`;
