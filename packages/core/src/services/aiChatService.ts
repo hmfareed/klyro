@@ -521,6 +521,7 @@ export async function getAiConversation(conversationId: string, userId: string) 
         intent: m.intent,
         citations: m.citations || [],
         eventDraft: m.eventDraft || null,
+        scheduledMeeting: m.scheduledMeeting || null,
         createdAt: m.createdAt.toISOString(),
       })),
 
@@ -528,6 +529,45 @@ export async function getAiConversation(conversationId: string, userId: string) 
   } catch (err: any) {
     console.error('[aiChatService] Error fetching conversation:', err);
     return null;
+  }
+}
+
+/**
+ * Attach a confirmed calendar meeting to an assistant message so a reload
+ * restores the "Added to Calendar" state instead of reverting to a pending
+ * draft (which would allow double-booking).
+ */
+export async function attachScheduledMeetingToMessage(
+  messageId: string,
+  userId: string,
+  meeting: any
+): Promise<boolean> {
+  const mongoOk = await isMongoAvailable();
+  if (!mongoOk) return false;
+
+  const msgOid = toOid(messageId);
+  const userOid = toOid(userId);
+  if (!msgOid || !userOid) return false;
+
+  try {
+    await connectDB();
+    const { AiConversation, AiMessage } = await import('@klyro/db');
+
+    const msg = await AiMessage.findById(msgOid).lean();
+    if (!msg || (msg as any).role !== 'assistant') return false;
+
+    const conv = await AiConversation.findOne({
+      _id: (msg as any).conversationId,
+      userId: userOid,
+    }).lean();
+    if (!conv) return false;
+
+    await AiMessage.findByIdAndUpdate(msgOid, { scheduledMeeting: meeting || null });
+    await AiConversation.findByIdAndUpdate((conv as any)._id, { updatedAt: new Date() });
+    return true;
+  } catch (err: any) {
+    console.error('[aiChatService] Error attaching scheduled meeting:', err);
+    return false;
   }
 }
 

@@ -3281,6 +3281,7 @@ export interface IAiMessageDocument extends Document {
   intent?: string;
   citations?: IAiMessageCitation[];
   eventDraft?: any;
+  scheduledMeeting?: any;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -3300,6 +3301,7 @@ const AiMessageSchema = new Schema<IAiMessageDocument>(
       },
     ],
     eventDraft: { type: Schema.Types.Mixed, default: null },
+    scheduledMeeting: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );

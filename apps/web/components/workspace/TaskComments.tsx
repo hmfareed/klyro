@@ -660,7 +660,7 @@ export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription
               title="Ask Mako to draft a comment"
               className="absolute right-9 top-2.5 p-1 text-slate-400 hover:text-[#0C66E4] transition rounded-lg hover:bg-slate-200/50"
             >
-              <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
+              <img src="/brand/kai-logo.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
             </button>
             <input
               ref={fileInputRef}
@@ -686,10 +686,12 @@ export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription
           </button>
         </div>
         {kai?.loading && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] shadow-[0_0_22px_rgba(99,102,241,0.45)] animate-pulse">
-            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
-            <span className="text-[11px] font-bold text-[#4338CA]">Kai is drafting a comment…</span>
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+          <div className="mako-rainbow-border animate-pulse">
+            <div className="mako-rainbow-inner flex items-center gap-2 px-3 py-2 bg-white dark:bg-zinc-950">
+              <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+              <span className="text-[11px] font-bold text-[#4338CA] dark:text-indigo-200">Mako is drafting a comment…</span>
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+            </div>
           </div>
         )}
         {kai && !kai.loading && kai.error && (
@@ -705,8 +707,8 @@ export function TaskComments({ taskId, currentUserId, taskTitle, taskDescription
         )}
         {kai?.ready && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE]">
-            <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
-            <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai drafted this comment — edit freely, then Send</span>
+            <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+            <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako drafted this comment — edit freely, then Send</span>
             <button
               type="button"
               onClick={() => void runCommentKai()}

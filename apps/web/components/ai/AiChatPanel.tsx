@@ -262,10 +262,25 @@ export function AiChatPanel({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Load conversation history on mount
+  // Load conversation history on mount (+ auto-resume latest).
+  // On later workspace/project switches only the list refreshes — the open
+  // chat is never yanked away.
+  const resumedRef = useRef(false);
+  const interactedRef = useRef(false);
   useEffect(() => {
-    if (workspaceId) loadConversations();
-  }, [workspaceId]);
+    if (!workspaceId) return;
+    if (!resumedRef.current) {
+      resumedRef.current = true;
+      (async () => {
+        const list = await loadConversations();
+        if (list.length > 0 && !interactedRef.current) {
+          await loadConversation(list[0].id);
+        }
+      })();
+    } else {
+      loadConversations();
+    }
+  }, [workspaceId, projectId]);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -273,9 +288,12 @@ export function AiChatPanel({
       const res = await fetch(url);
       if (res.ok) {
         const json = await res.json();
-        setConversations(json.data || []);
+        const list = json.data || [];
+        setConversations(list);
+        return list as AiConversationSummary[];
       }
     } catch { /* non-critical */ }
+    return [] as AiConversationSummary[];
   }, [workspaceId, projectId]);
 
   const loadConversation = async (id: string) => {
@@ -293,6 +311,7 @@ export function AiChatPanel({
           intent: m.intent,
           citations: m.citations as AiChatResponse['citations'],
           eventDraft: m.eventDraft,
+          scheduledMeeting: m.scheduledMeeting || null,
           createdAt: m.createdAt,
         }))
       );
@@ -309,6 +328,7 @@ export function AiChatPanel({
   };
 
   const startNewChat = () => {
+    interactedRef.current = true;
     setMessages([]);
     setConversationId(null);
     setInput('');
@@ -382,6 +402,17 @@ export function AiChatPanel({
       } catch {
         // parent notification is best-effort
       }
+      // Persist the confirmed state so a reload keeps "Added to Calendar"
+      // instead of reverting to a re-confirmable pending draft.
+      try {
+        fetch(`/api/v1/ai/messages/${messageId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scheduledMeeting: scheduledData }),
+        }).catch(() => {});
+      } catch {
+        // best-effort; local state is already correct
+      }
     } catch (err: any) {
       setMessages((prev) =>
         prev.map((m) =>
@@ -400,6 +431,7 @@ export function AiChatPanel({
   const sendMessage = async (messageText?: string) => {
     const text = (messageText ?? input).trim();
     if (!text || isLoading) return;
+    interactedRef.current = true;
 
     setInput('');
     const userMsg: ChatMessage = {
@@ -438,8 +470,9 @@ export function AiChatPanel({
       const data = json.data as AiChatResponse;
       if (!conversationId) {
         setConversationId(data.conversationId);
-        loadConversations();
       }
+      // Keep the sidebar ordering/recency fresh after every turn.
+      loadConversations();
 
       setMessages((prev) =>
         prev.map((m) =>

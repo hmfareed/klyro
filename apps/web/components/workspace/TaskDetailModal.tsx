@@ -1718,12 +1718,14 @@ export function TaskDetailModal({
     setSubKai(null);
   };
 
-  // Glowing "Kai is thinking" pill rendered on top of a field's text area.
+  // Rainbow-ringed "Mako is thinking" pill rendered on top of a field's text area.
   const kaiThinkingPill = (label: string) => (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] shadow-[0_0_22px_rgba(99,102,241,0.45)] animate-pulse">
-      <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
-      <span className="text-[11px] font-bold text-[#4338CA]">{label}</span>
-      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+    <div className="mako-rainbow-border animate-pulse">
+      <div className="mako-rainbow-inner flex items-center gap-2 px-3 py-2 bg-white dark:bg-zinc-950">
+        <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+        <span className="text-[11px] font-bold text-[#4338CA] dark:text-indigo-200">{label}</span>
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+      </div>
     </div>
   );
 
@@ -3215,7 +3217,7 @@ export function TaskDetailModal({
                       {descToolbarButton('Checklist', () => applyWrap('', '', '- [ ] '), <CheckSquare className="w-3.5 h-3.5" />, false)}
                       {descToolbarButton('Link', handleInsertLink, <Link2 className="w-3.5 h-3.5" />, activeFormats.link)}
                       {descToolbarButton('Code', () => applyWrap('`', '`'), <Code2 className="w-3.5 h-3.5" />, activeFormats.code)}
-                      {descToolbarButton('Ask Mako to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />)}
+                      {descToolbarButton('Ask Mako to improve description', () => void runDescKai(), <img src="/brand/kai-logo.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />)}
                       <div className="relative">
                         <button
                           type="button"
@@ -3274,7 +3276,7 @@ export function TaskDetailModal({
                     {descKai?.status === 'ready' && (
                       <div className="px-2.5 pt-2 space-y-2">
                         <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE]">
-                          <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+                          <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
                           <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako rewrote your description — review it below</span>
                           <button
                             type="button"
@@ -3369,7 +3371,7 @@ export function TaskDetailModal({
                       {descToolbarButton('Bullet list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '- '), 50); }, <List className="w-3.5 h-3.5" />)}
                       {descToolbarButton('Numbered list', () => { enterDescEdit(); setTimeout(() => applyWrap('', '', '1. '), 50); }, <ListOrdered className="w-3.5 h-3.5" />)}
                       {descToolbarButton('Code', () => { enterDescEdit(); setTimeout(() => applyWrap('`', '`'), 50); }, <Code2 className="w-3.5 h-3.5" />)}
-                      {descToolbarButton('Ask Mako to improve description', () => void runDescKai(), <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />)}
+                      {descToolbarButton('Ask Mako to improve description', () => void runDescKai(), <img src="/brand/kai-logo.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />)}
                     </div>
                     <div
                       onClick={enterDescEdit}
@@ -3566,7 +3568,7 @@ export function TaskDetailModal({
                       onClick={() => setCritKai((p) => (p ? { ...p, expanded: true } : p))}
                       className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
                     >
-                      <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+                      <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
                       <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako drafted {critKai.items.length} suggestions</span>
                       <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
                         View {critKai.items.length} suggestion{critKai.items.length === 1 ? '' : 's'}
@@ -3652,7 +3654,7 @@ export function TaskDetailModal({
                             title="Ask Mako for suggestions"
                             className="p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0"
                           >
-                            <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
+                            <img src="/brand/kai-logo.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
                           </button>
                         )}
                         <button
@@ -3890,7 +3892,7 @@ export function TaskDetailModal({
                             onClick={() => setSubKai((p) => (p ? { ...p, expanded: true } : p))}
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
                           >
-                            <img src="/brand/kai-logo-black.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+                            <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
                             <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Mako suggested {subKai.items.length} subtasks</span>
                             <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
                               View {subKai.items.length} suggestion{subKai.items.length === 1 ? '' : 's'}
@@ -3979,7 +3981,7 @@ export function TaskDetailModal({
                                   title="Ask Mako for suggestions"
                                   className="p-1.5 rounded-lg hover:bg-slate-100 transition shrink-0"
                                 >
-                                  <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
+                                  <img src="/brand/kai-logo.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
                                 </button>
                               )}
                               <button

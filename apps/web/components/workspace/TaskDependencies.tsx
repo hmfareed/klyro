@@ -275,11 +275,14 @@ export function TaskDependencies({
     }
   };
 
+  // Rainbow-ringed "Mako is thinking" pill.
   const kaiThinkingPill = (label: string) => (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] shadow-[0_0_22px_rgba(99,102,241,0.45)] animate-pulse">
-      <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
-      <span className="text-[11px] font-bold text-[#4338CA]">{label}</span>
-      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+    <div className="mako-rainbow-border animate-pulse">
+      <div className="mako-rainbow-inner flex items-center gap-2 px-3 py-2 bg-white dark:bg-zinc-950">
+        <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
+        <span className="text-[11px] font-bold text-[#4338CA] dark:text-indigo-200">{label}</span>
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6366F1] shrink-0" />
+      </div>
     </div>
   );
 
@@ -391,7 +394,7 @@ export function TaskDependencies({
                   title="Ask Mako to find related work"
                   className="p-1 rounded-lg hover:bg-slate-200/50 transition"
                 >
-                  <img src="/brand/kai-logo-black.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
+                  <img src="/brand/kai-logo.png" alt="Mako" className="w-3.5 h-3.5 object-contain" />
                 </button>
               )}
               <button
@@ -446,7 +449,7 @@ export function TaskDependencies({
           </div>
 
           {/* Kai suggestions */}
-          {depKai?.loading && kaiThinkingPill('Kai is finding related work…')}
+          {depKai?.loading && kaiThinkingPill('Mako is finding related work…')}
           {depKai && !depKai.loading && depKai.error && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[12px] font-medium text-rose-700">
               <span className="flex-1 truncate">{depKai.error}</span>
@@ -464,7 +467,7 @@ export function TaskDependencies({
               onClick={() => setDepKai((p) => (p ? { ...p, expanded: true } : p))}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-[#EFF4FF] via-[#F5F0FF] to-[#EFF4FF] border border-[#C9D4FE] hover:shadow-[0_0_18px_rgba(99,102,241,0.35)] transition text-left"
             >
-              <img src="/brand/kai-logo-black.png" alt="Kai" className="w-4 h-4 object-contain shrink-0" />
+              <img src="/brand/kai-logo.png" alt="Mako" className="w-4 h-4 object-contain shrink-0" />
               <span className="flex-1 text-[11px] font-bold text-[#4338CA]">Kai found {depKai.items.length} related tasks</span>
               <span className="px-2.5 py-1 rounded-lg bg-white border border-[#C9D4FE] text-[11px] font-bold text-[#4338CA]">
                 View {depKai.items.length} suggestion{depKai.items.length === 1 ? '' : 's'}

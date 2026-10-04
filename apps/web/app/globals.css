@@ -236,3 +236,45 @@ body {
 html.dark {
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
+
+/* Animated rainbow border for the Mako "thinking" pill. A 2px conic ring
+ * rotates continuously; inner content keeps a solid surface so text stays
+ * readable. Browsers without @property support still show a static ring. */
+@property --mako-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes mako-border-spin {
+  to {
+    --mako-angle: 360deg;
+  }
+}
+
+.mako-rainbow-border {
+  border-radius: 0.75rem;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--mako-angle),
+    #ff3b6b,
+    #ff8a00,
+    #ffee00,
+    #00e676,
+    #00b0ff,
+    #7a5cff,
+    #ff3b6b
+  );
+  animation: mako-border-spin 2.8s linear infinite;
+  box-shadow: 0 0 24px rgba(150, 100, 255, 0.45);
+}
+
+.mako-rainbow-inner {
+  border-radius: calc(0.75rem - 2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mako-rainbow-border {
+    animation: none;
+  }
+}

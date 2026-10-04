@@ -3145,6 +3145,7 @@ export interface AiMessageRecord {
   intent?: string;
   citations?: AiCitationRef[];
   eventDraft?: AiEventDraft | null;
+  scheduledMeeting?: any | null;
   createdAt: string;
 }
 
