@@ -182,7 +182,8 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
           projectAware:projAware!==false,conversationId:conversationId||undefined})});
       const j=await r.json();if(!r.ok)throw new Error(j.error?.message||j.error||'Failed');
       const data=j.data as AiChatResponse;
-      if(!conversationId){setConversationId(data.conversationId);loadConvs();}
+      if(!conversationId)setConversationId(data.conversationId);
+      loadConvs();
       setMessages(prev=>prev.map(m=>m.isLoading?{id:data.messageId,role:'assistant' as const,content:data.answer,intent:data.intent,citations:data.citations,eventDraft:data.eventDraft,createdAt:new Date().toISOString(),isLoading:false}:m));
     }catch(e:any){
       setMessages(prev=>prev.map(m=>m.isLoading?{id:`e-${Date.now()}`,role:'assistant' as const,content:`Sorry, I hit an error: ${e.message}`,createdAt:new Date().toISOString(),isLoading:false}:m));
@@ -208,6 +209,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-2 pb-4 min-h-0">
+          <div className="px-2 pt-1 pb-2 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-zinc-400 select-none"><Clock className="w-3.5 h-3.5"/>Recents</div>
           {conversations.length===0?(
             <div className="px-3 py-8 text-center">
               <MessageSquare className="w-6 h-6 text-slate-300 dark:text-zinc-600 mx-auto mb-2"/>
@@ -222,7 +224,10 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                   {g.items.map(c=>(
                     <div key={c.id} onClick={()=>loadConv(c.id)} className={`group relative flex items-center gap-2 px-2.5 py-2 rounded-lg cursor-pointer transition ${conversationId===c.id?'bg-violet-50 dark:bg-violet-950/30 text-violet-700 dark:text-violet-300':'text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'}`}>
                       <MessageSquare className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-zinc-500"/>
-                      <span className="flex-1 min-w-0 text-[12px] leading-snug truncate pr-5">{c.title}</span>
+                      <div className="flex-1 min-w-0 pr-5">
+                        <div className="text-[12px] leading-snug truncate">{c.title}</div>
+                        <div className="text-[10px] text-slate-400 dark:text-zinc-500">{formatRelativeTime(c.updatedAt)}</div>
+                      </div>
                       <button onClick={e=>delConv(c.id,e)} className="absolute right-1.5 opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition" title="Delete"><Trash2 className="w-3 h-3"/></button>
                     </div>
                   ))}

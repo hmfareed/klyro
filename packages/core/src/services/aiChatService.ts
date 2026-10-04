@@ -235,6 +235,54 @@ export async function processAiChatMessage(
 
 
 /**
+ * Long-term memory: builds a compact digest of the user's most recent OTHER
+ * conversations (title + last exchange) so Mako can recall earlier chats.
+ * Returns an empty string when there is nothing to recall.
+ */
+async function loadConversationMemory(
+  userId: string,
+  input: AiChatMessageInput
+): Promise<string> {
+  try {
+    if (!(await isMongoAvailable())) return '';
+    const userOid = toOid(userId);
+    if (!userOid) return '';
+    await connectDB();
+    const { AiConversation, AiMessage } = await import('@klyro/db');
+
+    const query: any = { userId: userOid };
+    const wsOid = toOid(input.workspaceId);
+    if (wsOid) query.workspaceId = wsOid;
+    const currentOid = toOid(input.conversationId);
+    if (currentOid) query._id = { $ne: currentOid };
+
+    const convs = (await AiConversation.find(query).sort({ updatedAt: -1 }).limit(5).lean()) as any[];
+    if (convs.length === 0) return '';
+
+    const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + '…' : s).replace(/\s+/g, ' ');
+    const lines: string[] = [];
+    for (const c of convs) {
+      const msgs = (await AiMessage.find({ conversationId: c._id })
+        .sort({ createdAt: -1 })
+        .limit(2)
+        .lean()) as any[];
+      const lastUser = msgs.find((m) => m.role === 'user');
+      const lastAssistant = msgs.find((m) => m.role === 'assistant');
+      const when = new Date(c.updatedAt).toISOString().slice(0, 10);
+      let line = `- [${when}] "${c.title}"`;
+      if (lastUser) line += ` — user asked: ${clip(lastUser.content, 160)}`;
+      if (lastAssistant) line += ` | you answered: ${clip(lastAssistant.content, 200)}`;
+      lines.push(line);
+    }
+
+    return `\n\nMEMORY — the user's recent previous conversations with you (most recent first). Use them only when relevant to recall context, preferences, or earlier decisions; do not mention this list unless asked:\n${lines.join('\n')}`;
+  } catch (err: any) {
+    console.error('[aiChatService] Error loading conversation memory:', err);
+    return '';
+  }
+}
+
+/**
  * Handles general freeform questions about the workspace.
  * Builds a light permission-scoped context, loads conversation history from DB,
  * then calls the LLM with the full multi-turn message array.
@@ -298,7 +346,9 @@ async function freeformWorkspaceChat(
     ? `\n\nREAL-TIME WORKSPACE DATA:\n${contextSections.join('\n\n')}`
     : '';
 
-  const systemPrompt = isProjectAware
+  const memoryBlock = await loadConversationMemory(userId, input);
+
+  const systemPrompt = (isProjectAware
     ? `You are Mako, the intelligent pair-programming, technical agile copilot, and scrum assistant built into the Klyro developer platform.
 You have direct real-time access to the user's workspace, calendar, tasks, meetings, and projects.
 
@@ -311,7 +361,7 @@ Guidelines:
 6. NEVER respond with a rigid canned list of template bullets unless the user explicitly asks "what can you do?". Always converse naturally in clear Markdown.
 7. Keep your responses concise, helpful, and technically accurate.${workspaceContextPrompt}`
     : `You are Mako, an intelligent coding and technical pair-programming assistant.
-Your name is Mako. Workspace and project context injection is currently turned off by the user. Answer questions directly, clearly, and concisely in Markdown as an expert software engineer and technical copilot.`;
+Your name is Mako. Workspace and project context injection is currently turned off by the user. Answer questions directly, clearly, and concisely in Markdown as an expert software engineer and technical copilot.`) + memoryBlock;
 
 
   // 2. Load prior messages from this conversation for multi-turn memory
@@ -325,10 +375,11 @@ Your name is Mako. Workspace and project context injection is currently turned o
         const convOid = toOid(input.conversationId);
         if (convOid) {
           // Load last 12 messages (6 turns) for context — keeps token usage reasonable
-          const prior = await AiMessage.find({ conversationId: convOid })
-            .sort({ createdAt: 1 })
+          const priorDesc = await AiMessage.find({ conversationId: convOid })
+            .sort({ createdAt: -1 })
             .limit(12)
             .lean();
+          const prior = (priorDesc as any[]).reverse();
           for (const m of prior as any[]) {
             historyMessages.push({
               role: m.role as 'user' | 'assistant',
