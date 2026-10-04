@@ -266,10 +266,21 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
               )}
             </div>
             {/* Project-aware toggle */}
-            <button type="button" onClick={()=>setProjAware(v=>!v)} className={`inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 border transition ${projAware?'text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 hover:bg-violet-100':'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 hover:bg-slate-200'}`}>
-              <Sparkles className={`w-3 h-3 ${projAware?'text-violet-500':'text-slate-400'}`}/>
-              <span>{projAware?'Project-aware':'Context paused'}</span>
-              <span className={`w-1.5 h-1.5 rounded-full ${projAware?'bg-emerald-500 animate-pulse':'bg-slate-400'}`}/>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={projAware}
+              aria-label="Toggle project-aware context"
+              onClick={()=>setProjAware(v=>!v)}
+              className="inline-flex items-center gap-2 transition"
+              title={projAware?'Project-aware context enabled: Mako uses live tasks, meetings, and calendar data from your workspace. Click to pause.':'Project context paused: Mako answers as a general copilot without reading workspace data. Click to enable.'}
+            >
+              <span className={`text-[11px] font-semibold transition ${projAware?'text-violet-600 dark:text-violet-400':'text-slate-500 dark:text-slate-400'}`}>
+                Project-aware
+              </span>
+              <span className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 ${projAware?'bg-violet-600':'bg-slate-300 dark:bg-zinc-600'}`}>
+                <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${projAware?'left-[16px]':'left-[2px]'}`}/>
+              </span>
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -286,7 +297,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
               <div className="flex flex-col items-center px-6 pt-16 pb-8 max-w-2xl mx-auto w-full">
                 <h1 className="text-[28px] sm:text-[32px] font-bold text-slate-900 dark:text-zinc-50 mb-2.5 text-center tracking-tight">What can I help you ship today?</h1>
                 <p className="text-sm text-slate-500 dark:text-zinc-400 text-center mb-8 max-w-sm leading-relaxed">
-                  {projAware?"I'm Mako — your project-aware AI teammate. Ask anything about your workspace.":"I'm Mako — your AI copilot. Project context is paused."}
+                  {projAware?"I'm Mako — your agile teammate keeping tasks, meetings, and deadlines in sight. Ask anything about your workspace.":"I'm Mako — your AI copilot. Project context is paused."}
                 </p>
                 <div className="grid grid-cols-2 gap-3 w-full mb-8">
                   {CARDS.map(card=>{const Icon=card.icon;return(

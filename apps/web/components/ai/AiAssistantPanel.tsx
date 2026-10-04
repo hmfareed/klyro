@@ -457,25 +457,35 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
           {/* ── 2. Project-aware Context Toggle ── */}
           <button
             type="button"
+            role="switch"
+            aria-checked={isProjectAware}
+            aria-label="Toggle project-aware context"
             onClick={() => setIsProjectAware((v) => !v)}
-            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 transition border shadow-sm ${
-              isProjectAware
-                ? 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/40'
-                : 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-surface border-slate-200 dark:border-line-soft hover:bg-slate-200 dark:hover:bg-surface-hover'
-            }`}
+            className="inline-flex items-center gap-2 rounded-full transition"
             title={
               isProjectAware
                 ? 'Project-aware context enabled: AI uses live tasks, meetings, and calendar data from your workspace. Click to pause.'
                 : 'Project context paused: AI answers cleanly as a general engineering copilot without reading workspace data. Click to enable.'
             }
           >
-            <Sparkles className={`w-3 h-3 ${isProjectAware ? 'text-purple-600 dark:text-purple-400' : 'text-slate-400'}`} />
-            <span>{isProjectAware ? 'Project-aware' : 'Context paused'}</span>
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isProjectAware ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+              className={`text-[11px] font-semibold transition ${
+                isProjectAware ? 'text-purple-600 dark:text-purple-400' : 'text-slate-500 dark:text-slate-400'
               }`}
-            />
+            >
+              Project-aware
+            </span>
+            <span
+              className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 ${
+                isProjectAware ? 'bg-purple-600' : 'bg-slate-300 dark:bg-zinc-600'
+              }`}
+            >
+              <span
+                className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${
+                  isProjectAware ? 'left-[16px]' : 'left-[2px]'
+                }`}
+              />
+            </span>
           </button>
 
           {onClose && (
