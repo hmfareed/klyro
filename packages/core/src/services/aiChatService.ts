@@ -83,11 +83,87 @@ export function detectIntent(message: string): AiIntent {
 
 
 /**
+ * Fast-path response engine for basic conversational courtesies, greetings, and small talk.
+ * Returns an immediate string response if matched, bypassing heavy DB retrieval and remote LLM round-trips.
+ */
+export function getFastPathResponse(message: string): string | null {
+  const clean = message
+    .trim()
+    .toLowerCase()
+    .replace(/[!?.…~,]+$/, '')
+    .trim();
+
+  // 1. Greetings
+  if (/^(hi|hello|hey|hey mako|hi mako|hello mako|hi there|hello there|hey there|good morning|good afternoon|good evening|yo|sup|greetings)$/i.test(clean)) {
+    const greetings = [
+      "Hey! How can I help with your project or tasks today?",
+      "Hello! Ready when you are. What would you like to work on?",
+      "Hey there! I'm here. What's on your mind?",
+      "Hi! How can I assist you and your team today?",
+    ];
+    return greetings[Math.floor(Math.random() * greetings.length)];
+  }
+
+  // 2. Small talk / Wellbeing
+  if (/^(how are you|how are you doing|how's it going|how are things|how are you today|how's your day)$/i.test(clean)) {
+    const responses = [
+      "Doing great, thanks for asking! Ready to help with code, tasks, or calendar. How can I assist you?",
+      "All systems operational and ready to ship! How are your projects coming along?",
+      "I'm doing well! What can I help you tackle next?",
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
+  }
+
+  // 3. Identity / Persona
+  if (/^(who are you|what is your name|what's your name|tell me about yourself|are you an ai|what are you)$/i.test(clean)) {
+    return "I'm Mako, your agile pair-programming copilot and technical assistant in Klyro. I help you track tasks, analyze sprint blockers, schedule team meetings, and answer engineering questions.";
+  }
+
+  // 4. Capabilities / Help
+  if (/^(what can you do|how can you help|help me|what are your features|commands|what can i ask you)$/i.test(clean)) {
+    return "Here's what I can do for you:\n• **Project summaries & sprint health**\n• **Identifying blockers and overdue risks**\n• **Drafting daily standups & release notes**\n• **Scheduling meetings directly onto your workspace calendar**\n• **Breaking down tasks into actionable subtasks**\n• **Answering technical and coding questions**\n\nWhat would you like to look at?";
+  }
+
+  // 5. Gratitude / Acknowledgments
+  if (/^(thanks( a lot| a million| so much)?|thank you( so much| very much)?|thx|thanks mako|thank you mako|appreciate it|much appreciated)$/i.test(clean)) {
+    const thanks = [
+      "You're very welcome! Let me know if you need anything else.",
+      "Anytime! Glad I could help.",
+      "Happy to help! Let me know what's next.",
+    ];
+    return thanks[Math.floor(Math.random() * thanks.length)];
+  }
+
+  // 6. Agreement / Affirmation / Closure
+  if (/^(ok|okay|got it|sounds good|perfect|awesome|cool|great|nice|understood|all right|alright)$/i.test(clean)) {
+    const confirms = [
+      "Sounds good! Let me know whenever you're ready.",
+      "Got it! What would you like to tackle next?",
+      "Great! I'm right here if you need anything.",
+    ];
+    return confirms[Math.floor(Math.random() * confirms.length)];
+  }
+
+  // 7. Readiness
+  if (/^(are you ready|ready|you ready)$/i.test(clean)) {
+    return "Ready whenever you are! What's on your agenda?";
+  }
+
+  // 8. Goodbyes
+  if (/^(bye|goodbye|see you|see ya|talk later|have a good day|have a good one|bye bye)$/i.test(clean)) {
+    return "Take care! Have a productive session, and catch you later.";
+  }
+
+  return null;
+}
+
+/**
  * Main entry point: process a user chat message.
- * 1. Detects intent
- * 2. Routes to the right AI service function
- * 3. Persists conversation + messages to DB
- * 4. Returns a structured AiChatResponse
+ * 1. Checks fast-path cache for basic dialogue (<50ms)
+ * 2. Detects intent
+ * 3. Routes to the right AI service function
+ * 4. Persists conversation + messages to DB
+ * 5. Returns a structured AiChatResponse
  */
 export async function processAiChatMessage(
   userId: string,
@@ -102,8 +178,11 @@ export async function processAiChatMessage(
   let eventDraft: AiEventDraft | null = null;
 
   try {
-    // If project awareness is explicitly disabled, route all non-writing requests to general freeform chat
-    if (!isProjectAware && intent !== 'writing_assist') {
+    const fastAnswer = !hasAttachments ? getFastPathResponse(input.message) : null;
+    if (fastAnswer) {
+      answer = fastAnswer;
+    } else if (!isProjectAware && intent !== 'writing_assist') {
+      // If project awareness is explicitly disabled, route all non-writing requests to general freeform chat
       answer = await freeformWorkspaceChat(userId, input);
     } else {
       switch (intent) {

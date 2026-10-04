@@ -7,6 +7,7 @@ import {
   ChevronRight, Bot, User, Paperclip, Clock, ArrowRight,
   Video, Folder, X, TrendingUp, LayoutGrid, ChevronDown,
   Check, Menu, SquarePen, PenSquare, Mic, Square,
+  Volume2, VolumeX, Radio,
 } from 'lucide-react';
 import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft, AiAttachmentMeta } from '@klyro/types';
 
@@ -34,6 +35,23 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+function cleanTextForSpeech(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/```[\s\S]*?```/g, ' Here is the code. ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1')
+    .replace(/^[•\-\*]\s+/gm, '')
+    .replace(/^\d+\.\s+/gm, '')
+    .replace(/^>\s+/gm, '')
+    .replace(/\|[^|\n]+\|/g, '')
+    .replace(/\n+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 interface MakoFullscreenPageProps {
   workspaceId: string; projectId?: string; onClose: () => void;
@@ -136,6 +154,37 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
   const fileInputRef=useRef<HTMLInputElement>(null);
   const [pendingFiles,setPendingFiles]=useState<PendingAttachment[]>([]);
 
+  // Voice synthesis & Live conversation mode
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [liveMode, setLiveMode] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+
+  // 3-second silence detection & Voice Activity Detection (VAD)
+  const [hasSpoken, setHasSpoken] = useState(false);
+  const [silenceCountdown, setSilenceCountdown] = useState<number | null>(null);
+
+  const soundEnabledRef = useRef(true);
+  const liveModeRef = useRef(false);
+  const isSpeakingRef = useRef(false);
+  const isLoadingRef = useRef(false);
+  const listeningRef = useRef(false);
+  const lastSpeechRef = useRef('');
+  const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  const hasSpokenRef = useRef(false);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastVoiceTimeRef = useRef(0);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+
+  useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
+  useEffect(() => { liveModeRef.current = liveMode; }, [liveMode]);
+  useEffect(() => { isSpeakingRef.current = isSpeaking; }, [isSpeaking]);
+  useEffect(() => { isLoadingRef.current = isLoading; }, [isLoading]);
+
   useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:'smooth'});},[messages]);
   useEffect(()=>{if(workspaceId)loadConvs();},[workspaceId]);
   useEffect(()=>{
@@ -175,7 +224,13 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
     try{await fetch(`/api/v1/ai/conversations/${id}`,{method:'DELETE'});
     setConversations(prev=>prev.filter(c=>c.id!==id));if(conversationId===id)newChat();}catch{}
   };
-  const newChat=()=>{setMessages([]);setConversationId(null);setInput('');setPendingFiles([]);setTimeout(()=>inputRef.current?.focus(),100);};
+  const newChat=()=>{
+    stopSpeaking();
+    if(silenceTimerRef.current){clearTimeout(silenceTimerRef.current);silenceTimerRef.current=null;}
+    if(countdownIntervalRef.current){clearInterval(countdownIntervalRef.current);countdownIntervalRef.current=null;}
+    setSilenceCountdown(null);
+    setMessages([]);setConversationId(null);setInput('');setPendingFiles([]);setTimeout(()=>inputRef.current?.focus(),100);
+  };
   const confirmMtg=async(msgId:string,draft:AiEventDraft)=>{
     if(!workspaceId)return;
     setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:true,scheduleError:null}:m));
@@ -230,179 +285,501 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
     }
   };
   const removePending=(id:string)=>{setPendingFiles(prev=>prev.filter(p=>p.id!==id));};
-  const send=async(txt?:string)=>{
-    const readyFiles=pendingFiles.filter(f=>f.status==='ready'&&f.text);
-    const text=(txt??input).trim();
-    if((!text&&readyFiles.length===0)||isLoading||pendingFiles.some(f=>f.status==='uploading'))return;
-    const sentMessageText=text||(readyFiles.length?`Analyze the attached file${readyFiles.length>1?'s':''}`:'');
-    cancelVoiceRef.current=true;try{if(recorderRef.current?.state==='recording')recorderRef.current.stop();}catch{}
+  // Voice synthesis (Text-to-speech)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.getVoices(); } catch {}
+      window.speechSynthesis.onvoiceschanged = () => {
+        try { window.speechSynthesis.getVoices(); } catch {}
+      };
+    }
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
+    };
+  }, []);
+
+  const getPreferredVoice = useCallback((): SpeechSynthesisVoice | null => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+    return (
+      voices.find(v => v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Jenny') || v.name.includes('Samantha') || v.name.includes('Online'))) ||
+      voices.find(v => v.lang.startsWith('en-US')) ||
+      voices.find(v => v.lang.startsWith('en')) ||
+      voices[0] ||
+      null
+    );
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    setIsSpeaking(false);
+    setSpeakingMessageId(null);
+    currentUtteranceRef.current = null;
+  }, []);
+
+  const speak = useCallback((text: string, onFinish?: () => void) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      onFinish?.();
+      return;
+    }
+    stopSpeaking();
+    const cleaned = cleanTextForSpeech(text);
+    if (!cleaned) {
+      onFinish?.();
+      return;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(cleaned);
+      utter.rate = 1.05;
+      utter.pitch = 1.0;
+      const voice = getPreferredVoice();
+      if (voice) utter.voice = voice;
+
+      utter.onstart = () => {
+        setIsSpeaking(true);
+      };
+      utter.onend = () => {
+        setIsSpeaking(false);
+        setSpeakingMessageId(null);
+        currentUtteranceRef.current = null;
+        onFinish?.();
+      };
+      utter.onerror = () => {
+        setIsSpeaking(false);
+        setSpeakingMessageId(null);
+        currentUtteranceRef.current = null;
+        onFinish?.();
+      };
+
+      currentUtteranceRef.current = utter;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      setIsSpeaking(false);
+      onFinish?.();
+    }
+  }, [stopSpeaking, getPreferredVoice]);
+
+  const replayMessage = (id: string, content: string) => {
+    if (speakingMessageId === id) {
+      stopSpeaking();
+      return;
+    }
+    stopSpeaking();
+    setSpeakingMessageId(id);
+    speak(content, () => {
+      setSpeakingMessageId(null);
+    });
+  };
+
+  const send = async (txt?: string) => {
+    stopSpeaking();
+    clearSilenceTimers();
+    const readyFiles = pendingFiles.filter(f => f.status === 'ready' && f.text);
+    const text = (txt ?? input).trim();
+    if ((!text && readyFiles.length === 0) || isLoading || pendingFiles.some(f => f.status === 'uploading')) return;
+    const sentMessageText = text || (readyFiles.length ? `Analyze the attached file${readyFiles.length > 1 ? 's' : ''}` : '');
+    cancelVoiceRef.current = true;
+    try { if (recorderRef.current?.state === 'recording') recorderRef.current.stop(); } catch {}
     setInput('');
-    const currentAttachments:AiAttachmentMeta[]=readyFiles.map(f=>({
-      name:f.name,
-      mimeType:f.mimeType,
-      size:f.size,
+    const currentAttachments: AiAttachmentMeta[] = readyFiles.map(f => ({
+      name: f.name,
+      mimeType: f.mimeType,
+      size: f.size,
     }));
     setPendingFiles([]);
-    const um:ChatMessage={id:`u-${Date.now()}`,role:'user',content:sentMessageText,attachments:currentAttachments.length>0?currentAttachments:undefined,createdAt:new Date().toISOString()};
-    const lm:ChatMessage={id:`l-${Date.now()}`,role:'assistant',content:'',createdAt:new Date().toISOString(),isLoading:true};
-    setMessages(prev=>[...prev,um,lm]);setIsLoading(true);
-    try{
-      const r=await fetch('/api/v1/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          message:sentMessageText,
-          workspaceId:workspaceId||undefined,
-          projectId:selProjId||undefined,
-          projectAware:projAware!==false,
-          conversationId:conversationId||undefined,
-          attachments:readyFiles.map(f=>({
-            name:f.name,
-            mimeType:f.mimeType,
-            size:f.size,
-            text:f.text!,
+    const um: ChatMessage = { id: `u-${Date.now()}`, role: 'user', content: sentMessageText, attachments: currentAttachments.length > 0 ? currentAttachments : undefined, createdAt: new Date().toISOString() };
+    const lm: ChatMessage = { id: `l-${Date.now()}`, role: 'assistant', content: '', createdAt: new Date().toISOString(), isLoading: true };
+    setMessages(prev => [...prev, um, lm]);
+    setIsLoading(true);
+    try {
+      const r = await fetch('/api/v1/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: sentMessageText,
+          workspaceId: workspaceId || undefined,
+          projectId: selProjId || undefined,
+          projectAware: projAware !== false,
+          conversationId: conversationId || undefined,
+          attachments: readyFiles.map(f => ({
+            name: f.name,
+            mimeType: f.mimeType,
+            size: f.size,
+            text: f.text!,
           })),
-        })});
-      const j=await r.json();if(!r.ok)throw new Error(j.error?.message||j.error||'Failed');
-      const data=j.data as AiChatResponse;
-      if(!conversationId)setConversationId(data.conversationId);
+        })
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error?.message || j.error || 'Failed');
+      const data = j.data as AiChatResponse;
+      if (!conversationId) setConversationId(data.conversationId);
       loadConvs();
-      setMessages(prev=>prev.map(m=>m.isLoading?{id:data.messageId,role:'assistant' as const,content:data.answer,intent:data.intent,citations:data.citations,eventDraft:data.eventDraft,createdAt:new Date().toISOString(),isLoading:false}:m));
-    }catch(e:any){
-      setMessages(prev=>prev.map(m=>m.isLoading?{id:`e-${Date.now()}`,role:'assistant' as const,content:`Sorry, I hit an error: ${e.message}`,createdAt:new Date().toISOString(),isLoading:false}:m));
-    }finally{setIsLoading(false);setTimeout(()=>inputRef.current?.focus(),100);}
+      setMessages(prev => prev.map(m => m.isLoading ? {
+        id: data.messageId,
+        role: 'assistant' as const,
+        content: data.answer,
+        intent: data.intent,
+        citations: data.citations,
+        eventDraft: data.eventDraft,
+        createdAt: new Date().toISOString(),
+        isLoading: false
+      } : m));
+
+      // Voice playback: speak back if sound is enabled or in live conversation mode
+      if (soundEnabledRef.current || liveModeRef.current) {
+        speak(data.answer, () => {
+          if (liveModeRef.current) {
+            setTimeout(() => {
+              if (liveModeRef.current && !isLoadingRef.current) {
+                startListening();
+              }
+            }, 350);
+          }
+        });
+      }
+    } catch (e: any) {
+      setMessages(prev => prev.map(m => m.isLoading ? {
+        id: `e-${Date.now()}`,
+        role: 'assistant' as const,
+        content: `Sorry, I hit an error: ${e.message}`,
+        createdAt: new Date().toISOString(),
+        isLoading: false
+      } : m));
+    } finally {
+      setIsLoading(false);
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
   };
-  const onKey=(e:React.KeyboardEvent<HTMLTextAreaElement>)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}};
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  };
 
   // Voice input — supports both real-time browser speech recognition (zero-latency streaming)
   // and server-side transcription fallback via Gemini / Whisper.
-  const [voiceSupported,setVoiceSupported]=useState(false);
-  const [listening,setListening]=useState(false);
-  const [transcribing,setTranscribing]=useState(false);
-  const [recSeconds,setRecSeconds]=useState(0);
-  const [voiceError,setVoiceError]=useState<string|null>(null);
-  const recorderRef=useRef<MediaRecorder|null>(null);
-  const streamRef=useRef<MediaStream|null>(null);
-  const recogRef=useRef<any>(null);
-  const speechRecognizedRef=useRef(false);
-  const voiceBaseRef=useRef('');
-  const chunksRef=useRef<Blob[]>([]);
-  const cancelVoiceRef=useRef(false);
-  const timerRef=useRef<ReturnType<typeof setInterval>|null>(null);
-  const MAX_REC_SECONDS=120;
-  useEffect(()=>{
-    const w=typeof window!=='undefined'?(window as any):null;
-    const hasMedia=typeof navigator!=='undefined'&&!!navigator.mediaDevices?.getUserMedia;
-    const hasSR=!!(w?.SpeechRecognition||w?.webkitSpeechRecognition);
-    setVoiceSupported(hasMedia||hasSR);
-    return()=>{
-      cancelVoiceRef.current=true;
-      try{recogRef.current?.abort();}catch{}
-      try{recorderRef.current?.stop();}catch{}
-      streamRef.current?.getTracks().forEach(t=>t.stop());
-      if(timerRef.current)clearInterval(timerRef.current);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recogRef = useRef<any>(null);
+  const speechRecognizedRef = useRef(false);
+  const voiceBaseRef = useRef('');
+  const chunksRef = useRef<Blob[]>([]);
+  const cancelVoiceRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const MAX_REC_SECONDS = 120;
+
+  const clearSilenceTimers = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    setSilenceCountdown(null);
+  }, []);
+
+  const resetSilenceTimer = useCallback(() => {
+    if (!hasSpokenRef.current || !listeningRef.current) return;
+    clearSilenceTimers();
+
+    let countdown = 3;
+    setSilenceCountdown(3);
+
+    countdownIntervalRef.current = setInterval(() => {
+      // If voice activity was recorded within the last 600ms, pause/keep countdown refreshed at 3
+      if (Date.now() - lastVoiceTimeRef.current < 600) {
+        countdown = 3;
+        setSilenceCountdown(3);
+        return;
+      }
+      countdown -= 1;
+      if (countdown <= 0) {
+        if (countdownIntervalRef.current) {
+          clearInterval(countdownIntervalRef.current);
+          countdownIntervalRef.current = null;
+        }
+        setSilenceCountdown(null);
+      } else {
+        setSilenceCountdown(countdown);
+      }
+    }, 1000);
+
+    silenceTimerRef.current = setTimeout(() => {
+      clearSilenceTimers();
+      if (listeningRef.current && hasSpokenRef.current && !isLoadingRef.current) {
+        const textToSend = lastSpeechRef.current.trim() || inputRef.current?.value.trim() || '';
+        stopVoice();
+        if (textToSend) {
+          send(textToSend);
+        }
+      }
+    }, 3000);
+  }, [clearSilenceTimers]);
+
+  useEffect(() => {
+    const w = typeof window !== 'undefined' ? (window as any) : null;
+    const hasMedia = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+    const hasSR = !!(w?.SpeechRecognition || w?.webkitSpeechRecognition);
+    setVoiceSupported(hasMedia || hasSR);
+    return () => {
+      cancelVoiceRef.current = true;
+      clearSilenceTimers();
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (audioCtxRef.current) {
+        try { audioCtxRef.current.close(); } catch {}
+      }
+      try { recogRef.current?.abort(); } catch {}
+      try { recorderRef.current?.stop(); } catch {}
+      streamRef.current?.getTracks().forEach(t => t.stop());
+      if (timerRef.current) clearInterval(timerRef.current);
     };
-  },[]);
-  const resizeInput=()=>{const el=inputRef.current;if(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,160)+'px';}};
-  const cleanupVoice=()=>{
-    if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}
-    try{recogRef.current?.stop();}catch{}
-    recogRef.current=null;
-    streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;
-    recorderRef.current=null;setListening(false);setRecSeconds(0);
+  }, [clearSilenceTimers]);
+
+  const resizeInput = () => {
+    const el = inputRef.current;
+    if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 160) + 'px'; }
   };
-  const stopVoice=()=>{
-    try{recogRef.current?.stop();}catch{}
-    try{if(recorderRef.current?.state==='recording')recorderRef.current.stop();}catch{}
+
+  const cleanupVoice = () => {
+    clearSilenceTimers();
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    if (animFrameRef.current) { cancelAnimationFrame(animFrameRef.current); animFrameRef.current = null; }
+    if (audioCtxRef.current) {
+      try { audioCtxRef.current.close(); } catch {}
+      audioCtxRef.current = null;
+    }
+    analyserRef.current = null;
+    try { recogRef.current?.stop(); } catch {}
+    recogRef.current = null;
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null;
+    recorderRef.current = null;
+    setListening(false);
+    listeningRef.current = false;
+    setRecSeconds(0);
+    setHasSpoken(false);
+    hasSpokenRef.current = false;
   };
-  const cancelVoice=()=>{
-    cancelVoiceRef.current=true;
-    try{recogRef.current?.abort();}catch{}
+
+  const stopVoice = () => {
+    clearSilenceTimers();
+    try { recogRef.current?.stop(); } catch {}
+    try { if (recorderRef.current?.state === 'recording') recorderRef.current.stop(); } catch {}
+  };
+
+  const cancelVoice = () => {
+    cancelVoiceRef.current = true;
+    clearSilenceTimers();
+    try { recogRef.current?.abort(); } catch {}
     stopVoice();
   };
-  const toggleVoice=async()=>{
-    if(transcribing)return;
-    if(listening){stopVoice();return;}
-    setVoiceError(null);cancelVoiceRef.current=false;
-    speechRecognizedRef.current=false;
 
-    if(typeof navigator==='undefined'||!navigator.mediaDevices?.getUserMedia){
+  const startListening = async () => {
+    if (transcribing || listeningRef.current) return;
+    stopSpeaking();
+    clearSilenceTimers();
+    setVoiceError(null);
+    cancelVoiceRef.current = false;
+    speechRecognizedRef.current = false;
+    hasSpokenRef.current = false;
+    setHasSpoken(false);
+    lastSpeechRef.current = '';
+    lastVoiceTimeRef.current = 0;
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setVoiceError('Voice recording requires microphone permissions on a secure (HTTPS or localhost) page');
       return;
     }
 
-    voiceBaseRef.current=input&&!/\s$/.test(input)?input+' ':input;
+    voiceBaseRef.current = input && !/\s$/.test(input) ? input + ' ' : input;
 
-    // 1. Try to start browser Web Speech recognition for live streaming dictation
-    const w=typeof window!=='undefined'?(window as any):null;
-    const SR=w?.SpeechRecognition||w?.webkitSpeechRecognition;
-    if(SR){
-      try{
-        const rec=new SR();
-        rec.lang=navigator.language||'en-US';
-        rec.interimResults=true;
-        rec.continuous=true;
-        rec.onresult=(ev:any)=>{
-          let t='';
-          for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0]?.transcript||'';
-          if(t.trim()){
-            speechRecognizedRef.current=true;
-            setInput(voiceBaseRef.current+t);
-            setTimeout(resizeInput,0);
+    // 1. Browser Speech Recognition (live streaming dictation)
+    const w = typeof window !== 'undefined' ? (window as any) : null;
+    const SR = w?.SpeechRecognition || w?.webkitSpeechRecognition;
+    if (SR) {
+      try {
+        const rec = new SR();
+        rec.lang = navigator.language || 'en-US';
+        rec.interimResults = true;
+        rec.continuous = true;
+        rec.onresult = (ev: any) => {
+          let t = '';
+          for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0]?.transcript || '';
+          const full = (voiceBaseRef.current + t).trim();
+          if (t.trim()) {
+            speechRecognizedRef.current = true;
+            hasSpokenRef.current = true;
+            setHasSpoken(true);
+            lastVoiceTimeRef.current = Date.now();
+            lastSpeechRef.current = full;
+            setInput(full);
+            setTimeout(resizeInput, 0);
+
+            // Auto-send when no voice/speech is heard for 3 seconds
+            resetSilenceTimer();
           }
         };
-        rec.onerror=()=>{};
-        recogRef.current=rec;
+        rec.onspeechstart = () => {
+          lastVoiceTimeRef.current = Date.now();
+          hasSpokenRef.current = true;
+          setHasSpoken(true);
+          clearSilenceTimers();
+        };
+        rec.onspeechend = () => {
+          if (hasSpokenRef.current) {
+            resetSilenceTimer();
+          }
+        };
+        rec.onerror = () => {};
+        recogRef.current = rec;
         rec.start();
-      }catch{}
+      } catch {}
     }
 
-    // 2. Start MediaRecorder as guaranteed audio capture & AI fallback
-    try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      streamRef.current=stream;
-      const pref=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
-      const mime=pref.find(m=>typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported(m));
-      const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
-      chunksRef.current=[];
-      rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunksRef.current.push(e.data);};
-      rec.onstop=async()=>{
-        const type=rec.mimeType||mime||'audio/webm';
-        const blob=new Blob(chunksRef.current,{type});
-        const cancelled=cancelVoiceRef.current;
-        const gotLiveSpeech=speechRecognizedRef.current;
+    // 2. MediaRecorder capture + Web Audio API real-time sound activity monitor
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+
+      // Monitor audio energy levels for physical voice activity
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const actx = new AudioCtx();
+          audioCtxRef.current = actx;
+          const source = actx.createMediaStreamSource(stream);
+          const analyser = actx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.3;
+          source.connect(analyser);
+          analyserRef.current = analyser;
+
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          const monitorAudio = () => {
+            if (!recorderRef.current || recorderRef.current.state !== 'recording') return;
+            analyser.getByteFrequencyData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+            const avg = sum / dataArray.length;
+
+            if (avg > 12) {
+              lastVoiceTimeRef.current = Date.now();
+              if (!hasSpokenRef.current && (speechRecognizedRef.current || chunksRef.current.length > 0)) {
+                hasSpokenRef.current = true;
+                setHasSpoken(true);
+              }
+            }
+            animFrameRef.current = requestAnimationFrame(monitorAudio);
+          };
+          animFrameRef.current = requestAnimationFrame(monitorAudio);
+        }
+      } catch {}
+
+      const pref = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const mime = pref.find(m => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m));
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunksRef.current.push(e.data); };
+      rec.onstop = async () => {
+        const type = rec.mimeType || mime || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type });
+        const cancelled = cancelVoiceRef.current;
+        const gotLiveSpeech = speechRecognizedRef.current;
         cleanupVoice();
-        if(cancelled||gotLiveSpeech||blob.size===0)return;
+        if (cancelled) return;
+
+        if (gotLiveSpeech) {
+          const toSend = lastSpeechRef.current.trim() || inputRef.current?.value.trim() || '';
+          if (toSend && !isLoadingRef.current) {
+            send(toSend);
+          }
+          return;
+        }
+
+        if (blob.size === 0) return;
 
         setTranscribing(true);
-        try{
-          const fd=new FormData();
-          fd.append('audio',blob,`voice.${type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'}`);
-          const r=await fetch('/api/v1/ai/transcribe',{method:'POST',body:fd});
-          const j=await r.json().catch(()=>({}));
-          if(!r.ok)throw new Error(j.error?.message||j.error||'Transcription failed');
-          const text=(j.data?.text||'').trim();
-          if(!text){
+        try {
+          const fd = new FormData();
+          fd.append('audio', blob, `voice.${type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'}`);
+          const r = await fetch('/api/v1/ai/transcribe', { method: 'POST', body: fd });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error?.message || j.error || 'Transcription failed');
+          const text = (j.data?.text || '').trim();
+          if (!text) {
             setVoiceError('No speech detected');
-          }else{
-            setInput(prev=>(prev&&!/\s$/.test(prev)?prev+' ':prev)+text);
-            setTimeout(resizeInput,0);
+          } else {
+            setInput(prev => (prev && !/\s$/.test(prev) ? prev + ' ' : prev) + text);
+            setTimeout(resizeInput, 0);
+            if (!isLoadingRef.current) {
+              send(text);
+            }
           }
-        }catch(e:any){
-          setVoiceError(e.message||'Transcription failed');
-        }finally{
+        } catch (e: any) {
+          setVoiceError(e.message || 'Transcription failed');
+        } finally {
           setTranscribing(false);
-          setTimeout(()=>inputRef.current?.focus(),50);
+          setTimeout(() => inputRef.current?.focus(), 50);
         }
       };
-      recorderRef.current=rec;
+      recorderRef.current = rec;
       rec.start(250);
       setListening(true);
+      listeningRef.current = true;
       setRecSeconds(0);
-      timerRef.current=setInterval(()=>{
-        setRecSeconds(s=>{if(s+1>=MAX_REC_SECONDS){stopVoice();}return s+1;});
-      },1000);
-    }catch(e:any){
+      timerRef.current = setInterval(() => {
+        setRecSeconds(s => {
+          if (s + 1 >= MAX_REC_SECONDS) {
+            stopVoice();
+          }
+          return s + 1;
+        });
+      }, 1000);
+    } catch (e: any) {
       cleanupVoice();
-      setVoiceError(e?.name==='NotAllowedError'||e?.name==='SecurityError'?'Microphone access denied':e?.name==='NotFoundError'?'No microphone found':'Could not start microphone');
+      setVoiceError(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'Microphone access denied' : e?.name === 'NotFoundError' ? 'No microphone found' : 'Could not start microphone');
+    }
+  };
+
+  const toggleVoice = () => {
+    if (transcribing) return;
+    if (listening) {
+      stopVoice();
+    } else {
+      startListening();
+    }
+  };
+
+  const toggleLiveMode = () => {
+    const next = !liveMode;
+    setLiveMode(next);
+    liveModeRef.current = next;
+    if (next) {
+      setSoundEnabled(true);
+      soundEnabledRef.current = true;
+      stopSpeaking();
+      if (!listening && !isLoading) {
+        startListening();
+      }
+    } else {
+      clearSilenceTimers();
+      stopSpeaking();
+      if (listening) {
+        stopVoice();
+      }
     }
   };
   const empty=messages.length===0;
@@ -504,6 +881,39 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
             </button>
           </div>
           <div className="flex items-center gap-2">
+            {/* Live Voice mode toggle */}
+            <button
+              type="button"
+              onClick={toggleLiveMode}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition ${
+                liveMode
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-500/20'
+                  : 'bg-slate-50 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title={liveMode ? 'Live Voice active: hands-free listening and real-time talking. Click to pause.' : 'Start Live Voice conversation: speak naturally and hear Mako speak back.'}
+            >
+              <span className="relative flex h-2 w-2">
+                {liveMode && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />}
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${liveMode ? 'bg-emerald-400' : 'bg-slate-400'}`} />
+              </span>
+              <Radio className="w-3.5 h-3.5" />
+              <span>Live Voice</span>
+            </button>
+
+            {/* Sound toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (!next) stopSpeaking();
+              }}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+              title={soundEnabled ? 'Voice responses enabled. Click to mute.' : 'Voice responses muted. Click to enable sound.'}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4 text-violet-600 dark:text-violet-400" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+
             <button onClick={newChat} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[12px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition">
               <PenSquare className="w-3.5 h-3.5"/>New chat
             </button>
@@ -575,6 +985,14 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                                   <span>{INTENT_META[msg.intent].label}</span>
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => replayMessage(msg.id, msg.content)}
+                                title={speakingMessageId === msg.id ? "Stop reading" : "Listen to response"}
+                                className={`ml-1 p-1 rounded-md transition ${speakingMessageId === msg.id ? 'text-violet-600 bg-violet-100 dark:bg-violet-900/40' : 'text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300'}`}
+                              >
+                                {speakingMessageId === msg.id ? <Square className="w-2.5 h-2.5 fill-current text-violet-600" /> : <Volume2 className="w-3.5 h-3.5" />}
+                              </button>
                             </>
                           )}
                         </div>
@@ -645,12 +1063,39 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                   ))}
                 </div>
               )}
+              {/* Speaking indicator & interrupt banner */}
+              {isSpeaking && (
+                <div className="flex items-center justify-between px-4 py-2 mb-2 rounded-2xl bg-violet-50/90 dark:bg-violet-950/60 border border-violet-200/80 dark:border-violet-800/60 text-[12px] text-violet-800 dark:text-violet-200 shadow-sm backdrop-blur-sm">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex items-end gap-1 h-3.5">
+                      <span className="w-1 bg-violet-600 dark:bg-violet-400 rounded-full animate-pulse h-3" />
+                      <span className="w-1 bg-violet-600 dark:bg-violet-400 rounded-full animate-pulse h-2" style={{ animationDelay: '150ms' }} />
+                      <span className="w-1 bg-violet-600 dark:bg-violet-400 rounded-full animate-pulse h-3.5" style={{ animationDelay: '300ms' }} />
+                      <span className="w-1 bg-violet-600 dark:bg-violet-400 rounded-full animate-pulse h-2" style={{ animationDelay: '450ms' }} />
+                    </div>
+                    <span className="font-semibold">Mako is speaking…</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={stopSpeaking}
+                    className="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 dark:bg-violet-900/60 dark:hover:bg-violet-900 text-violet-800 dark:text-violet-200 font-semibold text-[11px] transition flex items-center gap-1 shadow-sm"
+                  >
+                    <Square className="w-2.5 h-2.5 fill-current" />
+                    <span>Interrupt</span>
+                  </button>
+                </div>
+              )}
               <div className="flex items-end gap-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-[28px] px-5 py-3 focus-within:border-violet-400 dark:focus-within:border-violet-600 transition shadow-lg dark:shadow-black/30">
                 <div className="flex-1 flex items-center gap-3 min-w-0 -translate-y-px">
                 <input ref={fileInputRef} type="file" multiple className="hidden" accept={ATTACH_ACCEPT} onChange={e=>{if(e.target.files)attachFiles(e.target.files);e.target.value='';}}/>
                 <button type="button" onClick={()=>fileInputRef.current?.click()} disabled={isLoading||pendingFiles.length>=MAX_FILES} title={pendingFiles.length>=MAX_FILES?`Up to ${MAX_FILES} files per message`:'Attach files (text, code, CSV/JSON, PDF, images)'} className="text-slate-500 dark:text-zinc-400 hover:text-violet-600 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed transition"><Paperclip className="w-4 h-4"/></button>
                 <textarea ref={inputRef} rows={1} value={input}
-                  onChange={e=>{setInput(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px';}}
+                  onChange={e=>{
+                    if(isSpeaking)stopSpeaking();
+                    setInput(e.target.value);
+                    e.target.style.height='auto';
+                    e.target.style.height=Math.min(e.target.scrollHeight,160)+'px';
+                  }}
                   onKeyDown={onKey}
                   placeholder={projAware?'Ask Mako anything about your project, calendar, or tasks…':'Ask Mako anything (project context paused)…'}
                   disabled={isLoading}
@@ -661,6 +1106,11 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                   {listening&&(
                     <>
                       <span className="text-[11px] font-semibold tabular-nums text-red-500 select-none">{Math.floor(recSeconds/60)}:{String(recSeconds%60).padStart(2,'0')}</span>
+                      {silenceCountdown !== null && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 text-[10px] font-bold tabular-nums animate-pulse" title="Auto-sending on silence">
+                          {silenceCountdown}s
+                        </span>
+                      )}
                       <button type="button" onClick={cancelVoice} title="Cancel recording" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"><X className="w-4 h-4"/></button>
                     </>
                   )}
@@ -674,10 +1124,22 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
               </div>
               {voiceError?(
                 <p className="text-[11px] text-red-500 text-center mt-2">{voiceError}</p>
+              ):listening&&silenceCountdown!==null?(
+                <p className="text-[11px] text-violet-600 dark:text-violet-400 font-semibold text-center mt-2 select-none animate-pulse">
+                  Silence detected — sending in {silenceCountdown}s… (or click square to send now)
+                </p>
+              ):listening&&hasSpoken?(
+                <p className="text-[11px] text-violet-600 dark:text-violet-400 font-medium text-center mt-2 select-none">
+                  Listening… auto-sends 3 seconds after you stop talking
+                </p>
               ):listening?(
-                <p className="text-[11px] text-red-500 text-center mt-2 select-none">Listening… click the square to finish, or X to cancel</p>
+                <p className="text-[11px] text-red-500 text-center mt-2 select-none">
+                  Listening… speak your message (auto-sends 3s after you stop talking)
+                </p>
               ):transcribing?(
                 <p className="text-[11px] text-violet-500 text-center mt-2 select-none">Transcribing…</p>
+              ):isSpeaking?(
+                <p className="text-[11px] text-violet-600 dark:text-violet-400 text-center mt-2 select-none">Mako is speaking… speak or click Interrupt to pause</p>
               ):(
                 <p className="text-[11px] text-slate-400 dark:text-zinc-500 text-center mt-2 select-none">Mako can make mistakes. Review important information carefully.</p>
               )}
