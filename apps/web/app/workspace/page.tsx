@@ -265,6 +265,7 @@ export default function WorkspaceDashboard() {
     return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
   });
   const [archivedTasks, setArchivedTasks] = useState<any[]>([]);
+  const [donutHover, setDonutHover] = useState<string | null>(null);
   const [archivedLoading, setArchivedLoading] = useState(false);
   // JSM-style queues: built-in presets + custom saved filter views per space.
   const [spaceQueue, setSpaceQueue] = useState<string>('all-open');
@@ -3042,8 +3043,20 @@ export default function WorkspaceDashboard() {
                         const len = Math.max(frac * CIRC - 3, 0.5);
                         const off = acc;
                         acc += frac * CIRC;
-                        return { ...s, len, off };
+                        const mid = (off + (frac * CIRC) / 2) / CIRC;
+                        const ang = mid * Math.PI * 2 - Math.PI / 2;
+                        const pop = 10;
+                        return {
+                          ...s,
+                          len,
+                          off,
+                          dx: Math.cos(ang) * pop,
+                          dy: Math.sin(ang) * pop,
+                          tx: 90 + Math.cos(ang) * 108,
+                          ty: 90 + Math.sin(ang) * 108,
+                        };
                       });
+                      const hoveredArc = donutHover ? arcs.find((a) => a.key === donutHover) || null : null;
                       const prettyLabel = (k: string) =>
                         ({ backlog: 'Backlog', todo: 'To Do', in_progress: 'In Progress', in_review: 'In Review', done: 'Done' } as Record<string, string>)[k] ||
                         k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -3091,21 +3104,53 @@ export default function WorkspaceDashboard() {
                                 <div className="relative shrink-0">
                                   <svg viewBox="0 0 180 180" className="w-48 h-48" role="img" aria-label={`${total} total work items by status`}>
                                     <circle cx="90" cy="90" r={R} fill="none" strokeWidth="24" className="stroke-slate-100 dark:stroke-zinc-800" />
-                                    {arcs.map((a) => (
-                                      <circle
-                                        key={a.key}
-                                        cx="90"
-                                        cy="90"
-                                        r={R}
-                                        fill="none"
-                                        stroke={a.color}
-                                        strokeWidth="24"
-                                        strokeDasharray={`${a.len} ${CIRC - a.len}`}
-                                        strokeDashoffset={-a.off}
-                                        transform="rotate(-90 90 90)"
-                                      />
-                                    ))}
+                                    {arcs.map((a) => {
+                                      const active = donutHover === a.key;
+                                      const dimmed = donutHover !== null && !active;
+                                      return (
+                                        <g
+                                          key={a.key}
+                                          style={{
+                                            transform: active ? `translate(${a.dx}px, ${a.dy}px)` : 'none',
+                                            opacity: dimmed ? 0.25 : 1,
+                                            transition: 'transform 180ms ease, opacity 180ms ease',
+                                            cursor: 'pointer',
+                                          }}
+                                          onMouseEnter={() => setDonutHover(a.key)}
+                                          onMouseLeave={() => setDonutHover(null)}
+                                          onClick={() => goList(a.key)}
+                                        >
+                                          <circle
+                                            cx="90"
+                                            cy="90"
+                                            r={R}
+                                            fill="none"
+                                            stroke={a.color}
+                                            strokeWidth="24"
+                                            strokeDasharray={`${a.len} ${CIRC - a.len}`}
+                                            strokeDashoffset={-a.off}
+                                            transform="rotate(-90 90 90)"
+                                          />
+                                        </g>
+                                      );
+                                    })}
                                   </svg>
+                                  {hoveredArc && (
+                                    <div
+                                      className="absolute z-10 pointer-events-none"
+                                      style={{
+                                        left: `${(hoveredArc.tx / 180) * 100}%`,
+                                        top: `${(hoveredArc.ty / 180) * 100}%`,
+                                        transform: 'translate(-50%, -130%)',
+                                      }}
+                                    >
+                                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 text-slate-900 dark:text-white text-xs font-medium shadow-xl border border-slate-200 dark:border-zinc-700 whitespace-nowrap">
+                                        <span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ backgroundColor: hoveredArc.color }} />
+                                        <span>{prettyLabel(hoveredArc.key)}</span>
+                                        <span className="tabular-nums font-bold">{hoveredArc.count}</span>
+                                      </div>
+                                    </div>
+                                  )}
                                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                                     <span className="text-3xl font-bold text-slate-900 dark:text-white tabular-nums">{total}</span>
                                     <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">Total work items</span>
@@ -3117,6 +3162,8 @@ export default function WorkspaceDashboard() {
                                       <button
                                         type="button"
                                         onClick={() => goList(a.key)}
+                                        onMouseEnter={() => setDonutHover(a.key)}
+                                        onMouseLeave={() => setDonutHover(null)}
                                         title="View in list"
                                         className="w-full flex items-center gap-2.5 text-sm hover:opacity-80 transition text-left"
                                       >
