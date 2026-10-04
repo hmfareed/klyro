@@ -93,7 +93,8 @@ export async function processAiChatMessage(
   userId: string,
   input: AiChatMessageInput
 ): Promise<AiChatResponse> {
-  const intent = detectIntent(input.message);
+  const hasAttachments = !!input.attachments && input.attachments.some((a) => a.text);
+  const intent: AiIntent = hasAttachments ? 'freeform' : detectIntent(input.message);
   const isProjectAware = input.projectAware !== false;
 
   let answer = '';
@@ -233,6 +234,25 @@ export async function processAiChatMessage(
   };
 }
 
+
+/**
+ * Appends attached file contents to a user message for the LLM.
+ * `perFileCap` limits how much of each file is included (used for older turns).
+ */
+function withAttachments(
+  message: string,
+  attachments?: { name: string; text?: string }[] | null,
+  perFileCap = 60_000
+): string {
+  const atts = (attachments || []).filter((a) => a && a.text);
+  if (atts.length === 0) return message;
+  const blocks = atts.map((a) => {
+    const t = a.text as string;
+    const body = t.length > perFileCap ? t.slice(0, perFileCap) + '\n…[truncated]' : t;
+    return `--- ATTACHED FILE: ${a.name} ---\n${body}\n--- END OF ${a.name} ---`;
+  });
+  return `${message}\n\nThe user attached the following file(s). Use their contents to answer.\n\n${blocks.join('\n\n')}`;
+}
 
 /**
  * Long-term memory: builds a compact digest of the user's most recent OTHER
@@ -383,7 +403,7 @@ Your name is Mako. Workspace and project context injection is currently turned o
           for (const m of prior as any[]) {
             historyMessages.push({
               role: m.role as 'user' | 'assistant',
-              content: m.content,
+              content: m.role === 'user' ? withAttachments(m.content, m.attachments, 20_000) : m.content,
             });
           }
         }
@@ -396,7 +416,7 @@ Your name is Mako. Workspace and project context injection is currently turned o
   // 3. Append the current user message to form the complete history
   const allMessages: LlmMessage[] = [
     ...historyMessages,
-    { role: 'user', content: input.message },
+    { role: 'user', content: withAttachments(input.message, input.attachments) },
   ];
 
   // 4. Call the LLM with the full history
@@ -454,6 +474,12 @@ async function persistConversation(
       conversationId: convOid,
       role: 'user',
       content: input.message,
+      attachments: (input.attachments || []).map((a) => ({
+        name: a.name,
+        mimeType: a.mimeType,
+        size: a.size,
+        text: a.text,
+      })),
       intent,
     });
 
@@ -573,6 +599,7 @@ export async function getAiConversation(conversationId: string, userId: string) 
         citations: m.citations || [],
         eventDraft: m.eventDraft || null,
         scheduledMeeting: m.scheduledMeeting || null,
+        attachments: (m.attachments || []).map((a: any) => ({ name: a.name, mimeType: a.mimeType, size: a.size })),
         createdAt: m.createdAt.toISOString(),
       })),
 

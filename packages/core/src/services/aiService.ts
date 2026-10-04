@@ -136,7 +136,7 @@ async function callLlm(prompt: string, systemPrompt?: string): Promise<string | 
 
   // ── 3. Google Gemini ──────────────────────────────────────────────────────
   if (geminiKey) {
-    const geminiModel = getEnvVar('GEMINI_MODEL') || 'gemini-1.5-flash';
+    const geminiModel = getEnvVar('GEMINI_MODEL') || 'gemini-3.8-flash';
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
@@ -262,7 +262,7 @@ export async function callLlmWithHistory(
 
   // ── 3. Gemini — multi-turn / flattened prompt ─────────────────────────────
   if (geminiKey) {
-    const geminiModel = getEnvVar('GEMINI_MODEL') || 'gemini-1.5-flash';
+    const geminiModel = getEnvVar('GEMINI_MODEL') || 'gemini-3.8-flash';
     try {
       const contents = messages.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',

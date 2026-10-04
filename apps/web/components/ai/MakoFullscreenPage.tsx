@@ -6,15 +6,34 @@ import {
   AlertCircle, Calendar, ListTodo, FileText, Search,
   ChevronRight, Bot, User, Paperclip, Clock, ArrowRight,
   Video, Folder, X, TrendingUp, LayoutGrid, ChevronDown,
-  Check, Menu, SquarePen, PenSquare,
+  Check, Menu, SquarePen, PenSquare, Mic, Square,
 } from 'lucide-react';
-import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft } from '@klyro/types';
+import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft, AiAttachmentMeta } from '@klyro/types';
 
 interface ChatMessage {
   id: string; role: 'user' | 'assistant'; content: string; intent?: string;
   citations?: AiChatResponse['citations']; eventDraft?: AiEventDraft | null;
   scheduledMeeting?: any | null; isScheduling?: boolean; scheduleError?: string | null;
+  attachments?: AiAttachmentMeta[];
   createdAt: string; isLoading?: boolean;
+}
+interface PendingAttachment {
+  id: string;
+  file: File;
+  name: string;
+  size: number;
+  mimeType: string;
+  text?: string;
+  truncated?: boolean;
+  status: 'uploading' | 'ready' | 'error';
+  error?: string;
+}
+const MAX_FILES = 5;
+const ATTACH_ACCEPT = '.txt,.md,.markdown,.json,.csv,.tsv,.yaml,.yml,.xml,.js,.ts,.jsx,.tsx,.py,.go,.rs,.java,.cpp,.c,.h,.css,.html,.sql,.sh,.pdf,image/*';
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 interface MakoFullscreenPageProps {
   workspaceId: string; projectId?: string; onClose: () => void;
@@ -114,6 +133,8 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
   const projDDRef=useRef<HTMLDivElement>(null);
   const bottomRef=useRef<HTMLDivElement>(null);
   const inputRef=useRef<HTMLTextAreaElement>(null);
+  const fileInputRef=useRef<HTMLInputElement>(null);
+  const [pendingFiles,setPendingFiles]=useState<PendingAttachment[]>([]);
 
   useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:'smooth'});},[messages]);
   useEffect(()=>{if(workspaceId)loadConvs();},[workspaceId]);
@@ -147,14 +168,14 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
     try{const r=await fetch(`/api/v1/ai/conversations/${id}`);if(!r.ok)return;
     const j=await r.json();const data=j.data as{conversation:AiConversationSummary;messages:AiMessageRecord[]};
     setConversationId(id);
-    setMessages(data.messages.map(m=>({id:m.id,role:m.role,content:m.content,intent:m.intent,citations:m.citations as AiChatResponse['citations'],eventDraft:m.eventDraft,createdAt:m.createdAt})));}catch{}
+    setMessages(data.messages.map(m=>({id:m.id,role:m.role,content:m.content,intent:m.intent,citations:m.citations as AiChatResponse['citations'],eventDraft:m.eventDraft,scheduledMeeting:m.scheduledMeeting,attachments:m.attachments,createdAt:m.createdAt})));}catch{}
   };
   const delConv=async(id:string,e:React.MouseEvent)=>{
     e.stopPropagation();
     try{await fetch(`/api/v1/ai/conversations/${id}`,{method:'DELETE'});
     setConversations(prev=>prev.filter(c=>c.id!==id));if(conversationId===id)newChat();}catch{}
   };
-  const newChat=()=>{setMessages([]);setConversationId(null);setInput('');setTimeout(()=>inputRef.current?.focus(),100);};
+  const newChat=()=>{setMessages([]);setConversationId(null);setInput('');setPendingFiles([]);setTimeout(()=>inputRef.current?.focus(),100);};
   const confirmMtg=async(msgId:string,draft:AiEventDraft)=>{
     if(!workspaceId)return;
     setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:true,scheduleError:null}:m));
@@ -170,16 +191,76 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
       try{onMeetingScheduled?.(j.data);}catch{}
     }catch(e:any){setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:false,scheduleError:e.message||'Failed'}:m));}
   };
+  const attachFiles=async(fileList:FileList|File[])=>{
+    const files=Array.from(fileList);
+    if(!files.length)return;
+    const available=MAX_FILES-pendingFiles.length;
+    if(available<=0)return;
+    const toAdd=files.slice(0,available);
+    const initialItems:PendingAttachment[]=toAdd.map(f=>({
+      id:`att-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+      file:f,
+      name:f.name,
+      size:f.size,
+      mimeType:f.type||'application/octet-stream',
+      status:'uploading' as const,
+    }));
+    setPendingFiles(prev=>[...prev,...initialItems]);
+    for(const item of initialItems){
+      try{
+        const fd=new FormData();
+        fd.append('file',item.file);
+        const res=await fetch('/api/v1/ai/attachments',{method:'POST',body:fd});
+        const json=await res.json().catch(()=>({}));
+        if(!res.ok)throw new Error(json.error?.message||json.error||'Failed to read file');
+        setPendingFiles(prev=>prev.map(p=>p.id===item.id?{
+          ...p,
+          status:'ready' as const,
+          text:json.data?.text||'',
+          truncated:json.data?.truncated||false,
+          size:json.data?.size||item.size,
+        }:p));
+      }catch(err:any){
+        setPendingFiles(prev=>prev.map(p=>p.id===item.id?{
+          ...p,
+          status:'error' as const,
+          error:err.message||'Failed to read file',
+        }:p));
+      }
+    }
+  };
+  const removePending=(id:string)=>{setPendingFiles(prev=>prev.filter(p=>p.id!==id));};
   const send=async(txt?:string)=>{
-    const text=(txt??input).trim();if(!text||isLoading)return;
+    const readyFiles=pendingFiles.filter(f=>f.status==='ready'&&f.text);
+    const text=(txt??input).trim();
+    if((!text&&readyFiles.length===0)||isLoading||pendingFiles.some(f=>f.status==='uploading'))return;
+    const sentMessageText=text||(readyFiles.length?`Analyze the attached file${readyFiles.length>1?'s':''}`:'');
+    cancelVoiceRef.current=true;try{if(recorderRef.current?.state==='recording')recorderRef.current.stop();}catch{}
     setInput('');
-    const um:ChatMessage={id:`u-${Date.now()}`,role:'user',content:text,createdAt:new Date().toISOString()};
+    const currentAttachments:AiAttachmentMeta[]=readyFiles.map(f=>({
+      name:f.name,
+      mimeType:f.mimeType,
+      size:f.size,
+    }));
+    setPendingFiles([]);
+    const um:ChatMessage={id:`u-${Date.now()}`,role:'user',content:sentMessageText,attachments:currentAttachments.length>0?currentAttachments:undefined,createdAt:new Date().toISOString()};
     const lm:ChatMessage={id:`l-${Date.now()}`,role:'assistant',content:'',createdAt:new Date().toISOString(),isLoading:true};
     setMessages(prev=>[...prev,um,lm]);setIsLoading(true);
     try{
       const r=await fetch('/api/v1/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({message:text,workspaceId:workspaceId||undefined,projectId:selProjId||undefined,
-          projectAware:projAware!==false,conversationId:conversationId||undefined})});
+        body:JSON.stringify({
+          message:sentMessageText,
+          workspaceId:workspaceId||undefined,
+          projectId:selProjId||undefined,
+          projectAware:projAware!==false,
+          conversationId:conversationId||undefined,
+          attachments:readyFiles.map(f=>({
+            name:f.name,
+            mimeType:f.mimeType,
+            size:f.size,
+            text:f.text!,
+          })),
+        })});
       const j=await r.json();if(!r.ok)throw new Error(j.error?.message||j.error||'Failed');
       const data=j.data as AiChatResponse;
       if(!conversationId)setConversationId(data.conversationId);
@@ -190,6 +271,140 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
     }finally{setIsLoading(false);setTimeout(()=>inputRef.current?.focus(),100);}
   };
   const onKey=(e:React.KeyboardEvent<HTMLTextAreaElement>)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}};
+
+  // Voice input — supports both real-time browser speech recognition (zero-latency streaming)
+  // and server-side transcription fallback via Gemini / Whisper.
+  const [voiceSupported,setVoiceSupported]=useState(false);
+  const [listening,setListening]=useState(false);
+  const [transcribing,setTranscribing]=useState(false);
+  const [recSeconds,setRecSeconds]=useState(0);
+  const [voiceError,setVoiceError]=useState<string|null>(null);
+  const recorderRef=useRef<MediaRecorder|null>(null);
+  const streamRef=useRef<MediaStream|null>(null);
+  const recogRef=useRef<any>(null);
+  const speechRecognizedRef=useRef(false);
+  const voiceBaseRef=useRef('');
+  const chunksRef=useRef<Blob[]>([]);
+  const cancelVoiceRef=useRef(false);
+  const timerRef=useRef<ReturnType<typeof setInterval>|null>(null);
+  const MAX_REC_SECONDS=120;
+  useEffect(()=>{
+    const w=typeof window!=='undefined'?(window as any):null;
+    const hasMedia=typeof navigator!=='undefined'&&!!navigator.mediaDevices?.getUserMedia;
+    const hasSR=!!(w?.SpeechRecognition||w?.webkitSpeechRecognition);
+    setVoiceSupported(hasMedia||hasSR);
+    return()=>{
+      cancelVoiceRef.current=true;
+      try{recogRef.current?.abort();}catch{}
+      try{recorderRef.current?.stop();}catch{}
+      streamRef.current?.getTracks().forEach(t=>t.stop());
+      if(timerRef.current)clearInterval(timerRef.current);
+    };
+  },[]);
+  const resizeInput=()=>{const el=inputRef.current;if(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,160)+'px';}};
+  const cleanupVoice=()=>{
+    if(timerRef.current){clearInterval(timerRef.current);timerRef.current=null;}
+    try{recogRef.current?.stop();}catch{}
+    recogRef.current=null;
+    streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;
+    recorderRef.current=null;setListening(false);setRecSeconds(0);
+  };
+  const stopVoice=()=>{
+    try{recogRef.current?.stop();}catch{}
+    try{if(recorderRef.current?.state==='recording')recorderRef.current.stop();}catch{}
+  };
+  const cancelVoice=()=>{
+    cancelVoiceRef.current=true;
+    try{recogRef.current?.abort();}catch{}
+    stopVoice();
+  };
+  const toggleVoice=async()=>{
+    if(transcribing)return;
+    if(listening){stopVoice();return;}
+    setVoiceError(null);cancelVoiceRef.current=false;
+    speechRecognizedRef.current=false;
+
+    if(typeof navigator==='undefined'||!navigator.mediaDevices?.getUserMedia){
+      setVoiceError('Voice recording requires microphone permissions on a secure (HTTPS or localhost) page');
+      return;
+    }
+
+    voiceBaseRef.current=input&&!/\s$/.test(input)?input+' ':input;
+
+    // 1. Try to start browser Web Speech recognition for live streaming dictation
+    const w=typeof window!=='undefined'?(window as any):null;
+    const SR=w?.SpeechRecognition||w?.webkitSpeechRecognition;
+    if(SR){
+      try{
+        const rec=new SR();
+        rec.lang=navigator.language||'en-US';
+        rec.interimResults=true;
+        rec.continuous=true;
+        rec.onresult=(ev:any)=>{
+          let t='';
+          for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0]?.transcript||'';
+          if(t.trim()){
+            speechRecognizedRef.current=true;
+            setInput(voiceBaseRef.current+t);
+            setTimeout(resizeInput,0);
+          }
+        };
+        rec.onerror=()=>{};
+        recogRef.current=rec;
+        rec.start();
+      }catch{}
+    }
+
+    // 2. Start MediaRecorder as guaranteed audio capture & AI fallback
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      streamRef.current=stream;
+      const pref=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+      const mime=pref.find(m=>typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported(m));
+      const rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+      chunksRef.current=[];
+      rec.ondataavailable=e=>{if(e.data&&e.data.size>0)chunksRef.current.push(e.data);};
+      rec.onstop=async()=>{
+        const type=rec.mimeType||mime||'audio/webm';
+        const blob=new Blob(chunksRef.current,{type});
+        const cancelled=cancelVoiceRef.current;
+        const gotLiveSpeech=speechRecognizedRef.current;
+        cleanupVoice();
+        if(cancelled||gotLiveSpeech||blob.size===0)return;
+
+        setTranscribing(true);
+        try{
+          const fd=new FormData();
+          fd.append('audio',blob,`voice.${type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'}`);
+          const r=await fetch('/api/v1/ai/transcribe',{method:'POST',body:fd});
+          const j=await r.json().catch(()=>({}));
+          if(!r.ok)throw new Error(j.error?.message||j.error||'Transcription failed');
+          const text=(j.data?.text||'').trim();
+          if(!text){
+            setVoiceError('No speech detected');
+          }else{
+            setInput(prev=>(prev&&!/\s$/.test(prev)?prev+' ':prev)+text);
+            setTimeout(resizeInput,0);
+          }
+        }catch(e:any){
+          setVoiceError(e.message||'Transcription failed');
+        }finally{
+          setTranscribing(false);
+          setTimeout(()=>inputRef.current?.focus(),50);
+        }
+      };
+      recorderRef.current=rec;
+      rec.start(250);
+      setListening(true);
+      setRecSeconds(0);
+      timerRef.current=setInterval(()=>{
+        setRecSeconds(s=>{if(s+1>=MAX_REC_SECONDS){stopVoice();}return s+1;});
+      },1000);
+    }catch(e:any){
+      cleanupVoice();
+      setVoiceError(e?.name==='NotAllowedError'||e?.name==='SecurityError'?'Microphone access denied':e?.name==='NotFoundError'?'No microphone found':'Could not start microphone');
+    }
+  };
   const empty=messages.length===0;
   const grouped=groupByDate(conversations);
   return (
@@ -366,7 +581,22 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                       )}
                       <div className={`rounded-2xl px-4 py-3 ${msg.role==='user'?'bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-tr-sm shadow-md shadow-violet-200/60 dark:shadow-violet-950/40':'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'}`}>
                         {msg.isLoading?(<div className="flex gap-1 py-1"><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'0ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'150ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'300ms'}}/></div>
-                        ):msg.role==='user'?(<p className="text-sm leading-relaxed">{msg.content}</p>):(<RenderMessage content={msg.content}/>)}
+                        ):msg.role==='user'?(
+                          <div>
+                            {msg.attachments && msg.attachments.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mb-2">
+                                {msg.attachments.map((att, i) => (
+                                  <div key={i} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/20 text-white text-[11px] font-medium backdrop-blur-sm">
+                                    <FileText className="w-3 h-3 shrink-0" />
+                                    <span className="truncate max-w-[150px]">{att.name}</span>
+                                    <span className="opacity-75 text-[10px]">{formatSize(att.size)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <p className="text-sm leading-relaxed">{msg.content}</p>
+                          </div>
+                        ):(<RenderMessage content={msg.content}/>)}
                       </div>
                       {(msg.eventDraft||msg.scheduledMeeting)&&(
                         <div className="w-full mt-1 rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-gradient-to-b from-violet-50/80 to-white dark:from-violet-950/20 dark:to-zinc-900 p-4 shadow-sm space-y-3">
@@ -403,8 +633,22 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
           {/* Input */}
           <div className="absolute bottom-0 inset-x-0 z-10 px-6 py-4 bg-gradient-to-t from-white dark:from-[#0A0A0A] via-white/95 dark:via-[#0A0A0A]/95 to-transparent">
             <div className="max-w-3xl mx-auto">
-              <div className="flex items-end gap-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-2xl px-4 py-3 focus-within:border-violet-400 dark:focus-within:border-violet-600 transition shadow-lg dark:shadow-black/30">
-                <button type="button" disabled title="Attach file (coming soon)" className="text-slate-300 dark:text-zinc-600 shrink-0 mb-0.5 cursor-default"><Paperclip className="w-4 h-4"/></button>
+              {pendingFiles.length>0&&(
+                <div className="flex flex-wrap gap-2 mb-2 px-1">
+                  {pendingFiles.map(f=>(
+                    <div key={f.id} title={f.error||f.name} className={`flex items-center gap-1.5 max-w-[220px] pl-2.5 pr-1.5 py-1 rounded-xl border text-[12px] ${f.status==='error'?'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-300':'bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200'}`}>
+                      {f.status==='uploading'?<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-violet-500"/>:f.status==='error'?<AlertCircle className="w-3.5 h-3.5 shrink-0"/>:<FileText className="w-3.5 h-3.5 shrink-0 text-violet-500"/>}
+                      <span className="truncate">{f.status==='error'?`${f.name} — ${f.error}`:f.name}</span>
+                      {f.status==='ready'&&<span className="text-[10px] text-slate-400 shrink-0">{formatSize(f.size)}</span>}
+                      <button type="button" onClick={()=>removePending(f.id)} title="Remove" className="p-0.5 rounded-md text-slate-400 hover:text-red-500 shrink-0"><X className="w-3 h-3"/></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-end gap-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-[28px] px-5 py-3 focus-within:border-violet-400 dark:focus-within:border-violet-600 transition shadow-lg dark:shadow-black/30">
+                <div className="flex-1 flex items-center gap-3 min-w-0 -translate-y-px">
+                <input ref={fileInputRef} type="file" multiple className="hidden" accept={ATTACH_ACCEPT} onChange={e=>{if(e.target.files)attachFiles(e.target.files);e.target.value='';}}/>
+                <button type="button" onClick={()=>fileInputRef.current?.click()} disabled={isLoading||pendingFiles.length>=MAX_FILES} title={pendingFiles.length>=MAX_FILES?`Up to ${MAX_FILES} files per message`:'Attach files (text, code, CSV/JSON, PDF, images)'} className="text-slate-500 dark:text-zinc-400 hover:text-violet-600 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed transition"><Paperclip className="w-4 h-4"/></button>
                 <textarea ref={inputRef} rows={1} value={input}
                   onChange={e=>{setInput(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px';}}
                   onKeyDown={onKey}
@@ -412,14 +656,31 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                   disabled={isLoading}
                   className="flex-1 resize-none text-sm text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 bg-transparent focus:outline-none min-h-[24px] max-h-[160px] leading-relaxed"
                   style={{height:'24px'}}/>
+                </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[10px] text-slate-300 dark:text-zinc-600 font-medium hidden sm:block select-none">Enter</span>
-                  <button onClick={()=>send()} disabled={!input.trim()||isLoading} className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition shadow-sm">
+                  {listening&&(
+                    <>
+                      <span className="text-[11px] font-semibold tabular-nums text-red-500 select-none">{Math.floor(recSeconds/60)}:{String(recSeconds%60).padStart(2,'0')}</span>
+                      <button type="button" onClick={cancelVoice} title="Cancel recording" className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"><X className="w-4 h-4"/></button>
+                    </>
+                  )}
+                  <button type="button" onClick={toggleVoice} disabled={isLoading||transcribing} title={transcribing?'Transcribing…':listening?'Stop and transcribe':'Speak your message'} className={`w-8 h-8 rounded-full flex items-center justify-center transition disabled:opacity-60 ${listening?'bg-red-500 text-white animate-pulse':'text-slate-500 dark:text-zinc-400 hover:text-violet-600 hover:bg-slate-100 dark:hover:bg-zinc-800'}`}>
+                    {transcribing?<Loader2 className="w-4 h-4 animate-spin"/>:listening?<Square className="w-3 h-3 fill-current"/>:<Mic className="w-4 h-4"/>}
+                  </button>
+                  <button onClick={()=>send()} disabled={(!input.trim()&&!pendingFiles.some(f=>f.status==='ready'))||isLoading||pendingFiles.some(f=>f.status==='uploading')} className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition shadow-sm">
                     {isLoading?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<Send className="w-3.5 h-3.5"/>}
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-zinc-500 text-center mt-2 select-none">Mako can make mistakes. Review important information carefully.</p>
+              {voiceError?(
+                <p className="text-[11px] text-red-500 text-center mt-2">{voiceError}</p>
+              ):listening?(
+                <p className="text-[11px] text-red-500 text-center mt-2 select-none">Listening… click the square to finish, or X to cancel</p>
+              ):transcribing?(
+                <p className="text-[11px] text-violet-500 text-center mt-2 select-none">Transcribing…</p>
+              ):(
+                <p className="text-[11px] text-slate-400 dark:text-zinc-500 text-center mt-2 select-none">Mako can make mistakes. Review important information carefully.</p>
+              )}
             </div>
           </div>
         </div>

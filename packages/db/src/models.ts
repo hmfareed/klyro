@@ -3282,6 +3282,7 @@ export interface IAiMessageDocument extends Document {
   citations?: IAiMessageCitation[];
   eventDraft?: any;
   scheduledMeeting?: any;
+  attachments?: { name: string; mimeType: string; size: number; text: string }[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -3302,6 +3303,15 @@ const AiMessageSchema = new Schema<IAiMessageDocument>(
     ],
     eventDraft: { type: Schema.Types.Mixed, default: null },
     scheduledMeeting: { type: Schema.Types.Mixed, default: null },
+    attachments: [
+      {
+        name: { type: String, required: true },
+        mimeType: { type: String, default: 'application/octet-stream' },
+        size: { type: Number, default: 0 },
+        text: { type: String, default: '' },
+        _id: false,
+      },
+    ],
   },
   { timestamps: true }
 );

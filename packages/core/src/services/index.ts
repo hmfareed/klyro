@@ -38,6 +38,8 @@ export * from './aiChatService';
 export * from './aiMeetingService';
 export * from './aiSearchService';
 export * from './aiBudgetService';
+export * from './aiTranscribeService';
+export * from './aiAttachmentService';
 export * from './ssoService';
 export * from './searchService';
 export * from './sprintService';

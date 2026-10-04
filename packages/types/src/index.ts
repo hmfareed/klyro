@@ -3081,12 +3081,27 @@ export interface UpdateAutomationRuleInput {
 // AI Chat & Conversation Types (Phase 1)
 // ==========================================
 
+export const AiAttachmentInputSchema = z.object({
+  name: z.string().min(1).max(200),
+  mimeType: z.string().max(150).default('application/octet-stream'),
+  size: z.number().int().min(0).max(25 * 1024 * 1024),
+  text: z.string().max(100_000),
+});
+export type AiAttachmentInput = z.infer<typeof AiAttachmentInputSchema>;
+
+export interface AiAttachmentMeta {
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
 export const AiChatMessageInputSchema = z.object({
   message: z.string().min(1, 'Message cannot be empty').max(2000),
   conversationId: z.string().nullish(), // allows undefined, null, or string
   workspaceId: z.string().nullish(),    // allows undefined, null, or string
   projectId: z.string().nullish(),      // allows undefined, null, or string
   projectAware: z.boolean().nullish(),  // allows toggling project/workspace context awareness
+  attachments: z.array(AiAttachmentInputSchema).max(5).nullish(), // files attached to this message (pre-extracted text)
 });
 export type AiChatMessageInput = z.infer<typeof AiChatMessageInputSchema>;
 
@@ -3146,6 +3161,7 @@ export interface AiMessageRecord {
   citations?: AiCitationRef[];
   eventDraft?: AiEventDraft | null;
   scheduledMeeting?: any | null;
+  attachments?: AiAttachmentMeta[];
   createdAt: string;
 }
 
