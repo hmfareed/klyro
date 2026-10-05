@@ -54,6 +54,7 @@ import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { ManageSpacesView } from '@/components/workspace/ManageSpacesView';
 import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
 import { SpaceTaskTable } from '@/components/workspace/SpaceTaskTable';
+import { AskAiToolbarButton, AskAiQueryBar, AskAiAnswerPanel, type AskAiAnswer } from '@/components/workspace/ListAskAi';
 import { SprintPanels } from '@/components/workspace/SprintPanels';
 import { SpaceTabBar, PERSONAL_SPACE_TABS } from '@/components/workspace/SpaceTabBar';
 import { SpaceHeaderMenu } from '@/components/workspace/SpaceHeaderMenu';
@@ -368,6 +369,9 @@ export default function WorkspaceDashboard() {
   const [labelsLoading, setLabelsLoading] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [shortcutCopied, setShortcutCopied] = useState(false);
+  // Inline List Ask AI (scoped query bar + under-list answer, never fullscreen).
+  const [askAiOpen, setAskAiOpen] = useState(false);
+  const [askAiAnswer, setAskAiAnswer] = useState<AskAiAnswer | null>(null);
   const [spaceMembers, setSpaceMembers] = useState<any[]>([]);
   const [spaceMembersLoading, setSpaceMembersLoading] = useState(false);
   const [spaceSearchQuery, setSpaceSearchQuery] = useState('');
@@ -421,6 +425,12 @@ export default function WorkspaceDashboard() {
   const [currentProject, setCurrentProject] = useState<any | null>(null);
   const [tasks, setTasks] = useState<any[]>([]);
   const [meetings, setMeetings] = useState<any[]>([]);
+  // Reset inline List Ask AI whenever the open space changes.
+  useEffect(() => {
+    setAskAiOpen(false);
+    setAskAiAnswer(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(currentProject as any)?.id || (currentProject as any)?._id]);
   // Personal productivity: quick-capture notes + goals (owner-private,
   // workspace-scoped; surfaced only in the Personal context).
   const [notes, setNotes] = useState<any[]>([]);
@@ -2640,13 +2650,15 @@ export default function WorkspaceDashboard() {
                     {/* Toolbar — Jira order: search, assignees, filter, group */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2 flex-1 min-w-0">
-                        <div className="relative flex-1 max-w-md">
+                        <AskAiToolbarButton onClick={() => setAskAiOpen((v) => !v)} />
+                        <div className="relative w-44 sm:w-60 shrink-0">
                           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                           <input
                             type="text"
-                            placeholder="Search in this space..."
+                            placeholder="Search…"
                             value={spaceSearchQuery}
                             onChange={(e) => setSpaceSearchQuery(e.target.value)}
+                            aria-label="Search in this space"
                             className="w-full pl-9 pr-3 py-1.5 bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
                           />
                         </div>
@@ -2783,6 +2795,16 @@ export default function WorkspaceDashboard() {
                     </div>
 
                     {/* Table View — shared with the Queues tab */}
+                    {askAiOpen && (
+                      <AskAiQueryBar
+                        projectId={String(currentProject.id || currentProject._id)}
+                        workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+                        onAnswer={(answer) => {
+                          setAskAiAnswer(answer);
+                        }}
+                        onClose={() => setAskAiOpen(false)}
+                      />
+                    )}
                     <SpaceTaskTable
                       tasks={spaceVisibleTasks}
                       totalCount={spaceTotalTasks.length}
@@ -2815,6 +2837,19 @@ export default function WorkspaceDashboard() {
                       reporterOf={reporterOf}
                       fmtDateTime={fmtDateTime}
                     />
+                    {/* Inline AI answer — scoped to this space, under the list */}
+                    {askAiAnswer && (
+                      <AskAiAnswerPanel
+                        answer={askAiAnswer}
+                        tasks={spaceTotalTasks}
+                        onSelectTask={(task) => setSelectedTask(task)}
+                        onAskAnother={() => {
+                          setAskAiAnswer(null);
+                          setAskAiOpen(true);
+                        }}
+                        onClose={() => setAskAiAnswer(null)}
+                      />
+                    )}
                   </div>
                 )}
 
