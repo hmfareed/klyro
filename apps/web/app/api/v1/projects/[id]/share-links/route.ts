@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateProjectShareLinkInputSchema } from '@klyro/types';
-import { checkRateLimit, assertCan, getUserAccountType, isPersonalWorkspace } from '@klyro/core';
+import { checkRateLimit, assertCan } from '@klyro/core';
 import { getSession } from '@/lib/session';
 import {
   getProjectById,
@@ -50,11 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const project = await getProjectById(id);
     if (!project) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    // Solo personal workspaces can never be shared.
-    if ((await getUserAccountType(session.sub)) === 'personal' || (await isPersonalWorkspace(project.workspaceId))) {
-      return NextResponse.json({ error: 'Personal workspaces are solo-only and cannot be shared.' }, { status: 403 });
-    }
-
+    // Personal spaces share via links too (quota enforced when mates join).
     const projectMembership = await getProjectMembership(id, session.sub);
     const wsMembership = await getWorkspaceMembership(project.workspaceId, session.sub);
 
@@ -85,7 +81,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (err.name === 'ForbiddenError') {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
-    if (/solo-only/i.test(err.message || '')) {
+    if (err.status === 403 || /up to 2 people/i.test(err.message || '')) {
       return NextResponse.json({ error: err.message }, { status: 403 });
     }
     return NextResponse.json({ error: err.message }, { status: 400 });

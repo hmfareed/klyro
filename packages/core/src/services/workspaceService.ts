@@ -85,17 +85,10 @@ export async function getWorkspaceById(workspaceId: string) {
   return ws ? toJSON(ws) : null;
 }
 
-/** True when this is a solo personal workspace — no invites, no sharing. */
+/** True when this workspace belongs to a personal account. */
 export async function isPersonalWorkspace(workspaceId: string): Promise<boolean> {
   const ws: any = await getWorkspaceById(workspaceId);
   return ws?.kind === 'personal';
-}
-
-/** Throws when the workspace is solo-personal (invites/sharing forbidden). */
-export async function assertWorkspaceCanInvite(workspaceId: string): Promise<void> {
-  if (await isPersonalWorkspace(workspaceId)) {
-    throw new Error('Personal workspaces are solo-only and cannot invite others.');
-  }
 }
 
 export async function getUserWorkspaces(userId: string) {

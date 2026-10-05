@@ -426,6 +426,9 @@ export default function WorkspaceDashboard() {
   const [notes, setNotes] = useState<any[]>([]);
   const [goals, setGoals] = useState<any[]>([]);
   const [goalsInitialTab, setGoalsInitialTab] = useState<'goals' | 'review'>('goals');
+  // Spaces the viewer joined (member of, any workspace/org) — these render in
+  // Personal next to owned spaces so mates' spaces appear with no switching.
+  const [joinedSpaceIds, setJoinedSpaceIds] = useState<string[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -727,6 +730,9 @@ export default function WorkspaceDashboard() {
           const pJson = await pRes.json();
           const pList = pJson.data || [];
           let merged = [...pList];
+          // Track joined spaces (member of, any workspace/org): these render
+          // in Personal alongside owned spaces — no org switching needed.
+          const joinedIds: string[] = [];
           if (jRes.ok) {
             const jJson = await jRes.json();
             const seen = new Set(pList.map((p: any) => p.id || p._id));
@@ -735,8 +741,10 @@ export default function WorkspaceDashboard() {
                 seen.add(jp.id || jp._id);
                 merged.push(jp);
               }
+              joinedIds.push(String(jp.id || jp._id));
             }
           }
+          setJoinedSpaceIds(joinedIds);
           setProjects(merged);
           if (merged.length > 0) {
             setCurrentProject(merged[0]);
@@ -1098,30 +1106,26 @@ export default function WorkspaceDashboard() {
           setProjects((prev) => [json.data, ...prev]);
           setCurrentProject(json.data);
           setActiveModal(null);
-          // Surface the auto-generated project key immediately (not for solo personal).
-          if (json.data?.joinKey && !isSoloPersonal) {
+          // Surface the auto-generated project key immediately.
+          if (json.data?.joinKey) {
             setCreatedProjectKey(json.data.joinKey);
             setShareProject(json.data);
           }
         }
       } else if (activeModal === 'invite-members' && wsId) {
-        // Solo personal workspaces can never invite — no-op guarded server-side too.
-        if (isSoloPersonal) {
+        // Quota errors (personal 2-mate cap) surface from the API layer.
+        const res = await fetch(`/api/v1/workspaces/${wsId}/members`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: modalForm.email,
+            role: modalForm.role,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setMembers((prev) => [...prev, json.data]);
           setActiveModal(null);
-        } else {
-          const res = await fetch(`/api/v1/workspaces/${wsId}/members`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              userId: modalForm.email,
-              role: modalForm.role,
-            }),
-          });
-          if (res.ok) {
-            const json = await res.json();
-            setMembers((prev) => [...prev, json.data]);
-            setActiveModal(null);
-          }
         }
       } else if (activeModal === 'schedule-meeting' && wsId) {
         const startStr = modalForm.meetingDate
@@ -1190,19 +1194,22 @@ export default function WorkspaceDashboard() {
     currentWorkspace?.name || (user?.name ? `${user.name}'s Workspace` : 'Workspace');
 
   // Derived KPI metrics scoped to Personal vs Org (Doc 23 §3.2).
-  // Strict two-way split: org context shows ONLY that org's spaces;
-  // Personal shows ONLY spaces with zero org linkage.
+  // Strict two-way split with one bridge: Personal shows owned (zero org
+  // linkage) spaces PLUS spaces the viewer joined (member of, even when
+  // org-linked) — invited mates' spaces appear with no org switching.
+  // Org context shows ONLY that org's spaces.
   const isOrgScope = Boolean(selectedOrgId) && selectedOrgId !== '__workspace__';
+  const joinedSet = useMemo(() => new Set(joinedSpaceIds), [joinedSpaceIds]);
   const displayProjects = isOrgScope
     ? projects.filter((p) => orgIdOf(p) === selectedOrgId)
-    : projects.filter((p) => !orgIdOf(p));
+    : projects.filter((p) => !orgIdOf(p) || joinedSet.has(String(p.id || p._id)));
 
   const activeProjectsCount = displayProjects.filter((p) => p.status !== 'archived').length;
 
   const displayProjectIds = useMemo(
     () => new Set(displayProjects.map((p: any) => String(p.id || p._id))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projects, selectedOrgId]
+    [projects, selectedOrgId, joinedSpaceIds]
   );
   const displayTasks = tasks.filter((t) => {
     const pid = projectIdOf(t);
@@ -1220,7 +1227,7 @@ export default function WorkspaceDashboard() {
   const displayIdsKey = useMemo(
     () => [...displayProjectIds].sort().join(','),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projects, selectedOrgId]
+    [projects, selectedOrgId, joinedSpaceIds]
   );
   useEffect(() => {
     const cur = currentProject ? String((currentProject as any).id || (currentProject as any)._id) : null;
@@ -1378,6 +1385,12 @@ export default function WorkspaceDashboard() {
     });
   };
   const spaceIdOf = (p: any) => String(p.id || p._id);
+  const viewerId = user ? String((user as any).id || (user as any)._id || '') : '';
+  // A space owned by someone else (joined via invite/key) renders a Shared pill.
+  const isSharedSpace = (p: any) => {
+    const owner = p?.ownerId?.id || p?.ownerId?._id || p?.ownerId;
+    return Boolean(viewerId && owner && String(owner) !== viewerId);
+  };
   const starredSpaces = displayProjects.filter((p) => starredIds.includes(spaceIdOf(p)));
   const unstarredSpaces = displayProjects.filter((p) => !starredIds.includes(spaceIdOf(p)));
   const recentSpace =
@@ -1497,7 +1510,7 @@ export default function WorkspaceDashboard() {
           </div>
 
           {/* Organization Switcher — context label (Personal when no org).
-              Solo personal accounts see it without any create entry (§62). */}
+              Personal accounts never see organizations here (§62). */}
           <div className="px-3 pt-3">
             <OrganizationSwitcher
               selectedId={selectedOrgId}
@@ -1508,6 +1521,7 @@ export default function WorkspaceDashboard() {
               organizations={organizations}
               reloadTrigger={orgReloadTrigger}
               hideCreate={isSoloPersonal}
+              hideOrganizations={isSoloPersonal}
             />
           </div>
 
@@ -1695,6 +1709,11 @@ export default function WorkspaceDashboard() {
                                     {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
                                   </div>
                                   <span className="truncate flex-1">{proj.name}</span>
+                                  {isSharedSpace(proj) && (
+                                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-violet-100 dark:bg-violet-950/50 text-violet-600 dark:text-violet-300 shrink-0">
+                                      Shared
+                                    </span>
+                                  )}
                                 </button>
                                 <button
                                   type="button"
@@ -1745,6 +1764,11 @@ export default function WorkspaceDashboard() {
                                 {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
                               </div>
                               <span className="truncate flex-1">{proj.name}</span>
+                              {isSharedSpace(proj) && (
+                                <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-violet-100 dark:bg-violet-950/50 text-violet-600 dark:text-violet-300 shrink-0">
+                                  Shared
+                                </span>
+                              )}
                             </button>
                             <button
                               type="button"
@@ -3392,20 +3416,16 @@ export default function WorkspaceDashboard() {
                       <div>
                         <h3 className="text-sm font-bold">Space members</h3>
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          {isSoloPersonal
-                            ? `Just you — personal workspaces are solo-only.`
-                            : spaceMembersLoading ? 'Loading…' : `${spaceMembers.length} member${spaceMembers.length === 1 ? '' : 's'} with access to ${currentProject.name}.`}
+                          {spaceMembersLoading ? 'Loading…' : `${spaceMembers.length} member${spaceMembers.length === 1 ? '' : 's'} with access to ${currentProject.name}.`}
                         </p>
                       </div>
-                      {!isSoloPersonal && (
-                        <button
-                          type="button"
-                          onClick={() => setShareProject(currentProject)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold transition"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" /> Invite
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShareProject(currentProject)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold transition"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" /> Invite
+                      </button>
                     </div>
                     {spaceMembersLoading ? (
                       <div className="py-10 text-center text-xs text-slate-400">Loading members…</div>
@@ -3430,13 +3450,11 @@ export default function WorkspaceDashboard() {
                       <div className="py-10 text-center space-y-2">
                         <Users className="w-8 h-8 text-slate-300 mx-auto" />
                         <p className="text-xs font-medium text-slate-500">
-                          {isSoloPersonal ? 'Just you in this personal space.' : 'No members listed for this space yet'}
+                          No members listed for this space yet
                         </p>
-                        {!isSoloPersonal && (
-                          <button type="button" onClick={() => setShareProject(currentProject)} className="text-xs font-semibold text-[#0C66E4] hover:underline">
-                            + Invite people
-                          </button>
-                        )}
+                        <button type="button" onClick={() => setShareProject(currentProject)} className="text-xs font-semibold text-[#0C66E4] hover:underline">
+                          + Invite people
+                        </button>
                       </div>
                     )}
                   </div>
@@ -3625,7 +3643,7 @@ export default function WorkspaceDashboard() {
                 setCreateDefaultStatus('backlog');
                 setShowCreateTask(true);
               }}
-              onInvite={() => { if (!isSoloPersonal) setActiveModal('invite-members'); }}
+              onInvite={() => setActiveModal('invite-members')}
               onScheduleMeeting={() => setActiveModal('schedule-meeting')}
               onToggleTask={toggleTask}
               hideMeetingsPanel={!isOrgScope}
@@ -3794,8 +3812,8 @@ export default function WorkspaceDashboard() {
                 </>
               )}
 
-              {/* INVITE MEMBERS MODAL — never rendered for solo personal */}
-              {activeModal === 'invite-members' && !isSoloPersonal && (
+              {/* INVITE MEMBERS MODAL (quota enforced server-side) */}
+              {activeModal === 'invite-members' && (
                 <>
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">Teammate Email</label>
@@ -3959,11 +3977,11 @@ export default function WorkspaceDashboard() {
         }}
       />
 
-      {/* ---------------- SHARE TASK (§14-16) — disabled for solo personal ---------------- */}
-      {shareTask && !isSoloPersonal && <ShareTaskModal task={shareTask} onClose={() => setShareTask(null)} />}
+      {/* ---------------- SHARE TASK (§14-16) ---------------- */}
+      {shareTask && <ShareTaskModal task={shareTask} onClose={() => setShareTask(null)} />}
 
-      {/* ---------------- SHARE PROJECT — disabled for solo personal ---------------- */}
-      {shareProject && !isSoloPersonal && (
+      {/* ---------------- SHARE PROJECT ---------------- */}
+      {shareProject && (
         <ShareProjectModal
           project={shareProject}
           initialKey={createdProjectKey}

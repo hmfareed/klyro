@@ -26,6 +26,7 @@ export function OrganizationSwitcher({
   organizations: propOrganizations,
   reloadTrigger = 0,
   hideCreate = false,
+  hideOrganizations = false,
 }: {
   selectedId: string | null;
   onSelect: (organizationId: string | null) => void;
@@ -34,6 +35,8 @@ export function OrganizationSwitcher({
   reloadTrigger?: number;
   /** Solo personal accounts see the switcher but never the create entry. */
   hideCreate?: boolean;
+  /** Personal accounts never see the organizations section at all. */
+  hideOrganizations?: boolean;
 }) {
   const [localOrganizations, setLocalOrganizations] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -174,14 +177,16 @@ export function OrganizationSwitcher({
             </span>
             <span className="flex-1 min-w-0">
               <span className="block text-xs font-semibold text-slate-800 dark:text-white truncate">Personal</span>
-              <span className="block text-[10px] text-slate-400 dark:text-zinc-500">Solo projects · 1 member</span>
+              <span className="block text-[10px] text-slate-400 dark:text-zinc-500">Personal spaces</span>
             </span>
             {!selectedId && <Check className="w-3.5 h-3.5 text-[#0C66E4] flex-shrink-0" />}
           </button>
 
           <div className="my-1 border-t border-[#EDF1F7] dark:border-zinc-800" />
 
-          {/* Organizations List */}
+          {/* Organizations List — never rendered for personal accounts */}
+          {!hideOrganizations && (
+          <>
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
             Organizations
           </div>
@@ -222,6 +227,8 @@ export function OrganizationSwitcher({
           )}
 
           <div className="my-1 border-t border-[#EDF1F7] dark:border-zinc-800" />
+          </>
+          )}
 
           {/* + Create organization pinned at bottom (hidden for solo personal) */}
           {!hideCreate && (

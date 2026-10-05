@@ -264,7 +264,7 @@ export function OrgProvider({
     };
     const displayProjects = selectedOrgId
       ? projects.filter((p) => orgIdOf(p) === selectedOrgId)
-      : projects.filter((p) => !orgIdOf(p));
+      : projects.filter((p) => !orgIdOf(p) || (p as any).myRole);
     const scopedTasks = scope === 'org' || !user
       ? tasks
       : tasks.filter((t) => {

@@ -9,6 +9,31 @@ function slugify(text: string): string {
   return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/**
+ * Space invite rule: org-linked (team) spaces are unlimited. A space owned
+ * by a personal account caps at PERSONAL_INVITE_LIMIT other members —
+ * enforced on direct adds and key joins alike.
+ */
+export async function assertSpaceInviteQuota(projectId: string, newUserId: string): Promise<void> {
+  const mongoOk = await isMongoAvailable();
+  let project: any = null;
+  if (mongoOk) {
+    await connectDB();
+    project = await Project.findById(projectId).select('ownerId organizationId').lean();
+  } else {
+    project = devStore.projects.get(projectId) || null;
+  }
+  if (!project) return;
+  const orgId = (project as any).organizationId;
+  const orgStr = orgId?.toString?.() ?? orgId;
+  if (orgStr) return; // team/org space — unlimited
+  const ownerId = ((project as any).ownerId?.toString?.() ?? (project as any).ownerId) || '';
+  if (!ownerId) return;
+  const { getUserAccountType, assertPersonalInviteQuota } = await import('../userService');
+  if ((await getUserAccountType(ownerId)) !== 'personal') return;
+  await assertPersonalInviteQuota(ownerId, newUserId);
+}
+
 export async function createProject(
   workspaceId: string,
   userId: string,
@@ -802,9 +827,8 @@ export async function addProjectMember(
   userId: string,
   role: string = 'contributor'
 ) {
-  // Solo personal workspaces can never gain a second member.
-  const { assertWorkspaceCanInvite } = await import('./workspaceService');
-  await assertWorkspaceCanInvite(workspaceId);
+  // Personal spaces cap at PERSONAL_INVITE_LIMIT mates (team/org spaces unlimited).
+  await assertSpaceInviteQuota(projectId, userId);
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();

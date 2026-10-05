@@ -257,6 +257,10 @@ export async function joinProjectByKey(userId: string, rawKey: string) {
   const existing = await getProjectMembership(projectId, userId);
   if (existing) return { membership: existing, project: preview.project };
 
+  // Personal space quota applies to key joins too (owner-side cap).
+  const { assertSpaceInviteQuota } = await import('./projectService');
+  await assertSpaceInviteQuota(projectId, userId);
+
   const link = await loadProjectLink(rawKey);
   const mongoOk = await isMongoAvailable();
 

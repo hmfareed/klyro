@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import * as crypto from 'node:crypto';
-import { connectDB, User, Workspace, WorkspaceMember, Project, IUserDocument } from '@klyro/db';
+import { connectDB, User, Workspace, WorkspaceMember, Project, ProjectMember, IUserDocument } from '@klyro/db';
 import {
   RESERVED_USERNAMES,
   USERNAME_REGEX,
@@ -783,6 +783,70 @@ export async function assertTeamAccountFor(userId: string): Promise<void> {
   if (t === 'personal') {
     throw new Error('Personal accounts are solo-only and cannot invite others or create organizations.');
   }
+}
+
+/**
+ * Personal space sharing quota: a personal account may have at most
+ * PERSONAL_INVITE_LIMIT other people across its own non-org spaces.
+ * Team-owned / org-linked spaces are unlimited.
+ */
+export const PERSONAL_INVITE_LIMIT = 2;
+
+function quotaError(): Error {
+  const err: any = new Error(
+    `Personal accounts can invite up to ${PERSONAL_INVITE_LIMIT} people. Remove a mate or upgrade to a team account to invite more.`
+  );
+  err.status = 403;
+  return err;
+}
+
+/** Distinct other-user ids with active membership in the owner's non-org owned spaces. */
+export async function countPersonalInvitees(ownerId: string): Promise<number> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    const owned = await Project.find({
+      ownerId: new mongoose.Types.ObjectId(ownerId),
+      $or: [{ organizationId: { $exists: false } }, { organizationId: null }],
+    })
+      .select('_id')
+      .lean();
+    if (owned.length === 0) return 0;
+    const ids = owned.map((p) => (p as any)._id);
+    const others = await ProjectMember.distinct('userId', {
+      projectId: { $in: ids },
+      status: 'active',
+      userId: { $ne: new mongoose.Types.ObjectId(ownerId) },
+    });
+    return others.length;
+  }
+  syncDevStoreFromDisk();
+  const { devStore: ds } = await import('./devStore');
+  const ownedIds = new Set<string>();
+  for (const pr of ds.projects.values()) {
+    if (String((pr as any).ownerId) === ownerId && !(pr as any).organizationId) {
+      ownedIds.add(String((pr as any)._id || (pr as any).id));
+    }
+  }
+  if (ownedIds.size === 0) return 0;
+  const others = new Set<string>();
+  for (const pm of ds.projectMembers.values()) {
+    if (ownedIds.has(String((pm as any).projectId)) && (pm as any).status === 'active' && String((pm as any).userId) !== ownerId) {
+      others.add(String((pm as any).userId));
+    }
+  }
+  return others.size;
+}
+
+/**
+ * Enforces the personal invite quota when `newUserId` joins a space owned by
+ * a personal account. No-op for team-owned / org-linked spaces, for owners
+ * adding people already counted, and for the owner themselves.
+ */
+export async function assertPersonalInviteQuota(ownerId: string, newUserId: string): Promise<void> {
+  if (String(newUserId) === String(ownerId)) return;
+  const invitees = await countPersonalInvitees(ownerId);
+  // Re-invites of counted mates are handled by the duplicate-member check upstream.
+  if (invitees >= PERSONAL_INVITE_LIMIT) throw quotaError();
 }
 
 export async function getUserById(userId: string): Promise<any> {

@@ -486,7 +486,7 @@ export default function OnboardingFlow() {
               </div>
               <p className="text-sm font-bold">Personal workspace</p>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Solo projects, tasks and roadmaps. Just for you — solo-only, no invites or organizations.
+                Solo projects, tasks and roadmaps. Just for you — invite up to 2 mates to your spaces.
               </p>
               <p className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB]">
                 Start personal <ArrowRight className="w-3.5 h-3.5" />
@@ -514,7 +514,7 @@ export default function OnboardingFlow() {
             </button>
           </div>
           <p className="mt-4 text-[11px] text-slate-400">
-            Personal accounts are solo-only and can&apos;t create organizations. Team sites are shared.
+            Personal accounts are for your own work and can&apos;t create organizations. Team sites are shared.
           </p>
         </main>
       </div>
