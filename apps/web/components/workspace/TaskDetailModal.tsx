@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Trash2,
@@ -226,9 +227,17 @@ function memberAvatar(m: any): string {
   return m?.user?.avatarUrl || m?.avatarUrl || '';
 }
 
-function memberRole(m: any): string {
-  return String(m?.role || m?.userRole || '').toLowerCase();
-}
+  function memberRole(m: any): string {
+    return String(m?.role || m?.userRole || '').toLowerCase();
+  }
+
+  /** Deterministic avatar tint per person (Jira-style colored initials). */
+  function avatarColorFor(name: string): string {
+    const palette = ['#F97316', '#8B5CF6', '#0EA5E9', '#10B981', '#EF4444', '#EAB308', '#EC4899'];
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+    return palette[Math.abs(h) % palette.length];
+  }
 
 function relTime(ts: number | null, now: number): string | null {
   if (!ts) return null;
@@ -426,6 +435,71 @@ export function TaskDetailModal({
   const estimateInputRef = useRef<HTMLInputElement | null>(null);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
   const [pinnedAssigneeOpen, setPinnedAssigneeOpen] = useState(false);
+  // Portalled assignee menu anchor (fixed position under the trigger) so
+  // overflow-hidden ancestors can never clip the popup like Jira's.
+  const [assigneeMenuPos, setAssigneeMenuPos] = useState<{ x: number; y: number; w: number } | null>(null);
+
+  const toggleAssigneeMenu = (
+    which: 'main' | 'pinned',
+    anchor: HTMLElement | null,
+    isOpen: boolean
+  ) => {
+    if (!canEdit) return;
+    if (isOpen) {
+      if (which === 'main') setAssigneeOpen(false);
+      else setPinnedAssigneeOpen(false);
+      setAssigneeMenuPos(null);
+      return;
+    }
+    if (which === 'main') {
+      setAssigneeOpen(true);
+      setPinnedAssigneeOpen(false);
+    } else {
+      setPinnedAssigneeOpen(true);
+      setAssigneeOpen(false);
+    }
+    if (anchor && typeof window !== 'undefined') {
+      const r = anchor.getBoundingClientRect();
+      const w = Math.max(r.width, 248);
+      setAssigneeMenuPos({
+        x: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)),
+        y: r.bottom + 6,
+        w,
+      });
+    }
+  };
+
+  const closeAssigneeMenu = () => {
+    setAssigneeOpen(false);
+    setPinnedAssigneeOpen(false);
+    setAssigneeMenuPos(null);
+  };
+
+  // Dismiss the portalled menu on outside click / Escape / scroll (detached otherwise).
+  useEffect(() => {
+    if (!assigneeMenuPos) return;
+    function onDocClick(e: MouseEvent) {
+      const t = e.target as HTMLElement;
+      if (!t.closest?.('[data-assignee-menu]')) closeAssigneeMenu();
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') closeAssigneeMenu();
+    }
+    function onScroll() {
+      closeAssigneeMenu();
+    }
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assigneeMenuPos]);
   const [assigneeSearch, setAssigneeSearch] = useState('');
 
   // Parent + project context (team)
@@ -2077,19 +2151,28 @@ export function TaskDetailModal({
     return memberName(m).toLowerCase().includes(q);
   });
 
-  const renderAssigneeMenu = (closeMenu: () => void) => (
-    <div className="absolute right-0 top-full mt-1 z-40 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 min-w-[220px]">
+  const renderAssigneeMenu = (closeMenu: () => void) => {
+    if (!assigneeMenuPos || typeof document === 'undefined') return null;
+    const menu = (
+    <div
+      data-assignee-menu
+      style={{ left: assigneeMenuPos.x, top: assigneeMenuPos.y, width: assigneeMenuPos.w }}
+      className="fixed z-[70] bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-xl p-1.5"
+    >
       <div className="relative mb-1">
-        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <span className="absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md bg-slate-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
+          <User className="w-3.5 h-3.5 text-slate-400" />
+        </span>
         <input
           value={assigneeSearch}
           onChange={(e) => setAssigneeSearch(e.target.value)}
           placeholder="Search people…"
           autoFocus
-          className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-2 py-1.5 text-[11px] focus:outline-none focus:border-[#0C66E4]"
+          aria-label="Search people"
+          className="w-full bg-white dark:bg-zinc-900 border border-[#0C66E4] rounded-lg pl-10 pr-2 py-2 text-xs font-semibold text-slate-800 dark:text-zinc-100 placeholder-slate-400 placeholder:font-normal focus:outline-none"
         />
       </div>
-      <div className="max-h-44 overflow-y-auto">
+      <div className="max-h-44 overflow-y-auto py-0.5">
         <button
           type="button"
           onClick={() => {
@@ -2097,13 +2180,20 @@ export function TaskDetailModal({
             setAssigneeSearch('');
             void saveField({ assigneeIds: [] });
           }}
-          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-[11px] font-semibold text-slate-500 transition"
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-left transition"
         >
-          Unassigned
+          <span className="w-7 h-7 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center shrink-0">
+            <User className="w-3.5 h-3.5" />
+          </span>
+          <span className="flex-1 min-w-0 text-xs font-semibold text-slate-600 dark:text-zinc-300 truncate">
+            Unassigned
+          </span>
+          {!assigneeId && <Check className="w-3.5 h-3.5 text-[#0C66E4] shrink-0" />}
         </button>
         {filteredAssignees.map((m: any) => {
           const id = memberId(m);
           if (!id) return null;
+          const isCurrent = id === assigneeId;
           return (
             <button
               key={id}
@@ -2113,20 +2203,25 @@ export function TaskDetailModal({
                 setAssigneeSearch('');
                 void saveField({ assigneeIds: [id] });
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition text-left"
+              className={`w-full flex items-center gap-2.5 pl-2.5 pr-2 py-1.5 rounded-lg text-left transition relative ${
+                isCurrent ? 'bg-slate-50 dark:bg-zinc-800' : 'hover:bg-slate-50 dark:hover:bg-zinc-800'
+              }`}
             >
-              <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-[9px] overflow-hidden shrink-0">
+              {isCurrent && <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[#0C66E4]" aria-hidden />}
+              <span
+                className="w-7 h-7 rounded-full text-white flex items-center justify-center font-bold text-[10px] overflow-hidden shrink-0"
+                style={{ backgroundColor: memberAvatar(m) ? undefined : avatarColorFor(memberName(m)) }}
+              >
                 {memberAvatar(m) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={memberAvatar(m)} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  memberName(m).slice(0, 1).toUpperCase()
+                  memberName(m).slice(0, 2).toUpperCase()
                 )}
               </span>
-              <span className="flex-1 min-w-0 text-[11px] font-semibold text-slate-800 truncate">
+              <span className="flex-1 min-w-0 text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate">
                 {memberName(m)}
               </span>
-              {id === assigneeId && <Check className="w-3.5 h-3.5 text-[#0C66E4] shrink-0" />}
             </button>
           );
         })}
@@ -2142,13 +2237,20 @@ export function TaskDetailModal({
             setAssigneeSearch('');
             void saveField({ assigneeIds: [currentUserId] });
           }}
-          className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-[#0C66E4] transition text-left"
+          className="w-full mt-1 flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-left transition"
         >
-          Assign to me
+          <span className="w-7 h-7 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center shrink-0">
+            <Zap className="w-3.5 h-3.5" />
+          </span>
+          <span className="flex-1 min-w-0 text-xs font-semibold text-slate-600 dark:text-zinc-300 truncate">
+            Assign to me
+          </span>
         </button>
       )}
     </div>
-  );
+    );
+    return createPortal(menu, document.body);
+  };
 
   const renderLabelsDropdown = () => (
     <div className="mt-1.5 border border-slate-200 rounded-lg bg-white p-1.5 space-y-0.5 max-h-48 overflow-y-auto shadow-sm">
@@ -2297,7 +2399,7 @@ export function TaskDetailModal({
           <div className="relative w-full" data-pinned-assignee>
             <button
               type="button"
-              onClick={() => canEdit && setPinnedAssigneeOpen((v) => !v)}
+              onClick={(e) => toggleAssigneeMenu('pinned', e.currentTarget, pinnedAssigneeOpen)}
               disabled={!canEdit}
               className={`w-full flex items-center justify-between text-left py-0.5 transition ${
                 canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : 'cursor-default'
@@ -2320,7 +2422,7 @@ export function TaskDetailModal({
               </div>
               {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
             </button>
-            {pinnedAssigneeOpen && canEdit && renderAssigneeMenu(() => setPinnedAssigneeOpen(false))}
+            {pinnedAssigneeOpen && canEdit && renderAssigneeMenu(closeAssigneeMenu)}
           </div>
         );
       case 'priority':
@@ -4459,7 +4561,7 @@ export function TaskDetailModal({
                   <div className="relative w-full" data-details-assignee>
                     <button
                       type="button"
-                      onClick={() => canEdit && setAssigneeOpen((v) => !v)}
+                      onClick={(e) => toggleAssigneeMenu('main', e.currentTarget, assigneeOpen)}
                       disabled={!canEdit}
                       className={`w-full flex items-center justify-between text-left py-0.5 transition ${
                         canEdit ? 'hover:bg-slate-50 rounded-lg cursor-pointer' : 'cursor-default'
@@ -4482,7 +4584,7 @@ export function TaskDetailModal({
                       </div>
                       {canEdit && <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 ml-auto" />}
                     </button>
-                    {assigneeOpen && canEdit && renderAssigneeMenu(() => setAssigneeOpen(false))}
+                    {assigneeOpen && canEdit && renderAssigneeMenu(closeAssigneeMenu)}
                     {!assignee && currentUserId && !assigneeOpen && canEdit && (
                       <button
                         type="button"
