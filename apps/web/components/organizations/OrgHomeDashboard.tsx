@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Calendar, Check, CheckSquare, FolderKanban, Plus, UserPlus, Users, Video, X } from 'lucide-react';
+import { ArrowRight, Calendar, Check, CheckSquare, FolderKanban, Inbox as InboxIcon, Plus, UserPlus, Users, Video, X } from 'lucide-react';
 import { computeProjectHealth } from '@/lib/organization-context';
 import type { ChecklistStep, HomeScope, OrgCounters } from '@/lib/organization-context';
 
@@ -36,6 +36,9 @@ export function OrgHomeDashboard({
   onInvite,
   onScheduleMeeting,
   onToggleTask,
+  quickCapture,
+  nudge,
+  hideMeetingsPanel,
 }: {
   user: any;
   userInitials: string;
@@ -59,8 +62,20 @@ export function OrgHomeDashboard({
   onInvite: () => void;
   onScheduleMeeting: () => void;
   onToggleTask: (taskId: string) => void;
+  /** Personal-only: quick-capture strip between Overview and Health. Null = hidden (org). */
+  quickCapture?: {
+    count: number;
+    onSubmit: (title: string) => Promise<void>;
+    onOpenInbox: () => void;
+  } | null;
+  /** Personal-only: day-nudge banner under the greeting. Null = hidden (org). */
+  nudge?: { text: string; onOpen: () => void } | null;
+  /** Personal Home hides the Upcoming Meetings panel. */
+  hideMeetingsPanel?: boolean;
 }) {
   const [quickAdd, setQuickAdd] = useState('');
+  const [capture, setCapture] = useState('');
+  const [capturing, setCapturing] = useState(false);
   const firstName = user?.name ? String(user.name).split(' ')[0] : 'there';
   const allDone = checklistProgress.done === checklistProgress.total;
   const hideChecklist = !showChecklist || checklistDismissed || (allDone && checklistDismissed);
@@ -127,6 +142,22 @@ export function OrgHomeDashboard({
           </div>
         )}
       </div>
+
+      {/* Personal-only day nudge (overdue / due-today) */}
+      {nudge && (
+        <button
+          type="button"
+          onClick={nudge.onOpen}
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-[#FFF7ED] to-[#FEF3C7] dark:from-amber-950/40 dark:to-yellow-900/20 border border-amber-100 dark:border-amber-900/40 text-left hover:shadow-sm transition"
+        >
+          <Calendar className="w-5 h-5 text-amber-500 shrink-0" />
+          <span className="flex-1 text-xs text-slate-700 dark:text-zinc-200">
+            <strong>{nudge.text}</strong>
+            <span className="text-slate-500"> — open your agenda to triage.</span>
+          </span>
+          <ArrowRight className="w-4 h-4 text-amber-500 shrink-0" />
+        </button>
+      )}
 
       {/* 2. Stat cards — subtitles per home-dashboard.md */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -297,6 +328,56 @@ export function OrgHomeDashboard({
             )}
           </section>
 
+          {/* Personal-only quick capture — sits between Overview and Health */}
+          {quickCapture && (
+            <section aria-label="Quick capture" className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5">
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="inline-flex items-center gap-1.5 text-[13px] font-bold">
+                  <InboxIcon className="w-4 h-4 text-[#0C66E4]" /> Quick capture
+                </h3>
+                <button
+                  type="button"
+                  onClick={quickCapture.onOpenInbox}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#0C66E4] hover:underline"
+                >
+                  Inbox{quickCapture.count > 0 ? ` (${quickCapture.count})` : ''} <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const title = capture.trim();
+                  if (!title || capturing) return;
+                  setCapturing(true);
+                  try {
+                    await quickCapture.onSubmit(title.slice(0, 200));
+                    setCapture('');
+                  } finally {
+                    setCapturing(false);
+                  }
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  value={capture}
+                  onChange={(e) => setCapture(e.target.value)}
+                  placeholder="Capture an idea, then press Enter…"
+                  maxLength={200}
+                  aria-label="Capture an idea"
+                  className="flex-1 bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent rounded-xl px-3.5 py-2 text-xs text-slate-800 dark:text-zinc-100 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4] transition"
+                />
+                <button
+                  type="submit"
+                  disabled={capturing || !capture.trim()}
+                  className="px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shrink-0"
+                >
+                  Capture
+                </button>
+              </form>
+              <p className="mt-2 text-[11px] text-slate-400">Ideas stay private. Convert the good ones into tasks from the inbox.</p>
+            </section>
+          )}
+
           {/* Health */}
           <div className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-5 flex items-center justify-between">
             <div className="space-y-2 text-xs">
@@ -378,7 +459,8 @@ export function OrgHomeDashboard({
             )}
           </section>
 
-          {/* Upcoming meetings */}
+          {/* Upcoming meetings — hidden on the Personal Home */}
+          {!hideMeetingsPanel && (
           <section aria-label="Upcoming meetings" className="bg-white dark:bg-black border border-[#EDF1F7] dark:border-zinc-800 rounded-2xl p-6 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-bold">Upcoming Meetings</h3>
@@ -414,6 +496,7 @@ export function OrgHomeDashboard({
               </button>
             </div>
           </section>
+          )}
         </div>
       </div>
     </div>

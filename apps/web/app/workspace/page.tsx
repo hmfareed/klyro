@@ -39,6 +39,7 @@ import {
   Link2,
   Orbit,
   List,
+  Target,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
@@ -73,6 +74,9 @@ import { OrganizationView } from '@/components/organizations/OrganizationView';
 import { canOrg } from '@/lib/org-permissions';
 import { OrgHomeDashboard } from '@/components/organizations/OrgHomeDashboard';
 import { MakoFullscreenPage } from '@/components/ai/MakoFullscreenPage';
+import { InboxView } from '@/components/personal/InboxView';
+import { AgendaView } from '@/components/personal/AgendaView';
+import { GoalsView } from '@/components/personal/GoalsView';
 
 /** Audit #9: timezone-aware greeting (also in lib/organization-context.tsx). */
 function getTimeAwareGreeting(timezone?: string): string {
@@ -192,7 +196,7 @@ export default function WorkspaceDashboard() {
   const VALID_VIEWS = [
     'Home', 'Spaces', 'Projects', 'ManageSpaces', 'Tasks', 'Milestones', 'Roadmaps', 'People', 'Teams',
     'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
-    'Drive', 'Development', 'Automations',
+    'Drive', 'Development', 'Automations', 'Inbox', 'Agenda', 'Goals',
   ];
   const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'teams', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
@@ -416,6 +420,11 @@ export default function WorkspaceDashboard() {
   const [currentProject, setCurrentProject] = useState<any | null>(null);
   const [tasks, setTasks] = useState<any[]>([]);
   const [meetings, setMeetings] = useState<any[]>([]);
+  // Personal productivity: quick-capture notes + goals (owner-private,
+  // workspace-scoped; surfaced only in the Personal context).
+  const [notes, setNotes] = useState<any[]>([]);
+  const [goals, setGoals] = useState<any[]>([]);
+  const [goalsInitialTab, setGoalsInitialTab] = useState<'goals' | 'review'>('goals');
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -839,6 +848,45 @@ export default function WorkspaceDashboard() {
       );
     }
   };
+
+  // Personal productivity: notes + goals for the current workspace.
+  // Owner-private and workspace-scoped; rendered only in Personal context.
+  const refreshNotes = useCallback(async () => {
+    const wsId = currentWorkspace?.id || currentWorkspace?._id;
+    if (!wsId) {
+      setNotes([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/workspaces/${wsId}/notes`);
+      if (res.ok) {
+        const json = await res.json();
+        setNotes(json.data || []);
+      }
+    } catch {
+      /* offline — keep cached */
+    }
+  }, [currentWorkspace]);
+  const refreshGoals = useCallback(async () => {
+    const wsId = currentWorkspace?.id || currentWorkspace?._id;
+    if (!wsId) {
+      setGoals([]);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/workspaces/${wsId}/goals`);
+      if (res.ok) {
+        const json = await res.json();
+        setGoals(json.data || []);
+      }
+    } catch {
+      /* offline — keep cached */
+    }
+  }, [currentWorkspace]);
+  useEffect(() => {
+    refreshNotes();
+    refreshGoals();
+  }, [refreshNotes, refreshGoals]);
 
   // Move task status from Kanban
   const handleMoveTask = async (taskId: string, newStatus: string) => {
@@ -1473,6 +1521,8 @@ export default function WorkspaceDashboard() {
                   { name: 'Home', icon: Home },
                   { name: 'Milestones', icon: Flag },
                   { name: 'Roadmaps', icon: GitBranch },
+                  // Personal context only: Goals lives on the sidebar, not Home.
+                  ...(!isOrgScope ? [{ name: 'Goals', icon: Target }] : []),
                 ].map((item) => {
                   const active = activeNav === item.name;
                   return (
@@ -1482,6 +1532,9 @@ export default function WorkspaceDashboard() {
                       onClick={() => {
                         if (item.name === 'People') {
                           setSelectedTeamId(null);
+                        }
+                        if (item.name === 'Goals') {
+                          setGoalsInitialTab('goals');
                         }
                         setActiveNav(item.name);
                       }}
@@ -3505,8 +3558,46 @@ export default function WorkspaceDashboard() {
             )
           )}
 
+          {/* TAB: PERSONAL INBOX (quick-capture notes — Personal context only) */}
+          {activeNav === 'Inbox' && !isOrgScope && (
+            <InboxView
+              notes={notes}
+              workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+              onRefresh={async () => {
+                await refreshNotes();
+              }}
+              onOpenTask={(t) => setSelectedTask(t)}
+            />
+          )}
+
+          {/* TAB: PERSONAL AGENDA (dated tasks + meetings — Personal context only) */}
+          {activeNav === 'Agenda' && !isOrgScope && (
+            <AgendaView
+              tasks={displayTasks}
+              meetings={displayMeetings}
+              onSelectTask={(t) => setSelectedTask(t)}
+              onScheduleMeeting={() => setActiveModal('schedule-meeting')}
+              onNavigateTasks={() => setActiveNav('Tasks')}
+            />
+          )}
+
+          {/* TAB: PERSONAL GOALS + WEEKLY REVIEW (Personal context only) */}
+          {activeNav === 'Goals' && !isOrgScope && (
+            <GoalsView
+              goals={goals}
+              projects={displayProjects}
+              tasks={displayTasks}
+              workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+              initialTab={goalsInitialTab}
+              onRefreshGoals={refreshGoals}
+              onSelectTask={(t) => setSelectedTask(t)}
+              onNavigateSpaces={() => setActiveNav('Spaces')}
+            />
+          )}
+
           {/* TAB 6: HOME OVERVIEW (Default) — canonical OrgHomeDashboard (home-dashboard.md). Checklist removed per request (showChecklist={false}). */}
           {activeNav === 'Home' && (
+            <>
             <OrgHomeDashboard
               user={user}
               userInitials={userInitials}
@@ -3523,7 +3614,7 @@ export default function WorkspaceDashboard() {
               showChecklist={false}
               projects={displayProjects}
               tasks={displayTasks}
-              meetings={meetings}
+              meetings={displayMeetings}
               onNavigate={(nav: any) => setActiveNav(nav)}
               onCreateProject={() => setActiveModal('create-project')}
               onCreateTask={() => {
@@ -3533,7 +3624,48 @@ export default function WorkspaceDashboard() {
               onInvite={() => { if (!isSoloPersonal) setActiveModal('invite-members'); }}
               onScheduleMeeting={() => setActiveModal('schedule-meeting')}
               onToggleTask={toggleTask}
+              hideMeetingsPanel={!isOrgScope}
+              nudge={(() => {
+                if (isOrgScope) return null;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const open = displayTasks.filter((t) => t.status !== 'done');
+                const overdue = open.filter((t) => t.dueDate && new Date(t.dueDate) < today).length;
+                const dueToday = open.filter((t) => {
+                  if (!t.dueDate) return false;
+                  const d = new Date(t.dueDate);
+                  return d >= today && d < new Date(today.getTime() + 86400000);
+                }).length;
+                if (overdue === 0 && dueToday === 0) return null;
+                return {
+                  text: `${overdue > 0 ? `${overdue} overdue` : ''}${overdue > 0 && dueToday > 0 ? ' · ' : ''}${dueToday > 0 ? `${dueToday} due today` : ''}`,
+                  onOpen: () => setActiveNav('Agenda'),
+                };
+              })()}
+              quickCapture={
+                !isOrgScope
+                  ? {
+                      count: notes.length,
+                      onOpenInbox: () => setActiveNav('Inbox'),
+                      onSubmit: async (title: string) => {
+                        const wsId = currentWorkspace?.id || currentWorkspace?._id;
+                        if (!wsId) return;
+                        const res = await fetch(`/api/v1/workspaces/${wsId}/notes`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ title }),
+                        });
+                        if (!res.ok) {
+                          const json = await res.json().catch(() => ({}));
+                          throw new Error(json.error || 'Could not save note');
+                        }
+                        await refreshNotes();
+                      },
+                    }
+                  : null
+              }
             />
+            </>
           )}
         </main>
       </div>

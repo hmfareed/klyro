@@ -21,6 +21,8 @@ export * from './taskService';
 export * from './taskSharingService';
 export * from './milestoneService';
 export * from './labelService';
+export * from './noteService';
+export * from './goalService';
 export * from './requestTypeService';
 export * from './commentService';
 export * from './roadmapService';

@@ -3338,6 +3338,80 @@ export const AiConversation: Model<IAiConversationDocument> =
 export const AiMessage: Model<IAiMessageDocument> =
   mongoose.models.AiMessage || mongoose.model<IAiMessageDocument>('AiMessage', AiMessageSchema);
 
+// -------------------------------------------------------------
+// Note Model — personal quick-capture inbox ("Notes & ideas").
+// Workspace-scoped, owner-private. A note can be triaged into a task
+// (convertedTaskId) without ever leaving the personal context.
+// -------------------------------------------------------------
+export interface INoteDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  ownerId: mongoose.Types.ObjectId;
+  title: string;
+  body: string;
+  color: string;
+  pinned: boolean;
+  convertedTaskId?: mongoose.Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const NoteSchema = new Schema<INoteDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    body: { type: String, default: '' },
+    color: { type: String, default: '#FEF3C7' },
+    pinned: { type: Boolean, default: false },
+    convertedTaskId: { type: Schema.Types.ObjectId, ref: 'Task', default: null },
+  },
+  { timestamps: true }
+);
+
+NoteSchema.index({ workspaceId: 1, updatedAt: -1 });
+NoteSchema.index({ workspaceId: 1, ownerId: 1, updatedAt: -1 });
+
+export const Note: Model<INoteDocument> =
+  mongoose.models.Note || mongoose.model<INoteDocument>('Note', NoteSchema);
+
+// -------------------------------------------------------------
+// Goal Model — personal cross-space goals with an optional target date.
+// Progress is derived client-side from linked spaces/tasks; the record
+// itself stays small: title, detail, target, status, linked project ids.
+// -------------------------------------------------------------
+export interface IGoalDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  ownerId: mongoose.Types.ObjectId;
+  title: string;
+  detail: string;
+  targetDate?: Date | null;
+  status: 'active' | 'done' | 'archived';
+  linkedProjectIds: mongoose.Types.ObjectId[];
+  completedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const GoalSchema = new Schema<IGoalDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    detail: { type: String, default: '' },
+    targetDate: { type: Date, default: null },
+    status: { type: String, enum: ['active', 'done', 'archived'], default: 'active' },
+    linkedProjectIds: [{ type: Schema.Types.ObjectId, ref: 'Project', default: [] }],
+    completedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+GoalSchema.index({ workspaceId: 1, status: 1, updatedAt: -1 });
+GoalSchema.index({ workspaceId: 1, ownerId: 1, status: 1 });
+
+export const Goal: Model<IGoalDocument> =
+  mongoose.models.Goal || mongoose.model<IGoalDocument>('Goal', GoalSchema);
+
 
 
 

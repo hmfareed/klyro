@@ -3205,6 +3205,74 @@ export interface AiSearchResponse {
   citations: AiCitationRef[];
 }
 
+// ==========================================
+// Personal productivity: Notes (quick-capture inbox) & Goals
+// ==========================================
+export const NoteSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  ownerId: z.string(),
+  title: z.string(),
+  body: z.string().default(''),
+  color: z.string().default('#FEF3C7'),
+  pinned: z.boolean().default(false),
+  convertedTaskId: z.string().nullable().optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Note = z.infer<typeof NoteSchema>;
+
+export const CreateNoteInputSchema = z.object({
+  title: z.string().trim().min(1, 'Write something first').max(200),
+  body: z.string().max(5000).optional().default(''),
+  color: z.string().max(20).optional().default('#FEF3C7'),
+  pinned: z.boolean().optional().default(false),
+});
+export type CreateNoteInput = z.infer<typeof CreateNoteInputSchema>;
+
+export const UpdateNoteInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  body: z.string().max(5000).optional(),
+  color: z.string().max(20).optional(),
+  pinned: z.boolean().optional(),
+});
+export type UpdateNoteInput = z.infer<typeof UpdateNoteInputSchema>;
+
+export const GoalStatusSchema = z.enum(['active', 'done', 'archived']);
+export type GoalStatus = z.infer<typeof GoalStatusSchema>;
+
+export const GoalSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  ownerId: z.string(),
+  title: z.string(),
+  detail: z.string().default(''),
+  targetDate: z.string().nullable().optional(),
+  status: GoalStatusSchema.default('active'),
+  linkedProjectIds: z.array(z.string()).default([]),
+  completedAt: z.date().nullable().optional(),
+  createdAt: z.date().optional(),
+  updatedAt: z.date().optional(),
+});
+export type Goal = z.infer<typeof GoalSchema>;
+
+export const CreateGoalInputSchema = z.object({
+  title: z.string().trim().min(1, 'Give your goal a name').max(200),
+  detail: z.string().max(2000).optional().default(''),
+  targetDate: z.string().max(30).optional().default(''),
+  linkedProjectIds: z.array(z.string()).max(20).optional().default([]),
+});
+export type CreateGoalInput = z.infer<typeof CreateGoalInputSchema>;
+
+export const UpdateGoalInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  detail: z.string().max(2000).optional(),
+  targetDate: z.string().max(30).nullable().optional(),
+  status: GoalStatusSchema.optional(),
+  linkedProjectIds: z.array(z.string()).max(20).optional(),
+});
+export type UpdateGoalInput = z.infer<typeof UpdateGoalInputSchema>;
+
 
 
 

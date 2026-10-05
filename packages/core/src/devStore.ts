@@ -45,6 +45,8 @@ export interface DevStore {
   roadmapConnections: Map<string, any>;
   roadmapSnapshots: Map<string, any>;
   meetings: Map<string, any>;
+  notes: Map<string, any>;
+  goals: Map<string, any>;
   sprints: Map<string, any>;
   webhooks: Map<string, any>;
   webhookDeliveries: Map<string, any>;
@@ -295,6 +297,12 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray(parsed.meetings)) {
       for (const [k, v] of parsed.meetings) store.meetings.set(k, v);
     }
+    if (Array.isArray((parsed as any).notes)) {
+      for (const [k, v] of (parsed as any).notes) store.notes.set(k, v);
+    }
+    if (Array.isArray((parsed as any).goals)) {
+      for (const [k, v] of (parsed as any).goals) store.goals.set(k, v);
+    }
     if (Array.isArray((parsed as any).sprints)) {
       for (const [k, v] of (parsed as any).sprints) store.sprints.set(k, v);
     }
@@ -370,6 +378,8 @@ export function saveDevStore() {
       roadmapConnections: Array.from(store.roadmapConnections.entries()),
       roadmapSnapshots: Array.from(store.roadmapSnapshots.entries()),
       meetings: Array.from(store.meetings.entries()),
+      notes: Array.from(store.notes.entries()),
+      goals: Array.from(store.goals.entries()),
       sprints: Array.from(store.sprints.entries()),
       webhooks: Array.from(store.webhooks.entries()),
       webhookDeliveries: Array.from(store.webhookDeliveries.entries()),
@@ -465,6 +475,8 @@ if (!g.__klyro_dev_store) {
     roadmapConnections: autoPersistMap(new Map()),
     roadmapSnapshots: autoPersistMap(new Map()),
     meetings: autoPersistMap(new Map()),
+    notes: autoPersistMap(new Map()),
+    goals: autoPersistMap(new Map()),
     sprints: autoPersistMap(new Map()),
     webhooks: autoPersistMap(new Map()),
     webhookDeliveries: autoPersistMap(new Map()),

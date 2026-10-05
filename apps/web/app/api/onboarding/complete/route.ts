@@ -10,7 +10,7 @@ import { getSession, issueSessionCookie } from '@/lib/session';
  * Accepts optional { accountType: 'personal' | 'team' } to lock the
  * Jira-style account separation chosen at registration.
  */
-export async function POST(req?: NextRequest) {
+export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session?.sub) {
@@ -18,7 +18,7 @@ export async function POST(req?: NextRequest) {
     }
     let accountType: 'personal' | 'team' | undefined;
     try {
-      const body = req ? await req.json() : null;
+      const body = await req.json();
       if (body?.accountType === 'personal' || body?.accountType === 'team') accountType = body.accountType;
     } catch {
       /* no body — legacy callers post without one */
