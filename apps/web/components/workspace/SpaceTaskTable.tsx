@@ -291,9 +291,9 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
                   </button>
                 )
               ) : (
-                <span className="absolute -left-[22px] top-1/2 -translate-y-1/2 w-[18px] flex justify-center" title="Subtask">
-                  <Link2 className="w-3.5 h-3.5 text-[#0C66E4] dark:text-[#579DFF]" />
-                </span>
+                <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${typeCls}`} title="Subtask">
+                  <Link2 className="w-3.5 h-3.5" />
+                </div>
               )}
               {depth === 0 && (
                 <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${typeCls}`}>
