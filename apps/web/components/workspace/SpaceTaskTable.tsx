@@ -273,24 +273,23 @@ export function SpaceTaskTable(props: SpaceTaskTableProps) {
             <input type="checkbox" className="rounded border-slate-300 accent-[#0C66E4]" aria-label={`Select ${key || task.title}`} />
           </td>
           <td className="py-3 pl-4 pr-2">
-            <div className="relative flex min-h-[24px] items-center">
-              {depth === 0 ? (
-                kids.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleSubs(idOf(task));
-                    }}
-                    title={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
-                    aria-label={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
-                    aria-expanded={subsOpen}
-                    className="absolute -left-[22px] top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#0C66E4] hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
-                  >
-                    {subsOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                  </button>
-                )
-              ) : (
+            <div className="flex min-h-[24px] items-center gap-1">
+              {depth === 0 && kids.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleSubs(idOf(task));
+                  }}
+                  title={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
+                  aria-label={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
+                  aria-expanded={subsOpen}
+                  className="p-0.5 rounded text-slate-400 hover:text-[#0C66E4] hover:bg-slate-100 dark:hover:bg-zinc-800 transition shrink-0"
+                >
+                  {subsOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                </button>
+              )}
+              {depth !== 0 && (
                 <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${typeCls}`} title="Subtask">
                   <Link2 className="w-3.5 h-3.5" />
                 </div>
