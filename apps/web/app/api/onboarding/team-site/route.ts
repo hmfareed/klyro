@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
       username: (result.user as any)?.username || session.username,
       name: (result.user as any)?.name || session.name,
       avatarUrl: (result.user as any)?.avatarUrl || session.avatarUrl,
+      accountType: (result.user as any)?.accountType === 'personal' ? 'personal' : 'team',
       onboardingCompleted: true,
       workspaceId:
         (result.workspace as any)?.id ||
@@ -53,9 +54,11 @@ export async function POST(req: NextRequest) {
       redirectUrl: `/workspace?${params.toString()}`,
     });
   } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Failed to create your team site' },
-      { status: 400 }
-    );
+    const msg = err.message || 'Failed to create your team site';
+    // Solo personal accounts are blocked by createOrganization — surface as 403.
+    if (/solo-only/i.test(msg)) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
 }

@@ -6,7 +6,7 @@ function slugify(text: string): string {
   return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-export async function createWorkspace(userId: string, name: string) {
+export async function createWorkspace(userId: string, name: string, kind: 'personal' | 'team' = 'team') {
   const mongoOk = await isMongoAvailable();
   const slug = `${slugify(name)}-${Math.floor(100 + Math.random() * 900)}`;
 
@@ -23,6 +23,7 @@ export async function createWorkspace(userId: string, name: string) {
               slug,
               ownerId: new mongoose.Types.ObjectId(userId),
               plan: 'free',
+              kind,
               counters: { members: 1, projects: 0, storageBytes: 0 },
             },
           ],
@@ -56,6 +57,7 @@ export async function createWorkspace(userId: string, name: string) {
     slug,
     ownerId: userId,
     plan: 'free',
+    kind,
     counters: { members: 1, projects: 0, storageBytes: 0 },
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -81,6 +83,19 @@ export async function getWorkspaceById(workspaceId: string) {
   }
   const ws = devStore.workspaces.get(workspaceId);
   return ws ? toJSON(ws) : null;
+}
+
+/** True when this is a solo personal workspace — no invites, no sharing. */
+export async function isPersonalWorkspace(workspaceId: string): Promise<boolean> {
+  const ws: any = await getWorkspaceById(workspaceId);
+  return ws?.kind === 'personal';
+}
+
+/** Throws when the workspace is solo-personal (invites/sharing forbidden). */
+export async function assertWorkspaceCanInvite(workspaceId: string): Promise<void> {
+  if (await isPersonalWorkspace(workspaceId)) {
+    throw new Error('Personal workspaces are solo-only and cannot invite others.');
+  }
 }
 
 export async function getUserWorkspaces(userId: string) {

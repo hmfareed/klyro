@@ -61,7 +61,7 @@ function isExpired(inv: any): boolean {
 }
 
 /** Raw team loader. Soft-deleted teams are invisible to every read path. */
-async function loadTeam(teamId: string): Promise<any | null> {
+export async function loadTeam(teamId: string): Promise<any | null> {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -845,6 +845,9 @@ export async function listProfileTeams(profileUserId: string, viewerId: string) 
  * explicit errors, never silent duplicates.
  */
 export async function inviteToTeam(inviterId: string, teamId: string, input: InviteToTeamInput) {
+  // Solo personal accounts can never invite anyone.
+  const { assertTeamAccountFor } = await import('../userService');
+  await assertTeamAccountFor(inviterId);
   const mongoOk = await isMongoAvailable();
   const team = await loadTeam(teamId);
   if (!team) throw new Error('Team not found.');

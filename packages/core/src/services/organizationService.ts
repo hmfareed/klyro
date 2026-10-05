@@ -55,6 +55,26 @@ export const DEFAULT_ORG_SETTINGS = {
   defaultTeamVisibility: 'workspace' as 'workspace' | 'private',
 };
 
+/**
+ * Solo personal accounts are locked out of all organization flows.
+ * Works against both Mongo and the dev-store fallback.
+ */
+export async function assertTeamAccount(userId: string): Promise<void> {
+  const mongoOk = await isMongoAvailable();
+  let accountType: string | undefined;
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(userId)) return;
+    const u = await User.findById(userId).select('accountType').lean();
+    accountType = (u as any)?.accountType;
+  } else {
+    accountType = (devStore.users.get(userId) as any)?.accountType;
+  }
+  if (accountType === 'personal') {
+    throw new Error('Personal accounts are solo-only and cannot create organizations.');
+  }
+}
+
 function memberShape(u: any) {
   const j = toJSON(u);
   return {
@@ -212,6 +232,8 @@ async function countOrgTeams(organizationId: string): Promise<number> {
 
 /** §2/§60 — create an organization. The creator becomes its owner. */
 export async function createOrganization(userId: string, input: CreateOrganizationInput) {
+  // Solo personal accounts can never create organizations (Jira-style separation).
+  await assertTeamAccount(userId);
   const name = normalizeName(input.name);
   if (name.length < 2) throw new Error('Organization name must be at least 2 characters.');
   const slug = input.slug ? slugify(input.slug) : await buildUniqueSlug(name);
@@ -923,6 +945,7 @@ export async function createOrganizationInvitation(
   organizationId: string,
   input: CreateOrganizationInvitationInput
 ) {
+  await assertTeamAccount(actorId);
   const actor = await getOrganizationMembership(organizationId, actorId);
   if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
     throw new Error('You do not have permission to invite people to this organization.');

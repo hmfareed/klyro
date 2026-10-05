@@ -36,6 +36,10 @@ export async function POST(req: NextRequest) {
     const org = await createOrganization(session.sub, parsed.data);
     return NextResponse.json({ data: org }, { status: 201 });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to create organization' }, { status: 400 });
+    const msg = err.message || 'Failed to create organization';
+    if (/Personal accounts are solo-only/i.test(msg)) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
 }

@@ -25,12 +25,15 @@ export function OrganizationSwitcher({
   onCreateRequested,
   organizations: propOrganizations,
   reloadTrigger = 0,
+  hideCreate = false,
 }: {
   selectedId: string | null;
   onSelect: (organizationId: string | null) => void;
   onCreateRequested: () => void;
   organizations?: any[];
   reloadTrigger?: number;
+  /** Solo personal accounts see the switcher but never the create entry. */
+  hideCreate?: boolean;
 }) {
   const [localOrganizations, setLocalOrganizations] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -220,17 +223,19 @@ export function OrganizationSwitcher({
 
           <div className="my-1 border-t border-[#EDF1F7] dark:border-zinc-800" />
 
-          {/* + Create organization pinned at bottom */}
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onCreateRequested();
-            }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
-          >
-            <Plus className="w-3.5 h-3.5" /> Create organization
-          </button>
+          {/* + Create organization pinned at bottom (hidden for solo personal) */}
+          {!hideCreate && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onCreateRequested();
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#0C66E4] dark:text-[#579DFF] hover:bg-slate-50 dark:hover:bg-zinc-900 transition text-left"
+            >
+              <Plus className="w-3.5 h-3.5" /> Create organization
+            </button>
+          )}
         </div>
       )}
     </div>

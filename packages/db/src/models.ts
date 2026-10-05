@@ -29,6 +29,9 @@ export interface IUserDocument extends Document {
   emailVerificationExpiresAt?: Date | null;
   platformRole: 'user' | 'moderator' | 'admin' | 'super_admin';
   status: 'active' | 'suspended' | 'banned' | 'deleted';
+  // Account separation (Jira-style): 'personal' = solo-only, can never own/join
+  // an organization or invite others. 'team' = can create/join organizations.
+  accountType: 'personal' | 'team';
   tokenVersion: number;
   notificationSettings?: {
     events: Record<string, boolean>;
@@ -96,6 +99,11 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       enum: ['user', 'moderator', 'admin', 'super_admin'],
       default: 'user',
+    },
+    accountType: {
+      type: String,
+      enum: ['personal', 'team'],
+      default: 'team',
     },
     status: {
       type: String,
@@ -174,6 +182,9 @@ export interface IWorkspaceDocument extends Document {
   slug: string;
   ownerId: mongoose.Types.ObjectId;
   plan: 'free' | 'pro' | 'team';
+  // 'personal' = solo workspace owned by a personal account: single member,
+  // no invites, no organization linkage. 'team' = shared workspace.
+  kind: 'personal' | 'team';
   taskSeq: number;
   settings: {
     defaultProjectVisibility: 'private' | 'workspace' | 'public';
@@ -195,6 +206,7 @@ const WorkspaceSchema = new Schema<IWorkspaceDocument>(
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     plan: { type: String, enum: ['free', 'pro', 'team'], default: 'free' },
+    kind: { type: String, enum: ['personal', 'team'], default: 'team' },
     taskSeq: { type: Number, default: 0 },
     settings: {
       defaultProjectVisibility: {

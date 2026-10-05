@@ -253,7 +253,18 @@ export function OrgProvider({
   }, [workspaceData?.projects, workspaceData?.tasks, workspaceData?.meetings, workspaceData?.members, selectedOrgId]);
 
   const counters = useMemo<OrgCounters>(() => {
-    const displayProjects = selectedOrgId ? projects.filter((p) => !p.organizationId || p.organizationId === selectedOrgId) : projects;
+    // Strict Personal-vs-Organization split: org scope shows ONLY that org's
+    // spaces; Personal shows ONLY spaces with zero org linkage — never mixed.
+    const orgIdOf = (p: any): string | null => {
+      const raw = p?.organizationId;
+      if (!raw) return null;
+      if (typeof raw === 'string') return raw.trim() || null;
+      const id = (raw as any).id || (raw as any)._id;
+      return id ? String(id) : null;
+    };
+    const displayProjects = selectedOrgId
+      ? projects.filter((p) => orgIdOf(p) === selectedOrgId)
+      : projects.filter((p) => !orgIdOf(p));
     const scopedTasks = scope === 'org' || !user
       ? tasks
       : tasks.filter((t) => {

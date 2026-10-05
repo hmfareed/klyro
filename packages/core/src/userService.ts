@@ -34,6 +34,7 @@ interface DevUserStore {
   devOtp?: string | null;
   username: string;
   name: string;
+  accountType: 'personal' | 'team';
   headline?: string;
   bio?: string;
   avatarUrl?: string;
@@ -145,6 +146,9 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
   }
 
   const pHash = await hashPassword(input.password);
+  // Account separation: registration mode (Get Started ?mode=) decides whether
+  // this is a solo personal account or a full team-capable account.
+  const accountType = (input as any).accountType === 'personal' ? 'personal' : 'team';
   // Generate a draft unique username from email prefix
   const rawPrefix = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 15);
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -158,6 +162,7 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       name: input.name.trim(),
       username: draftUsername,
       onboardingCompleted: false,
+      accountType,
       platformRole: 'user',
       status: 'active',
       emailVerifiedAt: new Date(),
@@ -175,6 +180,7 @@ export async function registerWithEmailPassword(input: RegisterInput): Promise<a
       passwordHash: pHash,
       name: input.name.trim(),
       username: draftUsername,
+      accountType,
       emailVerifiedAt: new Date(),
       emailVerificationTokenHash: null,
       emailVerificationExpiresAt: null,
@@ -600,6 +606,7 @@ export async function handleGoogleAuth(input: GoogleAuthInput): Promise<any> {
       avatarUrl: input.avatarUrl || '',
       emailVerifiedAt: new Date(),
       onboardingCompleted: false,
+      accountType: 'team',
       platformRole: 'user',
       status: 'active',
       skills: [],
@@ -617,6 +624,7 @@ export async function handleGoogleAuth(input: GoogleAuthInput): Promise<any> {
       username: draftUsername,
       avatarUrl: input.avatarUrl || '',
       emailVerifiedAt: new Date(),
+      accountType: 'team',
       skills: [],
       interests: [],
       onboardingCompleted: false,
@@ -668,6 +676,10 @@ export async function completeOnboarding(
   user.location = input.location || '';
   user.website = input.website || '';
   user.onboardingCompleted = true;
+  // Lock the account type chosen at registration. Personal stays solo-only.
+  const onboardingAccountType = (input as any).accountType === 'personal' ? 'personal' : ((user as any).accountType === 'personal' ? 'personal' : 'team');
+  (user as any).accountType = onboardingAccountType;
+  const workspaceKind = onboardingAccountType;
 
   if (mongoOk && user.save) {
     await user.save();
@@ -693,6 +705,7 @@ export async function completeOnboarding(
       slug: workspaceSlug,
       ownerId: user._id,
       plan: 'free',
+      kind: workspaceKind,
       counters: { members: 1, projects: input.createDefaultProject ? 1 : 0, storageBytes: 0 },
     });
 
@@ -726,6 +739,7 @@ export async function completeOnboarding(
       slug: workspaceSlug,
       ownerId: userId,
       plan: 'free',
+      kind: workspaceKind,
       counters: { members: 1, projects: 0, storageBytes: 0 },
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -750,6 +764,27 @@ export async function completeOnboarding(
 /**
  * Retrieves a user by their ID.
  */
+export async function getUserAccountType(userId: string): Promise<'personal' | 'team'> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    const u = await User.findById(userId).select('accountType').lean();
+    return (u as any)?.accountType === 'personal' ? 'personal' : 'team';
+  }
+  syncDevStoreFromDisk();
+  const u = memoryUsers.get(userId) as any;
+  return u?.accountType === 'personal' ? 'personal' : 'team';
+}
+
+/**
+ * Throws for solo personal accounts. Use before any invite / org-create flow.
+ */
+export async function assertTeamAccountFor(userId: string): Promise<void> {
+  const t = await getUserAccountType(userId);
+  if (t === 'personal') {
+    throw new Error('Personal accounts are solo-only and cannot invite others or create organizations.');
+  }
+}
+
 export async function getUserById(userId: string): Promise<any> {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {

@@ -93,7 +93,7 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
 
-    const res = await register({ name, email, password });
+    const res = await register({ name, email, password, accountType: mode === 'personal' ? 'personal' : 'team' });
     if (!res.success) {
       setError(res.error || 'Failed to create account');
       setLoading(false);

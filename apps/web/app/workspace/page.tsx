@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import Link from 'next/link';
 import {
   Home,
-  FolderKanban,
   CheckSquare,
   Flag,
   Pencil,
@@ -12,10 +11,6 @@ import {
   GitBranch,
   Calendar,
   Users,
-  Building2,
-  MessageSquare,
-  Video,
-  HardDrive,
   HelpCircle,
   Settings,
   Search,
@@ -29,8 +24,6 @@ import {
   LogOut,
   Sun,
   Moon,
-  Code2,
-  Zap,
   MoreHorizontal,
   Star,
   ChevronDown,
@@ -79,7 +72,6 @@ import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/org
 import { OrganizationView } from '@/components/organizations/OrganizationView';
 import { canOrg } from '@/lib/org-permissions';
 import { OrgHomeDashboard } from '@/components/organizations/OrgHomeDashboard';
-import { AccountSwitcher } from '@/components/accounts/AccountSwitcher';
 import { MakoFullscreenPage } from '@/components/ai/MakoFullscreenPage';
 
 /** Audit #9: timezone-aware greeting (also in lib/organization-context.tsx). */
@@ -108,6 +100,28 @@ function getSpaceColor(name: string): string {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
   return SPACE_PALETTE[Math.abs(hash) % SPACE_PALETTE.length];
+}
+
+/**
+ * Strict Personal-vs-Organization scoping (Jira-style separation).
+ * A space is an organization space when it carries any org linkage
+ * (organizationId as string, ObjectId or populated doc). Everything else
+ * is personal. Organization spaces ONLY render under their organization;
+ * personal spaces ONLY render under Personal — never mixed.
+ */
+function orgIdOf(p: any): string | null {
+  const raw = p?.organizationId;
+  if (!raw) return null;
+  if (typeof raw === 'string') return raw.trim() || null;
+  const id = (raw as any).id || (raw as any)._id;
+  return id ? String(id) : null;
+}
+function projectIdOf(t: any): string | null {
+  const raw = t?.projectId;
+  if (!raw) return null;
+  if (typeof raw === 'string') return raw || null;
+  const id = (raw as any).id || (raw as any)._id;
+  return id ? String(id) : null;
 }
 
 export default function WorkspaceDashboard() {
@@ -247,6 +261,9 @@ export default function WorkspaceDashboard() {
   // §2/§62 — organization is the top-level scope; workspace stays personal.
   // Deep links win over the remembered org: ?org= selects it on load.
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(() => urlState.current?.org || null);
+  // Jira-style separation: solo personal accounts never see org scope.
+  // They get the Personal sidebar only (Home + WORK) and can never create orgs or invite.
+  const isSoloPersonal = (user as any)?.accountType === 'personal';
   const [selectedOrg, setSelectedOrg] = useState<any | null>(null);
   const [orgTeams, setOrgTeams] = useState<any[]>([]);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
@@ -383,13 +400,15 @@ export default function WorkspaceDashboard() {
   };
 
   const handleOrgSelect = useCallback((id: string | null) => {
+    // Solo personal accounts are locked to their personal scope — ignore org selection.
+    if ((user as any)?.accountType === 'personal') return;
     // Switching orgs keeps the equivalent page (view) but drops the
     // project/team selection — those belong to the previous org.
     setSelectedOrgId(id);
     setSelectedTeamId(null);
     setCurrentProject(null);
     setProjectFilter('all');
-  }, []);
+  }, [user]);
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [organizations, setOrganizations] = useState<any[]>([]);
   const [currentWorkspace, setCurrentWorkspace] = useState<any | null>(null);
@@ -1030,25 +1049,30 @@ export default function WorkspaceDashboard() {
           setProjects((prev) => [json.data, ...prev]);
           setCurrentProject(json.data);
           setActiveModal(null);
-          // Surface the auto-generated project key immediately.
-          if (json.data?.joinKey) {
+          // Surface the auto-generated project key immediately (not for solo personal).
+          if (json.data?.joinKey && !isSoloPersonal) {
             setCreatedProjectKey(json.data.joinKey);
             setShareProject(json.data);
           }
         }
       } else if (activeModal === 'invite-members' && wsId) {
-        const res = await fetch(`/api/v1/workspaces/${wsId}/members`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: modalForm.email,
-            role: modalForm.role,
-          }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setMembers((prev) => [...prev, json.data]);
+        // Solo personal workspaces can never invite — no-op guarded server-side too.
+        if (isSoloPersonal) {
           setActiveModal(null);
+        } else {
+          const res = await fetch(`/api/v1/workspaces/${wsId}/members`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: modalForm.email,
+              role: modalForm.role,
+            }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            setMembers((prev) => [...prev, json.data]);
+            setActiveModal(null);
+          }
         }
       } else if (activeModal === 'schedule-meeting' && wsId) {
         const startStr = modalForm.meetingDate
@@ -1116,16 +1140,48 @@ export default function WorkspaceDashboard() {
   const workspaceDisplayName =
     currentWorkspace?.name || (user?.name ? `${user.name}'s Workspace` : 'Workspace');
 
-  // Derived KPI metrics scoped to Personal vs Org (Doc 23 §3.2)
-  const displayProjects = selectedOrgId
-    ? projects.filter((p) => p.organizationId === selectedOrgId)
-    : projects.filter((p) => !p.organizationId);
+  // Derived KPI metrics scoped to Personal vs Org (Doc 23 §3.2).
+  // Strict two-way split: org context shows ONLY that org's spaces;
+  // Personal shows ONLY spaces with zero org linkage.
+  const isOrgScope = Boolean(selectedOrgId) && selectedOrgId !== '__workspace__';
+  const displayProjects = isOrgScope
+    ? projects.filter((p) => orgIdOf(p) === selectedOrgId)
+    : projects.filter((p) => !orgIdOf(p));
 
   const activeProjectsCount = displayProjects.filter((p) => p.status !== 'archived').length;
 
-  const displayTasks = selectedOrgId
-    ? tasks.filter((t) => !t.projectId || displayProjects.some((p) => (p.id || p._id) === (t.projectId?.id || t.projectId)))
-    : tasks;
+  const displayProjectIds = useMemo(
+    () => new Set(displayProjects.map((p: any) => String(p.id || p._id))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [projects, selectedOrgId]
+  );
+  const displayTasks = tasks.filter((t) => {
+    const pid = projectIdOf(t);
+    if (!pid) return !isOrgScope; // standalone personal tasks live in Personal only
+    return displayProjectIds.has(pid);
+  });
+  const displayMeetings = meetings.filter((m) => {
+    const pid = projectIdOf(m);
+    if (!pid) return !isOrgScope; // standalone meetings live in Personal only
+    return displayProjectIds.has(pid);
+  });
+
+  // Keep the open space inside the active scope: an org space must never
+  // render while browsing Personal (and vice versa).
+  const displayIdsKey = useMemo(
+    () => [...displayProjectIds].sort().join(','),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [projects, selectedOrgId]
+  );
+  useEffect(() => {
+    const cur = currentProject ? String((currentProject as any).id || (currentProject as any)._id) : null;
+    if (cur && ![...displayProjectIds].includes(cur)) {
+      const fallback: any = displayProjects[0] || null;
+      setCurrentProject(fallback);
+      setProjectFilter(fallback ? fallback.id || fallback._id : 'all');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayIdsKey]);
 
   const openTasksCount = displayTasks.filter((t) => t.status !== 'done').length;
 
@@ -1156,7 +1212,7 @@ export default function WorkspaceDashboard() {
       const d = new Date(t.dueDate).getTime() - Date.now();
       return d >= 0 && d < 7 * 86400000;
     }).length;
-    const upcoming = meetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).length;
+    const upcoming = displayMeetings.filter((m) => m.scheduledStart && new Date(m.scheduledStart) >= new Date()).length;
     return {
       activeProjects: activeProjectsCount,
       totalProjects: displayProjects.length,
@@ -1391,21 +1447,26 @@ export default function WorkspaceDashboard() {
             </Link>
           </div>
 
-          {/* Organization Switcher — the company scope teams live in (§62) */}
+          {/* Organization Switcher — context label (Personal when no org).
+              Solo personal accounts see it without any create entry (§62). */}
           <div className="px-3 pt-3">
             <OrganizationSwitcher
               selectedId={selectedOrgId}
               onSelect={handleOrgSelect}
-              onCreateRequested={() => setShowCreateOrg(true)}
+              onCreateRequested={() => {
+                if (!isSoloPersonal) setShowCreateOrg(true);
+              }}
               organizations={organizations}
               reloadTrigger={orgReloadTrigger}
+              hideCreate={isSoloPersonal}
             />
           </div>
 
-          {/* Navigation Items */}
-          {selectedOrgId ? (
-            /* Revamp Sidebar Navigation (When Organization is Selected) */
-            <div className="flex flex-col flex-1 min-h-0 pt-2">
+          {/* Navigation Items — single Jira-style sidebar for every context:
+              Home, Milestones, Roadmaps + Spaces. The organization context
+              additionally shows People below. Personal context is personal
+              work only — no team sections. */}
+          <div className="flex flex-col flex-1 min-h-0 pt-2">
               {/* Primary Navigation matching @[Klyro revamp] + milestones, roadmap, and Ai */}
               <nav className="px-3 space-y-1 text-[13px]">
                 {[
@@ -1517,7 +1578,7 @@ export default function WorkspaceDashboard() {
                   {displayProjects.length === 0 ? (
                     <div className="px-2 py-3 text-center">
                       <p className="text-[11px] text-slate-400 dark:text-zinc-500">
-                        No spaces yet in this organization.
+                        {isSoloPersonal ? 'No spaces yet.' : 'No spaces yet in this organization.'}
                       </p>
                       {canCreateSpace ? (
                         <button
@@ -1740,113 +1801,27 @@ export default function WorkspaceDashboard() {
                   </div>
                 </>
               )}
-              {/* People — below the Spaces section */}
-              <nav className="px-3 pb-2 space-y-1 text-[13px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedTeamId(null);
-                    setActiveNav('People');
-                  }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
-                    activeNav === 'People'
-                      ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                  }`}
-                >
-                  <Users className={`w-[18px] h-[18px] shrink-0 ${activeNav === 'People' ? 'text-[#0C66E4] dark:text-white' : 'text-slate-400 dark:text-zinc-400'}`} />
-                  <span className="truncate">People</span>
-                </button>
-              </nav>
-            </div>
-          ) : (
-            <>
-              {/* Account Switcher Row (GitHub-style multi-account switcher) */}
-              <div className="px-3 pt-2">
-                <AccountSwitcher />
-              </div>
-
-              {/* Personal Workspace Navigation Items */}
-              <nav className="p-3 space-y-5 text-[13px]">
-                {/* Top Home Link */}
-                <div>
+              {/* People — organization context only (never in Personal context). */}
+              {selectedOrgId && !isSoloPersonal && (
+                <nav className="px-3 pb-2 space-y-1 text-[13px]">
                   <button
                     type="button"
-                    onClick={() => setActiveNav('Home')}
-                    className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg font-medium transition ${
-                      activeNav === 'Home'
+                    onClick={() => {
+                      setSelectedTeamId(null);
+                      setActiveNav('People');
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
+                      activeNav === 'People'
                         ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
                         : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
                     }`}
                   >
-                    <Home className="w-4 h-4" />
-                    <span>Home</span>
+                    <Users className={`w-[18px] h-[18px] shrink-0 ${activeNav === 'People' ? 'text-[#0C66E4] dark:text-white' : 'text-slate-400 dark:text-zinc-400'}`} />
+                    <span className="truncate">People</span>
                   </button>
-                </div>
-
-                {/* Group: WORK */}
-                <div className="space-y-1">
-                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    Work
-                  </div>
-                  {[
-                    { name: 'Projects', icon: FolderKanban },
-                    { name: 'Tasks', icon: CheckSquare },
-                    { name: 'Milestones', icon: Flag },
-                    { name: 'Roadmaps', icon: GitBranch },
-                    { name: 'Development', icon: Code2 },
-                    { name: 'Automations', icon: Zap },
-                    { name: 'Calendar', icon: Calendar },
-                  ].map((item) => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      onClick={() => setActiveNav(item.name)}
-                      className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg font-medium transition ${
-                        activeNav === item.name
-                          ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                      }`}
-                    >
-                      <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-                      <span>{item.name}</span>
-                    </button>
-                  ))}
-                </div>
-
-                {/* Group: COLLABORATE */}
-                <div className="space-y-1">
-                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    Collaborate
-                  </div>
-                  {[
-                    { name: 'Organization', icon: Building2 },
-                    { name: 'Teams', icon: Users },
-                    { name: 'Chat', icon: MessageSquare },
-                    { name: 'Meetings', icon: Video },
-                    { name: 'Drive', icon: HardDrive },
-                  ].map((item) => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTeamId(null);
-                        setActiveNav(item.name);
-                      }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-[7px] rounded-lg font-medium transition ${
-                        activeNav === item.name
-                          ? 'bg-[#E9F2FF] dark:bg-[#0C66E4] text-[#0C66E4] dark:text-white font-semibold'
-                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900'
-                      }`}
-                    >
-                      <item.icon className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-                      <span>{item.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </nav>
-            </>
-          )}
+                </nav>
+              )}
+            </div>
         </div>
       </aside>
 
@@ -2227,9 +2202,9 @@ export default function WorkspaceDashboard() {
                 ))}
               </div>
 
-              {tasks.length > 0 ? (
+              {displayTasks.length > 0 ? (
                 <KanbanBoard
-                  tasks={tasks}
+                  tasks={displayTasks}
                   onAddTask={(status) => {
                     setCreateDefaultStatus(status || 'backlog');
                     setShowCreateTask(true);
@@ -2280,7 +2255,7 @@ export default function WorkspaceDashboard() {
           {/* TAB 2: PROJECTS VIEW */}
           {activeNav === 'Projects' && (
             <ProjectsView
-              projects={projects}
+              projects={displayProjects}
               onSelectProject={(p) => {
                 setCurrentProject(p);
                 setProjectFilter(p.id || p._id);
@@ -2295,7 +2270,7 @@ export default function WorkspaceDashboard() {
               onJoinProject={() => setShowJoin(true)}
               onDeleteProjects={handleDeleteProjects}
               currentWorkspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
-              tasks={tasks}
+              tasks={displayTasks}
               currentUserId={user?.id || (user as any)?._id || null}
               canCreate={canCreateProject}
               initialStatus={urlState.current?.ps || undefined}
@@ -2317,7 +2292,7 @@ export default function WorkspaceDashboard() {
           {activeNav === 'ManageSpaces' && (
             <ManageSpacesView
               projects={displayProjects}
-              tasks={tasks}
+              tasks={displayTasks}
               members={members}
               orgId={selectedOrgId}
               currentProjectId={(currentProject as any)?.id || (currentProject as any)?._id || null}
@@ -2359,7 +2334,7 @@ export default function WorkspaceDashboard() {
           {activeNav === 'Milestones' && currentWorkspace && (
             <MilestonesView
               workspaceId={currentWorkspace.id || currentWorkspace._id}
-              projects={projects}
+              projects={displayProjects}
               onSelectTask={(t) => setSelectedTask(t)}
               onRefreshTasks={refreshTasks}
             />
@@ -2368,7 +2343,7 @@ export default function WorkspaceDashboard() {
           {/* TAB: DEVELOPMENT & VCS VIEW */}
           {activeNav === 'Development' && currentWorkspace && (
             <DevelopmentView
-              projects={projects}
+              projects={displayProjects}
               initialProjectId={currentProject?.id || currentProject?._id}
               onCreateProject={() => setActiveModal('create-project')}
             />
@@ -2378,7 +2353,7 @@ export default function WorkspaceDashboard() {
           {activeNav === 'Automations' && currentWorkspace && (
             <AutomationsView
               workspaceId={currentWorkspace.id || currentWorkspace._id}
-              projects={projects}
+              projects={displayProjects}
             />
           )}
 
@@ -2386,7 +2361,7 @@ export default function WorkspaceDashboard() {
           {activeNav === 'Roadmaps' && (
             <RoadmapView
               currentProject={currentProject}
-              projects={projects}
+              projects={displayProjects}
               onSelectProject={(p) => setCurrentProject(p)}
               onCreateProject={() => setActiveModal('create-project')}
             />
@@ -2395,8 +2370,8 @@ export default function WorkspaceDashboard() {
           {/* TAB 4: CALENDAR VIEW */}
           {activeNav === 'Calendar' && (
             <CalendarView
-              tasks={tasks}
-              meetings={meetings}
+              tasks={displayTasks}
+              meetings={displayMeetings}
               onSelectTask={(t) => setSelectedTask(t)}
               onSelectMeeting={() => setActiveNav('Meetings')}
               onScheduleMeeting={() => setActiveModal('schedule-meeting')}
@@ -2413,7 +2388,7 @@ export default function WorkspaceDashboard() {
               <ChannelChat
                 workspaceId={currentWorkspace.id || currentWorkspace._id}
                 projectId={currentProject?.id || currentProject?._id}
-                projects={projects}
+                projects={displayProjects}
                 teams={orgTeams}
                 members={members}
                 onStartMeeting={(params) => {
@@ -2459,7 +2434,7 @@ export default function WorkspaceDashboard() {
           {activeNav === 'Meetings' && (
             <MeetingsView
               currentWorkspace={currentWorkspace}
-              projects={projects}
+              projects={displayProjects}
               onScheduleMeeting={() => setActiveModal('schedule-meeting')}
               onRefreshMeetings={() => {
                 const wsId = currentWorkspace?.id || currentWorkspace?._id;
@@ -3360,16 +3335,20 @@ export default function WorkspaceDashboard() {
                       <div>
                         <h3 className="text-sm font-bold">Space members</h3>
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          {spaceMembersLoading ? 'Loading…' : `${spaceMembers.length} member${spaceMembers.length === 1 ? '' : 's'} with access to ${currentProject.name}.`}
+                          {isSoloPersonal
+                            ? `Just you — personal workspaces are solo-only.`
+                            : spaceMembersLoading ? 'Loading…' : `${spaceMembers.length} member${spaceMembers.length === 1 ? '' : 's'} with access to ${currentProject.name}.`}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setShareProject(currentProject)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold transition"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" /> Invite
-                      </button>
+                      {!isSoloPersonal && (
+                        <button
+                          type="button"
+                          onClick={() => setShareProject(currentProject)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold transition"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" /> Invite
+                        </button>
+                      )}
                     </div>
                     {spaceMembersLoading ? (
                       <div className="py-10 text-center text-xs text-slate-400">Loading members…</div>
@@ -3393,10 +3372,14 @@ export default function WorkspaceDashboard() {
                     ) : (
                       <div className="py-10 text-center space-y-2">
                         <Users className="w-8 h-8 text-slate-300 mx-auto" />
-                        <p className="text-xs font-medium text-slate-500">No members listed for this space yet</p>
-                        <button type="button" onClick={() => setShareProject(currentProject)} className="text-xs font-semibold text-[#0C66E4] hover:underline">
-                          + Invite people
-                        </button>
+                        <p className="text-xs font-medium text-slate-500">
+                          {isSoloPersonal ? 'Just you in this personal space.' : 'No members listed for this space yet'}
+                        </p>
+                        {!isSoloPersonal && (
+                          <button type="button" onClick={() => setShareProject(currentProject)} className="text-xs font-semibold text-[#0C66E4] hover:underline">
+                            + Invite people
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -3440,7 +3423,7 @@ export default function WorkspaceDashboard() {
               <SpacesDirectory
                 projects={displayProjects}
                 members={members}
-                tasks={tasks}
+                tasks={displayTasks}
                 canCreate={canCreateSpace}
                 starredIds={starredIds}
                 onToggleStar={toggleStarredSpace}
@@ -3547,7 +3530,7 @@ export default function WorkspaceDashboard() {
                 setCreateDefaultStatus('backlog');
                 setShowCreateTask(true);
               }}
-              onInvite={() => setActiveModal('invite-members')}
+              onInvite={() => { if (!isSoloPersonal) setActiveModal('invite-members'); }}
               onScheduleMeeting={() => setActiveModal('schedule-meeting')}
               onToggleTask={toggleTask}
             />
@@ -3675,8 +3658,8 @@ export default function WorkspaceDashboard() {
                 </>
               )}
 
-              {/* INVITE MEMBERS MODAL */}
-              {activeModal === 'invite-members' && (
+              {/* INVITE MEMBERS MODAL — never rendered for solo personal */}
+              {activeModal === 'invite-members' && !isSoloPersonal && (
                 <>
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">Teammate Email</label>
@@ -3792,7 +3775,7 @@ export default function WorkspaceDashboard() {
           onNavigateNext={() => navigateTask(1)}
           canNavigatePrev={selectedTaskIndex > 0}
           canNavigateNext={selectedTaskIndex >= 0 && selectedTaskIndex < tasks.length - 1}
-          projects={projects}
+          projects={displayProjects}
           onScheduleMeeting={() => setActiveModal('schedule-meeting')}
           onOpenMeeting={() => setActiveNav('Meetings')}
           onOpenRoadmap={() => setActiveNav('Roadmaps')}
@@ -3811,7 +3794,7 @@ export default function WorkspaceDashboard() {
       {/* ---------------- CREATE TASK (§4) ---------------- */}
       <CreateTaskModal
         open={showCreateTask}
-        projects={projects}
+        projects={displayProjects}
         defaultProjectId={projectFilter !== 'all' ? projectFilter : (currentProject?.id || currentProject?._id || null)}
         defaultStatus={createDefaultStatus}
         workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
@@ -3840,11 +3823,11 @@ export default function WorkspaceDashboard() {
         }}
       />
 
-      {/* ---------------- SHARE TASK (§14-16) ---------------- */}
-      {shareTask && <ShareTaskModal task={shareTask} onClose={() => setShareTask(null)} />}
+      {/* ---------------- SHARE TASK (§14-16) — disabled for solo personal ---------------- */}
+      {shareTask && !isSoloPersonal && <ShareTaskModal task={shareTask} onClose={() => setShareTask(null)} />}
 
-      {/* ---------------- SHARE PROJECT ---------------- */}
-      {shareProject && (
+      {/* ---------------- SHARE PROJECT — disabled for solo personal ---------------- */}
+      {shareProject && !isSoloPersonal && (
         <ShareProjectModal
           project={shareProject}
           initialKey={createdProjectKey}
@@ -3862,8 +3845,8 @@ export default function WorkspaceDashboard() {
         />
       )}
 
-      {/* ---------------- CREATE ORGANIZATION MODAL ---------------- */}
-      {showCreateOrg && (
+      {/* ---------------- CREATE ORGANIZATION MODAL — never for solo personal ---------------- */}
+      {showCreateOrg && !isSoloPersonal && (
         <CreateOrganizationDialog
           onClose={() => setShowCreateOrg(false)}
           onCreated={(org) => {

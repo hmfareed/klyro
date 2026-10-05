@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkRateLimit, assertCan } from '@klyro/core';
+import { checkRateLimit, assertCan, getUserAccountType } from '@klyro/core';
 import { getSession } from '@/lib/session';
 import { getProjectById, getProjectMembers, addProjectMember, getProjectMembership, getWorkspaceMembership } from '@klyro/core';
 
@@ -51,6 +51,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!project) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
+
+    // Solo personal accounts can never invite, even from legacy workspaces.
+    if ((await getUserAccountType(session.sub)) === 'personal') {
+      return NextResponse.json({ error: 'Personal accounts are solo-only and cannot invite others.' }, { status: 403 });
+    }
     
     const projectMembership = await getProjectMembership(id, session.sub);
     const wsMembership = await getWorkspaceMembership(project.workspaceId, session.sub);
@@ -78,6 +83,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (err: any) {
     if (err.name === 'ForbiddenError') {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    if (/solo-only/i.test(err.message || '')) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
     }
     return NextResponse.json({ error: err.message }, { status: 400 });
   }

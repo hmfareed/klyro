@@ -95,6 +95,7 @@ export interface SessionTokenPayload {
   username: string;
   name: string;
   avatarUrl?: string;
+  accountType?: 'personal' | 'team';
   platformRole: 'user' | 'moderator' | 'admin' | 'super_admin';
   status: 'active' | 'suspended' | 'banned' | 'deleted';
   onboardingCompleted: boolean;

@@ -9,6 +9,11 @@ export type PlatformRole = z.infer<typeof PlatformRoleSchema>;
 export const WorkspaceRoleSchema = z.enum(['owner', 'admin', 'member', 'guest']);
 export type WorkspaceRole = z.infer<typeof WorkspaceRoleSchema>;
 
+// Account separation (Jira-style): 'personal' = solo-only account that can never
+// create/join an organization or invite others. 'team' = full collaboration account.
+export const AccountTypeSchema = z.enum(['personal', 'team']);
+export type AccountType = z.infer<typeof AccountTypeSchema>;
+
 export const ProjectRoleSchema = z.enum(['owner', 'maintainer', 'contributor', 'viewer']);
 export type ProjectRole = z.infer<typeof ProjectRoleSchema>;
 
@@ -68,6 +73,7 @@ export const UserSchema = z.object({
   skills: z.array(z.string()).default([]),
   interests: z.array(z.string()).default([]),
   onboardingCompleted: z.boolean().default(false),
+  accountType: AccountTypeSchema.default('team'),
   platformRole: PlatformRoleSchema.default('user'),
   status: z.enum(['active', 'suspended', 'banned', 'deleted']).default('active'),
   privacy: z.object({
@@ -93,6 +99,7 @@ export const RegisterInputSchema = z.object({
     .min(8, 'Password must be at least 8 characters long')
     .max(100, 'Password is too long'),
   name: z.string().min(2, 'Name must be at least 2 characters').max(50, 'Name must be under 50 characters').trim(),
+  accountType: AccountTypeSchema.optional().default('team'),
 });
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 
@@ -136,6 +143,7 @@ export const OnboardingInputSchema = z.object({
   website: z.string().max(150).optional().default(''),
   workspaceName: z.string().max(50).optional().default(''),
   createDefaultProject: z.boolean().default(true),
+  accountType: AccountTypeSchema.optional().default('team'),
 });
 export type OnboardingInput = z.infer<typeof OnboardingInputSchema>;
 
@@ -341,6 +349,7 @@ export const SessionUserSchema = z.object({
   username: z.string(),
   name: z.string(),
   avatarUrl: z.string().optional(),
+  accountType: AccountTypeSchema.optional().default('team'),
   platformRole: PlatformRoleSchema,
   status: z.enum(['active', 'suspended', 'banned', 'deleted']),
   onboardingCompleted: z.boolean(),
@@ -1285,6 +1294,7 @@ export const WorkspaceSchema = z.object({
   slug: z.string().min(2),
   ownerId: z.string(),
   plan: z.enum(['free', 'pro', 'team']).default('free'),
+  kind: AccountTypeSchema.default('team'),
   settings: z.object({
     defaultProjectVisibility: z.enum(['private', 'workspace', 'public']).default('workspace'),
     aiEnabled: z.boolean().default(true),

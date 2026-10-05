@@ -376,7 +376,7 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-async function ensureDefaultWorkspace(userId: string, displayName: string) {
+async function ensureDefaultWorkspace(userId: string, displayName: string, accountType: 'personal' | 'team' = 'team') {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -392,6 +392,7 @@ async function ensureDefaultWorkspace(userId: string, displayName: string) {
       slug,
       ownerId: new mongoose.Types.ObjectId(userId),
       plan: 'free',
+      kind: accountType,
       counters: { members: 1, projects: 1, storageBytes: 0 },
     });
     await WorkspaceMember.create({
@@ -426,6 +427,7 @@ async function ensureDefaultWorkspace(userId: string, displayName: string) {
     slug: `${slugify(title) || 'workspace'}-${Math.floor(100 + Math.random() * 900)}`,
     ownerId: userId,
     plan: 'free',
+    kind: accountType,
     counters: { members: 1, projects: 0, storageBytes: 0 },
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -443,7 +445,7 @@ async function ensureDefaultWorkspace(userId: string, displayName: string) {
   return ws;
 }
 
-export async function completeOnboardingFlow(userId: string) {
+export async function completeOnboardingFlow(userId: string, accountType?: 'personal' | 'team') {
   const user = await getUserRecord(userId);
   if (!user) throw new Error('User not found.');
   const progress = await getOnboardingProgress(userId);
@@ -451,8 +453,14 @@ export async function completeOnboardingFlow(userId: string) {
     throw new Error('Please complete your identity step first.');
   }
   user.onboardingCompleted = true;
+  // Lock account separation: explicit choice wins, otherwise keep stored value.
+  if (accountType === 'personal' || accountType === 'team') {
+    (user as any).accountType = accountType;
+  } else if ((user as any).accountType !== 'personal') {
+    (user as any).accountType = 'team';
+  }
   await persistUserRecord(user);
-  const workspace = await ensureDefaultWorkspace(userId, (user as any).name || 'My');
+  const workspace = await ensureDefaultWorkspace(userId, (user as any).name || 'My', (user as any).accountType);
   const onboarding = await saveProgress(userId, {
     identityCompleted: true,
     specializationsCompleted: true,

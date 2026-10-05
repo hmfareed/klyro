@@ -114,6 +114,7 @@ export async function GET(req: NextRequest) {
       username: user.username,
       name: user.name,
       avatarUrl: user.avatarUrl,
+      accountType: (user as any).accountType === 'personal' ? 'personal' : 'team',
       platformRole: user.platformRole,
       status: user.status,
       onboardingCompleted: Boolean(user.onboardingCompleted),

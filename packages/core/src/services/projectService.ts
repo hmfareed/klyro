@@ -33,6 +33,21 @@ export async function createProject(
   const ownerTeamId = input.ownerTeamId || input.teamId || null;
   const contributingTeamIds = input.contributingTeamIds || [];
 
+  // Never create orphan org spaces: when a team owns the project but no
+  // organizationId was supplied, inherit it from the team's organization so
+  // the space always renders under its organization — never under Personal.
+  let organizationId = input.organizationId || null;
+  if (!organizationId && ownerTeamId) {
+    try {
+      const { loadTeam } = await import('./teamService');
+      const team = await loadTeam(ownerTeamId);
+      const tid = (team as any)?.organizationId;
+      if (tid) organizationId = tid.toString();
+    } catch {
+      /* best-effort: team may not exist */
+    }
+  }
+
   if (mongoOk) {
     await connectDB();
     const { ProjectMember, Workspace, Organization, Team, TeamMember } = await import('@klyro/db');
@@ -45,7 +60,7 @@ export async function createProject(
           [
             {
               workspaceId: new mongoose.Types.ObjectId(workspaceId),
-              organizationId: input.organizationId ? new mongoose.Types.ObjectId(input.organizationId) : undefined,
+              organizationId: organizationId ? new mongoose.Types.ObjectId(organizationId) : undefined,
               ownerId: new mongoose.Types.ObjectId(userId),
               ownerTeamId: ownerTeamId ? new mongoose.Types.ObjectId(ownerTeamId) : undefined,
               teamId: ownerTeamId ? new mongoose.Types.ObjectId(ownerTeamId) : undefined,
@@ -130,6 +145,12 @@ export async function createProject(
             { $inc: { 'counters.projects': 1 } },
             { session }
           );
+        } else if (organizationId) {
+          await Organization.updateOne(
+            { _id: new mongoose.Types.ObjectId(organizationId) },
+            { $inc: { 'counters.projects': 1 } },
+            { session }
+          );
         }
       });
 
@@ -169,7 +190,7 @@ export async function createProject(
     _id: id,
     id,
     workspaceId,
-    organizationId: input.organizationId || undefined,
+    organizationId: organizationId || undefined,
     ownerId: userId,
     ownerTeamId: ownerTeamId || undefined,
     teamId: ownerTeamId || undefined,
@@ -781,6 +802,9 @@ export async function addProjectMember(
   userId: string,
   role: string = 'contributor'
 ) {
+  // Solo personal workspaces can never gain a second member.
+  const { assertWorkspaceCanInvite } = await import('./workspaceService');
+  await assertWorkspaceCanInvite(workspaceId);
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();

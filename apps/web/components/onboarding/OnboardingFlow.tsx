@@ -405,6 +405,8 @@ export default function OnboardingFlow() {
         website: isSkipped ? '' : website.trim(),
         workspaceName: finalWorkspaceName,
         createDefaultProject: isSkipped ? true : createStarterProject,
+        // Lock Jira-style separation: personal = solo-only, team = shared site.
+        accountType: mode === 'team' ? 'team' : 'personal',
       };
 
       // Try complete endpoint first, fallback to legacy POST /api/onboarding
@@ -484,7 +486,7 @@ export default function OnboardingFlow() {
               </div>
               <p className="text-sm font-bold">Personal workspace</p>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Solo projects, tasks and roadmaps. Just for you — invite others later.
+                Solo projects, tasks and roadmaps. Just for you — solo-only, no invites or organizations.
               </p>
               <p className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#2563EB]">
                 Start personal <ArrowRight className="w-3.5 h-3.5" />
@@ -512,7 +514,7 @@ export default function OnboardingFlow() {
             </button>
           </div>
           <p className="mt-4 text-[11px] text-slate-400">
-            You can create the other option anytime from your workspace.
+            Personal accounts are solo-only and can&apos;t create organizations. Team sites are shared.
           </p>
         </main>
       </div>
