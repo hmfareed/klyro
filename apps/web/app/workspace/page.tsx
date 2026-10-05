@@ -54,7 +54,7 @@ import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { ManageSpacesView } from '@/components/workspace/ManageSpacesView';
 import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
 import { SpaceTaskTable } from '@/components/workspace/SpaceTaskTable';
-import { AskAiToolbarButton, AskAiQueryBar, AskAiAnswerPanel, type AskAiAnswer } from '@/components/workspace/ListAskAi';
+import { AskAiToolbarButton, AskAiQueryBar, AskAiAnswerPanel, type AskAiAnswer, type AiListFilter, matchesAiFilter, describeAiFilter, aiFilterFacetCount } from '@/components/workspace/ListAskAi';
 import { SprintPanels } from '@/components/workspace/SprintPanels';
 import { SpaceTabBar, PERSONAL_SPACE_TABS } from '@/components/workspace/SpaceTabBar';
 import { SpaceHeaderMenu } from '@/components/workspace/SpaceHeaderMenu';
@@ -372,6 +372,9 @@ export default function WorkspaceDashboard() {
   // Inline List Ask AI (scoped query bar + under-list answer, never fullscreen).
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [askAiAnswer, setAskAiAnswer] = useState<AskAiAnswer | null>(null);
+  // Rovo-style AI list filter: intent parsed from the Ask Mako query,
+  // applied to the rows with a dismissible Filter pill.
+  const [aiListFilter, setAiListFilter] = useState<AiListFilter | null>(null);
   const [spaceMembers, setSpaceMembers] = useState<any[]>([]);
   const [spaceMembersLoading, setSpaceMembersLoading] = useState(false);
   const [spaceSearchQuery, setSpaceSearchQuery] = useState('');
@@ -429,6 +432,7 @@ export default function WorkspaceDashboard() {
   useEffect(() => {
     setAskAiOpen(false);
     setAskAiAnswer(null);
+    setAiListFilter(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(currentProject as any)?.id || (currentProject as any)?._id]);
   // Personal productivity: quick-capture notes + goals (owner-private,
@@ -1467,10 +1471,19 @@ export default function WorkspaceDashboard() {
           const a = assigneeOf(t);
           if (!a || String(a.id) !== spaceAssigneeFilter) return false;
         }
+        // Rovo-style AI filter (Ask Mako intent): applies on top of manual filters.
+        if (aiListFilter) {
+          const me = user ? String((user as any).id || (user as any)._id || '') : null;
+          const aidOf = (tt: any) => {
+            const aa = assigneeOf(tt);
+            return aa ? String((aa as any).id ?? (aa as any)._id ?? (aa as any).userId ?? (aa as any).email ?? '') || null : null;
+          };
+          if (!matchesAiFilter(t, aiListFilter, { userId: me, assigneeIdOf: aidOf })) return false;
+        }
         return true;
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceTotalTasks, spaceStatusFilter, spaceSearchQuery, spaceAssigneeFilter, spaceUserById]
+    [spaceTotalTasks, spaceStatusFilter, spaceSearchQuery, spaceAssigneeFilter, spaceUserById, aiListFilter, user]
   );
   // Active queue's task set (Queues tab shares the List table component).
   const queueTasks = useMemo(() => {
@@ -2662,6 +2675,19 @@ export default function WorkspaceDashboard() {
                             className="w-full pl-9 pr-3 py-1.5 bg-white dark:bg-zinc-900 border border-[#EDF1F7] dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
                           />
                         </div>
+                        {/* Rovo-style AI filter pill (Ask Mako intent) */}
+                        {aiListFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setAiListFilter(null)}
+                            title={`AI filter: ${describeAiFilter(aiListFilter)} — click to clear`}
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 bg-[#E9F2FF] dark:bg-[#0C66E4]/20 border border-[#0C66E4]/40 rounded-xl text-xs font-bold text-[#0C66E4] dark:text-[#579DFF] hover:bg-[#d8e9ff] transition shrink-0"
+                          >
+                            <span>Filter{aiFilterFacetCount(aiListFilter) > 1 ? ` ${aiFilterFacetCount(aiListFilter)}` : ''}</span>
+                            <span className="max-w-[140px] truncate font-semibold">{describeAiFilter(aiListFilter)}</span>
+                            <span aria-label="Clear AI filter" className="p-0.5 rounded-md hover:bg-[#0C66E4]/15">✕</span>
+                          </button>
+                        )}
                         {/* Assignee avatar filter */}
                         <div className="flex items-center -space-x-1.5" role="group" aria-label="Filter by assignee">
                           <button
@@ -2799,8 +2825,33 @@ export default function WorkspaceDashboard() {
                       <AskAiQueryBar
                         projectId={String(currentProject.id || currentProject._id)}
                         workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+                        userId={user ? String((user as any).id || (user as any)._id || '') : null}
                         onAnswer={(answer) => {
                           setAskAiAnswer(answer);
+                        }}
+                        onApplyFilter={(query, filter) => {
+                          // Rovo behavior: the interpretation filters the list
+                          // itself. Build the cited rows + count summary here.
+                          const me = user ? String((user as any).id || (user as any)._id || '') : null;
+                          const aidOf = (tt: any) => {
+                            const aa = assigneeOf(tt);
+                            return aa ? String((aa as any).id ?? (aa as any)._id ?? (aa as any).userId ?? (aa as any).email ?? '') || null : null;
+                          };
+                          const matched = spaceTotalTasks.filter((t) => matchesAiFilter(t, filter, { userId: me, assigneeIdOf: aidOf }));
+                          setAiListFilter(filter);
+                          setAskAiOpen(false);
+                          setAskAiAnswer({
+                            query,
+                            answer: matched.length > 0
+                              ? `Filtered the list: ${describeAiFilter(filter)} — ${matched.length} of ${spaceTotalTasks.length} work items.`
+                              : `Nothing matches ${describeAiFilter(filter)} in this space right now.`,
+                            results: matched.slice(0, 8).map((t: any) => ({
+                              kind: 'task',
+                              id: String(t.id || t._id),
+                              key: t.key,
+                              title: t.title,
+                            })),
+                          });
                         }}
                         onClose={() => setAskAiOpen(false)}
                       />
