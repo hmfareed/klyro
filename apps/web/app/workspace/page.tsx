@@ -2607,7 +2607,7 @@ export default function WorkspaceDashboard() {
                     projectKey={String(currentProject.id || currentProject._id)}
                     spaceTab={spaceTab}
                     onSelectTab={(id) => setSpaceTab(id as any)}
-                    visibleIds={!isOrgScope ? PERSONAL_SPACE_TABS : undefined}
+                    visibleIds={orgIdOf(currentProject) ? undefined : PERSONAL_SPACE_TABS}
                   />
                   {/* Shortcuts dropdown (Jira tab-bar pattern) */}
                   <div className="relative ml-auto shrink-0">
@@ -3081,8 +3081,9 @@ export default function WorkspaceDashboard() {
                       const cid = currentProject.id || currentProject._id;
                       return !pid || !cid || pid === cid;
                     })}
-                    // Personal spaces keep Backlog out of the Board — it has its own tab.
-                    excludeStatuses={!isOrgScope ? ['backlog'] : undefined}
+                    // Personal-created spaces keep Backlog out of the Board (own tab).
+                    // Team-created spaces keep every column.
+                    excludeStatuses={orgIdOf(currentProject) ? undefined : ['backlog']}
                     onAddTask={(status) => {
                       setCreateDefaultStatus(status || 'backlog');
                       setShowCreateTask(true);
