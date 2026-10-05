@@ -2565,20 +2565,6 @@ export default function WorkspaceDashboard() {
                       />
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreateDefaultStatus('backlog');
-                        setShowCreateTask(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition shrink-0"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>+ Create</span>
-                    </button>
-                  </div>
                 </div>
 
                 {/* 2. Space Horizontal Tabs (Jira order + ours) */}
