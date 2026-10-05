@@ -128,13 +128,6 @@ function projectIdOf(t: any): string | null {
   const id = (raw as any).id || (raw as any)._id;
   return id ? String(id) : null;
 }
-function sprintIdOfTask(t: any): string | null {
-  const raw = t?.sprintId;
-  if (!raw) return null;
-  if (typeof raw === 'string') return raw || null;
-  const id = (raw as any).id || (raw as any)._id;
-  return id ? String(id) : null;
-}
 
 export default function WorkspaceDashboard() {
   const { user, logout, isLoading: authLoading } = useAuth();
@@ -1455,12 +1448,6 @@ export default function WorkspaceDashboard() {
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spaceTotalTasks, spaceStatusFilter, spaceSearchQuery, spaceAssigneeFilter, spaceUserById]
-  );
-  // Jira rule: the Backlog lists only uncommitted items — anything already in
-  // a sprint lives in its sprint panel above, never in the backlog table.
-  const spaceBacklogTasks = useMemo(
-    () => spaceTotalTasks.filter((t) => (t.status || 'todo') === 'backlog' && !sprintIdOfTask(t)),
-    [spaceTotalTasks]
   );
   // Active queue's task set (Queues tab shares the List table component).
   const queueTasks = useMemo(() => {
@@ -3000,60 +2987,12 @@ export default function WorkspaceDashboard() {
                   <div className="space-y-4">
                     <SprintPanels
                       projectId={String(currentProject.id || currentProject._id)}
+                      workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
                       tasks={spaceTotalTasks}
                       onChanged={refreshTasks}
                       onSelectTask={(task) => setSelectedTask(task)}
-                    />
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Backlog</h3>
-                        <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">
-                          {spaceBacklogTasks.length} uncommitted item(s) — plan them into a sprint above, or move them to To Do when ready.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCreateDefaultStatus('backlog');
-                          setShowCreateTask(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition shrink-0"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>New backlog item</span>
-                      </button>
-                    </div>
-                    <SpaceTaskTable
-                      tasks={spaceBacklogTasks}
-                      totalCount={spaceBacklogTasks.length}
-                      groupBy={spaceGroupBy}
-                      showAssigneeCols={showAssigneeCols}
-                      showReporterCol={showReporterCol}
-                      showPriorityCol={showPriorityCol}
-                      showStatusCol={showStatusCol}
-                      showResolutionCol={showResolutionCol}
-                      showCreatedCol={showCreatedCol}
-                      showUpdatedCol={showUpdatedCol}
-                      showDueCol={showDueCol}
-                      labels={spaceLabels}
-                      expandedRows={expandedRows}
-                      onToggleRow={toggleRowExpanded}
-                      onSelectTask={(task) => setSelectedTask(task)}
-                      onMoveTask={handleMoveTask}
-                      onDeleteTask={handleDeleteTask}
-                      onRefresh={refreshTasks}
-                      onCreate={() => {
-                        setCreateDefaultStatus('backlog');
-                        setShowCreateTask(true);
-                      }}
-                      onClearFilters={() => {
-                        setSpaceSearchQuery('');
-                        setSpaceStatusFilter('all');
-                        setSpaceAssigneeFilter('all');
-                      }}
+                      onMoveStatus={handleMoveTask}
                       assigneeOf={assigneeOf}
-                      reporterOf={reporterOf}
-                      fmtDateTime={fmtDateTime}
                     />
                   </div>
                 )}
