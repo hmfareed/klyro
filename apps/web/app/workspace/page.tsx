@@ -2565,7 +2565,7 @@ export default function WorkspaceDashboard() {
                     </button>
                     <div className="mt-1 flex items-center gap-2 min-w-0">
                       <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg text-white shadow-sm shrink-0"
+                        className="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-sm text-white shadow-sm shrink-0"
                         style={{
                           backgroundColor: currentProject.color || getSpaceColor(currentProject.name || currentProject.key || 'S'),
                         }}
@@ -2665,7 +2665,7 @@ export default function WorkspaceDashboard() {
                       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                         <AskAiToolbarButton onClick={() => setAskAiOpen((v) => !v)} />
                         <div className="relative w-44 sm:w-60 shrink-0">
-                          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                           <input
                             type="text"
                             placeholder="Search…"
