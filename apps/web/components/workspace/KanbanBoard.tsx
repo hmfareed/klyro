@@ -19,6 +19,8 @@ interface KanbanBoardProps {
   onAddTask: (status?: string) => void;
   onSelectTask: (task: any) => void;
   onMoveTask: (taskId: string, newStatus: string) => Promise<void>;
+  /** Statuses to hide as columns (e.g. personal spaces move Backlog to its own tab). */
+  excludeStatuses?: string[];
 }
 
 const COLUMNS: { id: string; label: string; color: string; dotColor: string }[] = [
@@ -40,27 +42,33 @@ const PRIORITY_BADGES: Record<string, { label: string; class: string }> = {
   none: { label: 'None', class: 'bg-slate-50 text-slate-500 border-slate-200' },
 };
 
-export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, onAddTask, onSelectTask, onMoveTask, excludeStatuses }: KanbanBoardProps) {
+  const columns = COLUMNS.filter((c) => !excludeStatuses?.includes(c.id));
   const getTasksForColumn = (columnId: string) => {
     return tasks.filter((t) => (t.status || 'todo') === columnId);
   };
 
   const getNextStatus = (current: string): string | null => {
-    const idx = COLUMNS.findIndex((c) => c.id === current);
-    if (idx < COLUMNS.length - 1) return COLUMNS[idx + 1].id;
-    return null;
+    const idx = columns.findIndex((c) => c.id === current);
+    if (idx < 0) {
+      const fallback = COLUMNS.findIndex((c) => c.id === current);
+      if (fallback < 0 || fallback >= COLUMNS.length - 1) return null;
+      return COLUMNS[fallback + 1].id;
+    }
+    if (idx >= columns.length - 1) return null;
+    return columns[idx + 1].id;
   };
 
   const getPrevStatus = (current: string): string | null => {
-    const idx = COLUMNS.findIndex((c) => c.id === current);
-    if (idx > 0) return COLUMNS[idx - 1].id;
-    return null;
+    const idx = columns.findIndex((c) => c.id === current);
+    if (idx <= 0) return null;
+    return columns[idx - 1].id;
   };
 
   return (
     <div className="flex-1 overflow-x-auto pb-4">
       <div className="flex gap-4 min-w-[1100px] h-full items-start">
-        {COLUMNS.map((col) => {
+        {columns.map((col) => {
           const colTasks = getTasksForColumn(col.id);
           return (
             <div

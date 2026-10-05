@@ -54,7 +54,7 @@ import { ProjectsView } from '@/components/workspace/ProjectsView';
 import { ManageSpacesView } from '@/components/workspace/ManageSpacesView';
 import { SpacesDirectory } from '@/components/workspace/SpacesDirectory';
 import { SpaceTaskTable } from '@/components/workspace/SpaceTaskTable';
-import { SpaceTabBar } from '@/components/workspace/SpaceTabBar';
+import { SpaceTabBar, PERSONAL_SPACE_TABS } from '@/components/workspace/SpaceTabBar';
 import { SpaceHeaderMenu } from '@/components/workspace/SpaceHeaderMenu';
 import { PortalView } from '@/components/workspace/PortalView';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
@@ -198,7 +198,7 @@ export default function WorkspaceDashboard() {
     'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
     'Drive', 'Development', 'Automations', 'Inbox', 'Agenda', 'Goals',
   ];
-  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'teams', 'settings'];
+  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'backlog', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'teams', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
   const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
   const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
@@ -280,7 +280,7 @@ export default function WorkspaceDashboard() {
 
   // Space View State (Jira spaces + JSM portal + ours)
   const [spaceTab, setSpaceTab] = useState<
-    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'teams' | 'settings'
+    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'backlog' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'teams' | 'settings'
   >(() => {
     const s = urlState.current?.stab;
     return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
@@ -2573,6 +2573,7 @@ export default function WorkspaceDashboard() {
                     projectKey={String(currentProject.id || currentProject._id)}
                     spaceTab={spaceTab}
                     onSelectTab={(id) => setSpaceTab(id as any)}
+                    visibleIds={!isOrgScope ? PERSONAL_SPACE_TABS : undefined}
                   />
                   {/* Shortcuts dropdown (Jira tab-bar pattern) */}
                   <div className="relative ml-auto shrink-0">
@@ -2984,6 +2985,8 @@ export default function WorkspaceDashboard() {
                       const cid = currentProject.id || currentProject._id;
                       return !pid || !cid || pid === cid;
                     })}
+                    // Personal spaces keep Backlog out of the Board — it has its own tab.
+                    excludeStatuses={!isOrgScope ? ['backlog'] : undefined}
                     onAddTask={(status) => {
                       setCreateDefaultStatus(status || 'backlog');
                       setShowCreateTask(true);
@@ -2991,6 +2994,62 @@ export default function WorkspaceDashboard() {
                     onSelectTask={(task) => setSelectedTask(task)}
                     onMoveTask={handleMoveTask}
                   />
+                )}
+
+                {spaceTab === 'backlog' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Backlog</h3>
+                        <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-0.5">
+                          {spaceTotalTasks.filter((t) => (t.status || 'todo') === 'backlog').length} item(s) waiting to be planned — move them to To Do when ready.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreateDefaultStatus('backlog');
+                          setShowCreateTask(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition shrink-0"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>New backlog item</span>
+                      </button>
+                    </div>
+                    <SpaceTaskTable
+                      tasks={spaceTotalTasks.filter((t) => (t.status || 'todo') === 'backlog')}
+                      totalCount={spaceTotalTasks.filter((t) => (t.status || 'todo') === 'backlog').length}
+                      groupBy={spaceGroupBy}
+                      showAssigneeCols={showAssigneeCols}
+                      showReporterCol={showReporterCol}
+                      showPriorityCol={showPriorityCol}
+                      showStatusCol={showStatusCol}
+                      showResolutionCol={showResolutionCol}
+                      showCreatedCol={showCreatedCol}
+                      showUpdatedCol={showUpdatedCol}
+                      showDueCol={showDueCol}
+                      labels={spaceLabels}
+                      expandedRows={expandedRows}
+                      onToggleRow={toggleRowExpanded}
+                      onSelectTask={(task) => setSelectedTask(task)}
+                      onMoveTask={handleMoveTask}
+                      onDeleteTask={handleDeleteTask}
+                      onRefresh={refreshTasks}
+                      onCreate={() => {
+                        setCreateDefaultStatus('backlog');
+                        setShowCreateTask(true);
+                      }}
+                      onClearFilters={() => {
+                        setSpaceSearchQuery('');
+                        setSpaceStatusFilter('all');
+                        setSpaceAssigneeFilter('all');
+                      }}
+                      assigneeOf={assigneeOf}
+                      reporterOf={reporterOf}
+                      fmtDateTime={fmtDateTime}
+                    />
+                  </div>
                 )}
 
                 {spaceTab === 'calendar' && (

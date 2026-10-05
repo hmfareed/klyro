@@ -17,6 +17,7 @@ import {
   Users,
   Users2,
   Settings,
+  Layers,
   MoreHorizontal,
   Pencil,
   ArrowLeft,
@@ -40,6 +41,7 @@ export const DEFAULT_SPACE_TABS: SpaceTabDef[] = [
   { id: 'queues', label: 'Queues', icon: Inbox },
   { id: 'portal', label: 'Portal', icon: Headset },
   { id: 'board', label: 'Board', icon: Columns3 },
+  { id: 'backlog', label: 'Backlog', icon: Layers },
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'components', label: 'Components', icon: Package },
   { id: 'archived', label: 'Archived', icon: Archive },
@@ -49,6 +51,9 @@ export const DEFAULT_SPACE_TABS: SpaceTabDef[] = [
   { id: 'teams', label: 'Teams', icon: Users2 },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
+
+/** Personal-space tab set (Jira order): Backlog is independent, not under Board. */
+export const PERSONAL_SPACE_TABS = ['overview', 'reports', 'board', 'list', 'backlog'];
 
 interface TabPrefs {
   order: string[];
@@ -100,6 +105,12 @@ interface SpaceTabBarProps {
   projectKey: string;
   spaceTab: string;
   onSelectTab: (id: string) => void;
+  /**
+   * Optional allowlist that also fixes display order (e.g. personal spaces:
+   * Overview, Reports, Board, List, Backlog). Stored hide-prefs still apply
+   * on top; the restore menu only offers allowlisted tabs.
+   */
+  visibleIds?: string[];
 }
 
 /**
@@ -108,7 +119,7 @@ interface SpaceTabBarProps {
  * in a portal so the tab bar's horizontal scroll never clips them.
  * Preferences persist per space. Removed tabs restore with the + button.
  */
-export function SpaceTabBar({ projectKey, spaceTab, onSelectTab }: SpaceTabBarProps) {
+export function SpaceTabBar({ projectKey, spaceTab, onSelectTab, visibleIds }: SpaceTabBarProps) {
   const [order, setOrder] = useState<string[]>(() => DEFAULT_SPACE_TABS.map((t) => t.id));
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [hidden, setHidden] = useState<string[]>([]);
@@ -124,7 +135,11 @@ export function SpaceTabBar({ projectKey, spaceTab, onSelectTab }: SpaceTabBarPr
 
   const byId = new Map(DEFAULT_SPACE_TABS.map((t) => [t.id, t]));
   const labelOf = (id: string) => labels[id] || byId.get(id)?.label || id;
-  const visible = order.filter((id) => !hidden.includes(id));
+  const allowed = visibleIds && visibleIds.length > 0 ? visibleIds.filter((id) => byId.has(id)) : null;
+  // Allowlist dictates order; stored prefs (order/hidden) apply within it.
+  const ordered = allowed || order;
+  const visible = ordered.filter((id) => (!allowed || allowed.includes(id)) && !hidden.includes(id));
+  const hiddenListed = hidden.filter((id) => !allowed || allowed.includes(id));
 
   const closeAll = () => {
     setMenuTab(null);
@@ -161,7 +176,7 @@ export function SpaceTabBar({ projectKey, spaceTab, onSelectTab }: SpaceTabBarPr
       onSelectTab(visible[0]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidden, order, projectKey]);
+  }, [hidden, order, projectKey, spaceTab]);
 
   // Close popups on outside click / Escape / scroll (anchor moves otherwise).
   useEffect(() => {
@@ -313,7 +328,7 @@ export function SpaceTabBar({ projectKey, spaceTab, onSelectTab }: SpaceTabBarPr
       })}
 
       {/* Restore removed tabs (Jira + pattern) */}
-      {hidden.length > 0 && (
+      {hiddenListed.length > 0 && (
         <div className="relative shrink-0">
           <button
             type="button"
@@ -442,7 +457,7 @@ export function SpaceTabBar({ projectKey, spaceTab, onSelectTab }: SpaceTabBarPr
             <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Hidden tabs
             </p>
-            {hidden.map((hid) => {
+            {hiddenListed.map((hid) => {
               const def = byId.get(hid);
               if (!def) return null;
               const Icon = def.icon;
