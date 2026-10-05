@@ -35,6 +35,23 @@ export function CreateTaskModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  // The modal stays mounted across opens — reseed every field on open so the
+  // Project dropdown auto-detects the space you're in (and never shows a
+  // stale selection from a previous open). Unknown ids fall back to personal.
+  useEffect(() => {
+    if (!open) return;
+    const ids = new Set((projects || []).map((p: any) => String(p.id || p._id)));
+    setProjectId(defaultProjectId && ids.has(String(defaultProjectId)) ? defaultProjectId : '');
+    setStatus(defaultStatus || 'backlog');
+    setTitle('');
+    setDescription('');
+    setPriority('medium');
+    setDueDate('');
+    setTeamId('');
+    setError('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   useEffect(() => {
     if (!projectId) {
       setSpaceTeams([]);
