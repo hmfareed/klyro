@@ -142,6 +142,24 @@ export function AccountSwitcher() {
   const userInitials = getInitials(user?.name);
   const userHandle = user?.username ? `@${user.username}` : user?.email || '';
 
+  // The switcher API is dev-gated (404 in production) — hide the entire
+  // control when the endpoint refuses, so no dead UI ships to prod.
+  const [switcherEnabled, setSwitcherEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/switch-account')
+      .then((res) => {
+        if (!cancelled) setSwitcherEnabled(res.ok);
+      })
+      .catch(() => {
+        if (!cancelled) setSwitcherEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!switcherEnabled) return null;
+
   return (
     <div ref={dropdownRef} className="relative">
       <button

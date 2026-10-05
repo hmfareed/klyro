@@ -51,9 +51,14 @@ import {
   SlidersHorizontal,
   UserCheck,
   Trophy,
-  Compass,
-  Video,
-  GitBranch,
+    Compass,
+    Video,
+    Youtube,
+    Instagram,
+    Twitter,
+    Github,
+    Music2,
+    GitBranch,
   Pencil,
   FolderInput,
   PanelRight,
@@ -520,11 +525,7 @@ export function TaskDetailModal({
   const [subMenuId, setSubMenuId] = useState<string | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Meetings + roadmap context
-  const [meetings, setMeetings] = useState<any[]>([]);
-  const [meetingsLoading, setMeetingsLoading] = useState(false);
-  const [linkingMeeting, setLinkingMeeting] = useState(false);
-  const [meetingCandidates, setMeetingCandidates] = useState<any[]>([]);
+  // Roadmap context
   const [roadmapLinks, setRoadmapLinks] = useState<any[]>([]);
   const [roadmapLoading, setRoadmapLoading] = useState(false);
 
@@ -532,7 +533,7 @@ export function TaskDetailModal({
   const [projectObj, setProjectObj] = useState<any | null>(null);
   const [orgName, setOrgName] = useState<string | null>(null);
   const [contentTab, setContentTab] = useState<
-    'details' | 'activity' | 'comments' | 'files' | 'development' | 'meetings' | 'roadmap'
+    'details' | 'activity' | 'comments' | 'files' | 'development' | 'research' | 'roadmap'
   >('details');
   const aiCardRef = useRef<HTMLDivElement | null>(null);
   const [aiCollapsed, setAiCollapsed] = useState(false);
@@ -746,13 +747,7 @@ export function TaskDetailModal({
   };
 
   const fetchConnections = () => {
-    setMeetingsLoading(true);
-    fetch(`/api/v1/tasks/${taskId}/meetings`)
-      .then((r) => (r.ok ? r.json() : { data: [] }))
-      .then((j) => setMeetings(j.data || []))
-      .catch(() => setMeetings([]))
-      .finally(() => setMeetingsLoading(false));
-    setRoadmapLoading(true);
+      setRoadmapLoading(true);
     fetch(`/api/v1/tasks/${taskId}/roadmaps`)
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((j) => setRoadmapLinks(j.data || []))
@@ -784,7 +779,7 @@ export function TaskDetailModal({
     try {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get('tab');
-      if (t && ['details', 'activity', 'comments', 'files', 'development', 'meetings', 'roadmap'].includes(t)) {
+      if (t && ['details', 'activity', 'comments', 'files', 'development', 'research', 'roadmap'].includes(t)) {
         setContentTab(t as any);
       } else {
         setContentTab('details');
@@ -2021,37 +2016,91 @@ export function TaskDetailModal({
     setIsEditingEstimate(false);
   };
 
-  // ── Meetings ──
-  const linkMeeting = async (meetingId: string) => {
+  // ── Research items (reference URLs: YouTube, TikTok, Instagram, …) ──
+  const [addingResearch, setAddingResearch] = useState(false);
+  const [researchUrl, setResearchUrl] = useState('');
+  const [researchTitle, setResearchTitle] = useState('');
+  const [researchError, setResearchError] = useState<string | null>(null);
+  const [researchSaving, setResearchSaving] = useState(false);
+
+  const RESEARCH_SOURCES: Array<{ key: string; match: RegExp; Icon: any; cls: string }> = [
+    { key: 'youtube', match: /(youtube\.com|youtu\.be)/i, Icon: Youtube, cls: 'bg-red-50 text-red-600' },
+    { key: 'tiktok', match: /tiktok\.com/i, Icon: Music2, cls: 'bg-slate-900 text-white' },
+    { key: 'instagram', match: /instagram\.com/i, Icon: Instagram, cls: 'bg-pink-50 text-pink-600' },
+    { key: 'twitter', match: /(twitter\.com|x\.com)/i, Icon: Twitter, cls: 'bg-sky-50 text-sky-500' },
+    { key: 'github', match: /github\.com/i, Icon: Github, cls: 'bg-slate-100 text-slate-800' },
+    { key: 'linkedin', match: /linkedin\.com/i, Icon: Globe, cls: 'bg-blue-50 text-blue-700' },
+  ];
+
+  const detectResearchSource = (url: string): { key: string; Icon: any; cls: string } => {
+    const found = RESEARCH_SOURCES.find((s) => s.match.test(url));
+    if (found) return { key: found.key, Icon: found.Icon, cls: found.cls };
+    return { key: 'link', Icon: Link2, cls: 'bg-slate-100 text-slate-500' };
+  };
+
+  const normalizeResearchUrl = (raw: string): string | null => {
+    let v = raw.trim();
+    if (!v) return null;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = `https://${v}`;
     try {
-      const res = await fetch(`/api/v1/tasks/${taskId}/meetings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ meetingId, text: `${taskKey}: ${task.title || ''}` }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Could not link meeting');
-      setLinkingMeeting(false);
-      fetch(`/api/v1/tasks/${taskId}/meetings`)
-        .then((r) => (r.ok ? r.json() : { data: [] }))
-        .then((j) => setMeetings(j.data || []))
-        .catch(() => {});
-    } catch (err: any) {
-      setSaveError(err.message || 'Could not link meeting');
+      const u = new URL(v);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      return u.toString();
+    } catch {
+      return null;
     }
   };
 
-  const loadMeetingCandidates = async () => {
-    if (!workspaceId) return;
+  const hostnameOf = (url: string): string => {
     try {
-      const res = await fetch(`/api/v1/workspaces/${workspaceId}/meetings`);
-      const json = await res.json().catch(() => ({}));
-      const list = json.data || [];
-      const linked = new Set(meetings.map((m: any) => String(m.id || m._id)));
-      setMeetingCandidates(list.filter((m: any) => !linked.has(String(m.id || m._id))));
+      return new URL(url).hostname.replace(/^www\./, '');
     } catch {
-      setMeetingCandidates([]);
+      return url;
     }
+  };
+
+  const addResearchItem = async () => {
+    const url = normalizeResearchUrl(researchUrl);
+    if (!url) {
+      setResearchError('Paste a valid http(s) link.');
+      return;
+    }
+    const current: any[] = Array.isArray(task.researchItems) ? task.researchItems : [];
+    if (current.some((r: any) => r.url === url)) {
+      setResearchError('That link is already attached.');
+      return;
+    }
+    if (current.length >= 50) {
+      setResearchError('Too many reference links (max 50).');
+      return;
+    }
+    const { key } = detectResearchSource(url);
+    const item = {
+      id: `res-${Date.now().toString(36)}`,
+      title: researchTitle.trim().slice(0, 200) || hostnameOf(url),
+      url,
+      source: key,
+      createdAt: new Date().toISOString(),
+    };
+    setResearchSaving(true);
+    setResearchError(null);
+    try {
+      const ok = await saveField({ researchItems: [...current, item] });
+      if (ok === false) {
+        setResearchError('Could not save. Your change was reverted.');
+        return;
+      }
+      setResearchUrl('');
+      setResearchTitle('');
+      setAddingResearch(false);
+    } finally {
+      setResearchSaving(false);
+    }
+  };
+
+  const removeResearchItem = async (id: string) => {
+    const current: any[] = Array.isArray(task.researchItems) ? task.researchItems : [];
+    await saveField({ researchItems: current.filter((r: any) => r.id !== id) });
   };
 
   const statusStyle = STATUS_STYLES[task.status] || STATUS_STYLES.todo;
@@ -2556,7 +2605,7 @@ export function TaskDetailModal({
 
   // Content tabs filter the main column (Details shows everything).
   const showSection = (
-    id: 'details' | 'activity' | 'comments' | 'files' | 'development' | 'meetings' | 'roadmap'
+    id: 'details' | 'activity' | 'comments' | 'files' | 'development' | 'research' | 'roadmap'
   ) => contentTab === 'details' || contentTab === id;
 
   return (
@@ -3254,7 +3303,7 @@ export function TaskDetailModal({
                       count: (task.attachments || []).length > 0 ? (task.attachments || []).length : null,
                     },
                     { id: 'development', label: 'Development', icon: Code2, count: null },
-                    { id: 'meetings', label: 'Meetings', icon: CalendarDays, count: null },
+                    { id: 'research', label: 'Research', icon: Link2, count: (task.researchItems || []).length > 0 ? (task.researchItems || []).length : null },
                     { id: 'roadmap', label: 'Roadmap', icon: Workflow, count: null },
                   ] as const
                 ).map((t) => {
@@ -4154,120 +4203,131 @@ export function TaskDetailModal({
               </div>
               )}
 
-              {/* Meetings — same 712px measure */}
-              {showSection('meetings') && (
+              {/* Research items — reference URLs (YouTube, TikTok, Instagram, …) — same 712px measure */}
+              {showSection('research') && (
               <div className="border-t border-slate-100 pt-5 w-full max-w-full">
                 <div className="flex items-center justify-between mb-1.5">
                   <h3 className="text-[13px] font-bold text-slate-800 flex items-center gap-1.5">
-                    <Video className="w-3.5 h-3.5 text-primary" />
-                    <span>Meetings</span>
-                    {meetings.length > 0 && (
-                      <span className="text-slate-400 font-normal">({meetings.length})</span>
+                    <Link2 className="w-3.5 h-3.5 text-primary" />
+                    <span>Research items</span>
+                    {(task.researchItems || []).length > 0 && (
+                      <span className="text-slate-400 font-normal">({(task.researchItems || []).length})</span>
                     )}
                   </h3>
                   {canEdit && (
-                    <span className="flex items-center gap-1.5">
-                      {!linkingMeeting ? (
-                        <>
-                          {onScheduleMeeting && (
-                            <button
-                              type="button"
-                              onClick={onScheduleMeeting}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Schedule meeting</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLinkingMeeting(true);
-                              loadMeetingCandidates();
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 rounded-lg transition"
-                          >
-                            <Link2 className="w-3.5 h-3.5" />
-                            <span>Link meeting</span>
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setLinkingMeeting(false)}
-                          className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </span>
+                    !addingResearch ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResearchUrl('');
+                          setResearchTitle('');
+                          setResearchError(null);
+                          setAddingResearch(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add link</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setAddingResearch(false)}
+                        className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 transition"
+                      >
+                        Cancel
+                      </button>
+                    )
                   )}
                 </div>
-                {linkingMeeting ? (
-                  <div className="border border-slate-200 rounded-xl p-2.5 space-y-1 max-h-48 overflow-y-auto">
-                    {meetingCandidates.length === 0 ? (
-                      <p className="text-[11px] text-slate-400 italic px-1 py-1.5">
-                        No other meetings in this workspace to link.
-                      </p>
-                    ) : (
-                      meetingCandidates.map((m: any) => (
-                        <button
-                          key={String(m.id || m._id)}
-                          type="button"
-                          onClick={() => void linkMeeting(String(m.id || m._id))}
-                          className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-50 transition"
-                        >
-                          <span className="block text-[11px] font-bold text-slate-800 truncate">
-                            {m.title}
-                          </span>
-                          <span className="block text-[11px] text-slate-400">
-                            {m.scheduledStart ? fmtDateTime(m.scheduledStart) : ''} ·{' '}
-                            {(m.participants || []).length} participant
-                            {(m.participants || []).length === 1 ? '' : 's'}
-                          </span>
-                        </button>
-                      ))
-                    )}
+                {addingResearch && canEdit ? (
+                  <div className="border border-slate-200 rounded-xl p-2.5 space-y-2">
+                    <input
+                      value={researchUrl}
+                      onChange={(e) => setResearchUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void addResearchItem();
+                      }}
+                      placeholder="Paste a YouTube, TikTok, Instagram… link"
+                      autoFocus
+                      inputMode="url"
+                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
+                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={researchTitle}
+                        onChange={(e) => setResearchTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') void addResearchItem();
+                        }}
+                        placeholder="Title (e.g. How to create an app)"
+                        maxLength={200}
+                        className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0C66E4]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void addResearchItem()}
+                        disabled={researchSaving || !researchUrl.trim()}
+                        className="px-3.5 py-2 bg-[#0C66E4] hover:bg-[#0052CC] disabled:opacity-50 text-white rounded-lg text-[11px] font-bold transition shrink-0"
+                      >
+                        {researchSaving ? 'Saving…' : 'Add'}
+                      </button>
+                    </div>
+                    {researchError && <p className="text-[11px] text-rose-600">{researchError}</p>}
                   </div>
-                ) : meetingsLoading ? (
-                  <p className="text-[11px] text-slate-400">Loading meetings…</p>
-                ) : meetings.length === 0 ? (
-                  <p className="text-[11px] text-slate-400 italic py-1">No meetings connected.</p>
+                ) : (task.researchItems || []).length === 0 ? (
+                  <p className="text-[11px] text-slate-400 italic py-1">No research attached yet. Add videos or articles for reference.</p>
                 ) : (
                   <div className="space-y-1.5">
-                    {meetings.map((m: any) => (
-                      <div
-                        key={String(m.id || m._id)}
-                        className="flex items-center gap-2.5 px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl text-[11px]"
-                      >
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            m.status === 'live'
-                              ? 'bg-emerald-500 animate-pulse'
-                              : m.status === 'ended'
-                              ? 'bg-slate-300'
-                              : 'bg-blue-500'
-                          }`}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-bold text-slate-800 truncate">{m.title}</p>
-                          <p className="text-[11px] text-slate-400">
-                            {m.scheduledStart ? fmtDateTime(m.scheduledStart) : ''} ·{' '}
-                            {(m.participants || []).length} participant
-                            {(m.participants || []).length === 1 ? '' : 's'}
-                          </p>
-                        </div>
-                        {onOpenMeeting && (
-                          <button
-                            type="button"
-                            onClick={onOpenMeeting}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#0C66E4] hover:bg-blue-50 transition shrink-0"
+                    {(task.researchItems || []).map((r: any) => {
+                      const meta = detectResearchSource(r.url || '');
+                      const Icon = meta.Icon;
+                      return (
+                        <div
+                          key={r.id}
+                          className="flex items-center gap-2.5 px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl text-[11px]"
+                        >
+                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${meta.cls}`}>
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <a
+                              href={r.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={r.url}
+                              className="block font-bold text-slate-800 truncate hover:text-[#0C66E4] hover:underline transition"
+                            >
+                              {r.title}
+                            </a>
+                            <span className="block text-[11px] text-slate-400 truncate">
+                              {hostnameOf(r.url || '')}
+                            </span>
+                          </div>
+                          <a
+                            href={r.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open link"
+                            aria-label={`Open ${r.title}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#0C66E4] hover:bg-white transition shrink-0"
                           >
-                            Open meeting <ArrowRight className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => void removeResearchItem(r.id)}
+                              title="Remove link"
+                              aria-label={`Remove ${r.title}`}
+                              className="p-1.5 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-white transition shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

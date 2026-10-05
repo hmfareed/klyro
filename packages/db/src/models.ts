@@ -418,6 +418,13 @@ export interface ITaskDocument extends Document {
   completedAt?: Date;
   archivedAt?: Date | null;
   trashedAt?: Date | null;
+  researchItems?: Array<{
+    id: string;
+    title: string;
+    url: string;
+    source: string;
+    createdAt?: Date;
+  }>;
   vcsBranches?: Array<{ name: string; url?: string; createdAt: Date }>;
   vcsPullRequests?: Array<{
     id: string;
@@ -514,6 +521,16 @@ const TaskSchema = new Schema<ITaskDocument>(
     ],
     version: { type: Number, default: 1 },
     completedAt: { type: Date },
+    researchItems: [
+      {
+        id: { type: String, required: true },
+        title: { type: String, required: true, maxlength: 200 },
+        url: { type: String, required: true, maxlength: 2000 },
+        source: { type: String, default: 'link' },
+        createdAt: { type: Date, default: Date.now },
+        _id: false,
+      },
+    ],
     archivedAt: { type: Date, default: null },
     trashedAt: { type: Date, default: null },
     vcsBranches: [

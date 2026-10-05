@@ -11,7 +11,22 @@ import {
 import { User } from '@klyro/db';
 import { issueSessionCookie } from '@/lib/session';
 
+/**
+ * Dev-only multi-account switcher (quick login as any local user).
+ * MUST NOT be reachable in production: unauthenticated user enumeration +
+ * passwordless login. Explicit opt-in via ALLOW_ACCOUNT_SWITCHER=true only.
+ */
+function switcherEnabled(): boolean {
+  if (process.env.ALLOW_ACCOUNT_SWITCHER === 'true') return true;
+  return process.env.NODE_ENV !== 'production';
+}
+
+function switcherDisabled() {
+  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+}
+
 export async function GET(req: NextRequest) {
+  if (!switcherEnabled()) return switcherDisabled();
   try {
     const mongoOk = await isMongoAvailable();
     let usersList: any[] = [];
@@ -50,6 +65,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!switcherEnabled()) return switcherDisabled();
   try {
     const body = await req.json().catch(() => ({}));
     const { action, userId, token, email, password } = body;

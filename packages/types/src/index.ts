@@ -1893,6 +1893,15 @@ export const CreateTaskInputSchema = z.object({
 });
 export type CreateTaskInput = z.infer<typeof CreateTaskInputSchema>;
 
+export const ResearchItemSchema = z.object({
+  id: z.string().min(1).max(100),
+  title: z.string().min(1).max(200),
+  url: z.string().url('Must be a valid URL').max(2000),
+  source: z.string().max(40).default('link'),
+  createdAt: z.string().datetime().optional(),
+});
+export type ResearchItem = z.infer<typeof ResearchItemSchema>;
+
 export const UpdateTaskInputSchema = z.object({
   title: z.string().min(1).max(500).trim().optional(),
   description: z.string().max(50000).optional(),
@@ -1910,11 +1919,12 @@ export const UpdateTaskInputSchema = z.object({
   startDate: z.string().datetime().nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
   estimateHours: z.number().min(0).max(9999).nullable().optional(),
-  checklist: z.array(z.object({
-    id: z.string(),
-    text: z.string(),
-    done: z.boolean(),
-  })).optional(),
+    checklist: z.array(z.object({
+      id: z.string(),
+      text: z.string(),
+      done: z.boolean(),
+    })).optional(),
+    researchItems: z.array(ResearchItemSchema).max(50).optional(),
   // §26: client sends expected version; server rejects stale writes
   expectedVersion: z.number().optional(),
 });
