@@ -2559,7 +2559,7 @@ export default function WorkspaceDashboard() {
                       type="button"
                       onClick={() => setCurrentProject(null)}
                       title="Back to all spaces"
-                      className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 hover:text-[#0C66E4] dark:hover:text-white transition"
+                      className="text-[14px] font-medium text-slate-400 dark:text-zinc-400 hover:text-[#0C66E4] dark:hover:text-white transition"
                     >
                       Spaces
                     </button>
