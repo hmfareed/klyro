@@ -2662,7 +2662,7 @@ export default function WorkspaceDashboard() {
                   <div className="space-y-4">
                     {/* Toolbar — Jira order: search, assignees, filter, group */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                         <AskAiToolbarButton onClick={() => setAskAiOpen((v) => !v)} />
                         <div className="relative w-44 sm:w-60 shrink-0">
                           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -2681,11 +2681,10 @@ export default function WorkspaceDashboard() {
                             type="button"
                             onClick={() => setAiListFilter(null)}
                             title={`AI filter: ${describeAiFilter(aiListFilter)} — click to clear`}
-                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 bg-[#E9F2FF] dark:bg-[#0C66E4]/20 border border-[#0C66E4]/40 rounded-xl text-xs font-bold text-[#0C66E4] dark:text-[#579DFF] hover:bg-[#d8e9ff] transition shrink-0"
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 bg-[#E9F2FF] dark:bg-[#0C66E4]/20 border border-[#0C66E4]/40 rounded-xl text-xs font-bold text-[#0C66E4] dark:text-[#579DFF] hover:bg-[#d8e9ff] transition shrink-0 max-w-full"
                           >
-                            <span>Filter{aiFilterFacetCount(aiListFilter) > 1 ? ` ${aiFilterFacetCount(aiListFilter)}` : ''}</span>
-                            <span className="max-w-[140px] truncate font-semibold">{describeAiFilter(aiListFilter)}</span>
-                            <span aria-label="Clear AI filter" className="p-0.5 rounded-md hover:bg-[#0C66E4]/15">✕</span>
+                            <span className="shrink-0">Filter{aiFilterFacetCount(aiListFilter) > 1 ? ` ${aiFilterFacetCount(aiListFilter)}` : ''}</span>
+                            <span aria-label="Clear AI filter" className="p-0.5 rounded-md hover:bg-[#0C66E4]/15 shrink-0">✕</span>
                           </button>
                         )}
                         {/* Assignee avatar filter */}
