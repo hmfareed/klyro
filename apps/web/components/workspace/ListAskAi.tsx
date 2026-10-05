@@ -82,7 +82,7 @@ export function AskAiQueryBar({
 
   return (
     <div>
-      <div className="rounded-xl bg-gradient-to-r from-violet-500 via-indigo-500 to-sky-500 p-[1.5px]">
+      <div className="mako-glow-border">
         <div className="flex items-center gap-2 rounded-[10px] bg-white dark:bg-zinc-950 px-3 py-2">
           <img src={MAKO_LOGO} alt="Mako" className="w-4 h-4 object-contain shrink-0" />
           <input

@@ -278,3 +278,41 @@ html.dark {
     animation: none;
   }
 }
+
+/* Slow multicolor glow ring for the Ask Mako query bar. Same conic technique
+ * as .mako-rainbow-border, but the hues drift over ~10s while a soft outer
+ * glow breathes on a shorter cycle. Static gradient where @property is
+ * unsupported; still under prefers-reduced-motion. */
+@keyframes mako-glow-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(124, 92, 252, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(56, 189, 248, 0.55);
+  }
+}
+
+.mako-glow-border {
+  border-radius: 0.75rem;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--mako-angle),
+    #7c5cfc,
+    #3b82f6,
+    #22d3ee,
+    #34d399,
+    #f472b6,
+    #fbbf24,
+    #7c5cfc
+  );
+  animation:
+    mako-border-spin 10s linear infinite,
+    mako-glow-breathe 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mako-glow-border {
+    animation: none;
+  }
+}
