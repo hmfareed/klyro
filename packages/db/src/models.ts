@@ -2954,6 +2954,14 @@ export interface ISsoConfigDocument extends Document {
   jitProvisioning: boolean; // Just-in-time account creation
   defaultRole: 'member' | 'guest';
   status: 'active' | 'inactive' | 'testing';
+  domainVerified: boolean;
+  domainVerificationToken: string;
+  verifiedAt?: Date | null;
+  allowedEmailDomains: string[];
+  oidcClientId?: string;
+  oidcClientSecretEncrypted?: string;
+  oidcDiscoveryUrl?: string;
+  sessionMaxAgeMinutes?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -2975,6 +2983,14 @@ const SsoConfigSchema = new Schema<ISsoConfigDocument>(
     jitProvisioning: { type: Boolean, default: true },
     defaultRole: { type: String, enum: ['member', 'guest'], default: 'member' },
     status: { type: String, enum: ['active', 'inactive', 'testing'], default: 'testing' },
+    domainVerified: { type: Boolean, default: false },
+    domainVerificationToken: { type: String, required: true },
+    verifiedAt: { type: Date, default: null },
+    allowedEmailDomains: { type: [String], default: [] },
+    oidcClientId: { type: String, default: null },
+    oidcClientSecretEncrypted: { type: String, default: null },
+    oidcDiscoveryUrl: { type: String, default: null },
+    sessionMaxAgeMinutes: { type: Number, default: 1440 }, // 24 hours default
   },
   { timestamps: true }
 );

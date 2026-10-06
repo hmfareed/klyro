@@ -2753,6 +2753,11 @@ export const UpdateSsoConfigInputSchema = z.object({
   jitProvisioning: z.boolean().default(true),
   defaultRole: z.enum(['member', 'guest']).default('member'),
   status: z.enum(['active', 'inactive', 'testing']).default('testing'),
+  allowedEmailDomains: z.array(z.string().toLowerCase().trim()).optional().default([]),
+  oidcClientId: z.string().optional(),
+  oidcClientSecret: z.string().optional(),
+  oidcDiscoveryUrl: z.string().url().optional(),
+  sessionMaxAgeMinutes: z.number().int().min(15).max(43200).optional(),
 });
 export type UpdateSsoConfigInput = z.infer<typeof UpdateSsoConfigInputSchema>;
 
@@ -2771,8 +2776,36 @@ export interface SsoConfigResponse {
   status: 'active' | 'inactive' | 'testing';
   spEntityId: string; // Klyro Service Provider Entity ID
   spAcsUrl: string;   // Klyro Assertion Consumer Service URL
+  domainVerified: boolean;
+  domainVerificationToken: string;
+  verifiedAt?: string | null;
+  allowedEmailDomains?: string[];
+  oidcClientId?: string;
+  oidcDiscoveryUrl?: string;
+  sessionMaxAgeMinutes?: number;
+  dnsRecordName: string;
+  dnsRecordValue: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface VerifyDomainResponse {
+  success: boolean;
+  domain: string;
+  verified: boolean;
+  verificationToken: string;
+  message: string;
+  dnsRecordName: string;
+  dnsRecordValue: string;
+}
+
+export interface SsoEnforcementCheckResponse {
+  ssoEnforced: boolean;
+  domain?: string;
+  organizationId?: string;
+  organizationName?: string;
+  idpType?: IdpProviderType;
+  ssoInitiateUrl?: string;
 }
 
 export const InitiateSsoInputSchema = z.object({

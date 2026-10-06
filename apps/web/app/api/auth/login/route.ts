@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LoginInputSchema } from '@klyro/types';
-import { loginWithEmailPassword, checkRateLimit, recordAuditEvent } from '@klyro/core';
+import { loginWithEmailPassword, checkRateLimit, recordAuditEvent, checkDomainSsoEnforcement } from '@klyro/core';
 import { issueSessionCookie } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
@@ -27,6 +27,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || 'Invalid input data' },
         { status: 422 }
+      );
+    }
+
+    // Enterprise SSO Enforcement: block password authentication if SSO is enforced
+    const ssoCheck = await checkDomainSsoEnforcement(parsed.data.email);
+    if (ssoCheck.ssoEnforced) {
+      return NextResponse.json(
+        {
+          error: `Single Sign-On (SSO) is required for your domain by ${ssoCheck.organizationName || 'your organization'}.`,
+          ssoRequired: true,
+          ssoUrl: ssoCheck.ssoInitiateUrl,
+          organizationName: ssoCheck.organizationName,
+        },
+        { status: 403 }
       );
     }
 
