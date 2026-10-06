@@ -31,6 +31,7 @@ import type {
 } from '@klyro/types';
 import { AiChatPanel } from './AiChatPanel';
 import { AiSearchPanel } from './AiSearchPanel';
+import { SharkAvatar } from './SharkAvatar';
 
 interface AiAssistantPanelProps {
   workspaceId: string;
@@ -355,8 +356,8 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
       {/* ── Header ── */}
       <div className="px-5 py-3.5 border-b border-slate-100 dark:border-line-soft flex items-center justify-between">
         <div className="flex items-center gap-3.5">
-          <div className="w-16 h-16 shrink-0">
-            <img src="/brand/kai-logo.png" alt="Mako" className="w-full h-full object-contain" />
+          <div className="w-16 h-16 shrink-0 flex items-center justify-center">
+            <SharkAvatar thinking={isLoading} size={64} />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-ink-primary leading-tight">

@@ -317,6 +317,32 @@ html.dark {
   }
 }
 
+/* SharkAvatar swim cycle (global scope — referenced from the CSS module). */
+@keyframes swim {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) skew(0deg, 0deg) scale(1, 1);
+  }
+  22% {
+    transform: translate3d(3.5%, -2.5%, 0) rotate(-4.5deg) skew(2deg, -3.5deg) scale(1.03, 0.98);
+  }
+  40% {
+    transform: translate3d(5%, -1%, 0) rotate(-1.5deg) skew(0.5deg, -1deg) scale(1.01, 1);
+  }
+  52% {
+    transform: translate3d(2%, 0.5%, 0) rotate(1deg) skew(-0.5deg, 0.5deg) scale(0.99, 1.01);
+  }
+  74% {
+    transform: translate3d(3.5%, 2.5%, 0) rotate(4.5deg) skew(-2deg, 3.5deg) scale(0.98, 1.03);
+  }
+  90% {
+    transform: translate3d(1%, 1%, 0) rotate(1.5deg) skew(-0.5deg, 1deg) scale(1, 1.01);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) skew(0deg, 0deg) scale(1, 1);
+  }
+}
+
+
 /* Copilot-style thinking ellipsis: "Thinking" + cycling dots in one line. */
 .thinking-ellipsis::after {
   content: '';

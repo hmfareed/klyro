@@ -10,6 +10,7 @@ import {
   Volume2, VolumeX, Radio,
 } from 'lucide-react';
 import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft, AiAttachmentMeta } from '@klyro/types';
+import { SharkAvatar } from './SharkAvatar';
 
 interface ChatMessage {
   id: string; role: 'user' | 'assistant'; content: string; intent?: string;
@@ -790,7 +791,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
       <aside className={`${sidebarOpen?'w-64':'w-0'} shrink-0 flex flex-col bg-[#F7F8FA] dark:bg-[#111111] border-r border-slate-200 dark:border-zinc-800 transition-all duration-300 overflow-hidden`}>
         <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 shrink-0">
           <div className="flex items-center gap-2.5">
-            <img src="/brand/kai-logo.png" alt="Mako" className="w-10 h-10 object-contain shrink-0"/>
+            <SharkAvatar thinking={isLoading} size={36} />
             <span className="text-lg font-bold tracking-tight text-slate-800 dark:text-zinc-100">Mako</span>
           </div>
           <button onClick={newChat} title="New chat" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-zinc-700 transition"><SquarePen className="w-4 h-4"/></button>
@@ -835,7 +836,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
         <header className="h-14 flex items-center justify-between px-4 border-b border-slate-200 dark:border-zinc-800 shrink-0 bg-white dark:bg-[#0A0A0A]">
           <div className="flex items-center gap-2.5">
             <button onClick={()=>setSidebarOpen(v=>!v)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition"><Menu className="w-4 h-4"/></button>
-            {!sidebarOpen&&(<div className="flex items-center gap-2.5 mr-2"><img src="/brand/kai-logo.png" alt="Mako" className="w-9 h-9 object-contain shrink-0"/><span className="text-base font-bold text-slate-800 dark:text-zinc-100">Mako</span></div>)}
+            {!sidebarOpen&&(<div className="flex items-center gap-2.5 mr-2"><SharkAvatar thinking={isLoading} size={36} /><span className="text-base font-bold text-slate-800 dark:text-zinc-100">Mako</span></div>)}
             {/* Project dropdown */}
             <div className="relative" ref={projDDRef}>
               <button type="button" onClick={()=>setProjDDOpen(v=>!v)} className="flex items-center gap-1.5 text-[12px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 transition">
@@ -959,7 +960,9 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                 {messages.map(msg=>(
                   <div key={msg.id} className={`flex gap-3 ${msg.role==='user'?'justify-end':'justify-start'}`}>
                     {msg.role==='assistant'&&(
-                      <img src="/brand/kai-logo.png" alt="Mako" className="w-8 h-8 object-contain shrink-0 mt-0.5" />
+                      <span className="mt-0.5 shrink-0">
+                        <SharkAvatar thinking={msg.isLoading} size={32} src="/brand/shark-logo.svg" />
+                      </span>
                     )}
                     <div className={`flex flex-col gap-1 max-w-[82%] ${msg.role==='user'?'items-end':'items-start'}`}>
                       {msg.role==='assistant'&&(

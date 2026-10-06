@@ -32,6 +32,7 @@ import type {
   AiMessageRecord,
   AiEventDraft,
 } from '@klyro/types';
+import { SharkAvatar } from './SharkAvatar';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -675,9 +676,9 @@ export function AiChatPanel({
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {msg.role === 'assistant' && (
-                    <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
-                      <Sparkles className="w-3 h-3" />
-                    </div>
+                    <span className="shrink-0 mt-0.5">
+                      <SharkAvatar thinking={msg.isLoading} size={28} />
+                    </span>
                   )}
 
                   <div className={`flex flex-col gap-1 max-w-[85%] ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
