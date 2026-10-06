@@ -1538,7 +1538,7 @@ export default function WorkspaceDashboard() {
       )}
       <div className="flex h-screen bg-[#F8FAFC] dark:bg-black text-slate-900 dark:text-white font-sans antialiased overflow-hidden">
       {/* ---------------- LEFT SIDEBAR ---------------- */}
-      <aside className="w-60 flex-shrink-0 bg-white dark:bg-black border-r border-[#EDF1F7] dark:border-zinc-800 flex flex-col justify-between select-none">
+      <aside className="w-60 flex-shrink-0 bg-white dark:bg-black flex flex-col justify-between select-none">
         <div className="flex flex-col h-full overflow-y-auto">
           {/* Brand Logo Header — h-12 to align with the slim top bar */}
           <div className="h-12 px-4 border-b border-[#EDF1F7] dark:border-zinc-800 flex items-center justify-between shrink-0">
@@ -1548,7 +1548,10 @@ export default function WorkspaceDashboard() {
           </div>
 
           {/* Organization Switcher — context label (Personal when no org).
-              Personal accounts never see organizations here (§62). */}
+              Personal accounts never see organizations here (§62).
+              The sidebar divider starts below the logo header so both
+              headers read as one bar. */}
+          <div className="flex-1 min-h-0 flex flex-col border-r border-[#EDF1F7] dark:border-zinc-800">
           <div className="px-3 pt-3">
             <OrganizationSwitcher
               selectedId={selectedOrgId}
@@ -1936,8 +1939,9 @@ export default function WorkspaceDashboard() {
                     <span className="truncate">People</span>
                   </button>
                 </nav>
-              )}
-            </div>
+          )}
+          </div>
+        </div>
         </div>
       </aside>
 
