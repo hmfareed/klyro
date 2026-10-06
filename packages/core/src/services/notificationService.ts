@@ -341,6 +341,30 @@ export async function notifyTeamDeclined(inviterId: string, inviteeId: string, t
     });
   }
 
+  /** Someone joined a space via key/link — the owner hears about it. */
+  export async function notifySpaceMemberJoined(
+    ownerId: string,
+    joinerId: string,
+    spaceName: string,
+    projectId: string
+  ) {
+    if (String(ownerId) === String(joinerId)) return;
+    const a = await actorName(joinerId);
+    await notify({
+      userId: ownerId,
+      event: 'spaceInvitations',
+      type: 'SPACE_MEMBER_JOINED',
+      actorId: joinerId,
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      title: `${a.name} joined ${spaceName}`,
+      body: 'They used a space key to join.',
+      url: `/workspace?project=${projectId}`,
+      groupKey: `SPACE_MEMBER_JOINED:${projectId}:${joinerId}`,
+    });
+  }
+
   /** Flip matching space-invite notifications (invitee + project) to accepted/declined. */
   export async function updateSpaceInviteNotifications(
     userId: string,

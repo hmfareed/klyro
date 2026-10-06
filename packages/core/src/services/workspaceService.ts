@@ -85,12 +85,6 @@ export async function getWorkspaceById(workspaceId: string) {
   return ws ? toJSON(ws) : null;
 }
 
-/** True when this workspace belongs to a personal account. */
-export async function isPersonalWorkspace(workspaceId: string): Promise<boolean> {
-  const ws: any = await getWorkspaceById(workspaceId);
-  return ws?.kind === 'personal';
-}
-
 export async function getUserWorkspaces(userId: string) {
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {

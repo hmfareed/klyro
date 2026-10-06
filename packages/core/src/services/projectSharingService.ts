@@ -316,6 +316,16 @@ export async function joinProjectByKey(userId: string, rawKey: string) {
           { session }
         );
       });
+      try {
+        const joined = await getProjectById(projectId);
+        const ownerId = String((joined as any)?.ownerId || '');
+        if (ownerId && ownerId !== String(userId)) {
+          const { notifySpaceMemberJoined } = await import('./notificationService');
+          await notifySpaceMemberJoined(ownerId, userId, (joined as any)?.name || 'a space', projectId);
+        }
+      } catch {
+        /* join persists even if the ping fails */
+      }
       return { membership: toJSON(membership.toObject ? membership.toObject() : membership), project: preview.project };
     } finally {
       await session.endSession();
@@ -348,6 +358,15 @@ export async function joinProjectByKey(userId: string, rawKey: string) {
     devStore.projectMembers.set(key, member);
     const p = devStore.projects.get(projectId);
     if (p?.counters) p.counters.members = (p.counters.members || 1) + 1;
+    try {
+      const ownerId = String((p as any)?.ownerId || '');
+      if (ownerId && ownerId !== String(userId)) {
+        const { notifySpaceMemberJoined } = await import('./notificationService');
+        await notifySpaceMemberJoined(ownerId, userId, (p as any)?.name || 'a space', projectId);
+      }
+    } catch {
+      /* join persists even if the ping fails */
+    }
   }
   return { membership: toJSON(member), project: preview.project };
 }
