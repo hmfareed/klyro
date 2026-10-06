@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RegisterInputSchema } from '@klyro/types';
-import { registerWithEmailPassword, checkRateLimit } from '@klyro/core';
+import { registerWithEmailPassword, checkRateLimit, checkDomainSsoEnforcement } from '@klyro/core';
 import { issueSessionCookie } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
@@ -25,6 +25,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || 'Invalid input data' },
         { status: 422 }
+      );
+    }
+
+    // Enterprise Domain Capture: block open registration if SSO is enforced
+    const ssoCheck = await checkDomainSsoEnforcement(parsed.data.email);
+    if (ssoCheck.ssoEnforced) {
+      return NextResponse.json(
+        {
+          error: `Direct registration is disabled for your domain by ${ssoCheck.organizationName || 'your organization'}. Please log in with Single Sign-On.`,
+          ssoRequired: true,
+          ssoUrl: ssoCheck.ssoInitiateUrl,
+        },
+        { status: 403 }
       );
     }
 

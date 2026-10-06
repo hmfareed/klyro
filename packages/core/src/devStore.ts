@@ -140,6 +140,7 @@ let isLoadingFromDisk = false;
 let lastLoadedMtime = 0;
 
 export function syncDevStoreFromDisk(force = false) {
+  if (process.env.NODE_ENV === 'test') return;
   try {
     const filePath = getLocalStorePath();
     if (!fs.existsSync(filePath)) return;

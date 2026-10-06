@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { handleSamlAssertion, recordAuditEvent } from '@klyro/core';
+import {
+  handleSamlAssertion,
+  findSsoConfigByEmailOrDomain,
+  verifySamlAssertion,
+  getSpEntityId,
+  recordAuditEvent,
+} from '@klyro/core';
 import { issueSessionCookie } from '@/lib/session';
 
 /**
  * POST /api/auth/sso/callback
  * SAML 2.0 Assertion Consumer Service (ACS) endpoint.
  * Receives the POST binding from the IdP (Okta, Azure AD, Google Workspace).
+ * Cryptographically verifies XML digital signatures and timestamps before issuing sessions.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -37,38 +44,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.redirect(new URL('/auth/login?error=sso_csrf_mismatch', req.url));
     }
 
-    // Decode SAML response
+    // Decode SAML response to inspect domain for config lookup
     const decodedXml = Buffer.from(samlResponse, 'base64').toString('utf8');
-
-    // Extract Subject NameID / Email attribute
-    const emailMatch =
+    const emailHintMatch =
       decodedXml.match(/<saml2?:NameID[^>]*>([^<]+)<\/saml2?:NameID>/i) ||
-      decodedXml.match(/Name="email"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i) ||
-      decodedXml.match(/Name="User\.Email"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+      decodedXml.match(/Name="(?:email|mail|userPrincipalName|User\.Email)"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
 
-    const email = emailMatch?.[1]?.trim().toLowerCase();
-    if (!email || !email.includes('@')) {
+    const emailHint = emailHintMatch?.[1]?.trim().toLowerCase();
+    if (!emailHint || !emailHint.includes('@')) {
       return NextResponse.redirect(new URL('/auth/login?error=invalid_saml_claims', req.url));
     }
 
-    const domain = email.split('@')[1];
+    const domain = emailHint.split('@')[1];
+    const ssoConfig = await findSsoConfigByEmailOrDomain(domain);
 
-    // Extract Name
-    const firstNameMatch = decodedXml.match(/Name="(?:firstName|givenName|User\.FirstName)"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
-    const lastNameMatch = decodedXml.match(/Name="(?:lastName|surname|User\.LastName)"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
-    const displayNameMatch = decodedXml.match(/Name="(?:displayName|name)"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+    if (!ssoConfig) {
+      return NextResponse.redirect(
+        new URL(`/auth/login?error=${encodeURIComponent('No SSO configuration found for domain ' + domain)}`, req.url)
+      );
+    }
 
-    const name = displayNameMatch?.[1]?.trim() ||
-      `${firstNameMatch?.[1]?.trim() || ''} ${lastNameMatch?.[1]?.trim() || ''}`.trim() ||
-      email.split('@')[0];
+    // Cryptographically verify SAML XML signature, timestamps, and audience
+    const spEntityId = ssoConfig.spEntityId || getSpEntityId();
+    const parsedAssertion = verifySamlAssertion(samlResponse, ssoConfig.issuer, spEntityId, {
+      allowUnsignedInTesting: ssoConfig.status === 'testing',
+    });
 
-    // Provision or resolve user
+    // Provision or resolve user in Klyro
     const { user, organizationId } = await handleSamlAssertion(
       {
-        email,
-        name,
-        firstName: firstNameMatch?.[1]?.trim(),
-        lastName: lastNameMatch?.[1]?.trim(),
+        email: parsedAssertion.email,
+        name: parsedAssertion.name,
+        firstName: parsedAssertion.firstName,
+        lastName: parsedAssertion.lastName,
       },
       domain
     );
@@ -98,7 +106,7 @@ export async function POST(req: NextRequest) {
         userAgent: req.headers.get('user-agent') || undefined,
       },
       target: { type: 'organization', id: organizationId },
-      metadata: { sso: true, domain },
+      metadata: { sso: true, domain, idpType: ssoConfig.idpType },
       status: 'success',
     });
 
