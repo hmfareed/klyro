@@ -316,3 +316,32 @@ html.dark {
     animation: none;
   }
 }
+
+/* Copilot-style thinking ellipsis: "Thinking" + cycling dots in one line. */
+.thinking-ellipsis::after {
+  content: '';
+  animation: thinking-dots 1.4s steps(1) infinite;
+}
+
+@keyframes thinking-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75%,
+  100% {
+    content: '...';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-ellipsis::after {
+    animation: none;
+    content: '...';
+  }
+}

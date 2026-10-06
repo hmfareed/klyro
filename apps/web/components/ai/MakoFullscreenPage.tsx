@@ -959,21 +959,14 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                 {messages.map(msg=>(
                   <div key={msg.id} className={`flex gap-3 ${msg.role==='user'?'justify-end':'justify-start'}`}>
                     {msg.role==='assistant'&&(
-                      <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-zinc-800/90 border border-slate-200/80 dark:border-zinc-700/80 flex items-center justify-center shrink-0 mt-0.5 shadow-sm p-1">
-                        <img src="/brand/kai-logo.png" alt="Mako" className="w-full h-full object-contain" />
-                      </div>
+                      <img src="/brand/kai-logo.png" alt="Mako" className="w-8 h-8 object-contain shrink-0 mt-0.5" />
                     )}
                     <div className={`flex flex-col gap-1 max-w-[82%] ${msg.role==='user'?'items-end':'items-start'}`}>
                       {msg.role==='assistant'&&(
-                        <div className="flex items-center gap-1.5 mb-0.5">
+                        <div className={`flex items-center gap-1.5 ${msg.isLoading ? 'h-8' : 'mb-0.5'}`}>
                           {msg.isLoading ? (
-                            <span className="text-[12px] font-medium text-slate-400 dark:text-zinc-400 flex items-center gap-1.5">
-                              <span>Thinking</span>
-                              <span className="flex gap-0.5">
-                                <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '0ms' }} />
-                                <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '150ms' }} />
-                                <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '300ms' }} />
-                              </span>
+                            <span className="text-[12px] font-medium text-slate-400 dark:text-zinc-400">
+                              Thinking<span className="thinking-ellipsis" aria-hidden />
                             </span>
                           ) : (
                             <>
@@ -997,7 +990,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                           )}
                         </div>
                       )}
-                      <div className={`rounded-2xl px-4 py-3 ${msg.role==='user'?'bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-tr-sm shadow-md shadow-violet-200/60 dark:shadow-violet-950/40':'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'}`}>
+                      <div className={`${msg.isLoading ? 'hidden' : ''} rounded-2xl px-4 py-3 ${msg.role==='user'?'bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-tr-sm shadow-md shadow-violet-200/60 dark:shadow-violet-950/40':'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'}`}>
                         {msg.isLoading?(<div className="flex gap-1 py-1"><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'0ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'150ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'300ms'}}/></div>
                         ):msg.role==='user'?(
                           <div>
