@@ -147,6 +147,12 @@ export function sanitizeUser(user: any): Partial<User> & { id: string } {
     ...rest
   } = doc;
 
+  // Never leak payment provider identifiers to clients.
+  if ((rest as any).subscription) {
+    const { stripeCustomerId, stripeSubscriptionId, ...pub } = (rest as any).subscription;
+    (rest as any).subscription = { plan: 'free', status: 'active', ...pub };
+  }
+
   return {
     id: _id ? _id.toString() : doc.id,
     ...rest,

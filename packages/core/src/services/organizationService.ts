@@ -351,6 +351,24 @@ export async function listMyOrganizations(userId: string) {
   return out;
 }
 
+/** All active organization memberships for a user (downgrade guard, admin views). */
+export async function getOrganizationMembershipsForUser(userId: string): Promise<any[]> {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    if (!isOid(userId)) return [];
+    const rows = await OrganizationMember.find({ userId: oid(userId), status: 'active' })
+      .select('organizationId role status')
+      .lean();
+    return rows.map(toJSON);
+  }
+  const out: any[] = [];
+  for (const m of devStore.organizationMembers.values()) {
+    if (toId(m.userId) === userId && m.status === 'active') out.push(m);
+  }
+  return out;
+}
+
 /** Organization profile. Membership is required (§50). */
 export async function getOrganization(organizationId: string, viewerId: string) {
   const membership = await getOrganizationMembership(organizationId, viewerId);

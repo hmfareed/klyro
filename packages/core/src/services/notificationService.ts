@@ -17,6 +17,7 @@ function isOid(id: string): boolean {
 
 export type NotificationEventKey =
   | 'teamInvitations'
+  | 'spaceInvitations'
   | 'followRequests'
   | 'newFollowers'
   | 'messageRequests'
@@ -55,12 +56,12 @@ export async function notify(input: NotifyInput): Promise<string | null> {
     if (prefs.events[input.event] === false) return null;
     if (prefs.channels.inApp === false) return null;
 
-    const notifStatus =
-      input.status !== undefined
-        ? input.status
-        : input.type === 'ORGANIZATION_INVITATION'
-          ? 'pending'
-          : null;
+      const notifStatus =
+        input.status !== undefined
+          ? input.status
+          : input.type === 'ORGANIZATION_INVITATION' || input.type === 'SPACE_INVITATION'
+            ? 'pending'
+            : null;
 
     const doc = {
       userId: input.userId,
@@ -270,6 +271,102 @@ export async function notifyTeamDeclined(inviterId: string, inviteeId: string, t
     groupKey: `TEAM_INVITATION_DECLINED:${inviteeId}:${teamName}`,
   });
 }
+
+  /** Space invitation: invited mate gets a pending notification with accept/decline. */
+  export async function notifySpaceInvite(
+    inviteeId: string,
+    inviterId: string,
+    spaceName: string,
+    projectId: string,
+    workspaceId?: string
+  ) {
+    const a = await actorName(inviterId);
+    await notify({
+      userId: inviteeId,
+      event: 'spaceInvitations',
+      type: 'SPACE_INVITATION',
+      actorId: inviterId,
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      workspaceId,
+      title: `${a.name} invited you to ${spaceName}`,
+      body: 'Accept or decline the invitation.',
+      url: `/workspace?project=${projectId}`,
+      groupKey: `SPACE_INVITATION:${projectId}:${inviteeId}`,
+    });
+  }
+
+  export async function notifySpaceInviteAccepted(
+    inviterId: string,
+    inviteeId: string,
+    spaceName: string,
+    projectId: string
+  ) {
+    const a = await actorName(inviteeId);
+    await notify({
+      userId: inviterId,
+      event: 'spaceInvitations',
+      type: 'SPACE_INVITATION_ACCEPTED',
+      actorId: inviteeId,
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      title: `${a.name} accepted your invitation to ${spaceName}`,
+      body: '',
+      url: `/workspace?project=${projectId}`,
+      groupKey: `SPACE_INVITATION_ACCEPTED:${projectId}:${inviteeId}`,
+    });
+  }
+
+  export async function notifySpaceInviteDeclined(
+    inviterId: string,
+    inviteeId: string,
+    spaceName: string,
+    projectId: string
+  ) {
+    const a = await actorName(inviteeId);
+    await notify({
+      userId: inviterId,
+      event: 'spaceInvitations',
+      type: 'SPACE_INVITATION_DECLINED',
+      actorId: inviteeId,
+      entityType: 'project',
+      entityId: projectId,
+      projectId,
+      title: `${a.name} declined your invitation to ${spaceName}`,
+      body: '',
+      url: `/workspace?project=${projectId}`,
+      groupKey: `SPACE_INVITATION_DECLINED:${projectId}:${inviteeId}`,
+    });
+  }
+
+  /** Flip matching space-invite notifications (invitee + project) to accepted/declined. */
+  export async function updateSpaceInviteNotifications(
+    userId: string,
+    projectId: string,
+    status: 'accepted' | 'declined',
+    bodyText?: string
+  ) {
+    const mongoOk = await isMongoAvailable();
+    if (mongoOk) {
+      await connectDB();
+      const updateDoc: any = { status, readAt: new Date() };
+      if (bodyText) updateDoc.body = bodyText;
+      await Notification.updateMany(
+        { userId: new mongoose.Types.ObjectId(userId), type: 'SPACE_INVITATION', projectId: new mongoose.Types.ObjectId(projectId) },
+        { $set: updateDoc }
+      );
+    } else {
+      for (const [, n] of devStore.notifications.entries()) {
+        if (String((n as any).userId) === userId && (n as any).type === 'SPACE_INVITATION' && String((n as any).projectId) === projectId) {
+          (n as any).status = status;
+          (n as any).readAt = new Date();
+          if (bodyText) (n as any).body = bodyText;
+        }
+      }
+    }
+  }
 
 /** Organization invitation notification (§8 & in-app flow). */
 export async function notifyOrganizationInvite(

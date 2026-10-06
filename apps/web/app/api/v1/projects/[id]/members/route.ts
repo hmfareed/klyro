@@ -74,7 +74,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'userId is required' }, { status: 422 });
     }
     
-    const member = await addProjectMember(id, project.workspaceId, userId, role);
+    const member = await addProjectMember(id, project.workspaceId, userId, role, session.sub);
     return NextResponse.json({ data: member }, { status: 201 });
   } catch (err: any) {
     if (err.name === 'ForbiddenError') {

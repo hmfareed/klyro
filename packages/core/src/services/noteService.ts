@@ -1,7 +1,15 @@
 import mongoose from 'mongoose';
 import { connectDB, Note } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
-import type { CreateNoteInput, UpdateNoteInput } from '@klyro/types';
+import type { UpdateNoteInput } from '@klyro/types';
+
+/** What direct callers may pass (routes send zod-defaulted payloads). */
+export type CreateNoteOptions = {
+  title: string;
+  body?: string;
+  color?: string;
+  pinned?: boolean;
+};
 
 function oid(id: string): mongoose.Types.ObjectId {
   return new mongoose.Types.ObjectId(id);
@@ -17,7 +25,7 @@ function shape(raw: any): any {
   };
 }
 
-export async function createNote(workspaceId: string, ownerId: string, input: CreateNoteInput) {
+export async function createNote(workspaceId: string, ownerId: string, input: CreateNoteOptions) {
   const title = input.title.trim().slice(0, 200);
   if (!title) throw new Error('Write something first.');
   const mongoOk = await isMongoAvailable();

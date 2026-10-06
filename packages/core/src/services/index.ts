@@ -23,6 +23,7 @@ export * from './milestoneService';
 export * from './labelService';
 export * from './noteService';
 export * from './goalService';
+export * from './billingService';
 export * from './requestTypeService';
 export * from './commentService';
 export * from './roadmapService';

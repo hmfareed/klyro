@@ -32,6 +32,13 @@ export interface IUserDocument extends Document {
   // Account separation (Jira-style): 'personal' = solo-only, can never own/join
   // an organization or invite others. 'team' = can create/join organizations.
   accountType: 'personal' | 'team';
+  subscription?: {
+    plan: 'free' | 'pro' | 'team';
+    status: 'active' | 'past_due' | 'canceled' | 'incomplete';
+    stripeCustomerId?: string | null;
+    stripeSubscriptionId?: string | null;
+    currentPeriodEnd?: Date | null;
+  };
   tokenVersion: number;
   notificationSettings?: {
     events: Record<string, boolean>;
@@ -111,9 +118,21 @@ const UserSchema = new Schema<IUserDocument>(
       default: 'active',
     },
     tokenVersion: { type: Number, default: 0 },
+    subscription: {
+      plan: { type: String, enum: ['free', 'pro', 'team'], default: 'free' },
+      status: {
+        type: String,
+        enum: ['active', 'past_due', 'canceled', 'incomplete'],
+        default: 'active',
+      },
+      stripeCustomerId: { type: String, default: null },
+      stripeSubscriptionId: { type: String, default: null },
+      currentPeriodEnd: { type: Date, default: null },
+    },
     notificationSettings: {
       events: {
         teamInvitations: { type: Boolean, default: true },
+        spaceInvitations: { type: Boolean, default: true },
         followRequests: { type: Boolean, default: true },
         newFollowers: { type: Boolean, default: true },
         messageRequests: { type: Boolean, default: true },
@@ -819,11 +838,11 @@ WorkspaceMemberSchema.index({ workspaceId: 1, userId: 1 }, { unique: true });
 // ProjectMember Model
 // -------------------------------------------------------------
 export interface IProjectMemberDocument extends Document {
-  projectId: mongoose.Types.ObjectId;
-  workspaceId: mongoose.Types.ObjectId;
-  userId: mongoose.Types.ObjectId;
-  role: 'owner' | 'maintainer' | 'contributor' | 'viewer';
-  status: 'active' | 'suspended';
+    projectId: mongoose.Types.ObjectId;
+    workspaceId: mongoose.Types.ObjectId;
+    userId: mongoose.Types.ObjectId;
+    role: 'owner' | 'maintainer' | 'contributor' | 'viewer';
+    status: 'active' | 'suspended' | 'invited';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -833,8 +852,8 @@ const ProjectMemberSchema = new Schema<IProjectMemberDocument>(
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    role: { type: String, enum: ['owner', 'maintainer', 'contributor', 'viewer'], default: 'contributor' },
-    status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+      role: { type: String, enum: ['owner', 'maintainer', 'contributor', 'viewer'], default: 'contributor' },
+      status: { type: String, enum: ['active', 'suspended', 'invited'], default: 'active' },
   },
   { timestamps: true }
 );

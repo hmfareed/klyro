@@ -1,7 +1,15 @@
 import mongoose from 'mongoose';
 import { connectDB, Goal } from '@klyro/db';
 import { isMongoAvailable, devStore, toJSON } from '../devStore';
-import type { CreateGoalInput, UpdateGoalInput } from '@klyro/types';
+import type { UpdateGoalInput } from '@klyro/types';
+
+/** What direct callers may pass (routes send zod-defaulted payloads). */
+export type CreateGoalOptions = {
+  title: string;
+  detail?: string;
+  targetDate?: string;
+  linkedProjectIds?: string[];
+};
 
 function oid(id: string): mongoose.Types.ObjectId {
   return new mongoose.Types.ObjectId(id);
@@ -28,7 +36,7 @@ function cleanLinks(ids: unknown): string[] {
   return out;
 }
 
-export async function createGoal(workspaceId: string, ownerId: string, input: CreateGoalInput) {
+export async function createGoal(workspaceId: string, ownerId: string, input: CreateGoalOptions) {
   const title = input.title.trim().slice(0, 200);
   if (!title) throw new Error('Give your goal a name.');
   const targetDate = input.targetDate?.trim() ? new Date(input.targetDate) : null;

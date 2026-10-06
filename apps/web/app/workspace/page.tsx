@@ -545,6 +545,20 @@ export default function WorkspaceDashboard() {
   }, [selectedOrgId]);
 
   // spaces.md Space home → Members tab: load project members on demand.
+  const [spaceInvites, setSpaceInvites] = useState<any[]>([]);
+  const refreshSpaceInvites = async (pid: string) => {
+    try {
+      const res = await fetch(`/api/v1/projects/${pid}/members/invites`);
+      if (res.ok) {
+        const json = await res.json();
+        setSpaceInvites(json.data || []);
+      } else {
+        setSpaceInvites([]);
+      }
+    } catch {
+      setSpaceInvites([]);
+    }
+  };
   useEffect(() => {
     const pid = currentProject?.id || currentProject?._id;
     if (spaceTab !== 'members' || !pid) return;
@@ -555,6 +569,7 @@ export default function WorkspaceDashboard() {
       .then((json) => { if (!cancelled) setSpaceMembers(json.data || []); })
       .catch(() => { if (!cancelled) setSpaceMembers([]); })
       .finally(() => { if (!cancelled) setSpaceMembersLoading(false); });
+    refreshSpaceInvites(String(pid));
     return () => { cancelled = true; };
   }, [spaceTab, currentProject]);
 
@@ -2348,10 +2363,46 @@ export default function WorkspaceDashboard() {
                       </button>
                     )}
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                      </div>
+                    )}
+                    {/* Pending invites — rescindable by anyone who can invite */}
+                    {spaceInvites.length > 0 && (
+                      <div className="border-t border-[#EDF1F7] dark:border-zinc-800 px-5 py-4">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2">
+                          Pending invites · {spaceInvites.length}
+                        </p>
+                        <ul className="space-y-1.5">
+                          {spaceInvites.map((inv: any) => {
+                            const uid = String(inv.userId || inv.user?.id || '');
+                            return (
+                              <li key={inv.id || uid} className="flex items-center gap-3">
+                                <span className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center text-xs font-bold shrink-0">
+                                  {(inv.user?.name || 'U').slice(0, 1).toUpperCase()}
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block text-xs font-semibold truncate">{inv.user?.name || 'Unknown'}</span>
+                                  <span className="block text-[10px] text-slate-400 truncate">@{inv.user?.username || 'user'} · invited</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const pid = currentProject?.id || currentProject?._id;
+                                    if (!pid || !uid) return;
+                                    const res = await fetch(`/api/v1/projects/${pid}/members/${uid}`, { method: 'DELETE' });
+                                    if (res.ok) refreshSpaceInvites(String(pid));
+                                  }}
+                                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition shrink-0"
+                                >
+                                  Rescind
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
 
           {/* TAB 2: PROJECTS VIEW */}
           {activeNav === 'Projects' && (

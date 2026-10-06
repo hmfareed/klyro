@@ -762,6 +762,43 @@ export async function completeOnboarding(
 }
 
 /**
+ * Switches a user's account type. Upgrade (personal → team) is always
+ * allowed; downgrade requires zero organization ties so org spaces and
+ * admin responsibilities never strand.
+ */
+export async function switchAccountType(userId: string, target: 'personal' | 'team'): Promise<any> {
+  if (target !== 'personal' && target !== 'team') throw new Error('Invalid account type.');
+  const mongoOk = await isMongoAvailable();
+  let user: any = null;
+  if (mongoOk) {
+    user = await User.findById(userId);
+  } else {
+    syncDevStoreFromDisk();
+    user = memoryUsers.get(userId);
+  }
+  if (!user) throw new Error('User not found.');
+  const current = (user as any).accountType === 'personal' ? 'personal' : 'team';
+  if (current === target) return sanitizeUser(user);
+  if (target === 'personal') {
+    const { getOrganizationMembershipsForUser } = await import('./services/organizationService');
+    const memberships = await getOrganizationMembershipsForUser(userId);
+    if (memberships.length > 0) {
+      throw new Error(
+        `Leave or transfer your ${memberships.length} organization${memberships.length === 1 ? '' : 's'} before switching to a personal account.`
+      );
+    }
+  }
+  (user as any).accountType = target;
+  if (mongoOk && user.save) {
+    await user.save();
+  } else {
+    user.updatedAt = new Date();
+    memoryUsers.set(String((user as any)._id || userId), user);
+  }
+  return sanitizeUser(user);
+}
+
+/**
  * Retrieves a user by their ID.
  */
 export async function getUserAccountType(userId: string): Promise<'personal' | 'team'> {
@@ -791,6 +828,28 @@ export async function assertTeamAccountFor(userId: string): Promise<void> {
  * Team-owned / org-linked spaces are unlimited.
  */
 export const PERSONAL_INVITE_LIMIT = 2;
+
+export type PlanId = 'free' | 'pro' | 'team';
+
+/** Billing plan for a user (defaults free; stripe ids never leave the server). */
+export async function getUserPlan(userId: string): Promise<PlanId> {
+  const mongoOk = await isMongoAvailable();
+  let plan: unknown = null;
+  if (mongoOk) {
+    const u = await User.findById(userId).select('subscription.plan subscription.status').lean();
+    plan = (u as any)?.subscription?.plan;
+  } else {
+    syncDevStoreFromDisk();
+    plan = (memoryUsers.get(userId) as any)?.subscription?.plan;
+  }
+  return plan === 'pro' || plan === 'team' ? plan : 'free';
+}
+
+/** Invite cap for a personal owner's spaces: free = 2 mates, paid = unlimited. */
+export async function personalInviteLimitFor(ownerId: string): Promise<number> {
+  const plan = await getUserPlan(ownerId);
+  return plan === 'free' ? PERSONAL_INVITE_LIMIT : Number.POSITIVE_INFINITY;
+}
 
 function quotaError(): Error {
   const err: any = new Error(
@@ -845,8 +904,9 @@ export async function countPersonalInvitees(ownerId: string): Promise<number> {
 export async function assertPersonalInviteQuota(ownerId: string, newUserId: string): Promise<void> {
   if (String(newUserId) === String(ownerId)) return;
   const invitees = await countPersonalInvitees(ownerId);
+  const limit = await personalInviteLimitFor(ownerId);
   // Re-invites of counted mates are handled by the duplicate-member check upstream.
-  if (invitees >= PERSONAL_INVITE_LIMIT) throw quotaError();
+  if (invitees >= limit) throw quotaError();
 }
 
 export async function getUserById(userId: string): Promise<any> {

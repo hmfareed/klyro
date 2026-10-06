@@ -9,6 +9,10 @@ function slugify(text: string): string {
   return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+function toId(v: any): string {
+  return v?.toString?.() ?? String(v ?? '');
+}
+
 /**
  * Space invite rule: org-linked (team) spaces are unlimited. A space owned
  * by a personal account caps at PERSONAL_INVITE_LIMIT other members —
@@ -825,10 +829,13 @@ export async function addProjectMember(
   projectId: string,
   workspaceId: string,
   userId: string,
-  role: string = 'contributor'
+  role: string = 'contributor',
+  actorId?: string
 ) {
   // Personal spaces cap at PERSONAL_INVITE_LIMIT mates (team/org spaces unlimited).
   await assertSpaceInviteQuota(projectId, userId);
+  // Direct adds create a PENDING invite — the mate accepts (or joins by key)
+  // before gaining access. Counters move only on acceptance.
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
@@ -838,52 +845,174 @@ export async function addProjectMember(
       projectId: new mongoose.Types.ObjectId(projectId),
       userId: new mongoose.Types.ObjectId(userId),
     });
-    if (existing) throw new Error('User is already a member of this project');
-
-    const session = await mongoose.startSession();
-    try {
-      let member: any;
-      await session.withTransaction(async () => {
-        const members = await ProjectMember.create(
-          [
-            {
-              projectId: new mongoose.Types.ObjectId(projectId),
-              workspaceId: new mongoose.Types.ObjectId(workspaceId),
-              userId: new mongoose.Types.ObjectId(userId),
-              role: role as any,
-              status: 'active',
-            },
-          ],
-          { session }
-        );
-        member = members[0];
-
-        await Project.updateOne(
-          { _id: new mongoose.Types.ObjectId(projectId) },
-          { $inc: { 'counters.members': 1 } },
-          { session }
-        );
-      });
-      return toJSON(member);
-    } finally {
-      await session.endSession();
+    if (existing) {
+      if ((existing as any).status === 'invited') throw new Error('Invitation already pending for this user');
+      throw new Error('User is already a member of this project');
     }
+
+    const [member] = await ProjectMember.create([
+      {
+        projectId: new mongoose.Types.ObjectId(projectId),
+        workspaceId: new mongoose.Types.ObjectId(workspaceId),
+        userId: new mongoose.Types.ObjectId(userId),
+        role: role as any,
+        status: 'invited',
+      },
+    ]);
+
+    try {
+      const proj = await Project.findById(projectId).select('name workspaceId').lean();
+      const { notifySpaceInvite } = await import('./notificationService');
+      await notifySpaceInvite(
+        userId,
+        actorId || toId((proj as any)?.ownerId || ''),
+        (proj as any)?.name || 'a space',
+        projectId,
+        toId((proj as any)?.workspaceId || workspaceId || '')
+      );
+    } catch {
+      /* invite persists even if the ping fails */
+    }
+    return toJSON(member.toObject ? member.toObject() : member);
   }
 
   const key = `${projectId}:${userId}`;
+  const dup = devStore.projectMembers.get(key);
+  if (dup) {
+    if ((dup as any).status === 'invited') throw new Error('Invitation already pending for this user');
+    throw new Error('User is already a member of this project');
+  }
   const member = {
     id: key,
     projectId,
     workspaceId,
     userId,
     role,
-    status: 'active',
+    status: 'invited',
     joinedAt: new Date(),
   };
   devStore.projectMembers.set(key, member);
-  const p = devStore.projects.get(projectId);
-  if (p?.counters) p.counters.members = (p.counters.members || 1) + 1;
+  try {
+    const p = devStore.projects.get(projectId) as any;
+    const { notifySpaceInvite } = await import('./notificationService');
+    await notifySpaceInvite(userId, actorId || String(p?.ownerId || ''), p?.name || 'a space', projectId, String(p?.workspaceId || workspaceId || ''));
+  } catch {
+    /* invite persists even if the ping fails */
+  }
   return toJSON(member);
+}
+
+/** Accept a pending space invite: flips to active (quota-checked), counts, notifies owner. */
+export async function acceptProjectInvite(projectId: string, userId: string) {
+  await assertSpaceInviteQuota(projectId, userId);
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const { ProjectMember } = await import('@klyro/db');
+    const member = await ProjectMember.findOne({
+      projectId: new mongoose.Types.ObjectId(projectId),
+      userId: new mongoose.Types.ObjectId(userId),
+    });
+    if (!member) throw new Error('No invitation found for this space');
+    if ((member as any).status === 'active') return toJSON(member.toObject());
+    (member as any).status = 'active';
+    await member.save();
+    await Project.updateOne(
+      { _id: new mongoose.Types.ObjectId(projectId) },
+      { $inc: { 'counters.members': 1 } }
+    );
+    const proj = await Project.findById(projectId).select('name ownerId').lean();
+    try {
+      const { notifySpaceInviteAccepted, updateSpaceInviteNotifications } = await import('./notificationService');
+      await updateSpaceInviteNotifications(userId, projectId, 'accepted', 'You joined the space.');
+      await notifySpaceInviteAccepted(toId((proj as any)?.ownerId || ''), userId, (proj as any)?.name || 'a space', projectId);
+    } catch {
+      /* acceptance persists even if the ping fails */
+    }
+    return toJSON(member.toObject());
+  }
+  const key = `${projectId}:${userId}`;
+  const member = devStore.projectMembers.get(key) as any;
+  if (!member) throw new Error('No invitation found for this space');
+  if (member.status === 'active') return toJSON(member);
+  member.status = 'active';
+  devStore.projectMembers.set(key, member);
+  const p = devStore.projects.get(projectId) as any;
+  if (p?.counters) p.counters.members = (p.counters.members || 1) + 1;
+  try {
+    const { notifySpaceInviteAccepted, updateSpaceInviteNotifications } = await import('./notificationService');
+    await updateSpaceInviteNotifications(userId, projectId, 'accepted', 'You joined the space.');
+    await notifySpaceInviteAccepted(String(p?.ownerId || ''), userId, p?.name || 'a space', projectId);
+  } catch {
+    /* acceptance persists even if the ping fails */
+  }
+  return toJSON(member);
+}
+
+/** Decline a pending space invite: removes the row, notifies owner. */
+export async function declineProjectInvite(projectId: string, userId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const { ProjectMember } = await import('@klyro/db');
+    const member = await ProjectMember.findOne({
+      projectId: new mongoose.Types.ObjectId(projectId),
+      userId: new mongoose.Types.ObjectId(userId),
+    });
+    if (!member) throw new Error('No invitation found for this space');
+    if ((member as any).status === 'active') throw new Error('You are already a member of this space');
+    const proj = await Project.findById(projectId).select('name ownerId').lean();
+    await ProjectMember.deleteOne({ _id: (member as any)._id });
+    try {
+      const { notifySpaceInviteDeclined, updateSpaceInviteNotifications } = await import('./notificationService');
+      await updateSpaceInviteNotifications(userId, projectId, 'declined', 'You declined the invitation.');
+      await notifySpaceInviteDeclined(toId((proj as any)?.ownerId || ''), userId, (proj as any)?.name || 'a space', projectId);
+    } catch {
+      /* decline persists even if the ping fails */
+    }
+    return { success: true };
+  }
+  const key = `${projectId}:${userId}`;
+  const member = devStore.projectMembers.get(key) as any;
+  if (!member) throw new Error('No invitation found for this space');
+  if (member.status === 'active') throw new Error('You are already a member of this space');
+  const p = devStore.projects.get(projectId) as any;
+  devStore.projectMembers.delete(key);
+  try {
+    const { notifySpaceInviteDeclined, updateSpaceInviteNotifications } = await import('./notificationService');
+    await updateSpaceInviteNotifications(userId, projectId, 'declined', 'You declined the invitation.');
+    await notifySpaceInviteDeclined(String(p?.ownerId || ''), userId, p?.name || 'a space', projectId);
+  } catch {
+    /* decline persists even if the ping fails */
+  }
+  return { success: true };
+}
+
+/** Pending invites for a space (owner/admin view + rescind). */
+export async function getProjectInvitees(projectId: string) {
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const { ProjectMember, User } = await import('@klyro/db');
+    const rows = await ProjectMember.find({
+      projectId: new mongoose.Types.ObjectId(projectId),
+      status: 'invited',
+    }).lean();
+    const userIds = rows.map((m) => (m as any).userId);
+    const users = userIds.length
+      ? await User.find({ _id: { $in: userIds } }).select('email username name avatarUrl').lean()
+      : [];
+    const userMap = new Map(users.map((u) => [(u as any)._id.toString(), u]));
+    return rows.map((m: any) => ({ ...toJSON(m), user: userMap.get(m.userId.toString()) ? toJSON(userMap.get(m.userId.toString())) : null }));
+  }
+  const list: any[] = [];
+  for (const m of devStore.projectMembers.values()) {
+    if (String((m as any).projectId) === projectId && (m as any).status === 'invited') {
+      const u = devStore.users.get(String((m as any).userId));
+      list.push({ ...toJSON(m), user: u ? toJSON(u) : null });
+    }
+  }
+  return list;
 }
 
 export async function updateProjectMemberRole(projectId: string, userId: string, role: string) {
