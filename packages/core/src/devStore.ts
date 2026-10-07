@@ -62,6 +62,7 @@ export interface DevStore {
   customFieldDefinitions: Map<string, any>;
   fileAssets: Map<string, any>;
   attachments: Map<string, any>;
+  bookmarks: Map<string, any>;
 }
 
 const g = globalThis as unknown as {
@@ -341,6 +342,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).attachments)) {
       for (const [k, v] of (parsed as any).attachments) store.attachments.set(k, v);
     }
+    if (Array.isArray((parsed as any).bookmarks)) {
+      for (const [k, v] of (parsed as any).bookmarks) store.bookmarks.set(k, v);
+    }
   } catch (err) {
     console.error('[devStore] Error loading local store from disk:', err);
   } finally {
@@ -408,6 +412,7 @@ export function saveDevStore() {
       customFieldDefinitions: Array.from(store.customFieldDefinitions.entries()),
       fileAssets: Array.from(store.fileAssets.entries()),
       attachments: Array.from(store.attachments.entries()),
+      bookmarks: Array.from(store.bookmarks.entries()),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
@@ -513,6 +518,7 @@ if (!g.__klyro_dev_store) {
     customFieldDefinitions: autoPersistMap(new Map()),
     fileAssets: autoPersistMap(new Map()),
     attachments: autoPersistMap(new Map()),
+    bookmarks: autoPersistMap(new Map()),
   };
 
   loadDevStoreFromDisk(store);
@@ -527,6 +533,9 @@ if (!g.__klyro_dev_store) {
   }
   if (!(g.__klyro_dev_store as any).attachments) {
     (g.__klyro_dev_store as any).attachments = autoPersistMap(new Map());
+  }
+  if (!(g.__klyro_dev_store as any).bookmarks) {
+    (g.__klyro_dev_store as any).bookmarks = autoPersistMap(new Map());
   }
   if (!(g.__klyro_dev_store as any).notes) {
     (g.__klyro_dev_store as any).notes = autoPersistMap(new Map());

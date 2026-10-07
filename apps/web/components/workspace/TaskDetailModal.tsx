@@ -94,6 +94,7 @@ import { TaskHistoryList, describeHistory, type HistoryEntry } from './TaskHisto
 import { TaskWorkLog } from './TaskWorkLog';
 import { TaskCustomFieldsSection } from './custom-fields/TaskCustomFieldsSection';
 import { CustomFieldsManagerModal } from './custom-fields/CustomFieldsManagerModal';
+import { BookmarkButton } from '@/components/bookmarks/BookmarkButton';
 
 interface TaskDetailModalProps {
   task: any | null;
@@ -2744,6 +2745,18 @@ export function TaskDetailModal({
               <UserPlus className="w-[13px] h-[13px]" />
               <span>Share</span>
             </button>
+          )}
+          {workspaceId && taskId && (
+            <BookmarkButton
+              workspaceId={workspaceId}
+              resourceType="task"
+              resourceId={taskId}
+              title={task.title || 'Untitled task'}
+              subtitle={`${taskKey || 'TASK'} · ${task.status || 'todo'}`}
+              url={projectId ? `/spaces/${projectId}/work-items/${taskId}` : `/workspace?task=${taskId}`}
+              meta={{ key: taskKey, status: task.status, priority: task.priority }}
+              className="h-7 w-7"
+            />
           )}
           <div ref={menuRef} className="relative shrink-0">
             <button

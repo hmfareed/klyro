@@ -392,6 +392,10 @@ export function CommandPalette({
           case 'action-open-shortcuts':
             router.push('/settings/shortcuts');
             return;
+          case 'open-bookmarks':
+          case 'action-open-bookmarks':
+            window.dispatchEvent(new CustomEvent('klyro:open-bookmarks'));
+            return;
           default:
             break;
         }

@@ -110,6 +110,15 @@ const STATIC_ACTIONS: GlobalSearchResultItem[] = [
     meta: { action: 'open-ai-assistant', shortcut: '⌘J' },
   },
   {
+    id: 'action-open-bookmarks',
+    title: 'Open Saved Items (Bookmarks)',
+    subtitle: 'Shortcut: ⌘B',
+    url: '#action-open-bookmarks',
+    category: 'action',
+    icon: 'Star',
+    meta: { action: 'open-bookmarks', shortcut: '⌘B' },
+  },
+  {
     id: 'action-toggle-theme',
     title: 'Toggle theme mode',
     subtitle: 'Switch between light and dark mode',

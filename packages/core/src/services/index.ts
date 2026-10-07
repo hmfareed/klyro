@@ -52,3 +52,5 @@ export * from './attachmentService';
 export * from './automationService';
 export * from './spaceTeamService';
 export * from './customFieldService';
+export * from './bookmarkService';
+
