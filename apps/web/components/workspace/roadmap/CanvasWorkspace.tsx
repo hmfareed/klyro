@@ -252,11 +252,12 @@ export interface CanvasWorkspaceProps {
     blocks?: any[];
     isBlocked?: boolean;
     unresolvedBlockersCount?: number;
+    commentsCount?: number;
   }>;
   projectMembers?: Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>;
   onCreateTask?: (input: { title: string; assignee?: string; status?: string; priority?: string; start?: string; due?: string }) => Promise<{ id: string; key?: string } | null>;
   onLinkTask?: (objectId: string, taskId: string, opts?: { displayMode?: string; theme?: string }) => void;
-  onOpenTask?: (taskId: string) => void;
+  onOpenTask?: (taskId: string, initialTab?: string) => void;
   onConnectionSemanticChange?: (conn: CanvasConnection) => void;
   currentProject?: unknown;
   onClose?: () => void;
@@ -1558,6 +1559,7 @@ export function CanvasWorkspace({
                 blocks: t?.blocks,
                 isBlocked: t?.isBlocked,
                 unresolvedBlockersCount: t?.unresolvedBlockersCount,
+                commentsCount: (t as any)?.commentsCount ?? (Array.isArray((t as any)?.comments) ? (t as any)?.comments.length : 0),
                 displayMode: opts.displayMode,
                 theme: opts.theme,
               },

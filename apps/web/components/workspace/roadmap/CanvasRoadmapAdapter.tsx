@@ -214,6 +214,7 @@ export function convertItemToCanvasObject(item: any, index: number): CanvasObjec
       blocks: item.blocks ?? item.content?.blocks ?? (item.liveData as any)?.blocks,
       isBlocked: item.isBlocked ?? item.content?.isBlocked ?? (item.liveData as any)?.isBlocked,
       unresolvedBlockersCount: item.unresolvedBlockersCount ?? item.content?.unresolvedBlockersCount ?? (item.liveData as any)?.unresolvedBlockersCount,
+      commentsCount: item.commentsCount ?? item.content?.commentsCount ?? (item.liveData as any)?.commentsCount ?? (Array.isArray(item.comments) ? item.comments.length : undefined),
       metric: item.content?.metric,
       value: item.content?.value,
       source: item.content?.source,
@@ -307,6 +308,7 @@ function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown
       blocks: live?.blocks,
       isBlocked: live?.isBlocked,
       unresolvedBlockersCount: live?.unresolvedBlockersCount,
+      commentsCount: live?.commentsCount,
       metric: live?.metric,
       value: live?.value,
       source: live?.source,
@@ -630,11 +632,13 @@ export function CanvasRoadmapAdapter({
       blocks?: any[];
       isBlocked?: boolean;
       unresolvedBlockersCount?: number;
+      commentsCount?: number;
     }>
   >([]);
   const [projectMembers, setProjectMembers] = useState<Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>>([]);
   const [initialViewport, setInitialViewport] = useState<{ x: number; y: number; zoom: number } | undefined>(undefined);
   const [activeTaskIdForModal, setActiveTaskIdForModal] = useState<string | null>(null);
+  const [modalInitialTab, setModalInitialTab] = useState<string | undefined>(undefined);
   const [activeTaskData, setActiveTaskData] = useState<any | null>(null);
   const [loadingTaskModal, setLoadingTaskModal] = useState<boolean>(false);
   const lastPayloadRef = useRef<string | null>(null);
@@ -708,6 +712,12 @@ export function CanvasRoadmapAdapter({
             typeof t.unresolvedBlockersCount === 'number'
               ? t.unresolvedBlockersCount
               : rawBlockedBy.length;
+          const commentsCount =
+            typeof t.commentsCount === 'number'
+              ? t.commentsCount
+              : Array.isArray(t.comments)
+              ? t.comments.length
+              : 0;
           return {
             id: t.id ?? t._id,
             key: t.key,
@@ -720,6 +730,7 @@ export function CanvasRoadmapAdapter({
             blocks: rawBlocks,
             isBlocked,
             unresolvedBlockersCount,
+            commentsCount,
           };
         });
         setProjectTasks(tasksData);
@@ -972,7 +983,8 @@ export function CanvasRoadmapAdapter({
   );
 
   const handleOpenTask = useCallback(
-    async (taskId: string) => {
+    async (taskId: string, initialTab?: string) => {
+      setModalInitialTab(initialTab);
       setActiveTaskIdForModal(taskId);
       const cached = projectTasks.find((t) => t.id === taskId);
       setActiveTaskData(cached ? { ...cached, id: taskId } : { id: taskId, title: 'Loading…' });
@@ -1250,9 +1262,11 @@ export function CanvasRoadmapAdapter({
       {activeTaskIdForModal && (
         <TaskDetailModal
           task={activeTaskData}
+          initialTab={modalInitialTab}
           onClose={() => {
             setActiveTaskIdForModal(null);
             setActiveTaskData(null);
+            setModalInitialTab(undefined);
             refreshProjectTasks();
           }}
           onUpdate={handleUpdateTaskDetail}
