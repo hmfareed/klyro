@@ -996,6 +996,32 @@ export default function WorkspaceDashboard() {
     }
   };
 
+  // Open task detail by ID (used by Roadmap canvas, deep links, notifications)
+  const handleOpenTaskById = useCallback(async (taskId: string) => {
+    const existing = tasks.find((t) => (t.id || t._id) === taskId);
+    if (existing) {
+      setSelectedTask(existing);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}?include=subtasks,dependencies,comments`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          const task = json.data;
+          if (json.included) {
+            task.dependencies = json.included.dependencies;
+            task.comments = json.included.comments;
+            task.subtasks = json.included.subtasks;
+          }
+          setSelectedTask(task);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to open task:', err);
+    }
+  }, [tasks]);
+
   // Delete one, several, or all projects (cascade: tasks, roadmaps, …).
   const handleDeleteProjects = async (ids: string[]) => {
     const wsId = currentWorkspace?.id || currentWorkspace?._id;
@@ -2529,6 +2555,7 @@ export default function WorkspaceDashboard() {
               projects={displayProjects}
               onSelectProject={(p) => setCurrentProject(p)}
               onCreateProject={() => setActiveModal('create-project')}
+              onOpenTask={handleOpenTaskById}
             />
           )}
 
@@ -3163,6 +3190,7 @@ export default function WorkspaceDashboard() {
                     projects={displayProjects}
                     onSelectProject={(p) => setCurrentProject(p)}
                     onCreateProject={() => setActiveModal('create-project')}
+                    onOpenTask={handleOpenTaskById}
                   />
                 )}
 

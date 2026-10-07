@@ -39,6 +39,7 @@ interface RoadmapViewProps {
   onSelectProject?: (proj: any) => void;
   onCreateProject?: () => void;
   onAddItem?: () => void;
+  onOpenTask?: (taskId: string) => void;
 }
 
 const DEFAULT_LANES = [
@@ -56,7 +57,7 @@ const STATUS_CONFIG: Record<string, { label: string; class: string; dot: string 
   blocked: { label: 'Blocked', class: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' },
 };
 
-export function RoadmapView({ currentProject, projects = [], onSelectProject, onCreateProject }: RoadmapViewProps) {
+export function RoadmapView({ currentProject, projects = [], onSelectProject, onCreateProject, onOpenTask }: RoadmapViewProps) {
   const [roadmaps, setRoadmaps] = useState<any[]>([]);
   const [activeRoadmap, setActiveRoadmap] = useState<any | null>(null);
   const [items, setItems] = useState<any[]>([]);
@@ -845,8 +846,45 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
     }, [dedupedItems]);
 
     const canvasConnections = useMemo(() => {
-      return dedupedConnections.map(convertApiConnectionToCanvas);
-    }, [dedupedConnections]);
+      const list = dedupedConnections.map(convertApiConnectionToCanvas);
+      const connPairs = new Set(list.map((c) => `${c.sourceObjectId}->${c.targetObjectId}`));
+      for (const itemB of dedupedItems ?? []) {
+        const rawBlockedBy: any[] = Array.isArray(itemB.blockedBy) ? itemB.blockedBy : [];
+        if (rawBlockedBy.length === 0) continue;
+        const itemBId = String(itemB.id ?? itemB._id);
+        for (const blocker of rawBlockedBy) {
+          const blockerId = typeof blocker === 'object' && blocker !== null ? (blocker.id ?? blocker._id) : blocker;
+          if (!blockerId) continue;
+          const itemA = (dedupedItems ?? []).find(
+            (x: any) => String(x.linkedTaskId || x.id || x._id) === String(blockerId)
+          );
+          if (!itemA) continue;
+          const itemAId = String(itemA.id ?? itemA._id);
+          const pairKey = `${itemAId}->${itemBId}`;
+          if (!connPairs.has(pairKey)) {
+            connPairs.add(pairKey);
+            list.push({
+              id: `dep-${itemAId}-${itemBId}`,
+              sourceObjectId: itemAId,
+              targetObjectId: itemBId,
+              sourceAnchor: 'right',
+              targetAnchor: 'left',
+              connectorType: 'elbow',
+              startArrow: 'none',
+              endArrow: 'arrow',
+              label: 'Blocks',
+              style: {
+                stroke: '#EF4444',
+                strokeWidth: 2,
+                strokeDash: 'dashed',
+              },
+              semanticType: 'blocks',
+            });
+          }
+        }
+      }
+      return list;
+    }, [dedupedConnections, dedupedItems]);
 
     const noop = useCallback(() => {}, []);
 
@@ -907,7 +945,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
         }}
       >
         <div
-          className="absolute origin-top-left pointer-events-none"
+          className="absolute origin-top-left pointer-events-none [&>*]:pointer-events-auto"
           style={{
             width: 4000,
             height: 4000,
@@ -927,6 +965,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 onMouseDown={noop}
                 onDoubleClick={noop}
                 onContextMenu={noop}
+                onOpenTask={onOpenTask}
               />
             ))}
 
@@ -949,8 +988,14 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 isSelected={false}
                 zoom={zoom}
                 onMouseDown={noop}
-                onDoubleClick={noop}
+                onDoubleClick={(e, o) => {
+                  const tid = o.linkedTaskId || (o.liveData as any)?.taskId || (o.liveData as any)?.id;
+                  if (tid && onOpenTask) {
+                    onOpenTask(tid);
+                  }
+                }}
                 onContextMenu={noop}
+                onOpenTask={onOpenTask}
               />
             ))}
         </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
+import { ShieldAlert, ArrowRight, ExternalLink } from 'lucide-react';
 import type { CanvasObject, CanvasStyle, ShapeKind, CanvasEngineAPI } from './useCanvasEngine';
 
 // ---------------------------------------------------------------------------
@@ -17,6 +18,7 @@ interface CanvasObjectRendererProps {
   onConnectionPointMouseDown?: (e: React.MouseEvent, obj: CanvasObject, anchor: 'top' | 'right' | 'bottom' | 'left') => void;
   onResizeStart?: (e: React.MouseEvent, obj: CanvasObject, handleIndex: number) => void;
   showConnectionPoints?: boolean;
+  onOpenTask?: (taskId: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -536,11 +538,11 @@ function FrameRenderer({ obj }: { obj: CanvasObject }) {
   );
 }
 
-// ── Task (enterprise: display modes, themes, show toggles) ────────────────
+// ── Task (enterprise: display modes, themes, show toggles, live dependencies) ──
 
 type TaskShow = { key?: boolean; status?: boolean; assignee?: boolean; dates?: boolean; progress?: boolean; priority?: boolean };
 
-function TaskRenderer({ obj }: { obj: CanvasObject }) {
+function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (taskId: string) => void }) {
   const live = obj.liveData as Record<string, unknown> | undefined;
   const displayMode = (live?.displayMode as string | undefined) ?? 'detailed';
   const theme = (live?.theme as string | undefined) ?? 'blue';
@@ -561,12 +563,31 @@ function TaskRenderer({ obj }: { obj: CanvasObject }) {
   const avatarUrl = live?.avatarUrl as string | undefined;
   const progress = typeof live?.progress === 'number' ? (live.progress as number) : 0;
 
+  // Blocker & dependency live state
+  const rawBlockedBy = (live?.blockedBy as any[]) ?? [];
+  const rawBlocks = (live?.blocks as any[]) ?? [];
+  const isBlocked = Boolean(
+    live?.isBlocked ||
+    (rawBlockedBy.length > 0 && status !== 'done' && status !== 'canceled') ||
+    status === 'blocked'
+  );
+  const unresolvedBlockersCount = typeof live?.unresolvedBlockersCount === 'number'
+    ? (live.unresolvedBlockersCount as number)
+    : rawBlockedBy.length;
+  const blocksCount = typeof live?.blocksCount === 'number'
+    ? (live.blocksCount as number)
+    : rawBlocks.length;
+
   const cardBg = obj.style?.fill && obj.style.fill !== '#6366f1' ? obj.style.fill : '#ffffff';
   const shadow = obj.style?.shadow === 'none' ? 'none' : obj.style?.shadow === 'medium' ? '0 4px 12px rgba(0,0,0,0.12)' : '0 1px 4px rgba(0,0,0,0.06)';
 
+  // Left accent strip turns warning rose/red when the task is blocked!
+  const stripColor = isBlocked ? '#ef4444' : accentColor;
+  const borderColor = isBlocked ? '#fca5a5' : (obj.style?.stroke ?? '#e2e8f0');
+
   const shell = (children: React.ReactNode) => (
-    <div style={{ width: '100%', height: '100%', background: cardBg, borderRadius: obj.style?.borderRadius ?? 12, border: `1px solid ${obj.style?.stroke ?? '#e2e8f0'}`, boxShadow: shadow, display: 'flex', overflow: 'hidden', boxSizing: 'border-box' }}>
-      <div style={{ width: 4, flexShrink: 0, background: accentColor }} />
+    <div style={{ width: '100%', height: '100%', background: cardBg, borderRadius: obj.style?.borderRadius ?? 12, border: `1px solid ${borderColor}`, boxShadow: shadow, display: 'flex', overflow: 'hidden', boxSizing: 'border-box' }}>
+      <div style={{ width: 4, flexShrink: 0, background: stripColor }} />
       <div style={{ flex: 1, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 4, overflow: 'hidden', minWidth: 0 }}>
         {children}
       </div>
@@ -578,6 +599,120 @@ function TaskRenderer({ obj }: { obj: CanvasObject }) {
       {obj.text || 'Untitled task'}
     </div>
   );
+
+  const taskKeyEl = show.key && taskKey ? (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+        if (tid && onOpenTask) onOpenTask(tid);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+          if (tid && onOpenTask) onOpenTask(tid);
+        }
+      }}
+      title="Click to open task details"
+      style={{
+        fontSize: 10,
+        fontWeight: 700,
+        color: '#64748b',
+        letterSpacing: '0.05em',
+        userSelect: 'none',
+        lineHeight: 1,
+        cursor: onOpenTask ? 'pointer' : 'default',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+      }}
+    >
+      <span>{taskKey}</span>
+      {onOpenTask && <ExternalLink size={9} style={{ opacity: 0.6 }} />}
+    </span>
+  ) : null;
+
+  const blockerBadge = isBlocked ? (
+    <span
+      role="button"
+      tabIndex={0}
+      title={`Blocked by ${unresolvedBlockersCount > 0 ? `${unresolvedBlockersCount} task(s)` : 'unresolved task'}. Click to view details.`}
+      onClick={(e) => {
+        e.stopPropagation();
+        const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+        if (tid && onOpenTask) onOpenTask(tid);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+          if (tid && onOpenTask) onOpenTask(tid);
+        }
+      }}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        fontSize: 9,
+        fontWeight: 700,
+        color: '#b91c1c',
+        background: '#fef2f2',
+        border: '1px solid #fecaca',
+        borderRadius: 6,
+        padding: '1px 5px',
+        cursor: onOpenTask ? 'pointer' : 'default',
+        userSelect: 'none',
+        lineHeight: 1.2,
+      }}
+    >
+      <ShieldAlert size={10} color="#dc2626" />
+      {unresolvedBlockersCount > 1 ? `Blocked (${unresolvedBlockersCount})` : 'Blocked'}
+    </span>
+  ) : null;
+
+  const blocksBadge = blocksCount > 0 ? (
+    <span
+      role="button"
+      tabIndex={0}
+      title={`Blocks ${blocksCount} other task(s). Click to view details.`}
+      onClick={(e) => {
+        e.stopPropagation();
+        const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+        if (tid && onOpenTask) onOpenTask(tid);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+          if (tid && onOpenTask) onOpenTask(tid);
+        }
+      }}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        fontSize: 9,
+        fontWeight: 600,
+        color: '#c2410c',
+        background: '#fff7ed',
+        border: '1px solid #fed7aa',
+        borderRadius: 6,
+        padding: '1px 5px',
+        cursor: onOpenTask ? 'pointer' : 'default',
+        userSelect: 'none',
+        lineHeight: 1.2,
+      }}
+    >
+      <ArrowRight size={9} color="#ea580c" />
+      Blocks {blocksCount}
+    </span>
+  ) : null;
 
   const statusEl = show.status ? (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 600, color: statusColor(status), background: statusBg(status), borderRadius: 999, padding: '1px 7px', userSelect: 'none', textTransform: 'capitalize' }}>
@@ -630,19 +765,34 @@ function TaskRenderer({ obj }: { obj: CanvasObject }) {
     return shell(
       <>
         {titleEl}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{statusEl}{show.assignee && assignee ? <span style={{ fontSize: 10, color: '#64748b' }}>{assignee}</span> : null}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          {statusEl}
+          {blockerBadge}
+          {blocksBadge}
+          {show.assignee && assignee ? <span style={{ fontSize: 10, color: '#64748b' }}>{assignee}</span> : null}
+        </div>
       </>
     );
   }
 
   if (displayMode === 'minimal') {
-    return shell(<div style={{ flex: 1, display: 'flex', alignItems: 'center', fontSize: 12, fontWeight: 600, color: '#1e293b' }}>{obj.text || 'Task'}</div>);
+    return shell(
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {obj.text || 'Task'}
+        </span>
+        {blockerBadge}
+      </div>
+    );
   }
 
   if (displayMode === 'progress') {
     return shell(
       <>
-        {titleEl}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          {titleEl}
+          {blockerBadge}
+        </div>
         <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{Math.round(progress)}%</div>
         {progressEl}
         {metaLine}
@@ -653,12 +803,15 @@ function TaskRenderer({ obj }: { obj: CanvasObject }) {
   // standard + detailed + timeline
   return shell(
     <>
-      {show.key && taskKey ? (
-        <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', letterSpacing: '0.05em', userSelect: 'none', lineHeight: 1 }}>{taskKey}</span>
-      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 0 }}>
+        {taskKeyEl}
+        {blockerBadge}
+      </div>
       {titleEl}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
         {statusEl}
+        {!isBlocked && blocksBadge}
+        {isBlocked && blocksBadge}
         {show.priority && priority ? (
           <span style={{ fontSize: 9, fontWeight: 600, padding: '1px 5px', borderRadius: 4, textTransform: 'capitalize', userSelect: 'none', ...priorityBadgeStyle(priority) }}>{priority}</span>
         ) : null}
@@ -1377,7 +1530,7 @@ function ConnectionPoints({ obj, zoom, onConnectionPointMouseDown }: ConnectionP
 // Inner content dispatcher
 // ---------------------------------------------------------------------------
 
-function ObjectContent({ obj }: { obj: CanvasObject }) {
+function ObjectContent({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (taskId: string) => void }) {
   switch (obj.type) {
     case 'shape':
       return <ShapeRenderer obj={obj} />;
@@ -1402,7 +1555,7 @@ function ObjectContent({ obj }: { obj: CanvasObject }) {
     case 'file':
       return <FileRenderer obj={obj} />;
     case 'task':
-      return <TaskRenderer obj={obj} />;
+      return <TaskRenderer obj={obj} onOpenTask={onOpenTask} />;
     case 'milestone':
       return <MilestoneRenderer obj={obj} />;
     case 'goal':
@@ -1463,6 +1616,7 @@ export function CanvasObjectRenderer({
   onConnectionPointMouseDown,
   onResizeStart,
   showConnectionPoints = false,
+  onOpenTask,
 }: CanvasObjectRendererProps) {
   const [isHovered, setIsHovered] = useState(false);
 
@@ -1522,7 +1676,7 @@ export function CanvasObjectRenderer({
       onMouseLeave={handleMouseLeave}
     >
       {/* Object content */}
-      <ObjectContent obj={obj} />
+      <ObjectContent obj={obj} onOpenTask={onOpenTask} />
 
       {/* Selection handles (8-point resize) */}
       {isSelected && <SelectionHandles zoom={zoom} onResizeStart={handleResizeStart} />}

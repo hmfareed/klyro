@@ -170,7 +170,7 @@ export interface CanvasEngineAPI {
 
   // Object CRUD
   addObject(obj: Omit<CanvasObject, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): string;
-  updateObject(id: string, updates: Partial<CanvasObject>): void;
+  updateObject(id: string, updates: Partial<CanvasObject>, options?: { recordHistory?: boolean }): void;
   deleteObject(id: string): void;
   deleteSelected(): void;
 
@@ -201,7 +201,7 @@ export interface CanvasEngineAPI {
 
   // Connections
   addConnection(conn: Omit<CanvasConnection, 'id'>): string;
-  updateConnection(id: string, updates: Partial<CanvasConnection>): void;
+  updateConnection(id: string, updates: Partial<CanvasConnection>, options?: { recordHistory?: boolean }): void;
   deleteConnection(id: string): void;
 
   // Viewport
@@ -745,8 +745,10 @@ export function useCanvasEngine(
   );
 
   const updateObject = useCallback(
-    (id: string, updates: Partial<CanvasObject>) => {
-      pushHistory(reducerState.objects, reducerState.connections);
+    (id: string, updates: Partial<CanvasObject>, options?: { recordHistory?: boolean }) => {
+      if (options?.recordHistory !== false) {
+        pushHistory(reducerState.objects, reducerState.connections);
+      }
       dispatch({ type: 'UPDATE_OBJECT', id, updates });
     },
     [reducerState.objects, reducerState.connections, pushHistory]
@@ -937,8 +939,10 @@ export function useCanvasEngine(
   );
 
   const updateConnection = useCallback(
-    (id: string, updates: Partial<CanvasConnection>) => {
-      pushHistory(reducerState.objects, reducerState.connections);
+    (id: string, updates: Partial<CanvasConnection>, options?: { recordHistory?: boolean }) => {
+      if (options?.recordHistory !== false) {
+        pushHistory(reducerState.objects, reducerState.connections);
+      }
       dispatch({ type: 'UPDATE_CONNECTION', id, updates });
     },
     [reducerState.objects, reducerState.connections, pushHistory]
