@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, globalSearch } from '@klyro/core';
+import type { GlobalSearchCategory } from '@klyro/types';
 import { getSession } from '@/lib/session';
 
 /**
- * GET /api/v1/search?workspaceId=...&q=...
- * Universal search endpoint across tasks, projects, channels, people, roadmaps, and commands.
+ * GET /api/v1/search?workspaceId=...&q=...&limit=20&categories=task,project
+ * Universal enterprise search endpoint across tasks, projects, channels, people,
+ * roadmaps, milestones, meetings, files, notes, repositories, and actions.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -21,9 +23,17 @@ export async function GET(req: NextRequest) {
     }
 
     const query = searchParams.get('q') || '';
-    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 20;
+    const limit = searchParams.get('limit') ? Math.min(parseInt(searchParams.get('limit')!, 10) || 20, 100) : 20;
 
-    const data = await globalSearch(session.sub, workspaceId, query, limit);
+    const categoriesParam = searchParams.get('categories') || searchParams.get('category');
+    const categories = categoriesParam
+      ? (categoriesParam
+          .split(',')
+          .map((c) => c.trim().toLowerCase())
+          .filter(Boolean) as GlobalSearchCategory[])
+      : undefined;
+
+    const data = await globalSearch(session.sub, workspaceId, query, { limit, categories });
     return NextResponse.json({ data });
   } catch (err: any) {
     const status = err.message?.startsWith('Forbidden') ? 403 : 400;

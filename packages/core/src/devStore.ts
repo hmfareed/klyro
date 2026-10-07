@@ -60,6 +60,8 @@ export interface DevStore {
   workLogs: Map<string, any>;
   comments: Map<string, any>;
   customFieldDefinitions: Map<string, any>;
+  fileAssets: Map<string, any>;
+  attachments: Map<string, any>;
 }
 
 const g = globalThis as unknown as {
@@ -333,6 +335,12 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).customFieldDefinitions)) {
       for (const [k, v] of (parsed as any).customFieldDefinitions) store.customFieldDefinitions.set(k, v);
     }
+    if (Array.isArray((parsed as any).fileAssets)) {
+      for (const [k, v] of (parsed as any).fileAssets) store.fileAssets.set(k, v);
+    }
+    if (Array.isArray((parsed as any).attachments)) {
+      for (const [k, v] of (parsed as any).attachments) store.attachments.set(k, v);
+    }
   } catch (err) {
     console.error('[devStore] Error loading local store from disk:', err);
   } finally {
@@ -398,6 +406,8 @@ export function saveDevStore() {
       workLogs: Array.from(store.workLogs.entries()),
       comments: Array.from(store.comments.entries()),
       customFieldDefinitions: Array.from(store.customFieldDefinitions.entries()),
+      fileAssets: Array.from(store.fileAssets.entries()),
+      attachments: Array.from(store.attachments.entries()),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
@@ -501,6 +511,8 @@ if (!g.__klyro_dev_store) {
     workLogs: autoPersistMap(new Map()),
     comments: autoPersistMap(new Map()),
     customFieldDefinitions: autoPersistMap(new Map()),
+    fileAssets: autoPersistMap(new Map()),
+    attachments: autoPersistMap(new Map()),
   };
 
   loadDevStoreFromDisk(store);
@@ -509,6 +521,15 @@ if (!g.__klyro_dev_store) {
 } else {
   if (!(g.__klyro_dev_store as any).customFieldDefinitions) {
     (g.__klyro_dev_store as any).customFieldDefinitions = autoPersistMap(new Map());
+  }
+  if (!(g.__klyro_dev_store as any).fileAssets) {
+    (g.__klyro_dev_store as any).fileAssets = autoPersistMap(new Map());
+  }
+  if (!(g.__klyro_dev_store as any).attachments) {
+    (g.__klyro_dev_store as any).attachments = autoPersistMap(new Map());
+  }
+  if (!(g.__klyro_dev_store as any).notes) {
+    (g.__klyro_dev_store as any).notes = autoPersistMap(new Map());
   }
   g.__klyro_dev_store.users = autoPersistMap(g.__klyro_dev_store.users);
   g.__klyro_dev_store.onboardingProgress = autoPersistMap(

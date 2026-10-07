@@ -58,6 +58,7 @@ import { AskAiToolbarButton, AskAiQueryBar, AskAiAnswerPanel, type AskAiAnswer, 
 import { SprintPanels } from '@/components/workspace/SprintPanels';
 import { SpaceTabBar, PERSONAL_SPACE_TABS } from '@/components/workspace/SpaceTabBar';
 import { SpaceHeaderMenu } from '@/components/workspace/SpaceHeaderMenu';
+import { CommandPalette } from '@/components/search/CommandPalette';
 import { PortalView } from '@/components/workspace/PortalView';
 import { MilestonesView } from '@/components/workspace/MilestonesView';
 import { RoadmapView } from '@/components/workspace/RoadmapView';
@@ -245,6 +246,13 @@ export default function WorkspaceDashboard() {
     window.history.replaceState(null, '', qs ? `/workspace?${qs}` : '/workspace');
   }, [selectedTask]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpenCreateTask = () => setShowCreateTask(true);
+    window.addEventListener('klyro:open-create-task', handleOpenCreateTask);
+    return () => window.removeEventListener('klyro:open-create-task', handleOpenCreateTask);
+  }, []);
   // Spec §46-47: My Tasks sections + Join Task + Share (?tf= deep link)
   const [myTasksFilter, setMyTasksFilter] = useState(() => {
     const v = urlState.current?.tf;
@@ -1984,20 +1992,21 @@ export default function WorkspaceDashboard() {
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#F8FAFC] dark:bg-black">
         {/* Top Navbar — slim Jira-style bar */}
         <header className="h-12 border-b border-[#EDF1F7] dark:border-zinc-800 px-4 flex items-center justify-between flex-shrink-0 bg-white dark:bg-black">
-          {/* Quick Search */}
-          <div className="relative w-96 max-w-[45vw]">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
-            <input
-              type="text"
-              placeholder="Search anything..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-lg pl-9 pr-14 py-1.5 text-xs text-slate-700 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:bg-white dark:focus:bg-zinc-900 focus:border-[#0C66E4] dark:focus:border-[#0C66E4] transition"
-            />
+          {/* Quick Search & Command Palette trigger */}
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label="Search Klyro (⌘K)"
+            className="relative w-96 max-w-[45vw] text-left group"
+          >
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 group-hover:text-slate-600 dark:group-hover:text-zinc-300 transition" />
+            <div className="w-full bg-[#F1F5F9] dark:bg-zinc-900 border border-transparent dark:border-zinc-800 group-hover:border-slate-300 dark:group-hover:border-zinc-700 rounded-lg pl-9 pr-14 py-1.5 text-xs text-slate-500 dark:text-zinc-400 group-hover:text-slate-700 dark:group-hover:text-zinc-200 transition">
+              Search anything...
+            </div>
             <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-zinc-400 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded px-1 py-px">
               ⌘K
             </kbd>
-          </div>
+          </button>
 
           {/* User & Notification Controls */}
           <div className="flex items-center gap-1.5">
@@ -4198,6 +4207,15 @@ export default function WorkspaceDashboard() {
           }}
         />
       )}
+      {/* ---------------- UNIVERSAL COMMAND PALETTE (Cmd+K) ---------------- */}
+      <CommandPalette
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        workspaceId={currentWorkspace?.id || currentWorkspace?._id || null}
+        onOpenAiAssistant={() => setActiveNav('AI Assistant')}
+        onOpenCreateTask={() => setShowCreateTask(true)}
+        onOpenCreateSpace={() => setActiveModal('create-project')}
+      />
     </div>
     </>
   );
