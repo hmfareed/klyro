@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { connectDB } from '@klyro/db';
-import { isMongoAvailable } from '../devStore';
+import { isMongoAvailable, devStore } from '../devStore';
 import {
   generateProjectSummary,
   identifyProjectBlockers,
@@ -12,7 +12,7 @@ import {
   callLlmWithHistory,
   type LlmMessage,
 } from './aiService';
-import type { AiChatMessageInput, AiChatResponse, AiEventDraft } from '@klyro/types';
+import type { AiChatMessageInput, AiChatResponse, AiEventDraft, AiTaskDraft } from '@klyro/types';
 
 
 function toOid(id?: string | null): mongoose.Types.ObjectId | null {
@@ -35,6 +35,7 @@ export type AiIntent =
   | 'task_search'
   | 'meeting_summary'
   | 'schedule_event'
+  | 'create_task'
   | 'freeform';
 
 /**
@@ -46,11 +47,20 @@ export function detectIntent(message: string): AiIntent {
 
   // Calendar / Meeting scheduling intent
   if (
-    /\b(schedule|book|set up|create|plan|organize)\b.*\b(meeting|event|sync|standup|call|calendar|retro|retrospective|review|session)\b/i.test(m) ||
+    /\b(schedule|book|set up|plan|organize)\b.*\b(meeting|event|sync|standup|call|calendar|retro|retrospective|review|session)\b/i.test(m) ||
     /\b(add to|put on)\b.*\bcalendar\b/i.test(m) ||
     /\bcalendar event\b/i.test(m)
   ) {
     return 'schedule_event';
+  }
+
+  // Task proposal intent (§11.2)
+  if (
+    /\b(create|add|new|make|open|file)\b.*\b(task|ticket|todo|bug|issue|feature|item)\b/i.test(m) ||
+    /\b(task to|todo to|ticket to)\b/i.test(m) ||
+    /\bcreate a task\b/i.test(m)
+  ) {
+    return 'create_task';
   }
 
   if (/\b(summar(ize|y)|overview|status|progress|how (are|is) (we|it) doing|project (status|update))\b/.test(m)) {
@@ -158,6 +168,126 @@ export function getFastPathResponse(message: string): string | null {
 }
 
 /**
+ * Generates an interactive structured task proposal from user natural language (§11.2).
+ */
+export async function draftTaskProposal(
+  userId: string,
+  workspaceId: string,
+  message: string,
+  projectId?: string
+): Promise<{
+  answer: string;
+  taskDraft: AiTaskDraft;
+  citations: AiChatResponse['citations'];
+}> {
+  let title = message
+    .replace(/^.*?\b(create|add|new|make|open|file)\s+(a\s+|an\s+)?(task|ticket|todo|bug|issue|feature|item)\s+(to|for|about)?\s+/i, '')
+    .replace(/^.*?\b(task to|todo to|ticket to)\s+/i, '')
+    .trim();
+
+  if (!title || title.length < 3) {
+    title = message.slice(0, 50).trim();
+  }
+
+  title = title.charAt(0).toUpperCase() + title.slice(1);
+
+  const lower = message.toLowerCase();
+  let priority: 'low' | 'medium' | 'high' | 'urgent' = 'medium';
+  if (lower.includes('urgent') || lower.includes('critical') || lower.includes('asap') || lower.includes('p0')) {
+    priority = 'urgent';
+    title = title.replace(/!urgent|p:urgent|\basap\b|\bcritical\b/gi, '').trim();
+  } else if (lower.includes('high priority') || lower.includes('!high') || lower.includes('important') || lower.includes('p1')) {
+    priority = 'high';
+    title = title.replace(/!high|p:high|\bhigh priority\b|\bimportant\b/gi, '').trim();
+  } else if (lower.includes('low priority') || lower.includes('!low') || lower.includes('minor') || lower.includes('p3')) {
+    priority = 'low';
+    title = title.replace(/!low|p:low|\blow priority\b/gi, '').trim();
+  }
+
+  title = title.replace(/[.!?]+$/, '').trim();
+
+  let targetProjectId = projectId;
+  let targetProjectName = '';
+  try {
+    const mongoOk = await isMongoAvailable();
+    if (mongoOk) {
+      await connectDB();
+      const { Project } = await import('@klyro/db');
+      if (targetProjectId && mongoose.Types.ObjectId.isValid(targetProjectId)) {
+        const p = await Project.findById(targetProjectId).select('name key').lean();
+        if (p) targetProjectName = (p as any).name;
+      } else if (workspaceId && mongoose.Types.ObjectId.isValid(workspaceId)) {
+        const firstP = await Project.findOne({ workspaceId: new mongoose.Types.ObjectId(workspaceId) })
+          .select('name key _id')
+          .lean();
+        if (firstP) {
+          targetProjectId = (firstP as any)._id.toString();
+          targetProjectName = (firstP as any).name;
+        }
+      }
+    } else {
+      if (targetProjectId) {
+        const p = devStore.projects.get(targetProjectId);
+        if (p) targetProjectName = p.name;
+      } else {
+        const firstP = Array.from(devStore.projects.values()).find((p) => p.workspaceId === workspaceId);
+        if (firstP) {
+          targetProjectId = firstP.id || firstP._id;
+          targetProjectName = firstP.name;
+        }
+      }
+    }
+  } catch {}
+
+  let dueDate: string | null = null;
+  const now = new Date();
+  if (lower.includes('today')) {
+    dueDate = now.toISOString();
+  } else if (lower.includes('tomorrow')) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    dueDate = d.toISOString();
+  } else if (lower.includes('friday')) {
+    const d = new Date(now);
+    const day = d.getDay();
+    const diff = (5 - day + 7) % 7 || 7;
+    d.setDate(d.getDate() + diff);
+    dueDate = d.toISOString();
+  } else if (lower.includes('next week')) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 7);
+    dueDate = d.toISOString();
+  }
+
+  const description = `Drafted via Mako AI Assistant proposal (§11.2).\n\nContext request: "${message}"`;
+
+  const taskDraft: AiTaskDraft = {
+    title,
+    description,
+    priority,
+    projectId: targetProjectId || null,
+    projectName: targetProjectName || null,
+    dueDate,
+  };
+
+  const citations: AiChatResponse['citations'] = targetProjectId
+    ? [
+        {
+          kind: 'project' as const,
+          id: targetProjectId,
+          label: targetProjectName || 'Project',
+        },
+      ]
+    : [];
+
+  const answer = `I've prepared a task proposal for you: **${title}** with **${priority}** priority${
+    targetProjectName ? ` in project **${targetProjectName}**` : ''
+  }.\n\nPlease review the details below and confirm to add it to Klyro.`;
+
+  return { answer, taskDraft, citations };
+}
+
+/**
  * Main entry point: process a user chat message.
  * 1. Checks fast-path cache for basic dialogue (<50ms)
  * 2. Detects intent
@@ -176,6 +306,7 @@ export async function processAiChatMessage(
   let answer = '';
   let citations: AiChatResponse['citations'] = [];
   let eventDraft: AiEventDraft | null = null;
+  let taskDraft: AiTaskDraft | null = null;
 
   try {
     const fastAnswer = !hasAttachments ? getFastPathResponse(input.message) : null;
@@ -186,6 +317,19 @@ export async function processAiChatMessage(
       answer = await freeformWorkspaceChat(userId, input);
     } else {
       switch (intent) {
+        case 'create_task': {
+          const result = await draftTaskProposal(
+            userId,
+            input.workspaceId || '',
+            input.message,
+            input.projectId || undefined
+          );
+          answer = result.answer;
+          taskDraft = result.taskDraft;
+          citations = result.citations;
+          break;
+        }
+
         case 'schedule_event': {
           const { draftMeetingSchedule } = await import('./aiMeetingService');
           const result = await draftMeetingSchedule(
@@ -300,7 +444,8 @@ export async function processAiChatMessage(
     intent,
     answer,
     citations,
-    eventDraft
+    eventDraft,
+    taskDraft
   );
 
   return {
@@ -310,6 +455,7 @@ export async function processAiChatMessage(
     intent,
     citations,
     eventDraft,
+    taskDraft,
   };
 }
 
@@ -513,7 +659,8 @@ async function persistConversation(
   intent: AiIntent,
   answer: string,
   citations: AiChatResponse['citations'],
-  eventDraft?: AiEventDraft | null
+  eventDraft?: AiEventDraft | null,
+  taskDraft?: AiTaskDraft | null
 ): Promise<{ conversationId: string; messageId: string }> {
   const mongoOk = await isMongoAvailable();
   if (!mongoOk) {
@@ -574,6 +721,7 @@ async function persistConversation(
         key: c.key,
       })),
       eventDraft: eventDraft || null,
+      taskDraft: taskDraft || null,
     });
 
     return {
@@ -678,6 +826,8 @@ export async function getAiConversation(conversationId: string, userId: string) 
         citations: m.citations || [],
         eventDraft: m.eventDraft || null,
         scheduledMeeting: m.scheduledMeeting || null,
+        taskDraft: m.taskDraft || null,
+        createdTask: m.createdTask || null,
         attachments: (m.attachments || []).map((a: any) => ({ name: a.name, mimeType: a.mimeType, size: a.size })),
         createdAt: m.createdAt.toISOString(),
       })),
@@ -724,6 +874,44 @@ export async function attachScheduledMeetingToMessage(
     return true;
   } catch (err: any) {
     console.error('[aiChatService] Error attaching scheduled meeting:', err);
+    return false;
+  }
+}
+
+/**
+ * Attach a confirmed created task to an assistant message so a reload
+ * restores the "Created Task" state instead of reverting to a pending draft.
+ */
+export async function attachCreatedTaskToMessage(
+  messageId: string,
+  userId: string,
+  task: any
+): Promise<boolean> {
+  const mongoOk = await isMongoAvailable();
+  if (!mongoOk) return false;
+
+  const msgOid = toOid(messageId);
+  const userOid = toOid(userId);
+  if (!msgOid || !userOid) return false;
+
+  try {
+    await connectDB();
+    const { AiConversation, AiMessage } = await import('@klyro/db');
+
+    const msg = await AiMessage.findById(msgOid).lean();
+    if (!msg || (msg as any).role !== 'assistant') return false;
+
+    const conv = await AiConversation.findOne({
+      _id: (msg as any).conversationId,
+      userId: userOid,
+    }).lean();
+    if (!conv) return false;
+
+    await AiMessage.findByIdAndUpdate(msgOid, { createdTask: task || null });
+    await AiConversation.findByIdAndUpdate((conv as any)._id, { updatedAt: new Date() });
+    return true;
+  } catch (err: any) {
+    console.error('[aiChatService] Error attaching created task:', err);
     return false;
   }
 }

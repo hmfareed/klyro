@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { attachScheduledMeetingToMessage } from '@klyro/core';
+import { attachScheduledMeetingToMessage, attachCreatedTaskToMessage } from '@klyro/core';
 import { getSession } from '@/lib/session';
 
 /**
  * PATCH /api/v1/ai/messages/[messageId]
- * Attaches a confirmed calendar meeting to an assistant message so the
- * "Added to Calendar" state survives reloads (prevents double-booking).
+ * Attaches a confirmed calendar meeting or created task to an assistant message so the
+ * confirmed state survives reloads.
  */
 export async function PATCH(
   req: NextRequest,
@@ -19,13 +19,22 @@ export async function PATCH(
     }
 
     const body = await req.json().catch(() => ({}));
-    const attached = await attachScheduledMeetingToMessage(messageId, session.sub, body.scheduledMeeting ?? null);
+    let attached = false;
+
+    if (body.scheduledMeeting !== undefined) {
+      attached = await attachScheduledMeetingToMessage(messageId, session.sub, body.scheduledMeeting ?? null);
+    }
+
+    if (body.createdTask !== undefined) {
+      attached = await attachCreatedTaskToMessage(messageId, session.sub, body.createdTask ?? null);
+    }
+
     if (!attached) {
-      return NextResponse.json({ error: 'Message not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Message not found or update failed' }, { status: 404 });
     }
 
     return NextResponse.json({ data: { attached: true } });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to attach meeting' }, { status: 400 });
+    return NextResponse.json({ error: err.message || 'Failed to update message' }, { status: 400 });
   }
 }

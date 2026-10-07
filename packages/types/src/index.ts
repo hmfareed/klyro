@@ -3384,7 +3384,7 @@ export type AiChatMessageInput = z.infer<typeof AiChatMessageInputSchema>;
 
 
 export interface AiCitationRef {
-  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project';
+  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project' | 'deployment' | 'vcs';
   id: string;
   label: string;
   key?: string;
@@ -3404,6 +3404,16 @@ export interface AiEventDraft {
   participantNames?: string[];
 }
 
+export interface AiTaskDraft {
+  title: string;
+  description?: string;
+  priority?: 'low' | 'medium' | 'high' | 'urgent';
+  projectId?: string | null;
+  projectName?: string | null;
+  dueDate?: string | null;
+  suggestedAssignee?: string | null;
+  labels?: string[];
+}
 
 export interface AiChatResponse {
   conversationId: string;
@@ -3412,6 +3422,7 @@ export interface AiChatResponse {
   intent: string;
   citations: AiCitationRef[];
   eventDraft?: AiEventDraft | null;
+  taskDraft?: AiTaskDraft | null;
 }
 
 export const AiConversationListInputSchema = z.object({
@@ -3437,7 +3448,9 @@ export interface AiMessageRecord {
   intent?: string;
   citations?: AiCitationRef[];
   eventDraft?: AiEventDraft | null;
+  taskDraft?: AiTaskDraft | null;
   scheduledMeeting?: any | null;
+  createdTask?: any | null;
   attachments?: AiAttachmentMeta[];
   createdAt: string;
 }
@@ -3457,7 +3470,7 @@ export const AiSearchInputSchema = z.object({
 export type AiSearchInput = z.infer<typeof AiSearchInputSchema>;
 
 export interface AiSearchResultItem {
-  kind: 'task' | 'meeting' | 'project' | 'channel';
+  kind: 'task' | 'meeting' | 'project' | 'channel' | 'roadmap' | 'deployment' | 'vcs';
   id: string;
   key?: string;
   title: string;
