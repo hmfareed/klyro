@@ -615,7 +615,7 @@ export function CanvasConnectors({
       {/* ------------------------------------------------------------------ */}
       {/* Committed connections */}
       {/* ------------------------------------------------------------------ */}
-      {connections.map((conn) => {
+      {Array.from(new Map(connections.map((c, i) => [c.id || `conn-${i}`, c])).values()).map((conn, idx) => {
         const srcObj = objMap.current.get(conn.sourceObjectId);
         const dstObj = objMap.current.get(conn.targetObjectId);
 
@@ -645,7 +645,7 @@ export function CanvasConnectors({
 
         return (
           <ConnectionGroup
-            key={conn.id}
+            key={`conn-${conn.id || idx}-${idx}`}
             conn={conn}
             src={src}
             dst={dst}

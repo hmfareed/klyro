@@ -342,16 +342,26 @@ export async function getRoadmapItems(roadmapId: string) {
     })
       .sort({ start: 1 })
       .lean();
-    return items.map(toJSON);
+    const list = items.map(toJSON);
+    const byId = new Map<string, any>();
+    for (const it of list) {
+      const k = String(it.id || it._id || '');
+      if (k) byId.set(k, it);
+    }
+    return Array.from(byId.values());
   }
 
-  const list: any[] = [];
+  const byId = new Map<string, any>();
+  const unkeyed: any[] = [];
   for (const item of devStore.roadmapItems.values()) {
     if (item.roadmapId === roadmapId) {
-      list.push(item);
+      const k = String(item.id || item._id || '');
+      if (k) byId.set(k, item);
+      else unkeyed.push(item);
     }
   }
-  return list.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()).map(toJSON);
+  const all = [...Array.from(byId.values()), ...unkeyed];
+  return all.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()).map(toJSON);
 }
 
 function toObjectIdOrUndefined(v: unknown) {
@@ -654,14 +664,25 @@ export async function getRoadmapConnections(roadmapId: string) {
     })
       .sort({ createdAt: 1 })
       .lean();
-    return conns.map(toJSON);
+    const list = conns.map(toJSON);
+    const byId = new Map<string, any>();
+    for (const c of list) {
+      const k = String(c.id || c._id || '');
+      if (k) byId.set(k, c);
+    }
+    return Array.from(byId.values());
   }
   ensureCanvasStores();
-  const list: any[] = [];
+  const byId = new Map<string, any>();
+  const unkeyed: any[] = [];
   for (const c of (devStore as any).roadmapConnections.values()) {
-    if (c.roadmapId === roadmapId) list.push(c);
+    if (c.roadmapId === roadmapId) {
+      const k = String(c.id || c._id || '');
+      if (k) byId.set(k, c);
+      else unkeyed.push(c);
+    }
   }
-  return list.map(toJSON);
+  return [...Array.from(byId.values()), ...unkeyed].map(toJSON);
 }
 
 export async function createRoadmapConnection(roadmapId: string, input: CreateRoadmapConnectionInput) {
