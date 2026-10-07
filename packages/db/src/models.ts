@@ -3526,6 +3526,48 @@ export const CustomFieldDefinition: Model<ICustomFieldDefinitionDocument> =
   mongoose.models.CustomFieldDefinition ||
   mongoose.model<ICustomFieldDefinitionDocument>('CustomFieldDefinition', CustomFieldDefinitionSchema);
 
+// ==========================================
+// 30. Bookmark Model (Spec §15)
+// ==========================================
+export interface IBookmarkDocument extends Document {
+  userId: mongoose.Types.ObjectId;
+  workspaceId: mongoose.Types.ObjectId;
+  resourceType: 'task' | 'project' | 'message' | 'meeting' | 'file' | 'roadmap' | 'milestone';
+  resourceId: string;
+  title: string;
+  subtitle?: string;
+  url: string;
+  meta?: Record<string, any>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const BookmarkSchema = new Schema<IBookmarkDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    resourceType: {
+      type: String,
+      enum: ['task', 'project', 'message', 'meeting', 'file', 'roadmap', 'milestone'],
+      required: true,
+      index: true,
+    },
+    resourceId: { type: String, required: true, index: true },
+    title: { type: String, required: true, trim: true },
+    subtitle: { type: String, trim: true },
+    url: { type: String, required: true },
+    meta: { type: Schema.Types.Mixed, default: {} },
+  },
+  { timestamps: true }
+);
+
+BookmarkSchema.index({ userId: 1, resourceType: 1, resourceId: 1 }, { unique: true });
+BookmarkSchema.index({ userId: 1, workspaceId: 1, createdAt: -1 });
+
+export const Bookmark: Model<IBookmarkDocument> =
+  mongoose.models.Bookmark || mongoose.model<IBookmarkDocument>('Bookmark', BookmarkSchema);
+
+
 
 
 

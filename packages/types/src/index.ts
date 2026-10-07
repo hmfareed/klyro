@@ -2855,6 +2855,53 @@ export interface GlobalSearchResponse {
 }
 
 // ==========================================
+// Bookmarks & Saved Items System (Spec §15)
+// ==========================================
+
+export const BookmarkResourceTypeSchema = z.enum([
+  'task',
+  'project',
+  'message',
+  'meeting',
+  'file',
+  'roadmap',
+  'milestone',
+]);
+export type BookmarkResourceType = z.infer<typeof BookmarkResourceTypeSchema>;
+
+export const BookmarkSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  workspaceId: z.string(),
+  resourceType: BookmarkResourceTypeSchema,
+  resourceId: z.string(),
+  title: z.string(),
+  subtitle: z.string().optional(),
+  url: z.string(),
+  meta: z.record(z.any()).optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date().optional(),
+});
+export type Bookmark = z.infer<typeof BookmarkSchema>;
+
+export const ToggleBookmarkInputSchema = z.object({
+  workspaceId: z.string(),
+  resourceType: BookmarkResourceTypeSchema,
+  resourceId: z.string(),
+  title: z.string().optional(),
+  subtitle: z.string().optional(),
+  url: z.string().optional(),
+  meta: z.record(z.any()).optional(),
+});
+export type ToggleBookmarkInput = z.infer<typeof ToggleBookmarkInputSchema>;
+
+export const BookmarkListResponseSchema = z.object({
+  bookmarks: z.array(BookmarkSchema),
+  totalCount: z.number(),
+});
+export type BookmarkListResponse = z.infer<typeof BookmarkListResponseSchema>;
+
+// ==========================================
 // Sprints & Agile Suite
 // ==========================================
 
