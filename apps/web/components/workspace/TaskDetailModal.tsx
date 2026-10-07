@@ -92,6 +92,8 @@ import { TaskDependencies } from './TaskDependencies';
 import { TaskDevelopmentPanel } from './TaskDevelopmentPanel';
 import { TaskHistoryList, describeHistory, type HistoryEntry } from './TaskHistoryList';
 import { TaskWorkLog } from './TaskWorkLog';
+import { TaskCustomFieldsSection } from './custom-fields/TaskCustomFieldsSection';
+import { CustomFieldsManagerModal } from './custom-fields/CustomFieldsManagerModal';
 
 interface TaskDetailModalProps {
   task: any | null;
@@ -421,6 +423,9 @@ export function TaskDetailModal({
   const [newCriterion, setNewCriterion] = useState('');
   const [showAddCriterion, setShowAddCriterion] = useState(false);
   const criterionInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Custom fields manager modal
+  const [showCustomFieldsManager, setShowCustomFieldsManager] = useState(false);
   const [editingCriterionId, setEditingCriterionId] = useState<string | null>(null);
   const [criterionDraft, setCriterionDraft] = useState('');
 
@@ -4194,6 +4199,19 @@ export function TaskDetailModal({
               </div>
               )}
 
+              {/* Custom Fields — same 712px measure */}
+              <div className="border-t border-slate-100 pt-5 w-full max-w-full">
+                <TaskCustomFieldsSection
+                  taskId={taskId}
+                  workspaceId={workspaceId}
+                  projectId={projectId || undefined}
+                  projectName={task.projectName || undefined}
+                  canEdit={canEdit}
+                  projectMembers={members}
+                  onOpenManageFields={() => setShowCustomFieldsManager(true)}
+                />
+              </div>
+
               {/* Development — same 712px measure */}
               {showSection('development') && (
               <div className="border-t border-slate-100 pt-5 w-full max-w-full">
@@ -5694,6 +5712,17 @@ export function TaskDetailModal({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── Custom Fields Manager Modal ── */}
+      {showCustomFieldsManager && (
+        <CustomFieldsManagerModal
+          open={showCustomFieldsManager}
+          workspaceId={workspaceId}
+          projectId={projectId || undefined}
+          projectName={task.projectName || undefined}
+          onClose={() => setShowCustomFieldsManager(false)}
+        />
       )}
     </div>
   );

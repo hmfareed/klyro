@@ -1463,6 +1463,7 @@ export const TaskSchema = z.object({
   // §64: Active → Archived → Trash → Permanent deletion
   archivedAt: z.date().optional().nullable(),
   trashedAt: z.date().optional().nullable(),
+  customFieldValues: z.record(z.string(), z.any()).optional().default({}),
   createdAt: z.date().optional(),
   updatedAt: z.date().optional(),
 });
@@ -3315,6 +3316,86 @@ export const UpdateGoalInputSchema = z.object({
   linkedProjectIds: z.array(z.string()).max(20).optional(),
 });
 export type UpdateGoalInput = z.infer<typeof UpdateGoalInputSchema>;
+
+// ==========================================
+// Custom Fields Schemas & Types
+// ==========================================
+
+export const CustomFieldTypeSchema = z.enum([
+  'text',
+  'number',
+  'select',
+  'multi_select',
+  'date',
+  'checkbox',
+  'user',
+  'url',
+  'rating',
+  'formula',
+  'rollup',
+]);
+export type CustomFieldType = z.infer<typeof CustomFieldTypeSchema>;
+
+export const CustomFieldSelectOptionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  color: z.string().default('blue'),
+});
+export type CustomFieldSelectOption = z.infer<typeof CustomFieldSelectOptionSchema>;
+
+export const CustomFieldConfigSchema = z.object({
+  unit: z.string().optional(), // e.g. '$', '€', '%', 'hrs'
+  precision: z.number().min(0).max(4).optional().default(2),
+  options: z.array(CustomFieldSelectOptionSchema).optional().default([]),
+  maxRating: z.number().min(3).max(10).optional().default(5),
+  formula: z.string().optional(), // expression e.g. "{estimateHours} * 120"
+  rollupRelation: z.enum(['subtasks']).optional().default('subtasks'),
+  rollupTargetKey: z.string().optional(), // field to rollup from subtasks
+  rollupAggregation: z.enum(['sum', 'avg', 'min', 'max', 'count']).optional().default('sum'),
+}).default({});
+export type CustomFieldConfig = z.infer<typeof CustomFieldConfigSchema>;
+
+export const CustomFieldDefinitionSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  projectId: z.string().nullable().optional(),
+  name: z.string().min(1).max(100),
+  key: z.string().min(1).max(50),
+  description: z.string().optional().default(''),
+  type: CustomFieldTypeSchema,
+  config: CustomFieldConfigSchema.default({}),
+  required: z.boolean().default(false),
+  defaultValue: z.any().optional(),
+  order: z.number().default(0),
+  createdBy: z.string().optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+export type CustomFieldDefinition = z.infer<typeof CustomFieldDefinitionSchema>;
+
+export const CreateCustomFieldDefinitionInputSchema = z.object({
+  projectId: z.string().nullable().optional(),
+  name: z.string().min(1).max(100),
+  key: z.string().min(1).max(50).optional(),
+  description: z.string().optional(),
+  type: CustomFieldTypeSchema,
+  config: CustomFieldConfigSchema.optional(),
+  required: z.boolean().optional(),
+  defaultValue: z.any().optional(),
+  order: z.number().optional(),
+});
+export type CreateCustomFieldDefinitionInput = z.infer<typeof CreateCustomFieldDefinitionInputSchema>;
+
+export const UpdateCustomFieldDefinitionInputSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  description: z.string().optional(),
+  config: CustomFieldConfigSchema.optional(),
+  required: z.boolean().optional(),
+  defaultValue: z.any().optional(),
+  order: z.number().optional(),
+});
+export type UpdateCustomFieldDefinitionInput = z.infer<typeof UpdateCustomFieldDefinitionInputSchema>;
+
 
 
 
