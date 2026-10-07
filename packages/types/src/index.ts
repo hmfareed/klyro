@@ -3087,6 +3087,86 @@ export interface TaskVcsResponse {
   branches: TaskBranchInfo[];
   pullRequests: TaskPullRequestInfo[];
   commits: TaskCommitInfo[];
+  deployments?: TaskDeploymentInfo[];
+}
+
+// ==========================================
+// Vercel & CI/CD Deployment Integration (§8.1, §8.2)
+// ==========================================
+
+export const DeploymentProviderSchema = z.enum(['vercel', 'github_actions', 'custom']);
+export type DeploymentProvider = z.infer<typeof DeploymentProviderSchema>;
+
+export const DeploymentEnvironmentSchema = z.enum([
+  'production',
+  'preview',
+  'staging',
+  'development',
+]);
+export type DeploymentEnvironment = z.infer<typeof DeploymentEnvironmentSchema>;
+
+export const DeploymentStatusSchema = z.enum(['building', 'ready', 'error', 'canceled']);
+export type DeploymentStatus = z.infer<typeof DeploymentStatusSchema>;
+
+export const DeploymentSchema = z.object({
+  id: z.string(),
+  organizationId: z.string().optional(),
+  workspaceId: z.string(),
+  projectId: z.string().optional(),
+  repositoryId: z.string().optional(),
+  provider: DeploymentProviderSchema,
+  externalId: z.string(),
+  environment: DeploymentEnvironmentSchema,
+  status: DeploymentStatusSchema,
+  url: z.string(),
+  name: z.string().optional(),
+  commitSha: z.string().optional(),
+  commitMessage: z.string().optional(),
+  branch: z.string().optional(),
+  creator: z.string().optional(),
+  meta: z.record(z.any()).optional(),
+  startedAt: z.coerce.date().optional(),
+  finishedAt: z.coerce.date().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date().optional(),
+});
+export type Deployment = z.infer<typeof DeploymentSchema>;
+
+export const CreateDeploymentInputSchema = z.object({
+  workspaceId: z.string(),
+  projectId: z.string().optional(),
+  repositoryId: z.string().optional(),
+  provider: DeploymentProviderSchema.default('vercel'),
+  externalId: z.string(),
+  environment: DeploymentEnvironmentSchema.default('preview'),
+  status: DeploymentStatusSchema.default('ready'),
+  url: z.string(),
+  name: z.string().optional(),
+  commitSha: z.string().optional(),
+  commitMessage: z.string().optional(),
+  branch: z.string().optional(),
+  creator: z.string().optional(),
+  meta: z.record(z.any()).optional(),
+});
+export type CreateDeploymentInput = z.infer<typeof CreateDeploymentInputSchema>;
+
+export const UpdateDeploymentStatusInputSchema = z.object({
+  status: DeploymentStatusSchema,
+  url: z.string().optional(),
+  error: z.string().optional(),
+});
+export type UpdateDeploymentStatusInput = z.infer<typeof UpdateDeploymentStatusInputSchema>;
+
+export interface TaskDeploymentInfo {
+  id: string;
+  provider: DeploymentProvider;
+  environment: DeploymentEnvironment;
+  status: DeploymentStatus;
+  url: string;
+  commitSha?: string;
+  branch?: string;
+  createdAt: string;
+  finishedAt?: string;
 }
 
 // ==========================================
@@ -3107,6 +3187,8 @@ export type AutomationTrigger =
   | 'github.pr.merged'
   | 'github.pr.closed'
   | 'meeting.action_item_created'
+  | 'deployment.started'
+  | 'deployment.succeeded'
   | 'deployment.failed';
 
 export interface AutomationCondition {

@@ -15,6 +15,8 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Rocket,
+  Globe,
 } from 'lucide-react';
 import type { TaskVcsResponse } from '@klyro/types';
 
@@ -116,18 +118,23 @@ export function TaskDevelopmentPanel({
   const branches = vcsData?.branches || [];
   const pullRequests = vcsData?.pullRequests || [];
   const commits = vcsData?.commits || [];
-  const hasActivity = branches.length > 0 || pullRequests.length > 0 || commits.length > 0;
+  const deployments = vcsData?.deployments || [];
+  const hasActivity =
+    branches.length > 0 || pullRequests.length > 0 || commits.length > 0 || deployments.length > 0;
+
+  const latestReadyDeployment = deployments.find((d) => d.status === 'ready');
+  const latestBuildingDeployment = deployments.find((d) => d.status === 'building');
 
   return (
     <div className="space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h4 className="text-[12px] font-bold text-slate-800 flex items-center gap-1.5">
+        <h4 className="text-[12px] font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
           <Code2 className="w-3.5 h-3.5 text-primary" />
           <span>Development &amp; Git</span>
           {hasActivity && (
             <span className="text-slate-400 font-normal">
-              ({branches.length + pullRequests.length + commits.length})
+              ({branches.length + pullRequests.length + commits.length + deployments.length})
             </span>
           )}
         </h4>
@@ -183,12 +190,65 @@ export function TaskDevelopmentPanel({
         </div>
       )}
 
+      {/* Live Deployment Banner (§8.2) */}
+      {latestReadyDeployment && (
+        <div className="relative overflow-hidden rounded-xl border border-emerald-200/80 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent p-3 shadow-sm dark:border-emerald-800/50 dark:from-emerald-950/40">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] font-bold text-emerald-900 dark:text-emerald-200">
+                    Preview Environment Ready
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 capitalize">
+                    {latestReadyDeployment.environment}
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80 truncate">
+                  {latestReadyDeployment.branch ? `Branch: ${latestReadyDeployment.branch} · ` : ''}
+                  {latestReadyDeployment.commitSha ? `SHA: ${latestReadyDeployment.commitSha.slice(0, 7)}` : ''}
+                </p>
+              </div>
+            </div>
+            <a
+              href={latestReadyDeployment.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>Open Preview</span>
+              <ExternalLink className="h-3 w-3 opacity-80" />
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Building Deployment Banner */}
+      {!latestReadyDeployment && latestBuildingDeployment && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 dark:border-blue-800/60 dark:bg-blue-950/30">
+          <div className="flex items-center gap-2.5">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400 shrink-0" />
+            <div className="min-w-0 text-[12px]">
+              <span className="font-bold text-blue-900 dark:text-blue-200">Building Preview Deployment…</span>
+              <p className="text-[11px] text-blue-700 dark:text-blue-300 truncate">
+                {latestBuildingDeployment.branch ? `Branch: ${latestBuildingDeployment.branch}` : 'Vercel build in progress'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Development Items List */}
       {loading ? (
         <div className="h-10 bg-slate-100 animate-pulse rounded-xl" />
       ) : !hasActivity ? (
         <p className="text-[12px] text-slate-400 italic py-1">
-          No branches, pull requests, or commits linked yet. Include{' '}
+          No branches, pull requests, commits, or deployments linked yet. Include{' '}
           <span className="font-mono font-semibold text-slate-600 bg-slate-100 px-1 py-0.5 rounded">
             {taskKey || vcsData?.taskKey || 'KLY-0'}
           </span>{' '}
@@ -196,6 +256,70 @@ export function TaskDevelopmentPanel({
         </p>
       ) : (
         <div className="space-y-2">
+          {/* Deployments (§8.1, §8.2) */}
+          {deployments.map((d) => (
+            <div
+              key={d.id}
+              className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-[12px] dark:bg-zinc-900/60 dark:border-zinc-800"
+            >
+              <div className="flex items-center gap-2 min-w-0 pr-2">
+                <Rocket
+                  className={`w-4 h-4 flex-shrink-0 ${
+                    d.status === 'ready'
+                      ? 'text-emerald-600'
+                      : d.status === 'building'
+                      ? 'text-blue-500 animate-pulse'
+                      : d.status === 'error'
+                      ? 'text-rose-500'
+                      : 'text-slate-400'
+                  }`}
+                />
+                <span className="font-bold text-slate-700 dark:text-zinc-200 capitalize">
+                  {d.provider} {d.environment}
+                </span>
+                {d.branch && (
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                    ({d.branch})
+                  </span>
+                )}
+                {d.commitSha && (
+                  <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                    {d.commitSha.slice(0, 7)}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                    d.status === 'ready'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                      : d.status === 'building'
+                      ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+                      : d.status === 'error'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {d.status}
+                </span>
+
+                {d.url && (
+                  <a
+                    href={d.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded transition dark:text-emerald-400 dark:hover:bg-emerald-950/50"
+                    title="Open Deployment URL"
+                  >
+                    <span>Visit</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          ))}
+
           {/* Pull Requests */}
           {pullRequests.map((pr) => (
             <div
