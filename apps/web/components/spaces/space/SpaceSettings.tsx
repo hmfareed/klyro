@@ -21,12 +21,14 @@ import {
   WORK_ITEM_TYPES,
   type Space,
 } from '../lib/space';
+import { CustomFieldsManagerModal } from '@/components/workspace/custom-fields/CustomFieldsManagerModal';
 
-type Section = 'general' | 'types' | 'sharing' | 'danger';
+type Section = 'general' | 'types' | 'custom-fields' | 'sharing' | 'danger';
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: 'general', label: 'General' },
   { key: 'types', label: 'Work item types' },
+  { key: 'custom-fields', label: 'Custom fields' },
   { key: 'sharing', label: 'Sharing & access' },
   { key: 'danger', label: 'Danger zone' },
 ];
@@ -65,6 +67,7 @@ export function SpaceSettings({
 
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showCustomFieldsModal, setShowCustomFieldsModal] = useState(false);
 
   const dirty =
     name !== (space.name ?? '') ||
@@ -338,6 +341,49 @@ export function SpaceSettings({
                 field, which the current backend does not expose yet — the selection is held for
                 this session.
               </p>
+            </div>
+          ) : null}
+
+          {section === 'custom-fields' ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-line-soft">
+                <div>
+                  <p className="text-[13px] font-bold text-ink-primary">Custom Fields</p>
+                  <p className="text-[11px] text-ink-secondary">
+                    Configure typed properties, custom dropdown choices, formulas, and subtask rollups.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setShowCustomFieldsModal(true)}
+                >
+                  Manage custom fields
+                </Button>
+              </div>
+
+              <div className="p-4 rounded-xl border border-line-soft bg-background-soft space-y-3">
+                <p className="text-[12px] text-ink-secondary leading-relaxed">
+                  Custom fields allow team members to track structured metadata on tasks — including currencies, dropdown choices, star ratings, computed formulas, and subtask rollups.
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowCustomFieldsModal(true)}
+                >
+                  Open field editor
+                </Button>
+              </div>
+
+              {showCustomFieldsModal && (
+                <CustomFieldsManagerModal
+                  open={showCustomFieldsModal}
+                  workspaceId={space.workspaceId || ''}
+                  projectId={space.id}
+                  projectName={space.name}
+                  onClose={() => setShowCustomFieldsModal(false)}
+                />
+              )}
             </div>
           ) : null}
 

@@ -51,3 +51,4 @@ export * from './vcsService';
 export * from './attachmentService';
 export * from './automationService';
 export * from './spaceTeamService';
+export * from './customFieldService';

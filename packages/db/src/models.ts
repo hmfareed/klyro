@@ -463,6 +463,7 @@ export interface ITaskDocument extends Document {
     url: string;
     timestamp: Date;
   }>;
+  customFieldValues?: Record<string, any>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -581,6 +582,7 @@ const TaskSchema = new Schema<ITaskDocument>(
         timestamp: { type: Date, default: Date.now },
       },
     ],
+    customFieldValues: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true }
 );
@@ -3463,6 +3465,67 @@ GoalSchema.index({ workspaceId: 1, ownerId: 1, status: 1 });
 
 export const Goal: Model<IGoalDocument> =
   mongoose.models.Goal || mongoose.model<IGoalDocument>('Goal', GoalSchema);
+
+// -------------------------------------------------------------
+// CustomFieldDefinition Model — enterprise custom fields with
+// formula expressions, rollup aggregations, and typed validation.
+// -------------------------------------------------------------
+export interface ICustomFieldDefinitionDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId | null;
+  name: string;
+  key: string;
+  description?: string;
+  type: string;
+  config: any;
+  required: boolean;
+  defaultValue?: any;
+  order: number;
+  createdBy?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const CustomFieldDefinitionSchema = new Schema<ICustomFieldDefinitionDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', default: null, index: true },
+    name: { type: String, required: true, trim: true },
+    key: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    type: {
+      type: String,
+      enum: [
+        'text',
+        'number',
+        'select',
+        'multi_select',
+        'date',
+        'checkbox',
+        'user',
+        'url',
+        'rating',
+        'formula',
+        'rollup',
+      ],
+      required: true,
+    },
+    config: { type: Schema.Types.Mixed, default: {} },
+    required: { type: Boolean, default: false },
+    defaultValue: { type: Schema.Types.Mixed },
+    order: { type: Number, default: 0 },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true }
+);
+
+CustomFieldDefinitionSchema.index({ workspaceId: 1, projectId: 1, key: 1 }, { unique: true });
+CustomFieldDefinitionSchema.index({ workspaceId: 1, order: 1 });
+
+export const CustomFieldDefinition: Model<ICustomFieldDefinitionDocument> =
+  mongoose.models.CustomFieldDefinition ||
+  mongoose.model<ICustomFieldDefinitionDocument>('CustomFieldDefinition', CustomFieldDefinitionSchema);
+
 
 
 
