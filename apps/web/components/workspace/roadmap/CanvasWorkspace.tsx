@@ -1193,9 +1193,9 @@ export function CanvasWorkspace({
             className="absolute origin-top-left will-change-transform"
             style={{ width: 4000, height: 4000, transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, ...gridBg }}
           >
-            {objects.filter((o) => o.type === 'frame' || o.type === 'section').map((obj) => (
+            {objects.filter((o) => o.type === 'frame' || o.type === 'section').map((obj, i) => (
               <CanvasObjectRenderer
-                key={obj.id}
+                key={`frame-${obj.id}-${i}`}
                 obj={obj}
                 isSelected={selectedIds.includes(obj.id)}
                 zoom={viewport.zoom}
@@ -1217,9 +1217,9 @@ export function CanvasWorkspace({
               onConnectionClick={handleConnectionClick}
             />
 
-            {[...objects].filter((o) => o.type !== 'frame' && o.type !== 'section').sort((a, b) => a.zIndex - b.zIndex).map((obj) => (
+            {[...objects].filter((o) => o.type !== 'frame' && o.type !== 'section').sort((a, b) => a.zIndex - b.zIndex).map((obj, i) => (
               <CanvasObjectRenderer
-                key={obj.id}
+                key={`obj-${obj.id}-${i}`}
                 obj={obj}
                 isSelected={selectedIds.includes(obj.id)}
                 zoom={viewport.zoom}

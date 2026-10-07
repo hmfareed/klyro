@@ -670,12 +670,16 @@ export function useCanvasEngine(
   initialObjectsOrOpts: CanvasObject[] | { initialObjects?: CanvasObject[]; initialConnections?: CanvasConnection[] },
   initialConnectionsArg?: CanvasConnection[]
 ): CanvasEngineAPI {
-  const initialObjects = Array.isArray(initialObjectsOrOpts)
+  const rawObjects = Array.isArray(initialObjectsOrOpts)
     ? initialObjectsOrOpts
     : (initialObjectsOrOpts?.initialObjects ?? []);
-  const initialConnections = Array.isArray(initialObjectsOrOpts)
+  const rawConnections = Array.isArray(initialObjectsOrOpts)
     ? (initialConnectionsArg ?? [])
     : (initialObjectsOrOpts?.initialConnections ?? []);
+
+  const initialObjects = Array.from(new Map(rawObjects.map((o, i) => [o.id || `obj-${i}`, o])).values());
+  const initialConnections = Array.from(new Map(rawConnections.map((c, i) => [c.id || `conn-${i}`, c])).values());
+
   const [reducerState, dispatch] = useReducer(canvasReducer, {
     objects: initialObjects,
     connections: initialConnections,

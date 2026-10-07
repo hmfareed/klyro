@@ -541,13 +541,23 @@ export function CanvasRoadmapAdapter({
   // Derived initial canvas state (memoised from props on first render only)
   // ---------------------------------------------------------------------------
 
-  const [canvasObjects] = useState<CanvasObject[]>(() =>
-    (initialItems ?? []).map((item, index) => convertItemToCanvasObject(item, index))
-  );
+  const [canvasObjects] = useState<CanvasObject[]>(() => {
+    const map = new Map<string, any>();
+    for (const item of initialItems ?? []) {
+      const k = item.id || item._id;
+      if (k && !map.has(String(k))) map.set(String(k), item);
+    }
+    return Array.from(map.values()).map((item, index) => convertItemToCanvasObject(item, index));
+  });
 
-  const [canvasConnections] = useState<CanvasConnection[]>(() =>
-    (initialConnections ?? []).map(convertApiConnectionToCanvas)
-  );
+  const [canvasConnections] = useState<CanvasConnection[]>(() => {
+    const map = new Map<string, any>();
+    for (const conn of initialConnections ?? []) {
+      const k = conn.id || conn._id;
+      if (k && !map.has(String(k))) map.set(String(k), conn);
+    }
+    return Array.from(map.values()).map(convertApiConnectionToCanvas);
+  });
 
   // ---------------------------------------------------------------------------
   // Save status
