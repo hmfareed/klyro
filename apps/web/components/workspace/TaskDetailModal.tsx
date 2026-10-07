@@ -113,6 +113,7 @@ interface TaskDetailModalProps {
   onOpenRoadmap?: () => void;
   onOpenProject?: (project: any) => void;
   onOpenSpace?: (organizationId: string) => void;
+  initialTab?: string;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -378,6 +379,7 @@ export function TaskDetailModal({
   onOpenRoadmap,
   onOpenProject,
   onOpenSpace,
+  initialTab,
 }: TaskDetailModalProps) {
   const { user } = useAuth();
   const currentUserId = String(user?.id || (user as any)?._id || '');
@@ -534,7 +536,7 @@ export function TaskDetailModal({
   const [orgName, setOrgName] = useState<string | null>(null);
   const [contentTab, setContentTab] = useState<
     'details' | 'activity' | 'comments' | 'files' | 'development' | 'research' | 'roadmap'
-  >('details');
+  >((initialTab as any) || 'details');
   const aiCardRef = useRef<HTMLDivElement | null>(null);
   const [aiCollapsed, setAiCollapsed] = useState(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -4452,6 +4454,8 @@ export function TaskDetailModal({
                     initialComments={initialComments}
                     relationsReady={relationsReady}
                     bare
+                    members={members}
+                    projectId={projectId}
                     onCommentsLoaded={setAllComments}
                   />
                 )}
@@ -4473,6 +4477,8 @@ export function TaskDetailModal({
                       initialComments={initialComments}
                       relationsReady={relationsReady}
                       bare
+                      members={members}
+                      projectId={projectId}
                       onCommentsLoaded={setAllComments}
                     />
                   </div>
@@ -4486,7 +4492,17 @@ export function TaskDetailModal({
               )}
               {contentTab === 'comments' && (
                 <div className="border-t border-slate-100 pt-5 w-full max-w-full">
-                  <TaskComments taskId={taskId} currentUserId={currentUserId} taskTitle={task.title} taskDescription={task.description} taskStatus={task.status} initialComments={initialComments} relationsReady={relationsReady} />
+                  <TaskComments
+                    taskId={taskId}
+                    currentUserId={currentUserId}
+                    taskTitle={task.title}
+                    taskDescription={task.description}
+                    taskStatus={task.status}
+                    initialComments={initialComments}
+                    relationsReady={relationsReady}
+                    members={members}
+                    projectId={projectId}
+                  />
                 </div>
               )}
             </div>

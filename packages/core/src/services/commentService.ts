@@ -13,14 +13,20 @@ function toId(v: any): string {
 /** Resolve @usernames in a body to user ids (author excluded). */
 async function resolveMentions(body: string, authorId: string): Promise<string[]> {
   const names = [...new Set(
-    Array.from(body.matchAll(/@([a-z0-9_-]{3,30})/gi)).map((m) => m[1].toLowerCase())
+    Array.from(body.matchAll(/@([a-z0-9_.-]{2,40})/gi)).map((m) => m[1].toLowerCase())
   )].slice(0, 10);
   if (names.length === 0) return [];
   const out: string[] = [];
   const mongoOk = await isMongoAvailable();
   if (mongoOk) {
     await connectDB();
-    const users = await User.find({ username: { $in: names } }).select('_id').lean();
+    const regexList = names.map((n) => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+    const users = await User.find({
+      $or: [
+        { username: { $in: regexList } },
+        { name: { $in: regexList } },
+      ],
+    }).select('_id').lean();
     for (const u of users) {
       const id = toId((u as any)._id);
       if (id !== authorId && !out.includes(id)) out.push(id);
@@ -29,8 +35,12 @@ async function resolveMentions(body: string, authorId: string): Promise<string[]
   }
   for (const u of devStore.users.values()) {
     const uname = (u.username || '').toLowerCase();
+    const cleanName = (u.name || '').toLowerCase().replace(/\s+/g, '_');
+    const rawName = (u.name || '').toLowerCase();
     const uid = toId(u._id || u.id);
-    if (names.includes(uname) && uid !== authorId && !out.includes(uid)) out.push(uid);
+    if ((names.includes(uname) || names.includes(cleanName) || names.includes(rawName)) && uid !== authorId && !out.includes(uid)) {
+      out.push(uid);
+    }
   }
   return out;
 }
@@ -73,6 +83,7 @@ async function afterCommentCreated(
   for (const uid of mentioned) {
     await notifyMention(uid, authorId, {
       entityType,
+      entityId,
       entityTitle: target?.title || entityType,
       projectId: target?.projectId,
       workspaceId: target?.workspaceId,
@@ -175,6 +186,8 @@ export async function createComment(
   input: { body: string; parentId?: string; mentions?: string[] }
 ) {
   const mongoOk = await isMongoAvailable();
+  const mentioned = await resolveMentions(input.body, authorId);
+  const mentionIds = Array.from(new Set([...(input.mentions || []), ...mentioned]));
 
   if (mongoOk) {
     await connectDB();
@@ -184,10 +197,16 @@ export async function createComment(
       authorId: new mongoose.Types.ObjectId(authorId),
       body: input.body.trim(),
       parentId: input.parentId ? new mongoose.Types.ObjectId(input.parentId) : undefined,
-      mentions: (input.mentions || []).map((id) => new mongoose.Types.ObjectId(id)),
+      mentions: mentionIds.map((id) => new mongoose.Types.ObjectId(id)),
       reactions: {},
     });
-    const created = toJSON(comment);
+    const populated = await Comment.findById(comment._id)
+      .populate('authorId', 'name username email avatarUrl')
+      .lean();
+    const created: any = toJSON(populated || comment);
+    if (populated?.authorId && typeof populated.authorId === 'object') {
+      created.author = toJSON(populated.authorId);
+    }
     const target = await resolveCommentTarget(entityType, entityId);
     if (target?.workspaceId) {
       await emitActivity({
@@ -224,12 +243,17 @@ export async function createComment(
     authorId,
     body: input.body.trim(),
     parentId: input.parentId,
-    mentions: input.mentions || [],
+    mentions: mentionIds,
     reactions: {},
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-  const created = toJSON(c);
+  devStore.comments.set(id, c);
+  const author = devStore.users.get(authorId);
+  const created = {
+    ...toJSON(c),
+    author: author ? toJSON(author) : { id: authorId, name: 'Team Member' },
+  };
   const target = await resolveCommentTarget(entityType, entityId);
   if (target?.workspaceId) {
     await emitActivity({
@@ -270,12 +294,29 @@ export async function getEntityComments(
       entityId: new mongoose.Types.ObjectId(entityId),
       deletedAt: null,
     })
+      .populate('authorId', 'name username email avatarUrl')
       .sort({ createdAt: 1 })
       .lean();
-    return comments.map(toJSON);
+    return comments.map((c) => {
+      const obj: any = toJSON(c);
+      if (c.authorId && typeof c.authorId === 'object') {
+        obj.author = toJSON(c.authorId);
+      }
+      return obj;
+    });
   }
 
-  return [];
+  const list: any[] = [];
+  for (const c of devStore.comments.values()) {
+    if (c.entityType === entityType && String(c.entityId) === String(entityId) && !c.deletedAt) {
+      const author = devStore.users.get(c.authorId);
+      list.push({
+        ...toJSON(c),
+        author: author ? toJSON(author) : { id: c.authorId, name: 'Team Member' },
+      });
+    }
+  }
+  return list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 }
 
 export async function deleteComment(
@@ -295,6 +336,10 @@ export async function deleteComment(
       });
     }
     return { success: true };
+  }
+  const existing = devStore.comments.get(commentId);
+  if (existing) {
+    existing.deletedAt = new Date();
   }
   if (opts?.taskId) {
     await recordTaskHistory({
@@ -326,13 +371,30 @@ export async function updateComment(
     }
     const updated = await Comment.findByIdAndUpdate(
       commentId,
-      { $set: { body: text, updatedAt: new Date() } },
+      { $set: { body: text, editedAt: new Date(), updatedAt: new Date() } },
       { new: true }
-    ).lean();
-    return toJSON(updated);
+    )
+      .populate('authorId', 'name username email avatarUrl')
+      .lean();
+    const obj: any = toJSON(updated);
+    if (updated && (updated as any).authorId && typeof (updated as any).authorId === 'object') {
+      obj.author = toJSON((updated as any).authorId);
+    }
+    return obj;
   }
-  // devStore comments live in-memory only (not persisted); nothing to update.
-  throw new Error('Comment editing is unavailable offline.');
+  const existing = devStore.comments.get(commentId);
+  if (!existing || existing.deletedAt) throw new Error('Comment not found.');
+  if (String(existing.authorId) !== String(authorId)) {
+    throw new Error('You can only edit your own comments.');
+  }
+  existing.body = text;
+  existing.editedAt = new Date();
+  existing.updatedAt = new Date();
+  const author = devStore.users.get(existing.authorId);
+  return {
+    ...toJSON(existing),
+    author: author ? toJSON(author) : { id: existing.authorId, name: 'Team Member' },
+  };
 }
 
 const ALLOWED_REACTIONS = ['👍', '❤️', '🚀', '👀', '🎉'];
@@ -345,7 +407,17 @@ export async function toggleCommentReaction(
 ): Promise<Record<string, string[]>> {
   if (!ALLOWED_REACTIONS.includes(emoji)) throw new Error('Reaction not supported.');
   const mongoOk = await isMongoAvailable();
-  if (!mongoOk) throw new Error('Reactions are unavailable offline.');
+  if (!mongoOk) {
+    const existing = devStore.comments.get(commentId);
+    if (!existing) throw new Error('Comment not found.');
+    const current: Record<string, string[]> = existing.reactions || {};
+    const list = Array.isArray(current[emoji]) ? [...current[emoji]] : [];
+    const idx = list.indexOf(String(userId));
+    if (idx >= 0) list.splice(idx, 1);
+    else list.push(String(userId));
+    existing.reactions = { ...current, [emoji]: list };
+    return existing.reactions;
+  }
   await connectDB();
   const existing = await Comment.findOne({ _id: commentId, deletedAt: null }).lean();
   if (!existing) throw new Error('Comment not found.');

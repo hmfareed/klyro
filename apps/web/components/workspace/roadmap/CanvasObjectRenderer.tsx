@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
-import { ShieldAlert, ArrowRight, ExternalLink } from 'lucide-react';
+import { ShieldAlert, ArrowRight, ExternalLink, MessageSquare } from 'lucide-react';
 import type { CanvasObject, CanvasStyle, ShapeKind, CanvasEngineAPI } from './useCanvasEngine';
 
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ interface CanvasObjectRendererProps {
   onConnectionPointMouseDown?: (e: React.MouseEvent, obj: CanvasObject, anchor: 'top' | 'right' | 'bottom' | 'left') => void;
   onResizeStart?: (e: React.MouseEvent, obj: CanvasObject, handleIndex: number) => void;
   showConnectionPoints?: boolean;
-  onOpenTask?: (taskId: string) => void;
+  onOpenTask?: (taskId: string, initialTab?: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -542,7 +542,7 @@ function FrameRenderer({ obj }: { obj: CanvasObject }) {
 
 type TaskShow = { key?: boolean; status?: boolean; assignee?: boolean; dates?: boolean; progress?: boolean; priority?: boolean };
 
-function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (taskId: string) => void }) {
+function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (taskId: string, initialTab?: string) => void }) {
   const live = obj.liveData as Record<string, unknown> | undefined;
   const displayMode = (live?.displayMode as string | undefined) ?? 'detailed';
   const theme = (live?.theme as string | undefined) ?? 'blue';
@@ -577,6 +577,13 @@ function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (ta
   const blocksCount = typeof live?.blocksCount === 'number'
     ? (live.blocksCount as number)
     : rawBlocks.length;
+
+  // Live comments count
+  const commentsCount = typeof live?.commentsCount === 'number'
+    ? (live.commentsCount as number)
+    : Array.isArray(live?.comments)
+    ? (live.comments as any[]).length
+    : 0;
 
   const cardBg = obj.style?.fill && obj.style.fill !== '#6366f1' ? obj.style.fill : '#ffffff';
   const shadow = obj.style?.shadow === 'none' ? 'none' : obj.style?.shadow === 'medium' ? '0 4px 12px rgba(0,0,0,0.12)' : '0 1px 4px rgba(0,0,0,0.06)';
@@ -714,6 +721,45 @@ function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (ta
     </span>
   ) : null;
 
+  const commentBadge = commentsCount > 0 ? (
+    <span
+      role="button"
+      tabIndex={0}
+      title={`${commentsCount} comment${commentsCount > 1 ? 's' : ''}. Click to open comments.`}
+      onClick={(e) => {
+        e.stopPropagation();
+        const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+        if (tid && onOpenTask) onOpenTask(tid, 'comments');
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          const tid = (obj.linkedTaskId || (live?.taskId as string) || (live?.id as string) || (obj.type === 'task' ? obj.id : undefined)) as string | undefined;
+          if (tid && onOpenTask) onOpenTask(tid, 'comments');
+        }
+      }}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        fontSize: 9,
+        fontWeight: 600,
+        color: '#4f46e5',
+        background: '#eef2ff',
+        border: '1px solid #c7d2fe',
+        borderRadius: 6,
+        padding: '1px 5px',
+        cursor: onOpenTask ? 'pointer' : 'default',
+        userSelect: 'none',
+        lineHeight: 1.2,
+      }}
+    >
+      <MessageSquare size={9} color="#6366f1" />
+      {commentsCount}
+    </span>
+  ) : null;
+
   const statusEl = show.status ? (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 600, color: statusColor(status), background: statusBg(status), borderRadius: 999, padding: '1px 7px', userSelect: 'none', textTransform: 'capitalize' }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: statusColor(status), display: 'inline-block' }} />
@@ -767,6 +813,7 @@ function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (ta
         {titleEl}
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
           {statusEl}
+          {commentBadge}
           {blockerBadge}
           {blocksBadge}
           {show.assignee && assignee ? <span style={{ fontSize: 10, color: '#64748b' }}>{assignee}</span> : null}
@@ -781,7 +828,10 @@ function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (ta
         <span style={{ fontSize: 12, fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {obj.text || 'Task'}
         </span>
-        {blockerBadge}
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          {commentBadge}
+          {blockerBadge}
+        </div>
       </div>
     );
   }
@@ -791,7 +841,10 @@ function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (ta
       <>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {titleEl}
-          {blockerBadge}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            {commentBadge}
+            {blockerBadge}
+          </div>
         </div>
         <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{Math.round(progress)}%</div>
         {progressEl}
@@ -805,7 +858,10 @@ function TaskRenderer({ obj, onOpenTask }: { obj: CanvasObject; onOpenTask?: (ta
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 0 }}>
         {taskKeyEl}
-        {blockerBadge}
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          {commentBadge}
+          {blockerBadge}
+        </div>
       </div>
       {titleEl}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>

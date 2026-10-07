@@ -58,6 +58,7 @@ export interface DevStore {
   taskHistory: any[];
   taskWatchers: Map<string, any>;
   workLogs: Map<string, any>;
+  comments: Map<string, any>;
 }
 
 const g = globalThis as unknown as {
@@ -325,6 +326,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).workLogs)) {
       for (const [k, v] of (parsed as any).workLogs) store.workLogs.set(k, v);
     }
+    if (Array.isArray((parsed as any).comments)) {
+      for (const [k, v] of (parsed as any).comments) store.comments.set(k, v);
+    }
   } catch (err) {
     console.error('[devStore] Error loading local store from disk:', err);
   } finally {
@@ -388,6 +392,7 @@ export function saveDevStore() {
       taskHistory: store.taskHistory,
       taskWatchers: Array.from(store.taskWatchers.entries()),
       workLogs: Array.from(store.workLogs.entries()),
+      comments: Array.from(store.comments.entries()),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
@@ -489,6 +494,7 @@ if (!g.__klyro_dev_store) {
     taskHistory: [],
     taskWatchers: autoPersistMap(new Map()),
     workLogs: autoPersistMap(new Map()),
+    comments: autoPersistMap(new Map()),
   };
 
   loadDevStoreFromDisk(store);
@@ -619,6 +625,9 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.workLogs = autoPersistMap(
     (g.__klyro_dev_store as any).workLogs ?? new Map()
+  );
+  g.__klyro_dev_store.comments = autoPersistMap(
+    (g.__klyro_dev_store as any).comments ?? new Map()
   );
 
   loadDevStoreFromDisk(g.__klyro_dev_store);

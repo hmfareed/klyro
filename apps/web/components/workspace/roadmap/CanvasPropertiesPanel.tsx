@@ -53,7 +53,7 @@ interface CanvasPropertiesPanelProps {
   allObjects?: CanvasObject[];
   onSelectObjects?: (ids: string[]) => void;
   projectMembers?: Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>;
-  onOpenTask?: (taskId: string) => void;
+  onOpenTask?: (taskId: string, initialTab?: string) => void;
   onLinkTask?: (objectId: string) => void;
 }
 
@@ -1264,7 +1264,7 @@ function TaskElitePanel(props: {
   onDuplicateObject: (id: string) => void;
   onConvertToTask?: (id: string) => void;
   projectMembers?: Array<{ id?: string; name?: string; role?: string }>;
-  onOpenTask?: (taskId: string) => void;
+  onOpenTask?: (taskId: string, initialTab?: string) => void;
   onLinkTask?: (objectId: string) => void;
   updateLive: (id: string, patch: Record<string, unknown>) => void;
   updateStyle: (id: string, patch: Partial<CanvasStyle>) => void;
@@ -1390,7 +1390,7 @@ function KlyroObjectPanel(props: {
   updateLive: (id: string, patch: Record<string, unknown>) => void;
   updateStyle: (id: string, patch: Partial<CanvasStyle>) => void;
   projectMembers?: Array<{ id?: string; name?: string; role?: string }>;
-  onOpenTask?: (taskId: string) => void;
+  onOpenTask?: (taskId: string, initialTab?: string) => void;
 }) {
   const { obj } = props;
   const live = (obj.liveData ?? {}) as Record<string, unknown>;
