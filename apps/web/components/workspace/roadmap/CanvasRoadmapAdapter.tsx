@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { CanvasWorkspace } from './CanvasWorkspace';
+import { TaskDetailModal } from '../TaskDetailModal';
 import type { CanvasObject, CanvasConnection, CanvasObjectType } from './useCanvasEngine';
 
 // ---------------------------------------------------------------------------
@@ -209,6 +210,10 @@ export function convertItemToCanvasObject(item: any, index: number): CanvasObjec
       show: item.content?.show ?? (item.liveData as any)?.show,
       key: item.content?.key ?? (item.liveData as any)?.key,
       taskId: item.linkedTaskId ?? item.content?.taskId,
+      blockedBy: item.blockedBy ?? item.content?.blockedBy ?? (item.liveData as any)?.blockedBy,
+      blocks: item.blocks ?? item.content?.blocks ?? (item.liveData as any)?.blocks,
+      isBlocked: item.isBlocked ?? item.content?.isBlocked ?? (item.liveData as any)?.isBlocked,
+      unresolvedBlockersCount: item.unresolvedBlockersCount ?? item.content?.unresolvedBlockersCount ?? (item.liveData as any)?.unresolvedBlockersCount,
       metric: item.content?.metric,
       value: item.content?.value,
       source: item.content?.source,
@@ -231,6 +236,7 @@ export function convertItemToCanvasObject(item: any, index: number): CanvasObjec
 // ---------------------------------------------------------------------------
 
 export function convertApiConnectionToCanvas(conn: any): CanvasConnection {
+  const isBlocks = conn.semanticType === 'blocks';
   return {
     id: conn.id ?? conn._id ?? String(Math.random()),
     sourceObjectId: conn.sourceObjectId ?? '',
@@ -241,9 +247,10 @@ export function convertApiConnectionToCanvas(conn: any): CanvasConnection {
     startArrow: conn.startArrow ?? 'none',
     endArrow: conn.endArrow ?? 'arrow',
     label: conn.label,
-    style: {
-      stroke: '#94a3b8',
-      strokeWidth: 1.5,
+    style: conn.style ?? {
+      stroke: isBlocks ? '#EF4444' : '#94a3b8',
+      strokeWidth: isBlocks ? 2 : 1.5,
+      strokeDash: isBlocks ? 'dashed' : 'solid',
     },
     semanticType: conn.semanticType,
   };
@@ -296,6 +303,10 @@ function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown
       show: live?.show,
       key: live?.key,
       taskId: live?.taskId,
+      blockedBy: live?.blockedBy,
+      blocks: live?.blocks,
+      isBlocked: live?.isBlocked,
+      unresolvedBlockersCount: live?.unresolvedBlockersCount,
       metric: live?.metric,
       value: live?.value,
       source: live?.source,
@@ -331,7 +342,9 @@ function convertCanvasConnectionToApi(conn: CanvasConnection): Record<string, un
     connectionType: connectorType,
     startArrow: conn.startArrow,
     endArrow: conn.endArrow,
+    semanticType: conn.semanticType,
     label: conn.label,
+    style: conn.style,
   };
 }
 
@@ -556,7 +569,47 @@ export function CanvasRoadmapAdapter({
       const k = conn.id || conn._id;
       if (k && !map.has(String(k))) map.set(String(k), conn);
     }
-    return Array.from(map.values()).map(convertApiConnectionToCanvas);
+    const list = Array.from(map.values()).map(convertApiConnectionToCanvas);
+
+    // Auto-discover existing task dependencies between items on the canvas
+    const connPairs = new Set(list.map((c) => `${c.sourceObjectId}->${c.targetObjectId}`));
+    for (const itemB of initialItems ?? []) {
+      const rawBlockedBy: any[] = Array.isArray(itemB.blockedBy) ? itemB.blockedBy : [];
+      if (rawBlockedBy.length === 0) continue;
+      const itemBId = String(itemB.id ?? itemB._id);
+      for (const blocker of rawBlockedBy) {
+        const blockerId = typeof blocker === 'object' && blocker !== null ? (blocker.id ?? blocker._id) : blocker;
+        if (!blockerId) continue;
+        const itemA = (initialItems ?? []).find(
+          (x: any) => String(x.linkedTaskId || x.id || x._id) === String(blockerId)
+        );
+        if (!itemA) continue;
+        const itemAId = String(itemA.id ?? itemA._id);
+        const pairKey = `${itemAId}->${itemBId}`;
+        if (!connPairs.has(pairKey)) {
+          connPairs.add(pairKey);
+          list.push({
+            id: `dep-${itemAId}-${itemBId}`,
+            sourceObjectId: itemAId,
+            targetObjectId: itemBId,
+            sourceAnchor: 'right',
+            targetAnchor: 'left',
+            connectorType: 'elbow',
+            startArrow: 'none',
+            endArrow: 'arrow',
+            label: 'Blocks',
+            style: {
+              stroke: '#EF4444',
+              strokeWidth: 2,
+              strokeDash: 'dashed',
+            },
+            semanticType: 'blocks',
+          });
+        }
+      }
+    }
+
+    return list;
   });
 
   // ---------------------------------------------------------------------------
@@ -564,9 +617,26 @@ export function CanvasRoadmapAdapter({
   // ---------------------------------------------------------------------------
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
-  const [projectTasks, setProjectTasks] = useState<Array<{ id: string; key?: string; title?: string; status?: string; priority?: string; assignee?: string; dueDate?: string }>>([]);
+  const [projectTasks, setProjectTasks] = useState<
+    Array<{
+      id: string;
+      key?: string;
+      title?: string;
+      status?: string;
+      priority?: string;
+      assignee?: string;
+      dueDate?: string;
+      blockedBy?: any[];
+      blocks?: any[];
+      isBlocked?: boolean;
+      unresolvedBlockersCount?: number;
+    }>
+  >([]);
   const [projectMembers, setProjectMembers] = useState<Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>>([]);
   const [initialViewport, setInitialViewport] = useState<{ x: number; y: number; zoom: number } | undefined>(undefined);
+  const [activeTaskIdForModal, setActiveTaskIdForModal] = useState<string | null>(null);
+  const [activeTaskData, setActiveTaskData] = useState<any | null>(null);
+  const [loadingTaskModal, setLoadingTaskModal] = useState<boolean>(false);
   const lastPayloadRef = useRef<string | null>(null);
 
   // ---------------------------------------------------------------------------
@@ -618,32 +688,50 @@ export function CanvasRoadmapAdapter({
     }
   }, [roadmapId]);
 
-  // ---------------------------------------------------------------------------
-  // Load project tasks + members for live pickers, and roadmap viewport
-  // ---------------------------------------------------------------------------
+  const refreshProjectTasks = useCallback(async () => {
+    const projId = currentProject?.id ?? currentProject?._id;
+    if (!projId) return;
+    try {
+      const res = await fetch(`/api/v1/projects/${projId}/tasks?limit=100`);
+      if (res.ok) {
+        const json = await res.json();
+        const list = json.data?.items ?? json.data ?? [];
+        const tasksData = (Array.isArray(list) ? list : []).map((t: any) => {
+          const rawBlockedBy = Array.isArray(t.blockedBy) ? t.blockedBy : [];
+          const rawBlocks = Array.isArray(t.blocks) ? t.blocks : [];
+          const isBlocked = Boolean(
+            t.isBlocked ||
+            (rawBlockedBy.length > 0 && t.status !== 'done' && t.status !== 'canceled') ||
+            t.status === 'blocked'
+          );
+          const unresolvedBlockersCount =
+            typeof t.unresolvedBlockersCount === 'number'
+              ? t.unresolvedBlockersCount
+              : rawBlockedBy.length;
+          return {
+            id: t.id ?? t._id,
+            key: t.key,
+            title: t.title,
+            status: t.status,
+            priority: t.priority,
+            assignee: t.assigneeName ?? t.assignee,
+            dueDate: t.dueDate,
+            blockedBy: rawBlockedBy,
+            blocks: rawBlocks,
+            isBlocked,
+            unresolvedBlockersCount,
+          };
+        });
+        setProjectTasks(tasksData);
+      }
+    } catch { /* non-fatal */ }
+  }, [currentProject]);
 
   useEffect(() => {
+    refreshProjectTasks();
     const projId = currentProject?.id ?? currentProject?._id;
     if (!projId) return;
     (async () => {
-      try {
-        const res = await fetch(`/api/v1/projects/${projId}/tasks?limit=100`);
-        if (res.ok) {
-          const json = await res.json();
-          const list = json.data?.items ?? json.data ?? [];
-          setProjectTasks(
-            (Array.isArray(list) ? list : []).map((t: any) => ({
-              id: t.id ?? t._id,
-              key: t.key,
-              title: t.title,
-              status: t.status,
-              priority: t.priority,
-              assignee: t.assigneeName ?? t.assignee,
-              dueDate: t.dueDate,
-            }))
-          );
-        }
-      } catch { /* non-fatal */ }
       try {
         const res = await fetch(`/api/v1/projects/${projId}/members`);
         if (res.ok) {
@@ -660,7 +748,7 @@ export function CanvasRoadmapAdapter({
         }
       } catch { /* non-fatal */ }
     })();
-  }, [currentProject]);
+  }, [currentProject, refreshProjectTasks]);
 
   useEffect(() => {
     (async () => {
@@ -883,9 +971,117 @@ export function CanvasRoadmapAdapter({
     [currentProject]
   );
 
-  const handleOpenTask = useCallback((taskId: string) => {
-    showToast(`Opening task ${taskId}…`, 'info');
-  }, []);
+  const handleOpenTask = useCallback(
+    async (taskId: string) => {
+      setActiveTaskIdForModal(taskId);
+      const cached = projectTasks.find((t) => t.id === taskId);
+      setActiveTaskData(cached ? { ...cached, id: taskId } : { id: taskId, title: 'Loading…' });
+      setLoadingTaskModal(true);
+
+      try {
+        const res = await fetch(`/api/v1/tasks/${taskId}?include=subtasks,dependencies,comments`);
+        if (res.ok) {
+          const json = await res.json();
+          const task = json.data;
+          if (task) {
+            if (json.included) {
+              task.dependencies = json.included.dependencies;
+              task.comments = json.included.comments;
+              task.subtasks = json.included.subtasks;
+            }
+            setActiveTaskData(task);
+          }
+        } else {
+          showToast('Failed to load task details', 'error');
+        }
+      } catch {
+        showToast('Network error loading task', 'error');
+      } finally {
+        setLoadingTaskModal(false);
+      }
+    },
+    [projectTasks]
+  );
+
+  const handleUpdateTaskDetail = useCallback(
+    async (taskId: string, updates: Record<string, any>): Promise<boolean | void> => {
+      try {
+        const res = await fetch(`/api/v1/tasks/${taskId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setActiveTaskData((prev: any) => (prev ? { ...prev, ...updates, ...json.data } : null));
+          setProjectTasks((prev) =>
+            prev.map((t) => (t.id === taskId ? { ...t, ...updates } : t))
+          );
+          showToast('Task updated', 'success');
+          return true;
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast(err?.error?.message || err?.error || 'Failed to update task', 'error');
+          return false;
+        }
+      } catch {
+        showToast('Network error updating task', 'error');
+        return false;
+      }
+    },
+    []
+  );
+
+  const handleDeleteTaskDetail = useCallback(
+    async (taskId: string): Promise<void> => {
+      try {
+        const res = await fetch(`/api/v1/tasks/${taskId}`, { method: 'DELETE' });
+        if (res.ok) {
+          setProjectTasks((prev) => prev.filter((t) => t.id !== taskId));
+          setActiveTaskIdForModal(null);
+          setActiveTaskData(null);
+          showToast('Task deleted', 'success');
+        } else {
+          showToast('Failed to delete task', 'error');
+        }
+      } catch {
+        showToast('Network error deleting task', 'error');
+      }
+    },
+    []
+  );
+
+  const handleConnectionSemanticChange = useCallback(
+    async (conn: CanvasConnection) => {
+      const sourceObj = canvasObjects.find((o) => o.id === conn.sourceObjectId);
+      const targetObj = canvasObjects.find((o) => o.id === conn.targetObjectId);
+      const sourceTaskId = (sourceObj?.linkedTaskId || (sourceObj?.liveData as any)?.taskId || (sourceObj?.liveData as any)?.id) as string | undefined;
+      const targetTaskId = (targetObj?.linkedTaskId || (targetObj?.liveData as any)?.taskId || (targetObj?.liveData as any)?.id) as string | undefined;
+      if (!sourceTaskId || !targetTaskId) return;
+
+      if (conn.semanticType === 'blocks') {
+        try {
+          const res = await fetch(`/api/v1/tasks/${targetTaskId}/dependencies`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targetTaskId: sourceTaskId, type: 'blocked_by' }),
+          });
+          if (res.ok) {
+            showToast('Dependency created: Task is blocked', 'success');
+            refreshProjectTasks();
+          }
+        } catch { /* non-fatal */ }
+      } else if (!conn.semanticType) {
+        try {
+          await fetch(`/api/v1/tasks/${targetTaskId}/dependencies/${sourceTaskId}?type=blocked_by`, {
+            method: 'DELETE',
+          });
+          refreshProjectTasks();
+        } catch { /* non-fatal */ }
+      }
+    },
+    [canvasObjects, refreshProjectTasks]
+  );
 
   // ---------------------------------------------------------------------------
   // onConvertToTask handler
@@ -1043,11 +1239,31 @@ export function CanvasRoadmapAdapter({
         onCreateTask={handleCreateTask}
         onLinkTask={handleLinkTask}
         onOpenTask={handleOpenTask}
+        onConnectionSemanticChange={handleConnectionSemanticChange}
         onShare={handleShare}
         onVersionHistory={handleOpenVersionHistory}
         onClose={onClose}
         currentProject={currentProject}
       />
+
+      {/* Task Detail Modal with live dependencies & bidirectional canvas sync */}
+      {activeTaskIdForModal && (
+        <TaskDetailModal
+          task={activeTaskData}
+          onClose={() => {
+            setActiveTaskIdForModal(null);
+            setActiveTaskData(null);
+            refreshProjectTasks();
+          }}
+          onUpdate={handleUpdateTaskDetail}
+          onDelete={handleDeleteTaskDetail}
+          onOpenTask={(t) => {
+            const nextId = t?.id || t?._id || (typeof t === 'string' ? t : null);
+            if (nextId) handleOpenTask(nextId);
+          }}
+          projects={currentProject ? [currentProject] : []}
+        />
+      )}
 
       {/* Version history modal */}
       {showVersionHistory && (

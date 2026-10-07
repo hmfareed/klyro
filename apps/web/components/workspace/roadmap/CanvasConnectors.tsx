@@ -383,6 +383,16 @@ interface ConnectionGroupProps {
   onLabelClick?: (conn: CanvasConnection) => void;
 }
 
+export const SEMANTIC_CONNECTOR_CONFIG: Record<string, { label: string; stroke: string; bg: string; border: string; text: string; dash?: string }> = {
+  blocks: { label: 'BLOCKS', stroke: '#EF4444', bg: '#FEF2F2', border: '#FECACA', text: '#B91C1C', dash: '6 4' },
+  depends_on: { label: 'DEPENDS ON', stroke: '#F59E0B', bg: '#FFFBEB', border: '#FDE68A', text: '#B45309', dash: '6 4' },
+  requires: { label: 'REQUIRES', stroke: '#8B5CF6', bg: '#FAF5FF', border: '#E9D5FF', text: '#6B21A8', dash: '6 4' },
+  related_to: { label: 'RELATED TO', stroke: '#3B82F6', bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8', dash: '4 4' },
+  leads_to: { label: 'LEADS TO', stroke: '#10B981', bg: '#F0FDF4', border: '#BBF7D0', text: '#15803D' },
+  precedes: { label: 'PRECEDES', stroke: '#64748B', bg: '#F8FAFC', border: '#CBD5E1', text: '#475569' },
+  follows: { label: 'FOLLOWS', stroke: '#64748B', bg: '#F8FAFC', border: '#CBD5E1', text: '#475569' },
+};
+
 const ConnectionGroup = React.memo(function ConnectionGroup({
   conn,
   pathD,
@@ -397,15 +407,24 @@ const ConnectionGroup = React.memo(function ConnectionGroup({
   onConnectionDoubleClick,
   onLabelClick,
 }: ConnectionGroupProps) {
-  const hasLabel = Boolean(conn.label?.trim());
+  const semCfg = conn.semanticType ? SEMANTIC_CONNECTOR_CONFIG[conn.semanticType] : undefined;
+  const hasCustomLabel = Boolean(conn.label?.trim());
+  const hasLabel = hasCustomLabel || Boolean(semCfg);
+
+  const labelText = hasCustomLabel
+    ? conn.label!
+    : (semCfg?.label ?? (conn.semanticType ? conn.semanticType.replace(/_/g, ' ').toUpperCase() : ''));
 
   // Approximate label text metrics for background rect
-  const FONT_SIZE = 11;
-  const labelText = conn.label ?? '';
-  const estimatedWidth = labelText.length * (FONT_SIZE * 0.55) + 12;
+  const FONT_SIZE = semCfg && !hasCustomLabel ? 9 : 11;
+  const estimatedWidth = Math.max(26, labelText.length * (FONT_SIZE * 0.6) + (semCfg ? 14 : 12));
   const rectHeight = FONT_SIZE + 8;
   const rectX = midpoint.x - estimatedWidth / 2;
   const rectY = midpoint.y - rectHeight / 2;
+
+  const badgeBg = semCfg ? semCfg.bg : '#FFFFFF';
+  const badgeStroke = semCfg ? semCfg.border : '#E2E8F0';
+  const badgeTextColor = semCfg ? semCfg.text : '#334155';
 
   return (
     <g>
@@ -450,23 +469,24 @@ const ConnectionGroup = React.memo(function ConnectionGroup({
         onDoubleClick={onConnectionDoubleClick ? () => onConnectionDoubleClick(conn) : undefined}
       />
 
-      {/* Label */}
+      {/* Label / Semantic badge */}
       {hasLabel && (
         <g
           style={{ cursor: onLabelClick ? 'pointer' : 'default', pointerEvents: 'all' }}
           onClick={onLabelClick ? () => onLabelClick(conn) : undefined}
         >
-          {/* White background rect */}
+          {/* Background rect */}
           <rect
             x={rectX}
             y={rectY}
             width={estimatedWidth}
             height={rectHeight}
-            rx={4}
-            ry={4}
-            fill="white"
-            stroke="#E2E8F0"
+            rx={5}
+            ry={5}
+            fill={badgeBg}
+            stroke={badgeStroke}
             strokeWidth={1}
+            style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.06))' }}
           />
           {/* Label text */}
           <text
@@ -476,8 +496,9 @@ const ConnectionGroup = React.memo(function ConnectionGroup({
             dominantBaseline="middle"
             fontSize={FONT_SIZE}
             fontFamily="inherit"
-            fill="#334155"
-            fontWeight={500}
+            fill={badgeTextColor}
+            fontWeight={semCfg ? 700 : 500}
+            letterSpacing={semCfg ? '0.04em' : 'normal'}
             style={{ userSelect: 'none', pointerEvents: 'none' }}
           >
             {labelText}
@@ -574,13 +595,15 @@ export function CanvasConnectors({
 
   for (const conn of connections) {
     const isSelected = selectedIds.includes(conn.id);
-    const color = isSelected ? '#2563EB' : conn.style?.stroke ?? '#64748b';
+    const sem = conn.semanticType ? SEMANTIC_CONNECTOR_CONFIG[conn.semanticType] : undefined;
+    const color = isSelected ? '#2563EB' : conn.style?.stroke ?? sem?.stroke ?? '#64748b';
+    const effectiveEndArrow = conn.endArrow && conn.endArrow !== 'none' ? conn.endArrow : (sem ? 'arrow' : 'none');
 
     if (conn.startArrow && conn.startArrow !== 'none') {
       markerSpecs.push({ type: conn.startArrow, color });
     }
-    if (conn.endArrow && conn.endArrow !== 'none') {
-      markerSpecs.push({ type: conn.endArrow, color });
+    if (effectiveEndArrow && effectiveEndArrow !== 'none') {
+      markerSpecs.push({ type: effectiveEndArrow, color });
     }
   }
 
@@ -629,18 +652,23 @@ export function CanvasConnectors({
         const midpoint = getPathMidpoint(conn.connectorType, src, dst, conn.sourceAnchor, conn.targetAnchor);
 
         const isSelected = selectedIds.includes(conn.id);
+        const sem = conn.semanticType ? SEMANTIC_CONNECTOR_CONFIG[conn.semanticType] : undefined;
 
-        const strokeColor = isSelected ? '#2563EB' : conn.style?.stroke ?? '#64748b';
-        const strokeWidth = isSelected ? 2.5 : conn.style?.strokeWidth ?? 1.5;
-        const dashArray = strokeDashArray(conn.style?.strokeDash);
+        const strokeColor = isSelected ? '#2563EB' : conn.style?.stroke ?? sem?.stroke ?? '#64748b';
+        const strokeWidth = isSelected ? 2.5 : conn.style?.strokeWidth ?? (sem ? 2 : 1.5);
+        const dashArray = conn.style?.strokeDash
+          ? strokeDashArray(conn.style.strokeDash)
+          : sem?.dash ?? undefined;
+
+        const effectiveEndArrow = conn.endArrow && conn.endArrow !== 'none' ? conn.endArrow : (sem ? 'arrow' : 'none');
 
         const startMarkerId =
           conn.startArrow && conn.startArrow !== 'none'
             ? markerId(conn.startArrow, strokeColor)
             : undefined;
         const endMarkerId =
-          conn.endArrow && conn.endArrow !== 'none'
-            ? markerId(conn.endArrow, strokeColor)
+          effectiveEndArrow && effectiveEndArrow !== 'none'
+            ? markerId(effectiveEndArrow, strokeColor)
             : undefined;
 
         return (

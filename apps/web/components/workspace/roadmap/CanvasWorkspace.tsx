@@ -240,11 +240,24 @@ export interface CanvasWorkspaceProps {
   onConvertToTask?: (objectId: string) => void;
   onRetrySave?: () => void;
   onRoadmapMeta?: (patch: { name?: string; description?: string }) => void;
-  projectTasks?: Array<{ id: string; key?: string; title?: string; status?: string; priority?: string; assignee?: string; dueDate?: string }>;
+  projectTasks?: Array<{
+    id: string;
+    key?: string;
+    title?: string;
+    status?: string;
+    priority?: string;
+    assignee?: string;
+    dueDate?: string;
+    blockedBy?: any[];
+    blocks?: any[];
+    isBlocked?: boolean;
+    unresolvedBlockersCount?: number;
+  }>;
   projectMembers?: Array<{ id?: string; name?: string; role?: string; avatarUrl?: string }>;
   onCreateTask?: (input: { title: string; assignee?: string; status?: string; priority?: string; start?: string; due?: string }) => Promise<{ id: string; key?: string } | null>;
   onLinkTask?: (objectId: string, taskId: string, opts?: { displayMode?: string; theme?: string }) => void;
   onOpenTask?: (taskId: string) => void;
+  onConnectionSemanticChange?: (conn: CanvasConnection) => void;
   currentProject?: unknown;
   onClose?: () => void;
 }
@@ -269,6 +282,7 @@ export function CanvasWorkspace({
   onCreateTask,
   onLinkTask,
   onOpenTask,
+  onConnectionSemanticChange,
   onClose,
 }: CanvasWorkspaceProps) {
   const engine = useCanvasEngine(initialObjects, initialConnections);
@@ -340,6 +354,67 @@ export function CanvasWorkspace({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialViewport]);
+
+  // Live sync of project tasks & dependency states into linked canvas objects
+  const prevTasksJsonRef = useRef('');
+  useEffect(() => {
+    if (!projectTasks || projectTasks.length === 0) return;
+    const currentJson = JSON.stringify(projectTasks);
+    if (currentJson === prevTasksJsonRef.current) return;
+    prevTasksJsonRef.current = currentJson;
+
+    const taskMap = new Map(projectTasks.map((t) => [t.id, t]));
+
+    for (const obj of engine.state.objects) {
+      const taskId = (obj.linkedTaskId || (obj.liveData as any)?.taskId || (obj.liveData as any)?.id) as string | undefined;
+      if (!taskId) continue;
+      const t = taskMap.get(taskId);
+      if (!t) continue;
+
+      const live = (obj.liveData as Record<string, unknown>) ?? {};
+      const statusChanged = t.status !== undefined && t.status !== live.status;
+      const priorityChanged = t.priority !== undefined && t.priority !== live.priority;
+      const titleChanged = t.title !== undefined && t.title !== obj.text;
+      const assigneeChanged = t.assignee !== undefined && t.assignee !== live.assignee;
+      const dueChanged = t.dueDate !== undefined && t.dueDate !== live.dueDate;
+      const blockedByChanged = t.blockedBy !== undefined && JSON.stringify(t.blockedBy) !== JSON.stringify(live.blockedBy);
+      const blocksChanged = t.blocks !== undefined && JSON.stringify(t.blocks) !== JSON.stringify(live.blocks);
+      const isBlockedChanged = t.isBlocked !== undefined && Boolean(t.isBlocked) !== Boolean(live.isBlocked);
+      const countChanged = t.unresolvedBlockersCount !== undefined && t.unresolvedBlockersCount !== live.unresolvedBlockersCount;
+
+      if (
+        statusChanged ||
+        priorityChanged ||
+        titleChanged ||
+        assigneeChanged ||
+        dueChanged ||
+        blockedByChanged ||
+        blocksChanged ||
+        isBlockedChanged ||
+        countChanged
+      ) {
+        engine.updateObject(
+          obj.id,
+          {
+            ...(titleChanged && t.title ? { text: t.title } : {}),
+            liveData: {
+              ...live,
+              key: t.key ?? live.key,
+              status: t.status ?? live.status,
+              priority: t.priority ?? live.priority,
+              assignee: t.assignee ?? live.assignee,
+              dueDate: t.dueDate ?? live.dueDate,
+              blockedBy: t.blockedBy ?? live.blockedBy,
+              blocks: t.blocks ?? live.blocks,
+              isBlocked: t.isBlocked !== undefined ? t.isBlocked : live.isBlocked,
+              unresolvedBlockersCount: t.unresolvedBlockersCount !== undefined ? t.unresolvedBlockersCount : live.unresolvedBlockersCount,
+            },
+          },
+          { recordHistory: false }
+        );
+      }
+    }
+  }, [projectTasks, engine]);
 
   // Autosave (objects + connections + viewport, debounced; drag persists on release)
   // Gated by the Auto-save toggle — manual Save always works.
@@ -901,7 +976,12 @@ export function CanvasWorkspace({
       const { x, y } = screenToCanvas(e);
       const target = findObjectAt(x, y);
       if (target && target.id !== draftConnection.fromObjectId) {
-        engine.addConnection({
+        const sourceObj = objects.find((o) => o.id === draftConnection.fromObjectId);
+        const isBothTasks =
+          Boolean(sourceObj && (sourceObj.type === 'task' || sourceObj.linkedTaskId)) &&
+          Boolean(target && (target.type === 'task' || target.linkedTaskId));
+        const semanticType = isBothTasks ? 'blocks' : undefined;
+        const newConn: Omit<CanvasConnection, 'id'> = {
           sourceObjectId: draftConnection.fromObjectId,
           sourceAnchor: draftConnection.fromAnchor,
           targetObjectId: target.id,
@@ -909,8 +989,17 @@ export function CanvasWorkspace({
           connectorType: 'elbow',
           startArrow: 'none',
           endArrow: 'arrow',
-          style: { stroke: '#94a3b8', strokeWidth: 2 },
-        });
+          semanticType,
+          style: {
+            stroke: isBothTasks ? '#EF4444' : '#94a3b8',
+            strokeWidth: isBothTasks ? 2 : 1.5,
+            strokeDash: isBothTasks ? 'dashed' : 'solid',
+          },
+        };
+        const newConnId = engine.addConnection(newConn);
+        if (isBothTasks && onConnectionSemanticChange) {
+          onConnectionSemanticChange({ ...newConn, id: newConnId });
+        }
       }
       setDraftConnection(null);
     }
@@ -998,6 +1087,17 @@ export function CanvasWorkspace({
         engine.updateObject(obj.id, { text: next });
       }
       return;
+    }
+    if (obj.type === 'task' || obj.linkedTaskId) {
+      const taskId = (obj.linkedTaskId || (obj.liveData as any)?.taskId || (obj.liveData as any)?.id) as string | undefined;
+      if (taskId && onOpenTask) {
+        onOpenTask(taskId);
+        return;
+      }
+      if (!taskId) {
+        setTaskModalObjectId(obj.id);
+        return;
+      }
     }
     setEditingObjectId(obj.id);
     setEditingText(obj.text || '');
@@ -1205,6 +1305,7 @@ export function CanvasWorkspace({
                 onConnectionPointMouseDown={handleConnectionPointMouseDown}
                 onResizeStart={handleResizeStart}
                 showConnectionPoints={activeTool === 'connector'}
+                onOpenTask={onOpenTask}
               />
             ))}
 
@@ -1229,6 +1330,7 @@ export function CanvasWorkspace({
                 onConnectionPointMouseDown={handleConnectionPointMouseDown}
                 onResizeStart={handleResizeStart}
                 showConnectionPoints={activeTool === 'connector'}
+                onOpenTask={onOpenTask}
               />
             ))}
 
@@ -1335,9 +1437,22 @@ export function CanvasWorkspace({
             selectedObjects={selectedObjects}
             selectedConnections={selectedConnections}
             onUpdateObject={(id, updates) => engine.updateObject(id, updates)}
-            onUpdateConnection={(id, updates) => engine.updateConnection(id, updates)}
+            onUpdateConnection={(id, updates) => {
+              engine.updateConnection(id, updates);
+              if (updates.semanticType !== undefined && onConnectionSemanticChange) {
+                const conn = connections.find((c) => c.id === id);
+                if (conn) onConnectionSemanticChange({ ...conn, ...updates });
+              }
+            }}
             onDeleteObject={(id) => engine.deleteObject(id)}
-            onDeleteConnection={(id) => { engine.deleteConnection(id); setSelectedConnectionIds((prev) => prev.filter((x) => x !== id)); }}
+            onDeleteConnection={(id) => {
+              const conn = connections.find((c) => c.id === id);
+              engine.deleteConnection(id);
+              setSelectedConnectionIds((prev) => prev.filter((x) => x !== id));
+              if (conn?.semanticType && onConnectionSemanticChange) {
+                onConnectionSemanticChange({ ...conn, semanticType: '' });
+              }
+            }}
             onDuplicateObject={(id) => engine.duplicateObject(id)}
             onBringForward={(id) => engine.bringForward(id)}
             onSendBackward={(id) => engine.sendBackward(id)}
@@ -1439,6 +1554,10 @@ export function CanvasWorkspace({
                 priority: t?.priority,
                 assignee: t?.assignee,
                 dueDate: t?.dueDate,
+                blockedBy: t?.blockedBy,
+                blocks: t?.blocks,
+                isBlocked: t?.isBlocked,
+                unresolvedBlockersCount: t?.unresolvedBlockersCount,
                 displayMode: opts.displayMode,
                 theme: opts.theme,
               },
