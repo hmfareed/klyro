@@ -54,4 +54,5 @@ export * from './spaceTeamService';
 export * from './customFieldService';
 export * from './bookmarkService';
 export * from './deploymentService';
+export * from './figmaService';
 

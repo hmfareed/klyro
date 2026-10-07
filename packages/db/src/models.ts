@@ -3640,6 +3640,50 @@ DeploymentSchema.index({ branch: 1 });
 export const Deployment: Model<IDeploymentDocument> =
   mongoose.models.Deployment || mongoose.model<IDeploymentDocument>('Deployment', DeploymentSchema);
 
+// ==========================================
+// 32. FigmaFile Model (Spec §9)
+// ==========================================
+export interface IFigmaFileDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  taskId?: mongoose.Types.ObjectId;
+  name: string;
+  fileKey: string;
+  nodeId?: string;
+  url: string;
+  embedUrl: string;
+  thumbnailUrl?: string;
+  lastModified?: Date;
+  createdBy?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const FigmaFileSchema = new Schema<IFigmaFileDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
+    taskId: { type: Schema.Types.ObjectId, ref: 'Task', index: true, sparse: true },
+    name: { type: String, required: true, trim: true },
+    fileKey: { type: String, required: true, index: true },
+    nodeId: { type: String, trim: true },
+    url: { type: String, required: true, trim: true },
+    embedUrl: { type: String, required: true, trim: true },
+    thumbnailUrl: { type: String },
+    lastModified: { type: Date },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true }
+);
+
+FigmaFileSchema.index({ workspaceId: 1, projectId: 1, createdAt: -1 });
+FigmaFileSchema.index({ taskId: 1, createdAt: -1 });
+FigmaFileSchema.index({ fileKey: 1 });
+
+export const FigmaFile: Model<IFigmaFileDocument> =
+  mongoose.models.FigmaFile || mongoose.model<IFigmaFileDocument>('FigmaFile', FigmaFileSchema);
+
+
 
 
 

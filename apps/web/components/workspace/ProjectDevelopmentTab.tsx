@@ -16,6 +16,8 @@ import {
   AlertCircle,
   Clock,
 } from 'lucide-react';
+import { FigmaEmbed } from '@/components/figma/FigmaEmbed';
+import { AttachFigmaModal } from '@/components/figma/AttachFigmaModal';
 
 interface RepositoryItem {
   id: string;
@@ -51,6 +53,8 @@ export function ProjectDevelopmentTab({
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'prs' | 'commits'>('overview');
   const [showConnectModal, setShowConnectModal] = useState(false);
+  const [figmaFiles, setFigmaFiles] = useState<any[]>([]);
+  const [showFigmaModal, setShowFigmaModal] = useState(false);
   const [form, setForm] = useState({
     fullName: '',
     defaultBranch: 'main',
@@ -67,9 +71,10 @@ export function ProjectDevelopmentTab({
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [repoRes, actRes] = await Promise.all([
+      const [repoRes, actRes, figmaRes] = await Promise.all([
         fetch(`/api/v1/projects/${projectId}/repositories`),
         fetch(`/api/v1/projects/${projectId}/vcs-activity`),
+        fetch(`/api/v1/projects/${projectId}/figma`),
       ]);
 
       if (repoRes.ok) {
@@ -80,10 +85,37 @@ export function ProjectDevelopmentTab({
         const j = await actRes.json();
         setActivity(j.data || { pullRequests: [], branches: [], commits: [] });
       }
+      if (figmaRes.ok) {
+        const fj = await figmaRes.json();
+        setFigmaFiles(fj.data || []);
+      }
     } catch {
       // ignore
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleLinkFigma = async (url: string, name?: string) => {
+    const res = await fetch(`/api/v1/projects/${projectId}/figma`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, name }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      throw new Error(j.error || 'Failed to link Figma file');
+    }
+    const fj = await res.json();
+    setFigmaFiles((prev) => [fj.data, ...prev]);
+  };
+
+  const handleUnlinkFigma = async (fileId: string) => {
+    setFigmaFiles((prev) => prev.filter((f) => f.id !== fileId));
+    try {
+      await fetch(`/api/v1/projects/${projectId}/figma/${fileId}`, { method: 'DELETE' });
+    } catch {
+      fetchData();
     }
   };
 
@@ -373,6 +405,63 @@ export function ProjectDevelopmentTab({
           </div>
         )}
       </div>
+
+      {/* Design System & Figma Resources (§9) */}
+      <div className="space-y-4 pt-6 border-t border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <svg className="w-5 h-5" viewBox="0 0 38 57" fill="currentColor">
+                <path fill="#F24E1E" d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z"/>
+                <path fill="#A259FF" d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z"/>
+                <path fill="#0ACF83" d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z"/>
+                <path fill="#FF7262" d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z"/>
+                <path fill="#1ABCFE" d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z"/>
+              </svg>
+              <span>Design System &amp; Figma Resources</span>
+              <span className="text-xs font-medium text-slate-400">({figmaFiles.length})</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Link project Figma design files, UI components, and design system specs.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowFigmaModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-semibold shadow-xs transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Link Figma File</span>
+          </button>
+        </div>
+
+        {figmaFiles.length === 0 ? (
+          <div className="p-6 bg-white border border-dashed border-slate-200 rounded-2xl text-center">
+            <p className="text-xs font-bold text-slate-700">No Figma files linked to this project</p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Paste a Figma file, design frame, or prototype URL to embed live canvas previews.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {figmaFiles.map((file) => (
+              <FigmaEmbed
+                key={file.id}
+                file={file}
+                onUnlink={() => handleUnlinkFigma(file.id)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Attach Figma Modal */}
+      <AttachFigmaModal
+        isOpen={showFigmaModal}
+        onClose={() => setShowFigmaModal(false)}
+        onAttach={handleLinkFigma}
+      />
 
       {/* Connect Repository Modal */}
       {showConnectModal && (

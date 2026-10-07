@@ -64,6 +64,7 @@ export interface DevStore {
   attachments: Map<string, any>;
   bookmarks: Map<string, any>;
   deployments: Map<string, any>;
+  figmaFiles: Map<string, any>;
 }
 
 const g = globalThis as unknown as {
@@ -349,6 +350,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).deployments)) {
       for (const [k, v] of (parsed as any).deployments) store.deployments.set(k, v);
     }
+    if (Array.isArray((parsed as any).figmaFiles)) {
+      for (const [k, v] of (parsed as any).figmaFiles) store.figmaFiles.set(k, v);
+    }
   } catch (err) {
     console.error('[devStore] Error loading local store from disk:', err);
   } finally {
@@ -418,6 +422,7 @@ export function saveDevStore() {
       attachments: Array.from(store.attachments.entries()),
       bookmarks: Array.from(store.bookmarks.entries()),
       deployments: Array.from(store.deployments.entries()),
+      figmaFiles: Array.from(store.figmaFiles.entries()),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
@@ -525,6 +530,7 @@ if (!g.__klyro_dev_store) {
     attachments: autoPersistMap(new Map()),
     bookmarks: autoPersistMap(new Map()),
     deployments: autoPersistMap(new Map()),
+    figmaFiles: autoPersistMap(new Map()),
   };
 
   loadDevStoreFromDisk(store);
@@ -545,6 +551,9 @@ if (!g.__klyro_dev_store) {
   }
   if (!(g.__klyro_dev_store as any).deployments) {
     (g.__klyro_dev_store as any).deployments = autoPersistMap(new Map());
+  }
+  if (!(g.__klyro_dev_store as any).figmaFiles) {
+    (g.__klyro_dev_store as any).figmaFiles = autoPersistMap(new Map());
   }
   if (!(g.__klyro_dev_store as any).notes) {
     (g.__klyro_dev_store as any).notes = autoPersistMap(new Map());
