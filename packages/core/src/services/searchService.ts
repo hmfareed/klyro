@@ -67,6 +67,7 @@ const STATIC_NAV_ITEMS: GlobalSearchResultItem[] = [
   { id: 'nav-appearance', title: 'Appearance & Theme', subtitle: 'Color mode and visual preferences', url: '/settings/appearance', category: 'navigation', icon: 'Monitor' },
   { id: 'nav-shortcuts', title: 'Keyboard Shortcuts', subtitle: 'Full command and shortcut cheatsheet', url: '/settings/shortcuts', category: 'navigation', icon: 'Keyboard' },
   { id: 'nav-audit', title: 'Audit Logs', subtitle: 'Security and governance logs', url: '/settings', category: 'navigation', icon: 'ShieldCheck' },
+  { id: 'nav-deployments', title: 'Deployments & CI/CD', subtitle: 'Vercel previews, builds & production releases', url: '/spaces', category: 'navigation', icon: 'Rocket' },
 ];
 
 /**

@@ -3567,6 +3567,80 @@ BookmarkSchema.index({ userId: 1, workspaceId: 1, createdAt: -1 });
 export const Bookmark: Model<IBookmarkDocument> =
   mongoose.models.Bookmark || mongoose.model<IBookmarkDocument>('Bookmark', BookmarkSchema);
 
+// ==========================================
+// 31. Deployment Model (Spec §8.1)
+// ==========================================
+export interface IDeploymentDocument extends Document {
+  organizationId?: mongoose.Types.ObjectId;
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  repositoryId?: mongoose.Types.ObjectId;
+  provider: 'vercel' | 'github_actions' | 'custom';
+  externalId: string;
+  environment: 'production' | 'preview' | 'staging' | 'development';
+  status: 'building' | 'ready' | 'error' | 'canceled';
+  url: string;
+  name?: string;
+  commitSha?: string;
+  commitMessage?: string;
+  branch?: string;
+  creator?: string;
+  meta?: Record<string, any>;
+  startedAt?: Date;
+  finishedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const DeploymentSchema = new Schema<IDeploymentDocument>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true, sparse: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
+    repositoryId: { type: Schema.Types.ObjectId, ref: 'Repository', index: true, sparse: true },
+    provider: {
+      type: String,
+      enum: ['vercel', 'github_actions', 'custom'],
+      default: 'vercel',
+      required: true,
+    },
+    externalId: { type: String, required: true, index: true },
+    environment: {
+      type: String,
+      enum: ['production', 'preview', 'staging', 'development'],
+      default: 'preview',
+      required: true,
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: ['building', 'ready', 'error', 'canceled'],
+      default: 'ready',
+      required: true,
+      index: true,
+    },
+    url: { type: String, required: true, trim: true },
+    name: { type: String, trim: true },
+    commitSha: { type: String, trim: true, index: true },
+    commitMessage: { type: String },
+    branch: { type: String, trim: true, index: true },
+    creator: { type: String },
+    meta: { type: Schema.Types.Mixed, default: {} },
+    startedAt: { type: Date, default: Date.now },
+    finishedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+DeploymentSchema.index({ workspaceId: 1, projectId: 1, createdAt: -1 });
+DeploymentSchema.index({ externalId: 1, provider: 1 }, { unique: true });
+DeploymentSchema.index({ commitSha: 1 });
+DeploymentSchema.index({ branch: 1 });
+
+export const Deployment: Model<IDeploymentDocument> =
+  mongoose.models.Deployment || mongoose.model<IDeploymentDocument>('Deployment', DeploymentSchema);
+
+
 
 
 

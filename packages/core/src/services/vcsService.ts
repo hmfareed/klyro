@@ -8,7 +8,9 @@ import {
   TaskBranchInfo,
   TaskPullRequestInfo,
   TaskCommitInfo,
+  TaskDeploymentInfo,
 } from '@klyro/types';
+import { getTaskDeployments } from './deploymentService';
 
 function toId(v: any): string {
   return v?.toString?.() ?? String(v);
@@ -85,6 +87,8 @@ export async function getTaskVcsInfo(taskId: string): Promise<TaskVcsResponse> {
     timestamp: new Date(c.timestamp || Date.now()).toISOString(),
   }));
 
+  const deployments = await getTaskDeployments(toId(task._id || task.id)).catch(() => []);
+
   return {
     taskId: toId(task._id || task.id),
     taskKey,
@@ -94,6 +98,7 @@ export async function getTaskVcsInfo(taskId: string): Promise<TaskVcsResponse> {
     branches,
     pullRequests,
     commits,
+    deployments,
   };
 }
 
