@@ -71,7 +71,7 @@ import { TeamsPage } from '@/components/teams/TeamsPage';
 import { SpaceTeamsView } from '@/components/spaces/space/SpaceTeamsView';
 import { TeamDetail } from '@/components/teams/TeamDetail';
 import { NoOrganization } from '@/components/teams/NoOrganization';
-import { OrganizationSwitcher, CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
+import { CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
 import { OrganizationView } from '@/components/organizations/OrganizationView';
 import { canOrg } from '@/lib/org-permissions';
 import { OrgHomeDashboard } from '@/components/organizations/OrgHomeDashboard';
@@ -1547,30 +1547,40 @@ export default function WorkspaceDashboard() {
             </Link>
           </div>
 
-          {/* Organization Switcher — context label (Personal when no org).
-              Personal accounts never see organizations here (§62).
-              The sidebar divider starts below the logo header so both
-              headers read as one bar. */}
-          <div className="flex-1 min-h-0 flex flex-col border-r border-[#EDF1F7] dark:border-zinc-800">
-          <div className="px-3 pt-3">
-            <OrganizationSwitcher
-              selectedId={selectedOrgId}
-              onSelect={handleOrgSelect}
-              onCreateRequested={() => {
-                if (!isSoloPersonal) setShowCreateOrg(true);
-              }}
-              organizations={organizations}
-              reloadTrigger={orgReloadTrigger}
-              hideCreate={isSoloPersonal}
-              hideOrganizations={isSoloPersonal}
-            />
-          </div>
+          {/* No context switcher: the sidebar is Home-to-Spaces only.
+              Team org management lives in Settings → Organizations. When an
+              org is open, a compact row leads back to Personal. */}
+          {selectedOrgId && selectedOrgId !== '__workspace__' ? (
+            <div className="px-3 pt-3">
+              <div className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left">
+                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[#2563EB] text-white text-xs font-bold">
+                  {(selectedOrg?.name || 'O').slice(0, 1).toUpperCase()}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    Context
+                  </span>
+                  <span className="block text-[13px] font-bold text-slate-800 dark:text-white truncate">
+                    {selectedOrg?.name || 'Organization'}
+                  </span>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOrgSelect(null)}
+                className="mt-1 w-full text-left px-3 py-1 text-[11px] font-semibold text-[#0C66E4] hover:underline"
+              >
+                ← Back to Personal
+              </button>
+            </div>
+          ) : null}
+
 
           {/* Navigation Items — single Jira-style sidebar for every context:
               Home, Milestones, Roadmaps + Spaces. The organization context
               additionally shows People below. Personal context is personal
               work only — no team sections. */}
-          <div className="flex flex-col flex-1 min-h-0 pt-2">
+          <div className="flex flex-col flex-1 min-h-0 pt-2 border-r border-[#EDF1F7] dark:border-zinc-800">
               {/* Primary Navigation matching @[Klyro revamp] + milestones, roadmap, and Ai */}
               <nav className="px-3 space-y-1 text-[13px]">
                 {[
@@ -1687,7 +1697,7 @@ export default function WorkspaceDashboard() {
                   {displayProjects.length === 0 ? (
                     <div className="px-2 py-3 text-center">
                       <p className="text-[11px] text-slate-400 dark:text-zinc-500">
-                        {isSoloPersonal ? 'No spaces yet.' : 'No spaces yet in this organization.'}
+                        {!isOrgScope ? 'No spaces yet.' : 'No spaces yet in this organization.'}
                       </p>
                       {canCreateSpace ? (
                         <button
@@ -1941,7 +1951,6 @@ export default function WorkspaceDashboard() {
                 </nav>
           )}
           </div>
-        </div>
         </div>
       </aside>
 
@@ -3657,7 +3666,7 @@ export default function WorkspaceDashboard() {
           {(activeNav === 'Teams' || activeNav === 'People') && (
             !selectedOrgId ? (
               <NoOrganization
-                onCreate={() => setShowCreateOrg(true)}
+                onCreate={() => { if (!isSoloPersonal) setShowCreateOrg(true); }}
                 onUseWorkspace={() => setSelectedOrgId('__workspace__')}
               />
             ) : selectedTeamId ? (
@@ -3717,7 +3726,7 @@ export default function WorkspaceDashboard() {
                 currentUserId={user?.id || (user as any)?._id || null}
               />
             ) : (
-              <NoOrganization onCreate={() => setShowCreateOrg(true)} />
+              <NoOrganization onCreate={() => { if (!isSoloPersonal) setShowCreateOrg(true); }} />
             )
           )}
 

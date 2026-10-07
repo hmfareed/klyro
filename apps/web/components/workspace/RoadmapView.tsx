@@ -660,7 +660,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
             <button
               type="button"
               onClick={() => setCanvasMode(true)}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+              className="flex items-center gap-1.5 px-4 py-2 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-xs font-semibold shadow-sm transition"
               title="Open infinite canvas workspace"
             >
               <PenLine className="w-3.5 h-3.5" />
@@ -672,7 +672,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               disabled
               aria-label="Loading canvas"
               title="Loading roadmap…"
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold shadow-sm transition opacity-60 animate-pulse cursor-wait"
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 rounded-xl text-xs font-semibold transition animate-pulse cursor-wait"
             >
               <PenLine className="w-3.5 h-3.5" />
               <span>Open Canvas</span>
