@@ -498,6 +498,22 @@ async function executeAction(
       }
     }
 
+    case 'notify_slack': {
+      try {
+        const { notifySlackIfEnabled, sendSlackWebhook } = await import('./slackService');
+        if (action.params?.webhookUrl) {
+          await sendSlackWebhook(action.params.webhookUrl, {
+            text: action.params.message || `[Automation] Event triggered: ${context.event}`,
+          });
+        } else if (context.workspaceId) {
+          await notifySlackIfEnabled(context.event as any, context);
+        }
+        return { success: true, details: 'Slack notification dispatched' };
+      } catch (err: any) {
+        return { success: false, details: `Slack dispatch failed: ${err.message}` };
+      }
+    }
+
     default:
       return { success: false, details: `Unknown action type: ${action.type}` };
   }
@@ -522,6 +538,24 @@ export async function triggerAutomations(event: TriggerAutomationEvent): Promise
   if (depth > 3) {
     console.warn(`[AutomationEngine] Execution loop detected (depth > 3) for event ${event.type}. Terminating.`);
     return;
+  }
+
+  // Optional external Slack integration dispatch (§10)
+  if (
+    event.type === 'task.created' ||
+    event.type === 'task.completed' ||
+    event.type === 'meeting.started' ||
+    event.type === 'deployment.failed'
+  ) {
+    import('./slackService')
+      .then(({ notifySlackIfEnabled }) => {
+        notifySlackIfEnabled(event.type as any, {
+          workspaceId: event.workspaceId,
+          projectId: event.projectId,
+          ...event.data,
+        }).catch(() => {});
+      })
+      .catch(() => {});
   }
 
   try {

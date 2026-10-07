@@ -3683,11 +3683,47 @@ FigmaFileSchema.index({ fileKey: 1 });
 export const FigmaFile: Model<IFigmaFileDocument> =
   mongoose.models.FigmaFile || mongoose.model<IFigmaFileDocument>('FigmaFile', FigmaFileSchema);
 
+// ==========================================
+// 33. SlackIntegration Model (Spec §10)
+// ==========================================
+export interface ISlackIntegrationDocument extends Document {
+  workspaceId: mongoose.Types.ObjectId;
+  projectId?: mongoose.Types.ObjectId;
+  webhookUrl: string;
+  channel: string;
+  enabled: boolean;
+  notifyOnTaskCreated: boolean;
+  notifyOnTaskCompleted: boolean;
+  notifyOnMeetingStarted: boolean;
+  notifyOnDeploymentFailed: boolean;
+  botToken?: string;
+  signingSecret?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
+const SlackIntegrationSchema = new Schema<ISlackIntegrationDocument>(
+  {
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true, index: true },
+    projectId: { type: Schema.Types.ObjectId, ref: 'Project', index: true, sparse: true },
+    webhookUrl: { type: String, required: true, trim: true },
+    channel: { type: String, default: '#general', trim: true },
+    enabled: { type: Boolean, default: true },
+    notifyOnTaskCreated: { type: Boolean, default: true },
+    notifyOnTaskCompleted: { type: Boolean, default: true },
+    notifyOnMeetingStarted: { type: Boolean, default: true },
+    notifyOnDeploymentFailed: { type: Boolean, default: true },
+    botToken: { type: String, trim: true },
+    signingSecret: { type: String, trim: true },
+  },
+  { timestamps: true }
+);
 
+SlackIntegrationSchema.index({ workspaceId: 1, projectId: 1 }, { unique: true });
 
-
-
+export const SlackIntegration: Model<ISlackIntegrationDocument> =
+  mongoose.models.SlackIntegration ||
+  mongoose.model<ISlackIntegrationDocument>('SlackIntegration', SlackIntegrationSchema);
 
 
 

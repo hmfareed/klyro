@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { User, Palette, Keyboard, Bell, Shield } from 'lucide-react';
+import { User, Palette, Keyboard, Bell, Shield, Webhook } from 'lucide-react';
 import { ShellRouteLayout } from '@/components/spaces/shell/ShellRouteLayout';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ const SECTIONS = [
   { label: 'Appearance', href: '/settings/appearance', Icon: Palette },
   { label: 'Keyboard shortcuts', href: '/settings/shortcuts', Icon: Keyboard },
   { label: 'Notifications', href: '/settings/notifications', Icon: Bell },
+  { label: 'Integrations', href: '/settings/integrations', Icon: Webhook },
   { label: 'Security', href: '/settings/security', Icon: Shield },
 ];
 

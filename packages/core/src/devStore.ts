@@ -65,6 +65,7 @@ export interface DevStore {
   bookmarks: Map<string, any>;
   deployments: Map<string, any>;
   figmaFiles: Map<string, any>;
+  slackIntegrations: Map<string, any>;
 }
 
 const g = globalThis as unknown as {
@@ -353,6 +354,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray((parsed as any).figmaFiles)) {
       for (const [k, v] of (parsed as any).figmaFiles) store.figmaFiles.set(k, v);
     }
+    if (Array.isArray((parsed as any).slackIntegrations)) {
+      for (const [k, v] of (parsed as any).slackIntegrations) store.slackIntegrations.set(k, v);
+    }
   } catch (err) {
     console.error('[devStore] Error loading local store from disk:', err);
   } finally {
@@ -423,6 +427,7 @@ export function saveDevStore() {
       bookmarks: Array.from(store.bookmarks.entries()),
       deployments: Array.from(store.deployments.entries()),
       figmaFiles: Array.from(store.figmaFiles.entries()),
+      slackIntegrations: Array.from(store.slackIntegrations.entries()),
     };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
   } catch (err) {
@@ -531,6 +536,7 @@ if (!g.__klyro_dev_store) {
     bookmarks: autoPersistMap(new Map()),
     deployments: autoPersistMap(new Map()),
     figmaFiles: autoPersistMap(new Map()),
+    slackIntegrations: autoPersistMap(new Map()),
   };
 
   loadDevStoreFromDisk(store);
@@ -554,6 +560,9 @@ if (!g.__klyro_dev_store) {
   }
   if (!(g.__klyro_dev_store as any).figmaFiles) {
     (g.__klyro_dev_store as any).figmaFiles = autoPersistMap(new Map());
+  }
+  if (!(g.__klyro_dev_store as any).slackIntegrations) {
+    (g.__klyro_dev_store as any).slackIntegrations = autoPersistMap(new Map());
   }
   if (!(g.__klyro_dev_store as any).notes) {
     (g.__klyro_dev_store as any).notes = autoPersistMap(new Map());
