@@ -560,12 +560,15 @@ export async function getPublicRoadmapByToken(shareToken: string) {
     const rm = await Roadmap.findOne({ shareToken, shareEnabled: true }).lean();
     if (!rm) return null;
     const items = await RoadmapItem.find({ roadmapId: rm._id }).sort({ start: 1 }).lean();
+    const conns = await RoadmapConnection.find({ roadmapId: rm._id }).lean();
     return {
       roadmap: toJSON(rm),
       items: items.map(toJSON),
+      connections: conns.map(toJSON),
     };
   }
 
+  ensureCanvasStores();
   for (const rm of devStore.roadmaps.values()) {
     if (rm.shareToken === shareToken && rm.shareEnabled) {
       const items: any[] = [];
@@ -574,9 +577,16 @@ export async function getPublicRoadmapByToken(shareToken: string) {
           items.push(it);
         }
       }
+      const conns: any[] = [];
+      for (const c of (devStore as any).roadmapConnections.values()) {
+        if (c.roadmapId === rm.id) {
+          conns.push(c);
+        }
+      }
       return {
         roadmap: toJSON(rm),
-        items: items.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()).map(toJSON),
+        items: items.map(toJSON),
+        connections: conns.map(toJSON),
       };
     }
   }
@@ -1549,19 +1559,149 @@ export async function buildRoadmapExport(roadmapId: string) {
 
 export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; connections: any[]; exportedAt?: string }) {
   const items = payload.items ?? [];
-  const W = 1200;
-  const rowH = 64;
-  const H = Math.max(320, 140 + items.length * rowH);
+  const conns = payload.connections ?? [];
   const esc = (s: string) =>
     String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const bars = items
-    .map((it: any, i: number) => {
-      const y = 90 + i * rowH;
-      const color = esc(it.color || '#2563EB');
-      const title = esc(it.title || 'Untitled');
-      const meta = esc(`${it.type || ''} · ${it.status || ''} · ${it.progress ?? 0}%`);
-      return `<g><rect x="60" y="${y}" width="1080" height="44" rx="10" fill="${color}" opacity="0.92"/><text x="80" y="${y + 20}" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#fff">${title}</text><text x="80" y="${y + 35}" font-family="Inter,Arial,sans-serif" font-size="10" fill="#ffffff" opacity="0.85">${meta}</text></g>`;
+
+  const has2D = items.some((it: any) => it.position && typeof it.position.x === 'number');
+
+  if (!has2D) {
+    const W = 1200;
+    const rowH = 64;
+    const H = Math.max(320, 140 + items.length * rowH);
+    const bars = items
+      .map((it: any, i: number) => {
+        const y = 90 + i * rowH;
+        const color = esc(it.color || '#2563EB');
+        const title = esc(it.title || 'Untitled');
+        const meta = esc(`${it.type || ''} · ${it.status || ''} · ${it.progress ?? 0}%`);
+        return `<g><rect x="60" y="${y}" width="1080" height="44" rx="10" fill="${color}" opacity="0.92"/><text x="80" y="${y + 20}" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#fff">${title}</text><text x="80" y="${y + 35}" font-family="Inter,Arial,sans-serif" font-size="10" fill="#ffffff" opacity="0.85">${meta}</text></g>`;
+      })
+      .join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#F8FAFC"/><text x="60" y="44" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="800" fill="#0f172a">${esc(payload.roadmap?.name || 'Roadmap')}</text><text x="60" y="66" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748b">Exported ${esc(payload.exportedAt || '')} · ${items.length} objects · ${conns.length} connections</text>${bars}</svg>`;
+  }
+
+  // 2D Spatial Canvas Layout
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const itemMap = new Map<string, any>();
+  for (const it of items) {
+    const id = String(it.id || it._id);
+    itemMap.set(id, it);
+    const x = it.position?.x ?? 80;
+    const y = it.position?.y ?? 80;
+    const w = it.width ?? 240;
+    const h = it.height ?? 110;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x + w > maxX) maxX = x + w;
+    if (y + h > maxY) maxY = y + h;
+  }
+
+  const pad = 100;
+  const topPad = 120;
+  minX = Number.isFinite(minX) ? minX - pad : 0;
+  minY = Number.isFinite(minY) ? minY - topPad : 0;
+  maxX = Number.isFinite(maxX) ? maxX + pad : 1200;
+  maxY = Number.isFinite(maxY) ? maxY + pad : 800;
+
+  const W = Math.max(900, maxX - minX);
+  const H = Math.max(600, maxY - minY);
+
+  function getAnchor(it: any, anchor?: string) {
+    const x = it.position?.x ?? 0;
+    const y = it.position?.y ?? 0;
+    const w = it.width ?? 240;
+    const h = it.height ?? 110;
+    if (anchor === 'top') return { x: x + w / 2, y };
+    if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+    if (anchor === 'left') return { x, y: y + h / 2 };
+    return { x: x + w, y: y + h / 2 };
+  }
+
+  // Render connections
+  const renderedConns = conns
+    .map((c: any) => {
+      const src = itemMap.get(String(c.sourceObjectId));
+      const tgt = itemMap.get(String(c.targetObjectId));
+      if (!src || !tgt) return '';
+      const p1 = getAnchor(src, c.sourceAnchor);
+      const p2 = getAnchor(tgt, c.targetAnchor);
+      const isBlocks = c.semanticType === 'blocks';
+      const stroke = isBlocks ? '#EF4444' : '#94A3B8';
+      const strokeDash = isBlocks ? 'stroke-dasharray="6,4"' : '';
+      const midX = (p1.x + p2.x) / 2;
+      const d = `M ${p1.x} ${p1.y} C ${midX} ${p1.y}, ${midX} ${p2.y}, ${p2.x} ${p2.y}`;
+      const marker = isBlocks ? 'url(#arrow-blocks)' : 'url(#arrow-default)';
+      const label = c.label || (isBlocks ? 'Blocks' : '');
+      const labelEl = label
+        ? `<rect x="${midX - 24}" y="${(p1.y + p2.y) / 2 - 9}" width="48" height="18" rx="4" fill="${isBlocks ? '#FEE2E2' : '#F1F5F9'}" stroke="${stroke}" stroke-width="1"/><text x="${midX}" y="${(p1.y + p2.y) / 2 + 4}" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700" fill="${isBlocks ? '#B91C1C' : '#475569'}" text-anchor="middle">${esc(label)}</text>`
+        : '';
+      return `<g><path d="${d}" fill="none" stroke="${stroke}" stroke-width="2" ${strokeDash} marker-end="${marker}"/>${labelEl}</g>`;
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#F8FAFC"/><text x="60" y="44" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="800" fill="#0f172a">${esc(payload.roadmap?.name || 'Roadmap')}</text><text x="60" y="66" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748b">Exported ${esc(payload.exportedAt || '')} · ${items.length} objects · ${(payload.connections ?? []).length} connections</text>${bars}</svg>`;
+
+  // Render canvas items
+  const renderedItems = items
+    .map((it: any) => {
+      const x = it.position?.x ?? 0;
+      const y = it.position?.y ?? 0;
+      const w = it.width ?? 240;
+      const h = it.height ?? 110;
+      const title = esc(it.title || 'Untitled');
+      const isMilestone = it.type === 'milestone';
+      const fill = esc(it.color || it.style?.fill || (isMilestone ? '#1E293B' : '#FFFFFF'));
+      const stroke = esc(it.style?.stroke || '#E2E8F0');
+      const radius = it.style?.borderRadius ?? (isMilestone ? 8 : 12);
+      const live = it.content || it.liveData || {};
+      const status = String(live.status || it.status || 'planned');
+      const taskKey = esc(live.key || '');
+      const isBlocked = Boolean(live.isBlocked);
+      const commentsCount = typeof live.commentsCount === 'number' ? live.commentsCount : 0;
+
+      if (isMilestone) {
+        return `<g transform="translate(${x}, ${y})"><rect width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="#334155" stroke-width="1.5"/><text x="18" y="${h / 2 + 5}" font-family="Inter,Arial,sans-serif" font-size="14" fill="#F59E0B">◆</text><text x="36" y="${h / 2 + 5}" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">${title}</text></g>`;
+      }
+
+      const accentStrip = `<rect x="0" y="0" width="4" height="${h}" fill="${isBlocked ? '#EF4444' : '#2563EB'}" rx="2"/>`;
+      const keyPill = taskKey
+        ? `<text x="14" y="22" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" fill="#64748B">${taskKey}</text>`
+        : '';
+      const statusPill = `<rect x="14" y="${h - 26}" width="65" height="18" rx="9" fill="#EFF6FF"/><text x="46" y="${h - 14}" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="600" fill="#2563EB" text-anchor="middle">${esc(status)}</text>`;
+      const blockedPill = isBlocked
+        ? `<rect x="${w - 68}" y="10" width="58" height="18" rx="6" fill="#FEE2E2" stroke="#FECACA"/><text x="${w - 39}" y="22" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700" fill="#DC2626" text-anchor="middle">Blocked</text>`
+        : '';
+      const commentPill = commentsCount > 0
+        ? `<rect x="${w - (isBlocked ? 104 : 44)}" y="10" width="32" height="18" rx="6" fill="#EEF2FF" stroke="#C7D2FE"/><text x="${w - (isBlocked ? 88 : 28)}" y="22" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700" fill="#4F46E5" text-anchor="middle">💬 ${commentsCount}</text>`
+        : '';
+
+      return `<g transform="translate(${x}, ${y})"><rect width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="${isBlocked ? '#FCA5A5' : stroke}" stroke-width="${isBlocked ? 2 : 1.5}" filter="url(#shadow)"/><clipPath id="clip-${it.id}"><rect width="${w}" height="${h}" rx="${radius}"/></clipPath><g clip-path="url(#clip-${it.id})">${accentStrip}</g>${keyPill}${commentPill}${blockedPill}<text x="14" y="44" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" fill="#1E293B">${title}</text>${statusPill}</g>`;
+    })
+    .join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${minX} ${minY} ${W} ${H}">
+  <defs>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
+    </marker>
+    <marker id="arrow-blocks" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#EF4444"/>
+    </marker>
+  </defs>
+  <rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#F8FAFC"/>
+  <!-- Header Bar -->
+  <rect x="${minX}" y="${minY}" width="${W}" height="70" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="${minX + 32}" y="${minY + 34}" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="800" fill="#0F172A">${esc(payload.roadmap?.name || 'Roadmap')}</text>
+  <text x="${minX + 32}" y="${minY + 54}" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748B">Exported ${esc(payload.exportedAt || new Date().toISOString())} · ${items.length} objects · ${conns.length} connections · Powered by Klyro</text>
+  <!-- Connections -->
+  ${renderedConns}
+  <!-- Objects -->
+  ${renderedItems}
+</svg>`;
 }

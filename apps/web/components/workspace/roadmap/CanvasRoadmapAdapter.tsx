@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { CanvasWorkspace } from './CanvasWorkspace';
 import { TaskDetailModal } from '../TaskDetailModal';
+import { RoadmapShareModal } from './RoadmapShareModal';
+import { exportCanvasAsPng, exportCanvasAsSvg, exportCanvasAsPdf } from './CanvasExportEngine';
 import type { CanvasObject, CanvasConnection, CanvasObjectType } from './useCanvasEngine';
 
 // ---------------------------------------------------------------------------
@@ -15,6 +17,7 @@ interface CanvasRoadmapAdapterProps {
   initialItems: any[];       // roadmap items from existing API (RoadmapItem shape)
   initialConnections: any[]; // existing connections from API
   currentProject?: any;
+  readOnly?: boolean;
   onClose: () => void;
 }
 
@@ -550,6 +553,7 @@ export function CanvasRoadmapAdapter({
   initialItems,
   initialConnections,
   currentProject,
+  readOnly,
   onClose,
 }: CanvasRoadmapAdapterProps) {
   // ---------------------------------------------------------------------------
@@ -650,6 +654,7 @@ export function CanvasRoadmapAdapter({
   const [versions, setVersions] = useState<VersionEntry[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   // ---------------------------------------------------------------------------
   // Toast state
@@ -782,6 +787,7 @@ export function CanvasRoadmapAdapter({
 
   const handleSave = useCallback(
     (objects: CanvasObject[], connections: CanvasConnection[], viewport?: { x: number; y: number; zoom: number }) => {
+      if (readOnly) return;
       // Cancel any pending debounced save
       if (saveTimerRef.current !== null) {
         clearTimeout(saveTimerRef.current);
@@ -873,15 +879,15 @@ export function CanvasRoadmapAdapter({
       connections: CanvasConnection[] = [],
       opts?: { area?: string; quality?: string; background?: boolean; taskInfo?: boolean; dates?: boolean; branding?: boolean }
     ) => {
-      const q = new URLSearchParams({ format });
-      if (opts?.area) q.set('area', opts.area);
-      if (opts?.quality) q.set('quality', opts.quality);
+      const title = roadmapName || 'Roadmap';
+      const projectName = currentProject?.name;
+
       if (format === 'json') {
         const data = {
           roadmapId,
           roadmapName,
           exportedAt: new Date().toISOString(),
-          project: currentProject?.name,
+          project: projectName,
           items: objects.map(convertCanvasObjectToApiItem),
           connections: connections.map(convertCanvasConnectionToApi),
         };
@@ -889,7 +895,7 @@ export function CanvasRoadmapAdapter({
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${roadmapName || 'roadmap'}-canvas.json`;
+        a.download = `${title.toLowerCase().replace(/\s+/g, '-')}-canvas.json`;
         a.click();
         URL.revokeObjectURL(url);
         showToast('Canvas exported as JSON', 'success');
@@ -897,34 +903,46 @@ export function CanvasRoadmapAdapter({
       }
 
       if (format === 'svg') {
-        window.open(`/api/v1/roadmaps/${roadmapId}/export?${q.toString()}`, '_blank');
+        try {
+          exportCanvasAsSvg(objects, connections, {
+            title,
+            projectName,
+            background: opts?.background === false ? 'transparent' : '#F8FAFC',
+          });
+          showToast('Canvas exported as SVG', 'success');
+        } catch {
+          window.open(`/api/v1/roadmaps/${roadmapId}/export?format=svg`, '_blank');
+        }
         return;
       }
 
       if (format === 'pdf') {
-        window.open(`/api/v1/roadmaps/${roadmapId}/export?${q.toString()}`, '_blank');
+        try {
+          exportCanvasAsPdf(objects, connections, {
+            title,
+            projectName,
+          });
+          showToast('PDF print preview opened', 'success');
+        } catch (err: any) {
+          showToast(err?.message || 'Failed to open PDF preview', 'error');
+        }
         return;
       }
 
       if (format === 'png' || format === 'jpg' || format === 'jpeg' || format === 'heic') {
-        // Attempt server-side raster export; fall back to a user-facing notice
         try {
-          const res = await fetch(`/api/v1/roadmaps/${roadmapId}/export?${q.toString()}`);
-          if (res.ok) {
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${roadmapName || 'roadmap'}-canvas.${format}`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast(`Canvas exported as ${format.toUpperCase()}`, 'success');
-          } else {
-            showToast(`${format.toUpperCase()} export coming soon`, 'info');
-          }
+          const scale = opts?.quality === 'low' ? 1 : opts?.quality === 'medium' ? 1.5 : 2;
+          await exportCanvasAsPng(objects, connections, {
+            title,
+            projectName,
+            scale,
+            background: opts?.background === false ? 'transparent' : '#F8FAFC',
+          });
+          showToast(`Canvas exported as ${format.toUpperCase()}`, 'success');
         } catch {
-          showToast(`${format.toUpperCase()} export coming soon`, 'info');
+          showToast('Failed to export image. Please try SVG or PDF.', 'error');
         }
+        return;
       }
     },
     [roadmapId, roadmapName, currentProject]
@@ -1137,30 +1155,8 @@ export function CanvasRoadmapAdapter({
   // ---------------------------------------------------------------------------
 
   const handleShare = useCallback(async (): Promise<void> => {
-    try {
-      const res = await fetch(`/api/v1/roadmaps/${roadmapId}/share`, {
-        method: 'POST',
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        const token: string = json.data?.shareToken ?? '';
-        const origin = typeof window !== 'undefined' ? window.location.origin : '';
-        const link = `${origin}/shared/roadmaps/${token}`;
-
-        await navigator.clipboard.writeText(link).catch(() => {
-          // Fallback: prompt user to copy manually
-          window.prompt('Copy this share link:', link);
-        });
-
-        showToast('Share link copied to clipboard!', 'success');
-      } else {
-        showToast('Failed to generate share link.', 'error');
-      }
-    } catch {
-      showToast('Network error while sharing.', 'error');
-    }
-  }, [roadmapId]);
+    setShowShareModal(true);
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Version history handlers
@@ -1256,7 +1252,18 @@ export function CanvasRoadmapAdapter({
         onVersionHistory={handleOpenVersionHistory}
         onClose={onClose}
         currentProject={currentProject}
+        readOnly={readOnly}
       />
+
+      {/* Roadmap Share Modal */}
+      {showShareModal && (
+        <RoadmapShareModal
+          roadmapId={roadmapId}
+          roadmapName={roadmapName}
+          isOpen={showShareModal}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
 
       {/* Task Detail Modal with live dependencies & bidirectional canvas sync */}
       {activeTaskIdForModal && (
