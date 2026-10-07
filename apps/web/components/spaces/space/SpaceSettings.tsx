@@ -22,14 +22,16 @@ import {
   type Space,
 } from '../lib/space';
 import { CustomFieldsManagerModal } from '@/components/workspace/custom-fields/CustomFieldsManagerModal';
+import { SlackIntegrationCard } from '@/components/integrations/SlackIntegrationCard';
 
-type Section = 'general' | 'types' | 'custom-fields' | 'sharing' | 'danger';
+type Section = 'general' | 'types' | 'custom-fields' | 'sharing' | 'integrations' | 'danger';
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: 'general', label: 'General' },
   { key: 'types', label: 'Work item types' },
   { key: 'custom-fields', label: 'Custom fields' },
   { key: 'sharing', label: 'Sharing & access' },
+  { key: 'integrations', label: 'Slack & Webhooks' },
   { key: 'danger', label: 'Danger zone' },
 ];
 
@@ -459,6 +461,15 @@ export function SpaceSettings({
                   Manage members
                 </Button>
               </div>
+            </div>
+          ) : null}
+
+          {section === 'integrations' ? (
+            <div className="space-y-4">
+              <SlackIntegrationCard
+                workspaceId={space.workspaceId || ''}
+                projectId={space.id}
+              />
             </div>
           ) : null}
 

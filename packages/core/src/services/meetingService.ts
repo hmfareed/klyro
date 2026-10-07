@@ -268,7 +268,20 @@ export async function deleteMeeting(meetingId: string) {
 }
 
 export async function startMeeting(meetingId: string) {
-  return updateMeeting(meetingId, { status: 'live' });
+  const updated = await updateMeeting(meetingId, { status: 'live' });
+  if (updated) {
+    import('./automationService')
+      .then(({ triggerAutomations }) => {
+        triggerAutomations({
+          type: 'meeting.started',
+          workspaceId: (updated as any).workspaceId?.toString?.() || (updated as any).workspaceId,
+          projectId: (updated as any).projectId?.toString?.() || (updated as any).projectId,
+          data: { meeting: updated },
+        }).catch(() => {});
+      })
+      .catch(() => {});
+  }
+  return updated;
 }
 
 export async function endMeeting(meetingId: string) {
@@ -417,7 +430,7 @@ export async function generateMeetingLiveKitToken(
 
   // If meeting was scheduled and host joins, set status to live
   if (meeting.status === 'scheduled' && isHost) {
-    await updateMeeting(meetingId, { status: 'live' });
+    await startMeeting(meetingId);
   }
 
   return {

@@ -3207,6 +3207,54 @@ export const FigmaListResponseSchema = z.object({
 export type FigmaListResponse = z.infer<typeof FigmaListResponseSchema>;
 
 // ==========================================
+// Slack Integration System (§10)
+// ==========================================
+
+export const SlackIntegrationConfigSchema = z.object({
+  id: z.string().optional(),
+  workspaceId: z.string(),
+  projectId: z.string().optional().nullable(),
+  webhookUrl: z.string().url(),
+  channel: z.string().default('#general'),
+  enabled: z.boolean().default(true),
+  notifyOnTaskCreated: z.boolean().default(true),
+  notifyOnTaskCompleted: z.boolean().default(true),
+  notifyOnMeetingStarted: z.boolean().default(true),
+  notifyOnDeploymentFailed: z.boolean().default(true),
+  botToken: z.string().optional().nullable(),
+  signingSecret: z.string().optional().nullable(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
+});
+export type SlackIntegrationConfig = z.infer<typeof SlackIntegrationConfigSchema>;
+
+export const SaveSlackConfigInputSchema = z.object({
+  projectId: z.string().optional().nullable(),
+  webhookUrl: z.string().url('A valid Slack Incoming Webhook URL is required (https://hooks.slack.com/...)'),
+  channel: z.string().optional().default('#general'),
+  enabled: z.boolean().optional().default(true),
+  notifyOnTaskCreated: z.boolean().optional().default(true),
+  notifyOnTaskCompleted: z.boolean().optional().default(true),
+  notifyOnMeetingStarted: z.boolean().optional().default(true),
+  notifyOnDeploymentFailed: z.boolean().optional().default(true),
+  botToken: z.string().optional().nullable(),
+  signingSecret: z.string().optional().nullable(),
+});
+export type SaveSlackConfigInput = z.infer<typeof SaveSlackConfigInputSchema>;
+
+export const SlackSlashCommandPayloadSchema = z.object({
+  command: z.string().optional(),
+  text: z.string().optional(),
+  user_id: z.string().optional(),
+  user_name: z.string().optional(),
+  channel_id: z.string().optional(),
+  channel_name: z.string().optional(),
+  response_url: z.string().optional(),
+  trigger_id: z.string().optional(),
+});
+export type SlackSlashCommandPayload = z.infer<typeof SlackSlashCommandPayloadSchema>;
+
+// ==========================================
 // Automation Engine Types (§2)
 // ==========================================
 
@@ -3223,6 +3271,7 @@ export type AutomationTrigger =
   | 'github.pr.opened'
   | 'github.pr.merged'
   | 'github.pr.closed'
+  | 'meeting.started'
   | 'meeting.action_item_created'
   | 'deployment.started'
   | 'deployment.succeeded'
@@ -3241,6 +3290,7 @@ export type AutomationActionType =
   | 'add_comment'
   | 'send_notification'
   | 'trigger_webhook'
+  | 'notify_slack'
   | 'ai_generate_summary'
   | 'ai_breakdown_task'
   | 'ai_summarize_meeting';
