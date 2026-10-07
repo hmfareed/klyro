@@ -61,6 +61,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
   const [activeRoadmap, setActiveRoadmap] = useState<any | null>(null);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
 
   // View & Filter State
   const [viewMode, setViewMode] = useState<'timeline' | 'board' | 'list'>('timeline');
@@ -109,12 +110,14 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
       setRoadmaps([]);
       setActiveRoadmap(null);
       setItems([]);
+      setDataLoading(false);
       return;
     }
 
     async function loadRoadmaps() {
       try {
         setLoading(true);
+        setDataLoading(true);
         const res = await fetch(`/api/v1/projects/${projId}/roadmaps`);
         if (res.ok) {
           const json = await res.json();
@@ -122,10 +125,13 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           setRoadmaps(list);
           if (list.length > 0) {
             setActiveRoadmap(list[0]);
+          } else {
+            setDataLoading(false);
           }
         }
       } catch (err) {
         console.error('Failed to load roadmaps:', err);
+        setDataLoading(false);
       } finally {
         setLoading(false);
       }
@@ -136,9 +142,13 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
   // 2. Fetch active roadmap's items (+ connections & versions for canvas engine)
   const loadRoadmapData = useCallback(async () => {
-    if (!activeRoadmap) return;
+    if (!activeRoadmap) {
+      setDataLoading(false);
+      return;
+    }
     const rmId = activeRoadmap.id || activeRoadmap._id;
     try {
+      setDataLoading(true);
       const [itemsRes, connsRes] = await Promise.all([
         fetch(`/api/v1/roadmaps/${rmId}/items`),
         fetch(`/api/v1/roadmaps/${rmId}/connections`),
@@ -153,6 +163,8 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
       }
     } catch (err) {
       console.error('Failed to load roadmap data:', err);
+    } finally {
+      setDataLoading(false);
     }
   }, [activeRoadmap]);
 
@@ -162,6 +174,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
       setItems([]);
       setConnections([]);
       setVersions([]);
+      setDataLoading(false);
       return;
     }
     const rmId = activeRoadmap.id || activeRoadmap._id;
@@ -615,10 +628,168 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
     );
   }
 
-  // ── Canvas preview mode ──────────────────────────────────────────────────
-  // When a roadmap exists (designed on canvas), show only the canvas preview
-  // and an "Edit in Canvas" button. The busy timeline/board/list is hidden.
+  // ── Canvas diagram skeleton loading ─────────────────────────────────────
+  // Renders a visual flowchart/diagram skeleton screen with nodes & connectors
+  // matching the diagram layout while roadmap items & connections load.
   // ─────────────────────────────────────────────────────────────────────────
+
+  function CanvasDiagramSkeleton() {
+    return (
+      <div
+        className="relative w-full h-[460px] overflow-hidden select-none"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.25) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+        }}
+      >
+        {/* SVG Flowchart Connector Paths with Arrowheads */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          viewBox="0 0 900 460"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="skel-gradient-1" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.8" />
+              <stop offset="100%" stopColor="#6366f1" stopOpacity="0.8" />
+            </linearGradient>
+            <linearGradient id="skel-gradient-2" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.8" />
+              <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.8" />
+            </linearGradient>
+            <marker
+              id="skel-arrow-blue"
+              viewBox="0 0 10 10"
+              refX="7"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#6366f1" opacity="0.8" />
+            </marker>
+            <marker
+              id="skel-arrow-green"
+              viewBox="0 0 10 10"
+              refX="7"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#3b82f6" opacity="0.8" />
+            </marker>
+          </defs>
+
+          {/* Top flow: Node 1 -> Node 2 -> Node 3 */}
+          <path
+            d="M 315 140 L 410 140"
+            stroke="url(#skel-gradient-1)"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            markerEnd="url(#skel-arrow-blue)"
+            className="animate-pulse"
+          />
+          <path
+            d="M 505 140 L 610 140"
+            stroke="url(#skel-gradient-1)"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            markerEnd="url(#skel-arrow-blue)"
+            className="animate-pulse"
+          />
+
+          {/* Branch flow: Node 1 down to Node 4 */}
+          <path
+            d="M 215 195 L 215 315 L 235 315"
+            stroke="url(#skel-gradient-2)"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            markerEnd="url(#skel-arrow-green)"
+            className="animate-pulse"
+          />
+
+          {/* Bottom flow: Node 4 -> Node 5 */}
+          <path
+            d="M 450 315 L 530 315"
+            stroke="url(#skel-gradient-2)"
+            strokeWidth="2"
+            strokeDasharray="6 4"
+            markerEnd="url(#skel-arrow-green)"
+            className="animate-pulse"
+          />
+        </svg>
+
+        {/* Node 1: Primary initiative card */}
+        <div className="absolute left-[11%] top-[19%] w-[24%] min-w-[160px] p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/60 shadow-xl backdrop-blur-md animate-pulse space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-md bg-blue-500/40" />
+              <div className="h-3.5 bg-slate-700/90 rounded-md w-24" />
+            </div>
+            <div className="h-3 bg-blue-500/30 rounded-full w-8" />
+          </div>
+          <div className="h-2 bg-slate-800/80 rounded w-4/5" />
+          <div className="h-2 bg-slate-800/60 rounded w-3/5" />
+          <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden mt-1">
+            <div className="bg-blue-500/40 h-1.5 rounded-full w-2/3" />
+          </div>
+        </div>
+
+        {/* Node 2: Circular milestone/decision node (matches user's circle) */}
+        <div className="absolute left-[45%] top-[20%] w-[10%] min-w-[76px] aspect-square rounded-full bg-emerald-950/70 border border-emerald-500/50 shadow-xl backdrop-blur-md animate-pulse flex flex-col items-center justify-center p-2">
+          <div className="w-5 h-5 rounded-full bg-emerald-500/40 mb-1" />
+          <div className="h-2 bg-emerald-400/40 rounded w-10" />
+        </div>
+
+        {/* Node 3: Milestone / Target card */}
+        <div className="absolute left-[68%] top-[19%] w-[21%] min-w-[150px] p-3.5 rounded-2xl bg-purple-950/40 border border-purple-500/40 shadow-xl backdrop-blur-md animate-pulse space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-3.5 h-3.5 rotate-45 rounded-xs bg-purple-500/50" />
+              <div className="h-3.5 bg-purple-400/30 rounded w-20" />
+            </div>
+            <div className="w-2 h-2 rounded-full bg-purple-400/60" />
+          </div>
+          <div className="h-2 bg-slate-700/60 rounded w-3/4" />
+        </div>
+
+        {/* Node 4: Secondary track feature card */}
+        <div className="absolute left-[26%] top-[58%] w-[24%] min-w-[160px] p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/60 shadow-xl backdrop-blur-md animate-pulse space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-md bg-amber-500/40" />
+              <div className="h-3.5 bg-slate-700/90 rounded-md w-28" />
+            </div>
+            <div className="h-3 bg-amber-500/30 rounded-full w-10" />
+          </div>
+          <div className="h-2 bg-slate-800/80 rounded w-5/6" />
+          <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden mt-1">
+            <div className="bg-amber-500/40 h-1.5 rounded-full w-1/2" />
+          </div>
+        </div>
+
+        {/* Node 5: Release node */}
+        <div className="absolute left-[59%] top-[58%] w-[24%] min-w-[160px] p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700/60 shadow-xl backdrop-blur-md animate-pulse space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 rounded-md bg-indigo-500/40" />
+            <div className="h-3.5 bg-slate-700/90 rounded-md w-24" />
+          </div>
+          <div className="h-2 bg-slate-800/80 rounded w-3/4" />
+          <div className="flex items-center gap-2 pt-1">
+            <div className="w-4 h-4 rounded-full bg-slate-800" />
+            <div className="h-2 bg-slate-700/60 rounded w-16" />
+          </div>
+        </div>
+
+        {/* Bottom badge */}
+        <div className="absolute bottom-4 left-4 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-400 text-xs font-medium shadow-md">
+          <div className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+          <span>Loading canvas diagram…</span>
+        </div>
+      </div>
+    );
+  }
 
   // ── Canvas preview mode ──────────────────────────────────────────────────
   // Renders the real canvas objects and connectors using CanvasObjectRenderer
@@ -797,6 +968,8 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
     return Array.from(map.values());
   }, [items]);
 
+  const isCanvasLoading = loading || dataLoading;
+
   return (
     <>
       {/* Full-screen Canvas Workspace */}
@@ -836,25 +1009,26 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           {/* Edit in Canvas button */}
           <button
             type="button"
+            disabled={isCanvasLoading}
             onClick={() => setCanvasMode(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-sm font-semibold shadow-md transition"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#0C66E4] hover:bg-[#0052CC] disabled:opacity-50 text-white rounded-xl text-sm font-semibold shadow-md transition"
           >
             <PenLine className="w-4 h-4" />
             <span>Edit in Canvas</span>
           </button>
         </div>
 
-        {/* Canvas Preview */}
+        {/* Canvas Preview with Diagram-Matching Skeleton */}
         <div
           className="relative w-full rounded-2xl overflow-hidden border border-[#1e293b] shadow-xl cursor-pointer group"
           style={{ background: '#090d16', minHeight: 460 }}
-          onClick={() => setCanvasMode(true)}
-          title="Click to open canvas editor"
+          onClick={() => {
+            if (!isCanvasLoading) setCanvasMode(true);
+          }}
+          title={isCanvasLoading ? 'Loading canvas diagram…' : 'Click to open canvas editor'}
         >
-          {loading ? (
-            <div className="flex items-center justify-center h-80">
-              <div className="animate-spin w-6 h-6 rounded-full border-2 border-blue-500 border-t-transparent" />
-            </div>
+          {isCanvasLoading ? (
+            <CanvasDiagramSkeleton />
           ) : (
             <>
               <div className="w-full" style={{ height: 460 }}>
@@ -872,24 +1046,35 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
         </div>
 
         {/* Quick stats row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
-            <span className="text-[11px] font-medium text-slate-500">Total Objects</span>
-            <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">{dedupedItemsForStats.length}</div>
+        {isCanvasLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm animate-pulse space-y-2">
+                <div className="h-2.5 bg-slate-200 dark:bg-zinc-800 rounded w-1/2" />
+                <div className="h-6 bg-slate-200 dark:bg-zinc-800 rounded w-1/3" />
+              </div>
+            ))}
           </div>
-          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
-            <span className="text-[11px] font-medium text-amber-600">In Progress</span>
-            <div className="text-xl font-bold text-amber-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'in_progress').length}</div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+              <span className="text-[11px] font-medium text-slate-500">Total Objects</span>
+              <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">{dedupedItemsForStats.length}</div>
+            </div>
+            <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+              <span className="text-[11px] font-medium text-amber-600">In Progress</span>
+              <div className="text-xl font-bold text-amber-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'in_progress').length}</div>
+            </div>
+            <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+              <span className="text-[11px] font-medium text-emerald-600">Completed</span>
+              <div className="text-xl font-bold text-emerald-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'done').length}</div>
+            </div>
+            <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+              <span className="text-[11px] font-medium text-rose-600">At Risk / Blocked</span>
+              <div className="text-xl font-bold text-rose-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'at_risk' || it.status === 'blocked').length}</div>
+            </div>
           </div>
-          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
-            <span className="text-[11px] font-medium text-emerald-600">Completed</span>
-            <div className="text-xl font-bold text-emerald-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'done').length}</div>
-          </div>
-          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
-            <span className="text-[11px] font-medium text-rose-600">At Risk / Blocked</span>
-            <div className="text-xl font-bold text-rose-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'at_risk' || it.status === 'blocked').length}</div>
-          </div>
-        </div>
+        )}
       </div>
     )}
 
