@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { Avatar } from '@/components/spaces/ui/Avatar';
 import { Tag } from '@/components/spaces/ui/Badge';
+import { CreateOrganizationDialog } from '@/components/organizations/OrganizationSwitcher';
 
 export default function SettingsProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -13,6 +14,9 @@ export default function SettingsProfilePage() {
   const [billingLoading, setBillingLoading] = useState(true);
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
+  const [orgs, setOrgs] = useState<any[]>([]);
+  const [orgsLoading, setOrgsLoading] = useState(true);
+  const [showCreateOrg, setShowCreateOrg] = useState(false);
   if (!user) return null;
 
   const accountType = (user as any).accountType === 'personal' ? 'personal' : 'team';
@@ -28,9 +32,24 @@ export default function SettingsProfilePage() {
       .finally(() => {
         if (!cancelled) setBillingLoading(false);
       });
+    // Organizations live here now (sidebar switcher removed) — team accounts only.
+    if (accountType !== 'personal') {
+      fetch('/api/v1/organizations')
+        .then((r) => (r.ok ? r.json() : { data: [] }))
+        .then((json) => {
+          if (!cancelled) setOrgs(json.data || []);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setOrgsLoading(false);
+        });
+    } else {
+      setOrgsLoading(false);
+    }
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const startCheckout = async (plan: 'pro' | 'team') => {
@@ -218,6 +237,69 @@ export default function SettingsProfilePage() {
           )}
         </div>
       </div>
+
+      {accountType !== 'personal' && (
+        <div className="rounded-xl border border-line bg-white dark:bg-surface-raised">
+          <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
+            <h2 className="text-[13px] font-bold text-ink-primary">Organizations</h2>
+            <button
+              type="button"
+              onClick={() => setShowCreateOrg(true)}
+              className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition"
+            >
+              + New
+            </button>
+          </div>
+          <div className="px-4 py-3">
+            {orgsLoading ? (
+              <p className="text-[12px] text-ink-muted">Loading organizations…</p>
+            ) : orgs.length === 0 ? (
+              <p className="text-[12px] text-ink-muted">
+                No organizations yet. Create one to collaborate as a team.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line-soft">
+                {orgs.map((o: any) => (
+                  <li key={o.id}>
+                    <a
+                      href={`/workspace?org=${o.id}`}
+                      className="flex items-center gap-3 py-2.5 group"
+                    >
+                      <span
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
+                        style={{ backgroundColor: '#2563EB' }}
+                      >
+                        {(o.name || 'O').slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block truncate text-[13px] font-bold text-ink-primary group-hover:underline">
+                          {o.name}
+                        </span>
+                        <span className="block text-[11px] text-ink-muted">
+                          {o.counters?.members ?? 1} members · {o.counters?.teams ?? 0} teams
+                          {o.myRole ? ` · ${o.myRole}` : ''}
+                        </span>
+                      </span>
+                      <span className="text-[11px] font-bold text-primary shrink-0">Open →</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showCreateOrg && accountType !== 'personal' && (
+        <CreateOrganizationDialog
+          onClose={() => setShowCreateOrg(false)}
+          onCreated={(org: any) => {
+            setShowCreateOrg(false);
+            const id = org?.id;
+            window.location.href = id ? `/workspace?org=${id}` : '/workspace';
+          }}
+        />
+      )}
     </section>
   );
 }

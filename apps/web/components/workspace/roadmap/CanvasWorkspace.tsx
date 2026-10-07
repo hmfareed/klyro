@@ -38,13 +38,13 @@ type SaveState = 'saved' | 'saving' | 'error' | 'dirty';
 function SavePopup({ status, onRetry, onDismiss }: { status: 'saved' | 'error'; onRetry?: () => void; onDismiss: () => void }) {
   if (status === 'saved') {
     return (
-      <div role="status" className="absolute right-0 top-full mt-2 z-50 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200 shadow-lg whitespace-nowrap animate-fade-in">
+      <div role="status" className="absolute right-0 top-full mt-2 z-50 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/60 shadow-lg whitespace-nowrap animate-fade-in">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Saved ✓
       </div>
     );
   }
   return (
-    <div role="alert" className="absolute right-0 top-full mt-2 z-50 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-rose-50 text-rose-700 border-rose-200 shadow-lg whitespace-nowrap">
+    <div role="alert" className="absolute right-0 top-full mt-2 z-50 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900/60 shadow-lg whitespace-nowrap">
       <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> Couldn&apos;t save — kept locally
       {onRetry && <button type="button" onClick={() => { onRetry(); onDismiss(); }} className="underline hover:no-underline ml-1">Retry</button>}
       <button type="button" onClick={onDismiss} className="ml-1 text-rose-400 hover:text-rose-700" aria-label="Dismiss">
@@ -69,7 +69,7 @@ function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
   const [branding, setBranding] = useState(true);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4 text-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">Export Roadmap <span className="font-medium text-slate-400">· {objectsCount} objects</span></h3>
@@ -79,7 +79,7 @@ function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
           <div className="font-semibold text-slate-600 mb-1.5">Format</div>
           <div className="flex flex-wrap gap-1.5">
             {(['png', 'jpg', 'jpeg', 'heic', 'pdf', 'svg', 'json'] as const).map((f) => (
-              <button key={f} type="button" onClick={() => setFormat(f)} className={`px-2.5 py-1.5 rounded-lg border font-bold uppercase ${format === f ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{f}</button>
+              <button key={f} type="button" onClick={() => setFormat(f)} className={`px-2.5 py-1.5 rounded-lg border font-bold uppercase ${format === f ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#0C66E4] dark:text-white dark:border-[#0C66E4]' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{f}</button>
             ))}
           </div>
         </div>
@@ -87,7 +87,7 @@ function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
           <div className="font-semibold text-slate-600 mb-1.5">Area</div>
           <div className="flex flex-wrap gap-1.5">
             {[['entire', 'Entire roadmap'], ['viewport', 'Current viewport'], ['selected', 'Selected objects'], ['frame', 'Frame']].map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setArea(v)} className={`px-2.5 py-1.5 rounded-lg border font-semibold ${area === v ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{l}</button>
+              <button key={v} type="button" onClick={() => setArea(v)} className={`px-2.5 py-1.5 rounded-lg border font-semibold ${area === v ? 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/40' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{l}</button>
             ))}
           </div>
         </div>
@@ -95,7 +95,7 @@ function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
           <div className="font-semibold text-slate-600 mb-1.5">Quality</div>
           <div className="flex gap-1.5">
             {[['standard', 'Standard'], ['high', 'High'], ['print', 'Print']].map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setQuality(v)} className={`px-2.5 py-1.5 rounded-lg border font-semibold ${quality === v ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{l}</button>
+              <button key={v} type="button" onClick={() => setQuality(v)} className={`px-2.5 py-1.5 rounded-lg border font-semibold ${quality === v ? 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/40' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}`}>{l}</button>
             ))}
           </div>
         </div>
@@ -108,7 +108,7 @@ function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold">Cancel</button>
-          <button type="button" onClick={() => { onConfirm(format, { area, quality, background, taskInfo, dates, branding }); onClose(); }} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold">Export</button>
+          <button type="button" onClick={() => { onConfirm(format, { area, quality, background, taskInfo, dates, branding }); onClose(); }} className="px-4 py-2 rounded-xl bg-[#0C66E4] hover:bg-[#0052CC] text-white font-semibold">Export</button>
         </div>
       </div>
     </div>
@@ -136,7 +136,7 @@ function TaskModal({ objectId, objectTitle, tasks, members, onClose, onPick, onC
   const [busy, setBusy] = useState(false);
   const filtered = tasks.filter((t) => !query || `${t.key ?? ''} ${t.title ?? ''}`.toLowerCase().includes(query.toLowerCase())).slice(0, 30);
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4 text-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">Create Task</h3>
@@ -152,7 +152,7 @@ function TaskModal({ objectId, objectTitle, tasks, members, onClose, onPick, onC
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks…" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-400" />
             <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
               {filtered.map((t) => (
-                <button key={t.id} type="button" onClick={() => onPick(t.id, { displayMode, theme })} className="w-full text-left px-3 py-2 hover:bg-blue-50 transition">
+                <button key={t.id} type="button" onClick={() => onPick(t.id, { displayMode, theme })} className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-blue-500/20 transition">
                   <div className="font-bold text-slate-800">{t.key ? `${t.key} — ` : ''}{t.title ?? 'Untitled'}</div>
                   <div className="text-[11px] text-slate-400 capitalize">{t.status?.replace(/_/g, ' ') ?? ''}{t.assignee ? ` · ${t.assignee}` : ''}</div>
                 </button>
@@ -1054,17 +1054,17 @@ export function CanvasWorkspace({
     if (objects.length > 0) return null;
     return (
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ zIndex: 10 }}>
-        <div className="bg-white/80 backdrop-blur-sm p-8 rounded-2xl border border-slate-200 shadow-sm text-center flex flex-col items-center max-w-md pointer-events-auto">
-          <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 mb-6">
+        <div className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-sm p-8 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-sm text-center flex flex-col items-center max-w-md pointer-events-auto">
+          <div className="w-16 h-16 bg-blue-50 dark:bg-blue-500/15 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-300 mb-6">
             <Layers className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-semibold text-slate-900 mb-2">Your canvas is empty</h2>
           <p className="text-slate-500 mb-8">Choose a tool from the left to start building your roadmap</p>
           <div className="flex gap-3 w-full justify-center">
-            <button onClick={() => engine.setActiveTool('rectangle')} className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors">
+            <button onClick={() => engine.setActiveTool('rectangle')} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors">
               <Plus className="w-4 h-4" /> Add Shape
             </button>
-            <button onClick={() => engine.setActiveTool('task')} className="flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-100 transition-colors">
+            <button onClick={() => engine.setActiveTool('task')} className="flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/40 dark:text-blue-200 rounded-lg text-sm font-medium hover:bg-blue-100 dark:hover:bg-blue-500/30 transition-colors">
               <Plus className="w-4 h-4" /> Add Task
             </button>
           </div>
@@ -1105,7 +1105,7 @@ export function CanvasWorkspace({
               type="button"
               onClick={handleManualSave}
               disabled={saveStatus === 'saving'}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-70 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0C66E4] hover:bg-[#0052CC] disabled:opacity-70 text-white rounded-lg text-xs font-semibold shadow-sm transition"
               title="Save canvas now"
             >
               {saveStatus === 'saving' ? (
@@ -1238,7 +1238,7 @@ export function CanvasWorkspace({
               return (
                 <textarea
                   autoFocus
-                  className="absolute z-50 bg-white/90 outline-none resize-none m-0 p-2 border border-blue-400 rounded"
+                  className="absolute z-50 bg-white/90 dark:bg-zinc-900/90 outline-none resize-none m-0 p-2 border border-blue-400 rounded"
                   style={{
                     left: obj.x,
                     top: obj.y,
@@ -1290,7 +1290,7 @@ export function CanvasWorkspace({
             )}
           </div>
 
-          <div className="absolute bottom-4 right-4 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl shadow-lg overflow-hidden pointer-events-auto" style={{ width: 160, height: 90 }}>
+          <div className="absolute bottom-4 right-4 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm border border-slate-200 dark:border-zinc-800 rounded-xl shadow-lg overflow-hidden pointer-events-auto" style={{ width: 160, height: 90 }}>
             <div
               className="w-full h-full relative cursor-pointer"
               onMouseDown={(e) => e.stopPropagation()}
@@ -1302,7 +1302,7 @@ export function CanvasWorkspace({
               }}
             >
               {objects.map((obj) => (
-                <div key={obj.id} className="absolute bg-slate-300 rounded-sm" style={{ left: `${(obj.x / 4000) * 100}%`, top: `${(obj.y / 4000) * 100}%`, width: `${Math.max(1, (obj.width / 4000) * 100)}%`, height: `${Math.max(2, (obj.height / 4000) * 100)}%` }} />
+                <div key={obj.id} className="absolute bg-slate-400 dark:bg-zinc-500 rounded-sm" style={{ left: `${(obj.x / 4000) * 100}%`, top: `${(obj.y / 4000) * 100}%`, width: `${Math.max(1, (obj.width / 4000) * 100)}%`, height: `${Math.max(2, (obj.height / 4000) * 100)}%` }} />
               ))}
             </div>
           </div>
@@ -1386,10 +1386,10 @@ export function CanvasWorkspace({
         </div>
         <div className="w-px h-4 bg-slate-200 mx-2" />
         <div className="flex items-center gap-1">
-          <button className={`p-1.5 rounded transition-colors ${grid.enabled ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-100'}`} title="Toggle Grid" onClick={() => engine.setGrid(!grid.enabled)}>
+          <button className={`p-1.5 rounded transition-colors ${grid.enabled ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-200' : 'text-slate-600 hover:bg-slate-100'}`} title="Toggle Grid" onClick={() => engine.setGrid(!grid.enabled)}>
             <Grid className="w-4 h-4" />
           </button>
-          <button className={`p-1.5 rounded transition-colors ${snapToGrid ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-100'}`} title="Snap to Grid" onClick={() => engine.setSnapToGrid(!snapToGrid)}>
+          <button className={`p-1.5 rounded transition-colors ${snapToGrid ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-200' : 'text-slate-600 hover:bg-slate-100'}`} title="Snap to Grid" onClick={() => engine.setSnapToGrid(!snapToGrid)}>
             <Magnet className="w-4 h-4" />
           </button>
         </div>

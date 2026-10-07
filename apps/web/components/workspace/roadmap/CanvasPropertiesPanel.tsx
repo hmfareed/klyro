@@ -251,7 +251,7 @@ const TYPE_BADGE_COLORS: Record<string, string> = {
   'sticky-note': 'bg-yellow-100 text-yellow-700',
   frame: 'bg-slate-100 text-slate-700',
   section: 'bg-indigo-100 text-indigo-700',
-  task: 'bg-blue-100 text-blue-700',
+  task: 'bg-blue-100 text-blue-700 dark:bg-blue-500/25 dark:text-blue-200',
   milestone: 'bg-orange-100 text-orange-700',
   goal: 'bg-green-100 text-green-700',
   project: 'bg-indigo-100 text-indigo-700',
@@ -1285,7 +1285,7 @@ function TaskElitePanel(props: {
           <button type="button" onClick={() => props.onDeleteObject(obj.id)} className="flex-1 bg-red-50 hover:bg-red-100 border border-red-100 rounded-lg px-2 py-1.5 text-xs font-medium text-red-500">Delete</button>
         </div>
         {linkedTaskId ? (
-          <button type="button" onClick={() => props.onOpenTask?.(String(linkedTaskId))} className="w-full bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-700">Open Task ↗</button>
+          <button type="button" onClick={() => props.onOpenTask?.(String(linkedTaskId))} className="w-full bg-blue-50 hover:bg-blue-100 border border-blue-200 dark:bg-blue-500/20 dark:hover:bg-blue-500/30 dark:border-blue-500/40 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-200">Open Task ↗</button>
         ) : (
           <button type="button" onClick={() => props.onLinkTask?.(obj.id) ?? props.onConvertToTask?.(obj.id)} className="w-full bg-primary hover:bg-primary-hover text-white rounded-lg px-2 py-1.5 text-xs font-semibold">Link / Create task</button>
         )}
@@ -1557,7 +1557,7 @@ export default function CanvasPropertiesPanel({
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold capitalize transition ${tab === t ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-800'}`}
+            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold capitalize transition ${tab === t ? 'bg-slate-900 text-white dark:bg-[#0C66E4] dark:text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-800'}`}
           >
             {t}
           </button>
@@ -1575,7 +1575,7 @@ export default function CanvasPropertiesPanel({
                 {items.map((o) => {
                   const isSel = selectedObjects.some((s) => s.id === o.id);
                   return (
-                    <div key={o.id} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${isSel ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'}`}>
+                    <div key={o.id} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${isSel ? 'border-blue-300 bg-blue-50 dark:border-blue-500/50 dark:bg-blue-500/15' : 'border-slate-200 bg-white'}`}>
                       <button type="button" onClick={() => onSelectObjects?.([o.id])} className="flex-1 truncate text-left font-medium text-slate-700 hover:text-slate-900">
                         {o.text || o.type}
                       </button>
