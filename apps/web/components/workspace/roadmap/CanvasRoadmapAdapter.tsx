@@ -443,7 +443,7 @@ function VersionHistoryModal({
                   type="button"
                   onClick={() => handleRestore(v.version)}
                   disabled={restoringVersion === v.version}
-                  className="ml-3 shrink-0 px-2.5 py-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded-lg transition disabled:opacity-50 opacity-0 group-hover:opacity-100"
+                  className="ml-3 shrink-0 px-2.5 py-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-500/20 border border-transparent hover:border-blue-200 dark:hover:border-blue-500/40 rounded-lg transition disabled:opacity-50 opacity-0 group-hover:opacity-100"
                 >
                   {restoringVersion === v.version ? 'Restoring…' : 'Restore'}
                 </button>
@@ -483,7 +483,7 @@ function Toast({ message, variant = 'info', onDismiss }: ToastProps) {
       ? 'bg-emerald-600'
       : variant === 'error'
       ? 'bg-rose-600'
-      : 'bg-slate-900';
+      : 'bg-zinc-900 dark:bg-zinc-100 dark:text-black';
 
   useEffect(() => {
     const id = setTimeout(onDismiss, 3500);

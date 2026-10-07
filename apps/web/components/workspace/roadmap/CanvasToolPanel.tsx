@@ -113,8 +113,8 @@ function ToolRow({ tool, label, shortcut, icon, activeTool, onToolSelect }: Tool
       className={[
         'flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors outline-none w-full',
         isActive
-          ? 'bg-blue-50 text-blue-700 font-semibold ring-1 ring-blue-200'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium',
+          ? 'bg-blue-50 text-blue-700 font-semibold ring-1 ring-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:ring-blue-500/30'
+          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white',
       ].join(' ')}
     >
       <span className="flex-shrink-0 w-4 h-4 flex items-center justify-center">{icon}</span>
@@ -208,9 +208,9 @@ export function CanvasToolPanel({ activeTool, onToolSelect, onGroupAction, onClo
         </div>
 
         {/* ── Klyro Objects (2-col) ── */}
-        <div className="mt-2 rounded-xl bg-blue-50/60 ring-1 ring-blue-100 p-1.5">
-          <p className="text-[10px] font-bold text-blue-700 px-1 pt-1 pb-1 select-none">
-            Klyro Objects <span className="font-medium text-blue-500">— live project data</span>
+        <div className="mt-2 rounded-xl bg-blue-50/60 ring-1 ring-blue-100 dark:bg-blue-500/10 dark:ring-blue-500/25 p-1.5">
+          <p className="text-[10px] font-bold text-blue-700 dark:text-blue-200 px-1 pt-1 pb-1 select-none">
+            Klyro Objects <span className="font-medium text-blue-500 dark:text-blue-300/80">— live project data</span>
           </p>
           <div className="grid grid-cols-2 gap-0.5">
             {row('task', 'Task', <CheckSquare className="w-4 h-4" />)}
@@ -248,7 +248,7 @@ export function CanvasToolPanel({ activeTool, onToolSelect, onGroupAction, onClo
             title="Group selected (Ctrl+G)"
             aria-label="Group selected"
             onClick={() => onGroupAction?.()}
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors outline-none w-full"
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors outline-none w-full"
           >
             <span className="flex-shrink-0 w-4 h-4 flex items-center justify-center">
               <Group className="w-4 h-4" />

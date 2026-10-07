@@ -37,7 +37,7 @@ interface RoadmapViewProps {
 
 const DEFAULT_LANES = [
   { id: 'core', name: 'Core Initiatives', color: '#6366f1', badgeClass: 'bg-indigo-50 border-indigo-200 text-indigo-700' },
-  { id: 'frontend', name: 'Frontend & UI', color: '#3b82f6', badgeClass: 'bg-blue-50 border-blue-200 text-blue-700' },
+  { id: 'frontend', name: 'Frontend & UI', color: '#3b82f6', badgeClass: 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/40 dark:text-blue-200' },
   { id: 'backend', name: 'Backend & API', color: '#10b981', badgeClass: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
   { id: 'research', name: 'Research & AI', color: '#8b5cf6', badgeClass: 'bg-purple-50 border-purple-200 text-purple-700' },
 ];
@@ -592,7 +592,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
               <button
                 key={p.id || p._id}
                 onClick={() => onSelectProject?.(p)}
-                className="px-3.5 py-1.5 rounded-xl border border-slate-200 hover:border-primary hover:bg-blue-50 text-xs font-semibold text-slate-700 transition"
+                className="px-3.5 py-1.5 rounded-xl border border-slate-200 hover:border-primary hover:bg-blue-50 dark:hover:bg-blue-500/20 text-xs font-semibold text-slate-700 transition"
               >
                 {p.name}
               </button>
@@ -717,10 +717,10 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           <span
             className={`text-[11px] font-semibold px-2 py-1 rounded-md border ${
               canvasStatus === 'saved'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/60'
                 : canvasStatus === 'saving'
-                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60'
+                  : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900/60'
             }`}
             title="Autosave status for canvas bulk-save API"
           >
@@ -900,7 +900,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
           {filteredItems.length === 0 ? (
             <div className="py-16 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-primary flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-primary dark:text-blue-300 flex items-center justify-center mx-auto">
                 <GitBranch className="w-6 h-6" />
               </div>
               <h4 className="text-sm font-bold text-slate-800">No deliverables scheduled</h4>
@@ -1141,7 +1141,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
                 <button
                   type="button"
                   onClick={() => handleRestoreVersion(v.version)}
-                  className="px-3 py-1.5 border border-slate-200 hover:border-primary hover:bg-blue-50 rounded-lg font-semibold text-slate-700 transition"
+                  className="px-3 py-1.5 border border-slate-200 hover:border-primary hover:bg-blue-50 dark:hover:bg-blue-500/20 rounded-lg font-semibold text-slate-700 transition"
                 >
                   Restore
                 </button>
@@ -1158,7 +1158,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* ---------------- MODAL: CREATE ITEM ---------------- */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 text-slate-900 shadow-2xl text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold">Add Roadmap Deliverable</h3>
@@ -1284,7 +1284,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* ---------------- DRAWER: ITEM DETAIL / EDIT ---------------- */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex justify-end">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end">
           <div className="bg-white w-full max-w-md h-full p-6 space-y-5 shadow-2xl flex flex-col justify-between overflow-y-auto text-xs">
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1536,7 +1536,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* Undo toast — 30s window after an item change */}
       {lastUndo && Date.now() - lastUndo.at <= 30000 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-slate-900 text-white text-xs font-semibold rounded-xl pl-4 pr-2 py-2 shadow-2xl">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-black text-xs font-semibold rounded-xl pl-4 pr-2 py-2 shadow-2xl">
           <span>Roadmap item updated</span>
           <button
             type="button"
@@ -1551,7 +1551,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
 
       {/* ---------------- MODAL: SHARE ROADMAP ---------------- */}
       {shareModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 text-slate-900 shadow-2xl text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
