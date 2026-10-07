@@ -2825,6 +2825,11 @@ export const GlobalSearchCategorySchema = z.enum([
   'channel',
   'person',
   'roadmap',
+  'milestone',
+  'meeting',
+  'file',
+  'note',
+  'repository',
   'action',
   'navigation',
 ]);
@@ -2839,12 +2844,14 @@ export interface GlobalSearchResultItem {
   category: GlobalSearchCategory;
   icon?: string;
   meta?: Record<string, any>;
+  score?: number;
 }
 
 export interface GlobalSearchResponse {
   query: string;
   results: Record<GlobalSearchCategory, GlobalSearchResultItem[]>;
   totalCount: number;
+  tookMs?: number;
 }
 
 // ==========================================

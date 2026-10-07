@@ -58,6 +58,12 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    const handleOpenCreateSpace = () => setCreateOpen(true);
+    window.addEventListener('klyro:open-create-space', handleOpenCreateSpace);
+    return () => window.removeEventListener('klyro:open-create-space', handleOpenCreateSpace);
+  }, []);
+
   // No session in the SPA context. Redirect in an effect — doing this during
   // render is a side effect React is entitled to run more than once.
   const unauthenticated = !loading && !user;
