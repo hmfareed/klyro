@@ -3170,6 +3170,43 @@ export interface TaskDeploymentInfo {
 }
 
 // ==========================================
+// Figma Integration Types (§9)
+// ==========================================
+
+export const FigmaFileSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  projectId: z.string().optional(),
+  taskId: z.string().optional(),
+  name: z.string(),
+  fileKey: z.string(),
+  nodeId: z.string().optional(),
+  url: z.string(),
+  embedUrl: z.string(),
+  thumbnailUrl: z.string().optional(),
+  lastModified: z.coerce.date().optional(),
+  createdBy: z.string().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date().optional(),
+});
+export type FigmaFile = z.infer<typeof FigmaFileSchema>;
+
+export const LinkFigmaFileInputSchema = z.object({
+  workspaceId: z.string(),
+  projectId: z.string().optional(),
+  taskId: z.string().optional(),
+  url: z.string().url('Must be a valid Figma URL'),
+  name: z.string().min(1).optional(),
+});
+export type LinkFigmaFileInput = z.infer<typeof LinkFigmaFileInputSchema>;
+
+export const FigmaListResponseSchema = z.object({
+  files: z.array(FigmaFileSchema),
+  totalCount: z.number(),
+});
+export type FigmaListResponse = z.infer<typeof FigmaListResponseSchema>;
+
+// ==========================================
 // Automation Engine Types (§2)
 // ==========================================
 

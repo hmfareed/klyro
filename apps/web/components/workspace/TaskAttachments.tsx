@@ -16,6 +16,8 @@ import {
   X,
   AlertCircle,
 } from 'lucide-react';
+import { FigmaEmbed } from '@/components/figma/FigmaEmbed';
+import { AttachFigmaModal } from '@/components/figma/AttachFigmaModal';
 
 export interface TaskAttachmentItem {
   id: string;
@@ -66,6 +68,8 @@ export function TaskAttachments({
   onAttachmentCountChange,
 }: TaskAttachmentsProps) {
   const [attachments, setAttachments] = useState<TaskAttachmentItem[]>(initialAttachments || []);
+  const [figmaFiles, setFigmaFiles] = useState<any[]>([]);
+  const [showFigmaModal, setShowFigmaModal] = useState(false);
   const [loading, setLoading] = useState(!initialAttachments);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -75,7 +79,42 @@ export function TaskAttachments({
 
   useEffect(() => {
     fetchAttachments();
+    fetchFigmaFiles();
   }, [taskId]);
+
+  const fetchFigmaFiles = async () => {
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}/figma`);
+      if (res.ok) {
+        const json = await res.json();
+        setFigmaFiles(json.data || []);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAttachFigma = async (url: string, name?: string) => {
+    const res = await fetch(`/api/v1/tasks/${taskId}/figma`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, name }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      throw new Error(j.error || 'Failed to attach Figma design');
+    }
+    await fetchFigmaFiles();
+  };
+
+  const handleUnlinkFigma = async (fileId: string) => {
+    setFigmaFiles((prev) => prev.filter((f) => f.id !== fileId));
+    try {
+      await fetch(`/api/v1/tasks/${taskId}/figma/${fileId}`, { method: 'DELETE' });
+    } catch {
+      fetchFigmaFiles();
+    }
+  };
 
   const fetchAttachments = async () => {
     try {
@@ -173,24 +212,41 @@ export function TaskAttachments({
           <span className="text-slate-400 font-normal">({attachments.length})</span>
         </h4>
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition disabled:opacity-50"
-        >
-          {uploading ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Uploading…</span>
-            </>
-          ) : (
-            <>
-              <UploadCloud className="w-3.5 h-3.5" />
-              <span>Add file</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowFigmaModal(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200/80 rounded-lg transition dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"
+          >
+            <svg className="w-3 h-3" viewBox="0 0 38 57" fill="currentColor">
+              <path fill="#F24E1E" d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z"/>
+              <path fill="#A259FF" d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z"/>
+              <path fill="#0ACF83" d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z"/>
+              <path fill="#FF7262" d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z"/>
+              <path fill="#1ABCFE" d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z"/>
+            </svg>
+            <span>Attach Figma</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-primary hover:bg-blue-50 border border-blue-200/60 rounded-lg transition disabled:opacity-50"
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Uploading…</span>
+              </>
+            ) : (
+              <>
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Add file</span>
+              </>
+            )}
+          </button>
+        </div>
 
         <input
           ref={fileInputRef}
@@ -326,6 +382,34 @@ export function TaskAttachments({
           })}
         </div>
       ) : null}
+
+      {/* Attached Figma Designs (§9) */}
+      {figmaFiles.length > 0 && (
+        <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-zinc-800">
+          <div className="flex items-center justify-between">
+            <h5 className="text-[12px] font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+              <span>Attached Figma Designs</span>
+              <span className="text-slate-400 font-normal">({figmaFiles.length})</span>
+            </h5>
+          </div>
+          <div className="space-y-3">
+            {figmaFiles.map((f) => (
+              <FigmaEmbed
+                key={f.id}
+                file={f}
+                onUnlink={() => handleUnlinkFigma(f.id)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Attach Figma Modal */}
+      <AttachFigmaModal
+        isOpen={showFigmaModal}
+        onClose={() => setShowFigmaModal(false)}
+        onAttach={handleAttachFigma}
+      />
 
       {/* Image Preview Modal (Lightbox) */}
       {previewImage && (
