@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   GitBranch,
   Plus,
@@ -25,7 +25,13 @@ import {
   Trash2,
   PenLine,
 } from 'lucide-react';
-import { CanvasRoadmapAdapter } from './roadmap/CanvasRoadmapAdapter';
+import {
+  CanvasRoadmapAdapter,
+  convertItemToCanvasObject,
+  convertApiConnectionToCanvas,
+} from './roadmap/CanvasRoadmapAdapter';
+import { CanvasObjectRenderer } from './roadmap/CanvasObjectRenderer';
+import { CanvasConnectors } from './roadmap/CanvasConnectors';
 
 interface RoadmapViewProps {
   currentProject?: any;
@@ -129,6 +135,28 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
   }, [projId]);
 
   // 2. Fetch active roadmap's items (+ connections & versions for canvas engine)
+  const loadRoadmapData = useCallback(async () => {
+    if (!activeRoadmap) return;
+    const rmId = activeRoadmap.id || activeRoadmap._id;
+    try {
+      const [itemsRes, connsRes] = await Promise.all([
+        fetch(`/api/v1/roadmaps/${rmId}/items`),
+        fetch(`/api/v1/roadmaps/${rmId}/connections`),
+      ]);
+      if (itemsRes.ok) {
+        const json = await itemsRes.json();
+        setItems(json.data || []);
+      }
+      if (connsRes.ok) {
+        const json = await connsRes.json();
+        setConnections(json.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to load roadmap data:', err);
+    }
+  }, [activeRoadmap]);
+
+  // 2. Fetch active roadmap's items (+ connections & versions for canvas engine)
   useEffect(() => {
     if (!activeRoadmap) {
       setItems([]);
@@ -138,29 +166,7 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
     }
     const rmId = activeRoadmap.id || activeRoadmap._id;
 
-    async function loadItems() {
-      try {
-        const res = await fetch(`/api/v1/roadmaps/${rmId}/items`);
-        if (res.ok) {
-          const json = await res.json();
-          setItems(json.data || []);
-        }
-      } catch (err) {
-        console.error('Failed to load roadmap items:', err);
-      }
-    }
-
-    async function loadConnections() {
-      try {
-        const res = await fetch(`/api/v1/roadmaps/${rmId}/connections`);
-        if (res.ok) {
-          const json = await res.json();
-          setConnections(json.data || []);
-        }
-      } catch (err) {
-        console.error('Failed to load connections:', err);
-      }
-    }
+    loadRoadmapData();
 
     async function loadVersions() {
       try {
@@ -174,10 +180,8 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
       }
     }
 
-    loadItems();
-    loadConnections();
     loadVersions();
-  }, [activeRoadmap]);
+  }, [activeRoadmap, loadRoadmapData]);
 
   // Templates list (lazy, for "New from template" picker)
   useEffect(() => {
@@ -611,6 +615,188 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
     );
   }
 
+  // ── Canvas preview mode ──────────────────────────────────────────────────
+  // When a roadmap exists (designed on canvas), show only the canvas preview
+  // and an "Edit in Canvas" button. The busy timeline/board/list is hidden.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  // ── Canvas preview mode ──────────────────────────────────────────────────
+  // Renders the real canvas objects and connectors using CanvasObjectRenderer
+  // and CanvasConnectors, exactly matching what was designed in the canvas editor.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  function CanvasPreview({
+    items: previewItems,
+    connections: previewConnections,
+  }: {
+    items: any[];
+    connections: any[];
+  }) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const [size, setSize] = useState({ width: 900, height: 460 });
+
+    useEffect(() => {
+      const el = containerRef.current;
+      if (!el) return;
+      const update = () => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          setSize({ width: r.width, height: r.height });
+        }
+      };
+      update();
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, []);
+
+    // Deduplicate items & connections by ID to prevent duplicate React keys
+    const dedupedItems = useMemo(() => {
+      const map = new Map<string, any>();
+      for (const it of previewItems) {
+        const k = it.id || it._id;
+        if (k) map.set(String(k), it);
+      }
+      return Array.from(map.values());
+    }, [previewItems]);
+
+    const dedupedConnections = useMemo(() => {
+      const map = new Map<string, any>();
+      for (const c of previewConnections) {
+        const k = c.id || c._id;
+        if (k) map.set(String(k), c);
+      }
+      return Array.from(map.values());
+    }, [previewConnections]);
+
+    const canvasObjects = useMemo(() => {
+      return dedupedItems.map((item, index) => convertItemToCanvasObject(item, index));
+    }, [dedupedItems]);
+
+    const canvasConnections = useMemo(() => {
+      return dedupedConnections.map(convertApiConnectionToCanvas);
+    }, [dedupedConnections]);
+
+    const noop = useCallback(() => {}, []);
+
+    if (canvasObjects.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-400 py-24">
+          <GitBranch className="w-10 h-10 opacity-30" />
+          <p className="text-xs font-medium">Canvas is empty — click to open and start designing</p>
+        </div>
+      );
+    }
+
+    // Calculate bounding box across all objects
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const obj of canvasObjects) {
+      minX = Math.min(minX, obj.x);
+      minY = Math.min(minY, obj.y);
+      maxX = Math.max(maxX, obj.x + (obj.width || 200));
+      maxY = Math.max(maxY, obj.y + (obj.height || 100));
+    }
+
+    if (!isFinite(minX)) {
+      minX = 80;
+      minY = 80;
+      maxX = 880;
+      maxY = 480;
+    }
+
+    const boxW = Math.max(maxX - minX, 100);
+    const boxH = Math.max(maxY - minY, 100);
+
+    const padding = 70;
+    const scale = Math.min(
+      (size.width - padding * 2) / boxW,
+      (size.height - padding * 2) / boxH,
+      1.0
+    );
+    const zoom = Math.max(scale, 0.2);
+
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    const tx = size.width / 2 - centerX * zoom;
+    const ty = size.height / 2 - centerY * zoom;
+
+    return (
+      <div
+        ref={containerRef}
+        className="relative w-full h-full overflow-hidden select-none"
+        style={{
+          minHeight: 460,
+          height: '100%',
+          backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.25) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+        }}
+      >
+        <div
+          className="absolute origin-top-left pointer-events-none"
+          style={{
+            width: 4000,
+            height: 4000,
+            transform: `translate(${tx}px, ${ty}px) scale(${zoom})`,
+            transformOrigin: '0 0',
+          }}
+        >
+          {/* Frames and sections */}
+          {canvasObjects
+            .filter((o) => o.type === 'frame' || o.type === 'section')
+            .map((obj, i) => (
+              <CanvasObjectRenderer
+                key={`frame-${obj.id}-${i}`}
+                obj={obj}
+                isSelected={false}
+                zoom={zoom}
+                onMouseDown={noop}
+                onDoubleClick={noop}
+                onContextMenu={noop}
+              />
+            ))}
+
+          {/* Connectors */}
+          <CanvasConnectors
+            connections={canvasConnections}
+            objects={canvasObjects}
+            selectedIds={[]}
+            zoom={zoom}
+          />
+
+          {/* Other canvas objects (shapes, notes, tasks, milestones, etc.) */}
+          {[...canvasObjects]
+            .filter((o) => o.type !== 'frame' && o.type !== 'section')
+            .sort((a, b) => a.zIndex - b.zIndex)
+            .map((obj, i) => (
+              <CanvasObjectRenderer
+                key={`obj-${obj.id}-${i}`}
+                obj={obj}
+                isSelected={false}
+                zoom={zoom}
+                onMouseDown={noop}
+                onDoubleClick={noop}
+                onContextMenu={noop}
+              />
+            ))}
+        </div>
+      </div>
+    );
+  }
+
+  // Deduplicate items for KPI metrics bar
+  const dedupedItemsForStats = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const it of items) {
+      const k = it.id || it._id;
+      if (k) map.set(String(k), it);
+    }
+    return Array.from(map.values());
+  }, [items]);
+
   return (
     <>
       {/* Full-screen Canvas Workspace */}
@@ -621,12 +807,141 @@ export function RoadmapView({ currentProject, projects = [], onSelectProject, on
           initialItems={items}
           initialConnections={connections}
           currentProject={currentProject}
-          onClose={() => setCanvasMode(false)}
+          onClose={() => {
+            setCanvasMode(false);
+            loadRoadmapData();
+          }}
         />
       )}
 
-    <div className="space-y-6">
-      {/* 1. Header & Controls */}
+    {/* ── CANVAS PREVIEW MODE ─────────────────────────────────────────────── */}
+    {activeRoadmap && !canvasMode && (
+      <div className="space-y-5">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                {activeRoadmap.name || 'Roadmap'}
+              </h2>
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 dark:bg-zinc-800 dark:text-zinc-400 rounded-md px-2 py-0.5">
+                {currentProject.name}
+              </span>
+            </div>
+            {activeRoadmap.description && (
+              <p className="text-xs text-slate-500 mt-0.5">{activeRoadmap.description}</p>
+            )}
+          </div>
+
+          {/* Edit in Canvas button */}
+          <button
+            type="button"
+            onClick={() => setCanvasMode(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-sm font-semibold shadow-md transition"
+          >
+            <PenLine className="w-4 h-4" />
+            <span>Edit in Canvas</span>
+          </button>
+        </div>
+
+        {/* Canvas Preview */}
+        <div
+          className="relative w-full rounded-2xl overflow-hidden border border-[#1e293b] shadow-xl cursor-pointer group"
+          style={{ background: '#090d16', minHeight: 460 }}
+          onClick={() => setCanvasMode(true)}
+          title="Click to open canvas editor"
+        >
+          {loading ? (
+            <div className="flex items-center justify-center h-80">
+              <div className="animate-spin w-6 h-6 rounded-full border-2 border-blue-500 border-t-transparent" />
+            </div>
+          ) : (
+            <>
+              <div className="w-full" style={{ height: 460 }}>
+                <CanvasPreview items={items} connections={connections} />
+              </div>
+              {/* Hover overlay */}
+              <div className="absolute inset-0 bg-blue-600/0 group-hover:bg-blue-600/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                <span className="bg-[#0C66E4] text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+                  <PenLine className="w-4 h-4" />
+                  Edit in Canvas
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Quick stats row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+            <span className="text-[11px] font-medium text-slate-500">Total Objects</span>
+            <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">{dedupedItemsForStats.length}</div>
+          </div>
+          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+            <span className="text-[11px] font-medium text-amber-600">In Progress</span>
+            <div className="text-xl font-bold text-amber-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'in_progress').length}</div>
+          </div>
+          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+            <span className="text-[11px] font-medium text-emerald-600">Completed</span>
+            <div className="text-xl font-bold text-emerald-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'done').length}</div>
+          </div>
+          <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-xl p-3.5 shadow-sm">
+            <span className="text-[11px] font-medium text-rose-600">At Risk / Blocked</span>
+            <div className="text-xl font-bold text-rose-700 mt-1">{dedupedItemsForStats.filter((it) => it.status === 'at_risk' || it.status === 'blocked').length}</div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* ── NO ROADMAP YET — empty state ────────────────────────────────────── */}
+    {!activeRoadmap && !loading && !canvasMode && (
+      <div className="bg-white dark:bg-zinc-900 border border-line-soft rounded-2xl p-12 text-center space-y-5 shadow-sm">
+        <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-500/15 flex items-center justify-center mx-auto">
+          <GitBranch className="w-7 h-7 text-blue-500" />
+        </div>
+        <div>
+          <h3 className="text-base font-bold text-slate-800 dark:text-white">No roadmap yet</h3>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            Design your roadmap visually on the canvas — add milestones, epics, phases, and connections.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            // Create a blank roadmap first, then open canvas
+            if (!projId) return;
+            try {
+              const res = await fetch(`/api/v1/projects/${projId}/roadmaps`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: `${currentProject.name} Roadmap` }),
+              });
+              if (res.ok) {
+                const json = await res.json();
+                setRoadmaps((prev) => [...prev, json.data]);
+                setActiveRoadmap(json.data);
+                setCanvasMode(true);
+              }
+            } catch (err) {
+              console.error('Failed to create roadmap:', err);
+            }
+          }}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-[#0C66E4] hover:bg-[#0052CC] text-white rounded-xl text-sm font-semibold shadow-md transition"
+        >
+          <PenLine className="w-4 h-4" />
+          Create Roadmap on Canvas
+        </button>
+      </div>
+    )}
+
+    {loading && !activeRoadmap && !canvasMode && (
+      <div className="flex items-center justify-center py-20">
+        <div className="animate-spin w-6 h-6 rounded-full border-2 border-blue-500 border-t-transparent" />
+      </div>
+    )}
+
+    <div className="space-y-6" style={{ display: 'none' }}>
+      {/* 1. Header & Controls — kept for reference, hidden in canvas-preview mode */}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

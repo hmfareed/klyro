@@ -249,12 +249,22 @@ export interface CanvasEngineAPI {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Generates a unique ID using crypto.randomUUID when available. */
+/** Generates a unique ID as a 24-hex Mongo-ObjectId-compatible string,
+ * so canvas-created objects can be used directly as document _ids on save
+ * (preserving connections across autosaves without id remapping). */
 function genId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = crypto.getRandomValues(new Uint8Array(12));
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch { /* fall through */ }
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
+    return crypto.randomUUID().replace(/-/g, '').slice(0, 24).padEnd(24, '0');
   }
-  return Math.random().toString(36).slice(2, 10);
+  let hex = '';
+  while (hex.length < 24) hex += Math.floor(Math.random() * 0xffffffff).toString(16);
+  return hex.slice(0, 24);
 }
 
 const ZOOM_STEP = 0.15;

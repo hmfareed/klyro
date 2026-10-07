@@ -200,7 +200,7 @@ export default function WorkspaceDashboard() {
     'Organization', 'Settings', 'AI Assistant', 'Ai', 'Chat', 'Meetings', 'Calendar',
     'Drive', 'Development', 'Automations', 'Inbox', 'Agenda', 'Goals',
   ];
-  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'backlog', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'teams', 'settings'];
+  const VALID_STABS = ['overview', 'reports', 'list', 'queues', 'portal', 'board', 'roadmap', 'backlog', 'calendar', 'components', 'archived', 'files', 'development', 'members', 'teams', 'settings'];
   const VALID_TASK_FILTERS = ['all', 'shared_with_me', 'assigned_to_me', 'created_by_me', 'joined', 'completed', 'archived'];
   const VALID_SPACE_STATUS = ['all', 'backlog', 'todo', 'in_progress', 'in_review', 'done'];
   const VALID_OTABS = ['Overview', 'Members', 'Teams', 'Invitations', 'Workload', 'Settings'];
@@ -282,7 +282,7 @@ export default function WorkspaceDashboard() {
 
   // Space View State (Jira spaces + JSM portal + ours)
   const [spaceTab, setSpaceTab] = useState<
-    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'backlog' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'teams' | 'settings'
+    'overview' | 'reports' | 'list' | 'queues' | 'portal' | 'board' | 'roadmap' | 'backlog' | 'calendar' | 'components' | 'archived' | 'files' | 'development' | 'members' | 'teams' | 'settings'
   >(() => {
     const s = urlState.current?.stab;
     return (s && (VALID_STABS as string[]).includes(s) ? s : 'list') as any;
@@ -3154,6 +3154,15 @@ export default function WorkspaceDashboard() {
                     }}
                     onSelectTask={(task) => setSelectedTask(task)}
                     onMoveTask={handleMoveTask}
+                  />
+                )}
+
+                {spaceTab === 'roadmap' && (
+                  <RoadmapView
+                    currentProject={currentProject}
+                    projects={displayProjects}
+                    onSelectProject={(p) => setCurrentProject(p)}
+                    onCreateProject={() => setActiveModal('create-project')}
                   />
                 )}
 

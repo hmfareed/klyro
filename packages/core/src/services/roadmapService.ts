@@ -18,6 +18,28 @@ function toId(v: any): string {
   return v?.toString?.() ?? String(v);
 }
 
+function isOid(v: unknown): boolean {
+  return typeof v === 'string' && mongoose.Types.ObjectId.isValid(v);
+}
+
+function toOid(v: unknown): mongoose.Types.ObjectId | undefined {
+  return isOid(v) ? new mongoose.Types.ObjectId(v as string) : undefined;
+}
+
+function parseDateOrUndefined(v: unknown): Date | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  const d = new Date(v as any);
+  return Number.isNaN(+d) ? undefined : d;
+}
+
+function stripUndefined<T extends Record<string, any>>(obj: T): Partial<T> {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out as Partial<T>;
+}
+
 const DEFAULT_LANES = [
   { id: 'core', name: 'Core Initiatives', color: '#6366f1', order: 0 },
   { id: 'frontend', name: 'Frontend & UI', color: '#3b82f6', order: 1 },
@@ -735,27 +757,63 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
 
     const savedItems: any[] = [];
     for (const u of input.upsertItems ?? []) {
-      if (u.id) {
-        const updates: any = { ...u };
-        delete updates.id;
-        if ((u as any).start) updates.start = new Date((u as any).start);
-        if ((u as any).end !== undefined) updates.end = (u as any).end ? new Date((u as any).end) : null;
+      const rawId = (u as any).id;
+      const validId = isOid(rawId);
+      // Never overwrite a stored title with an empty canvas string.
+      const title = typeof (u as any).title === 'string' && (u as any).title.trim()
+        ? (u as any).title
+        : undefined;
+      const start = parseDateOrUndefined((u as any).start);
+      const endRaw = (u as any).end;
+      const end = endRaw === null ? null : parseDateOrUndefined(endRaw);
+      const base = stripUndefined({
+        type: (u as any).type,
+        title,
+        description: (u as any).description,
+        status: (u as any).status,
+        laneId: (u as any).laneId,
+        position: (u as any).position,
+        width: (u as any).width,
+        height: (u as any).height,
+        rotation: (u as any).rotation,
+        zIndex: (u as any).zIndex,
+        shapeKind: (u as any).shapeKind,
+        color: (u as any).color,
+        progress: (u as any).progress,
+        content: (u as any).content,
+        style: (u as any).style,
+        frameId: (u as any).frameId ?? undefined,
+        groupId: (u as any).groupId ?? undefined,
+        linkedTaskId: toOid((u as any).linkedTaskId),
+        linkedMilestoneId: toOid((u as any).linkedMilestoneId),
+        linkedCalendarEventId: toOid((u as any).linkedCalendarEventId),
+        locked: (u as any).locked,
+        hidden: (u as any).hidden,
+        ...(start !== undefined ? { start } : {}),
+        ...(end !== undefined ? { end } : {}),
+      });
+      if (validId) {
         const updated = await RoadmapItem.findByIdAndUpdate(
-          u.id,
-          { $set: updates },
+          rawId,
+          { $set: base },
           { new: true, runValidators: true }
         ).lean();
-        if (updated) savedItems.push(toJSON(updated));
-      } else {
+        if (updated) {
+          savedItems.push(toJSON(updated));
+          continue;
+        }
+        // Client-generated ObjectId that doesn't exist yet — adopt it as _id
+        // so connections referencing it stay valid across saves.
         const created = await RoadmapItem.create({
+          _id: new mongoose.Types.ObjectId(rawId),
           roadmapId: new mongoose.Types.ObjectId(roadmapId),
           projectId: (rm as any).projectId,
           type: (u as any).type ?? 'shape',
-          title: (u as any).title ?? 'Untitled',
+          title: title ?? 'Untitled',
           description: (u as any).description ?? '',
           status: (u as any).status ?? 'planned',
-          start: (u as any).start ? new Date((u as any).start) : new Date(),
-          end: (u as any).end ? new Date((u as any).end) : undefined,
+          start: start ?? new Date(),
+          ...(end ? { end } : {}),
           laneId: (u as any).laneId,
           position: (u as any).position,
           width: (u as any).width,
@@ -769,8 +827,37 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
           style: (u as any).style,
           frameId: (u as any).frameId ?? undefined,
           groupId: (u as any).groupId ?? undefined,
-          linkedTaskId: (u as any).linkedTaskId ? new mongoose.Types.ObjectId((u as any).linkedTaskId) : undefined,
-          linkedMilestoneId: (u as any).linkedMilestoneId ? new mongoose.Types.ObjectId((u as any).linkedMilestoneId) : undefined,
+          linkedTaskId: toOid((u as any).linkedTaskId),
+          linkedMilestoneId: toOid((u as any).linkedMilestoneId),
+          locked: (u as any).locked,
+          hidden: (u as any).hidden,
+        });
+        savedItems.push(toJSON(created));
+      } else {
+        const created = await RoadmapItem.create({
+          roadmapId: new mongoose.Types.ObjectId(roadmapId),
+          projectId: (rm as any).projectId,
+          type: (u as any).type ?? 'shape',
+          title: title ?? 'Untitled',
+          description: (u as any).description ?? '',
+          status: (u as any).status ?? 'planned',
+          start: start ?? new Date(),
+          ...(end ? { end } : {}),
+          laneId: (u as any).laneId,
+          position: (u as any).position,
+          width: (u as any).width,
+          height: (u as any).height,
+          rotation: (u as any).rotation,
+          zIndex: (u as any).zIndex,
+          shapeKind: (u as any).shapeKind,
+          color: (u as any).color,
+          progress: (u as any).progress,
+          content: (u as any).content,
+          style: (u as any).style,
+          frameId: (u as any).frameId ?? undefined,
+          groupId: (u as any).groupId ?? undefined,
+          linkedTaskId: toOid((u as any).linkedTaskId),
+          linkedMilestoneId: toOid((u as any).linkedMilestoneId),
           locked: (u as any).locked,
           hidden: (u as any).hidden,
         });
@@ -778,6 +865,7 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
       }
     }
     for (const delId of input.deleteItemIds ?? []) {
+      if (!isOid(delId)) continue;
       await RoadmapItem.findByIdAndDelete(delId);
       await RoadmapConnection.deleteMany({
         roadmapId: new mongoose.Types.ObjectId(roadmapId),
@@ -790,20 +878,46 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
 
     const savedConns: any[] = [];
     for (const c of input.upsertConnections ?? []) {
-      if ((c as any).id) {
-        const updates: any = { ...(c as Record<string, any>) };
-        delete updates.id;
+      const sourceOid = toOid((c as any).sourceObjectId);
+      const targetOid = toOid((c as any).targetObjectId);
+      // Legacy UUID references can't resolve to documents — skip, don't 400.
+      if (!sourceOid || !targetOid) continue;
+      const rawConnId = (c as any).id;
+      const validConnId = isOid(rawConnId);
+      const connBase = stripUndefined({
+        sourceObjectId: sourceOid,
+        targetObjectId: targetOid,
+        sourceAnchor: (c as any).sourceAnchor,
+        targetAnchor: (c as any).targetAnchor,
+        connectionType: (c as any).connectionType ?? 'straight',
+        arrowStyle: (c as any).arrowStyle ?? 'end',
+        startArrow: (c as any).startArrow,
+        endArrow: (c as any).endArrow,
+        semanticType: (c as any).semanticType,
+        label: (c as any).label || '',
+        style: (c as any).style,
+      });
+      if (validConnId) {
         const updated = await RoadmapConnection.findByIdAndUpdate(
-          (c as any).id,
-          { $set: updates },
+          rawConnId,
+          { $set: connBase },
           { new: true }
         ).lean();
-        if (updated) savedConns.push(toJSON(updated));
+        if (updated) {
+          savedConns.push(toJSON(updated));
+          continue;
+        }
+        const created = await RoadmapConnection.create({
+          _id: new mongoose.Types.ObjectId(rawConnId),
+          roadmapId: new mongoose.Types.ObjectId(roadmapId),
+          ...connBase,
+        });
+        savedConns.push(toJSON(created));
       } else {
         const created = await RoadmapConnection.create({
           roadmapId: new mongoose.Types.ObjectId(roadmapId),
-          sourceObjectId: new mongoose.Types.ObjectId((c as any).sourceObjectId),
-          targetObjectId: new mongoose.Types.ObjectId((c as any).targetObjectId),
+          sourceObjectId: sourceOid,
+          targetObjectId: targetOid,
           sourceAnchor: (c as any).sourceAnchor,
           targetAnchor: (c as any).targetAnchor,
           connectionType: (c as any).connectionType ?? 'straight',
@@ -818,6 +932,7 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
       }
     }
     for (const delId of input.deleteConnectionIds ?? []) {
+      if (!isOid(delId)) continue;
       await RoadmapConnection.findByIdAndDelete(delId);
     }
 
@@ -835,16 +950,15 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
 
   const savedItems: any[] = [];
   for (const u of input.upsertItems ?? []) {
-    if ((u as any).id && devStore.roadmapItems.get((u as any).id)) {
-      const existing = devStore.roadmapItems.get((u as any).id);
-      const merged = { ...existing, ...(u as Record<string, any>), updatedAt: new Date() };
-      devStore.roadmapItems.set((u as any).id, merged);
+    const rawId = (u as any).id;
+    if (rawId && devStore.roadmapItems.has(rawId)) {
+      const existing = devStore.roadmapItems.get(rawId);
+      const merged = { ...existing, ...(u as Record<string, any>), id: rawId, _id: rawId, updatedAt: new Date() };
+      devStore.roadmapItems.set(rawId, merged);
       savedItems.push(toJSON(merged));
     } else {
-      const id = new mongoose.Types.ObjectId().toString();
+      const id = rawId || new mongoose.Types.ObjectId().toString();
       const created = {
-        _id: id,
-        id,
         roadmapId,
         projectId: rm.projectId,
         type: (u as any).type ?? 'shape',
@@ -852,6 +966,8 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
         status: (u as any).status ?? 'planned',
         start: (u as any).start ? new Date((u as any).start) : new Date(),
         ...(u as Record<string, any>),
+        _id: id,
+        id,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -869,13 +985,14 @@ export async function saveRoadmapCanvas(roadmapId: string, input: CanvasBulkSave
   }
   const savedConns: any[] = [];
   for (const c of input.upsertConnections ?? []) {
-    if ((c as any).id && (devStore as any).roadmapConnections.get((c as any).id)) {
-      const merged = { ...(devStore as any).roadmapConnections.get((c as any).id), ...(c as Record<string, any>), updatedAt: new Date() };
-      (devStore as any).roadmapConnections.set((c as any).id, merged);
+    const rawId = (c as any).id;
+    if (rawId && (devStore as any).roadmapConnections.has(rawId)) {
+      const merged = { ...(devStore as any).roadmapConnections.get(rawId), ...(c as Record<string, any>), id: rawId, _id: rawId, updatedAt: new Date() };
+      (devStore as any).roadmapConnections.set(rawId, merged);
       savedConns.push(toJSON(merged));
     } else {
-      const id = new mongoose.Types.ObjectId().toString();
-      const created = { _id: id, id, roadmapId, ...(c as Record<string, any>), createdAt: new Date(), updatedAt: new Date() };
+      const id = rawId || new mongoose.Types.ObjectId().toString();
+      const created = { roadmapId, ...(c as Record<string, any>), _id: id, id, createdAt: new Date(), updatedAt: new Date() };
       (devStore as any).roadmapConnections.set(id, created);
       savedConns.push(toJSON(created));
     }

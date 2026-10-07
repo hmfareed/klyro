@@ -152,7 +152,7 @@ function mapItemTypeToCanvasType(apiType: string | undefined): CanvasObjectType 
 // Data conversion: API item -> CanvasObject
 // ---------------------------------------------------------------------------
 
-function convertItemToCanvasObject(item: any, index: number): CanvasObject {
+export function convertItemToCanvasObject(item: any, index: number): CanvasObject {
   const apiType: string = item.type ?? 'feature';
   const canvasType = mapItemTypeToCanvasType(apiType);
   const pos = autoLayout(index);
@@ -190,7 +190,7 @@ function convertItemToCanvasObject(item: any, index: number): CanvasObject {
       fill: item.color || item.style?.fill || defaultFill(apiType),
       stroke: item.style?.stroke ?? '#e2e8f0',
       strokeWidth: item.style?.strokeWidth ?? 1.5,
-      borderRadius: 10,
+      borderRadius: item.style?.borderRadius ?? 10,
       textColor: item.style?.textColor ?? '#1e293b',
       fontSize: item.style?.fontSize ?? 13,
       textAlign: item.style?.textAlign ?? 'center',
@@ -230,7 +230,7 @@ function convertItemToCanvasObject(item: any, index: number): CanvasObject {
 // Data conversion: API connection -> CanvasConnection
 // ---------------------------------------------------------------------------
 
-function convertApiConnectionToCanvas(conn: any): CanvasConnection {
+export function convertApiConnectionToCanvas(conn: any): CanvasConnection {
   return {
     id: conn.id ?? conn._id ?? String(Math.random()),
     sourceObjectId: conn.sourceObjectId ?? '',
@@ -255,15 +255,27 @@ function convertApiConnectionToCanvas(conn: any): CanvasConnection {
 
 function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown> {
   const live = obj.liveData as Record<string, unknown> | undefined;
+  // Server CanvasBulkSaveInputSchema only accepts planned/in_progress/done/at_risk/blocked.
+  const rawStatus = live?.status as string | undefined;
+  const status =
+    rawStatus === 'planned' || rawStatus === 'in_progress' || rawStatus === 'done' || rawStatus === 'at_risk' || rawStatus === 'blocked'
+      ? rawStatus
+      : 'planned';
+  const text = (obj.text ?? '').trim();
+  // Timeline groups by laneId and places by start quarter — deliverable-type
+  // canvas objects without them would be invisible there, so default them.
+  // Pure visuals (shape/text/line/arrow/pen/frame/...) stay canvas-only.
+  const timelineType = (obj.type === 'task' || obj.type === 'milestone' || obj.type === 'goal' || obj.type === 'project' || obj.type === 'phase' || obj.type === 'release' || obj.type === 'date') as boolean;
+  const nowIso = new Date().toISOString();
   return {
     id: obj.id,
     type: obj.type,
-    title: obj.text ?? '',
+    title: text || 'Untitled',
     description: (live?.description as string | undefined) ?? '',
-    status: live?.status,
+    status,
     progress: (live?.progress as number | undefined) ?? (live?.value as number | undefined),
-    laneId: live?.laneId,
-    start: live?.start,
+    laneId: (live?.laneId as string | undefined) ?? (timelineType ? 'core' : undefined),
+    start: (live?.start as string | undefined) ?? (timelineType ? nowIso : undefined),
     end: live?.end,
     color: obj.style?.fill,
     position: { x: obj.x, y: obj.y },
@@ -308,13 +320,15 @@ function convertCanvasObjectToApiItem(obj: CanvasObject): Record<string, unknown
 // ---------------------------------------------------------------------------
 
 function convertCanvasConnectionToApi(conn: CanvasConnection): Record<string, unknown> {
+  // Server RoadmapConnectionTypeSchema: straight | elbow | curved | orthogonal.
+  const connectorType = conn.connectorType === 'bezier' ? 'curved' : conn.connectorType;
   return {
     id: conn.id,
     sourceObjectId: conn.sourceObjectId,
     targetObjectId: conn.targetObjectId,
     sourceAnchor: conn.sourceAnchor,
     targetAnchor: conn.targetAnchor,
-    connectionType: conn.connectorType,
+    connectionType: connectorType,
     startArrow: conn.startArrow,
     endArrow: conn.endArrow,
     label: conn.label,
@@ -670,8 +684,8 @@ export function CanvasRoadmapAdapter({
         setSaveStatus('saving');
         try {
           const payload = {
-            items: objects.map(convertCanvasObjectToApiItem),
-            connections: connections.map(convertCanvasConnectionToApi),
+            upsertItems: objects.map(convertCanvasObjectToApiItem),
+            upsertConnections: connections.map(convertCanvasConnectionToApi),
             viewport,
           };
           lastPayloadRef.current = JSON.stringify(payload);
@@ -702,6 +716,19 @@ export function CanvasRoadmapAdapter({
 
   const handleRetrySave = useCallback(async () => {
     if (!lastPayloadRef.current) return;
+    // Migrate pre-fix drafts stored as {items, connections} to the
+    // server's {upsertItems, upsertConnections} shape.
+    try {
+      const parsed = JSON.parse(lastPayloadRef.current) as Record<string, unknown>;
+      if (parsed && !parsed.upsertItems && (parsed as any).items) {
+        const migrated = {
+          upsertItems: (parsed as any).items,
+          upsertConnections: (parsed as any).connections ?? [],
+          viewport: (parsed as any).viewport,
+        };
+        lastPayloadRef.current = JSON.stringify(migrated);
+      }
+    } catch { /* keep payload as-is */ }
     setSaveStatus('saving');
     try {
       const res = await fetch(`/api/v1/roadmaps/${roadmapId}/canvas`, {

@@ -9,6 +9,7 @@ import {
   Inbox,
   Headset,
   Columns3,
+  GitBranch,
   Calendar,
   Package,
   Archive,
@@ -41,6 +42,7 @@ export const DEFAULT_SPACE_TABS: SpaceTabDef[] = [
   { id: 'queues', label: 'Queues', icon: Inbox },
   { id: 'portal', label: 'Portal', icon: Headset },
   { id: 'board', label: 'Board', icon: Columns3 },
+  { id: 'roadmap', label: 'Roadmap', icon: GitBranch },
   { id: 'backlog', label: 'Backlog', icon: Layers },
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'components', label: 'Components', icon: Package },
@@ -53,7 +55,7 @@ export const DEFAULT_SPACE_TABS: SpaceTabDef[] = [
 ];
 
 /** Personal-space tab set (Jira order): Backlog is independent, not under Board. */
-export const PERSONAL_SPACE_TABS = ['overview', 'reports', 'board', 'list', 'backlog'];
+export const PERSONAL_SPACE_TABS = ['overview', 'reports', 'board', 'list', 'backlog', 'roadmap'];
 
 interface TabPrefs {
   order: string[];
