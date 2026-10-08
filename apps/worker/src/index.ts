@@ -1,6 +1,7 @@
 import { Worker, Job } from 'bullmq';
 import Redis from 'ioredis';
 import { processAiJob } from './workers/aiWorker';
+import { processRoadmapExportWorker } from './workers/roadmapExportWorker';
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 const connection = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
@@ -13,6 +14,9 @@ const worker = new Worker(
     console.log(`[worker] Processing job ${job.id} of type ${job.name}`);
     if (job.name.startsWith('ai.') || job.name === 'meeting.ended') {
       return processAiJob(job);
+    }
+    if (job.name === 'roadmap.export') {
+      return processRoadmapExportWorker(job);
     }
     return { status: 'processed', jobId: job.id };
   },

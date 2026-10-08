@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { CanvasWorkspace } from './CanvasWorkspace';
 import { TaskDetailModal } from '../TaskDetailModal';
 import { RoadmapShareModal } from './RoadmapShareModal';
-import { exportCanvasAsPng, exportCanvasAsSvg, exportCanvasAsPdf } from './CanvasExportEngine';
+import { exportCanvasAsPng, exportCanvasAsJpeg, exportCanvasAsSvg, exportCanvasAsPdf } from './CanvasExportEngine';
 import type { CanvasObject, CanvasConnection, CanvasObjectType } from './useCanvasEngine';
 
 // ---------------------------------------------------------------------------
@@ -877,10 +877,45 @@ export function CanvasRoadmapAdapter({
       format: 'json' | 'svg' | 'pdf' | 'png' | 'jpg' | 'jpeg' | 'heic',
       objects: CanvasObject[] = [],
       connections: CanvasConnection[] = [],
-      opts?: { area?: string; quality?: string; background?: boolean; taskInfo?: boolean; dates?: boolean; branding?: boolean }
+      opts?: {
+        area?: string;
+        quality?: string;
+        background?: boolean;
+        taskInfo?: boolean;
+        dates?: boolean;
+        branding?: boolean;
+        selectedIds?: string[];
+        viewport?: { x: number; y: number; zoom: number; width?: number; height?: number };
+      }
     ) => {
       const title = roadmapName || 'Roadmap';
       const projectName = currentProject?.name;
+      const isSelectedArea = opts?.area === 'selected';
+      const selectedSet = new Set(opts?.selectedIds ?? []);
+
+      // Filter data if user selected "Selected objects"
+      const exportObjects = isSelectedArea && selectedSet.size > 0
+        ? objects.filter((o) => selectedSet.has(o.id))
+        : objects;
+      const exportConnections = isSelectedArea && selectedSet.size > 0
+        ? connections.filter((c) => selectedSet.has(c.sourceObjectId) && selectedSet.has(c.targetObjectId))
+        : connections;
+
+      const scale = opts?.quality === 'standard' ? 1 : opts?.quality === 'print' ? 3 : 2;
+
+      const exportOptions = {
+        title,
+        projectName,
+        scale,
+        area: (opts?.area as any) || 'entire',
+        selectedIds: opts?.selectedIds,
+        viewport: opts?.viewport,
+        includeBackground: opts?.background !== false,
+        includeTaskInfo: opts?.taskInfo !== false,
+        includeDates: opts?.dates !== false,
+        includeBranding: opts?.branding !== false,
+        background: opts?.background === false ? 'transparent' : '#F8FAFC',
+      };
 
       if (format === 'json') {
         const data = {
@@ -888,8 +923,10 @@ export function CanvasRoadmapAdapter({
           roadmapName,
           exportedAt: new Date().toISOString(),
           project: projectName,
-          items: objects.map(convertCanvasObjectToApiItem),
-          connections: connections.map(convertCanvasConnectionToApi),
+          scope: opts?.area || 'entire',
+          quality: opts?.quality || 'standard',
+          items: exportObjects.map(convertCanvasObjectToApiItem),
+          connections: exportConnections.map(convertCanvasConnectionToApi),
         };
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -904,11 +941,7 @@ export function CanvasRoadmapAdapter({
 
       if (format === 'svg') {
         try {
-          exportCanvasAsSvg(objects, connections, {
-            title,
-            projectName,
-            background: opts?.background === false ? 'transparent' : '#F8FAFC',
-          });
+          exportCanvasAsSvg(exportObjects, exportConnections, exportOptions);
           showToast('Canvas exported as SVG', 'success');
         } catch {
           window.open(`/api/v1/roadmaps/${roadmapId}/export?format=svg`, '_blank');
@@ -918,10 +951,7 @@ export function CanvasRoadmapAdapter({
 
       if (format === 'pdf') {
         try {
-          exportCanvasAsPdf(objects, connections, {
-            title,
-            projectName,
-          });
+          exportCanvasAsPdf(exportObjects, exportConnections, exportOptions);
           showToast('PDF print preview opened', 'success');
         } catch (err: any) {
           showToast(err?.message || 'Failed to open PDF preview', 'error');
@@ -929,17 +959,51 @@ export function CanvasRoadmapAdapter({
         return;
       }
 
-      if (format === 'png' || format === 'jpg' || format === 'jpeg' || format === 'heic') {
+      if (format === 'jpg' || format === 'jpeg') {
         try {
-          const scale = opts?.quality === 'low' ? 1 : opts?.quality === 'medium' ? 1.5 : 2;
-          await exportCanvasAsPng(objects, connections, {
-            title,
-            projectName,
-            scale,
-            background: opts?.background === false ? 'transparent' : '#F8FAFC',
-          });
+          await exportCanvasAsJpeg(exportObjects, exportConnections, exportOptions);
+          showToast('Canvas exported as JPEG', 'success');
+        } catch (err: any) {
+          // Fallback to server export for large roadmaps or canvas errors
+          showToast('Rendering via background worker...', 'info');
+          try {
+            const res = await fetch(`/api/v1/roadmaps/${roadmapId}/export/async`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ format: 'jpeg', ...opts }),
+            });
+            const data = await res.json();
+            if (data?.data?.downloadUrl) {
+              window.open(data.data.downloadUrl, '_blank');
+              showToast('JPEG download initiated', 'success');
+              return;
+            }
+          } catch { /* ignore fallback error */ }
+          showToast('Failed to export JPEG. Please try SVG or PDF.', 'error');
+        }
+        return;
+      }
+
+      if (format === 'png' || format === 'heic') {
+        try {
+          await exportCanvasAsPng(exportObjects, exportConnections, exportOptions);
           showToast(`Canvas exported as ${format.toUpperCase()}`, 'success');
-        } catch {
+        } catch (err: any) {
+          // Fallback to server export for large roadmaps
+          showToast('Rendering via background worker...', 'info');
+          try {
+            const res = await fetch(`/api/v1/roadmaps/${roadmapId}/export/async`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ format: 'png', ...opts }),
+            });
+            const data = await res.json();
+            if (data?.data?.downloadUrl) {
+              window.open(data.data.downloadUrl, '_blank');
+              showToast('PNG download initiated', 'success');
+              return;
+            }
+          } catch { /* ignore fallback error */ }
           showToast('Failed to export image. Please try SVG or PDF.', 'error');
         }
         return;
