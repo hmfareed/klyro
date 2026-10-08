@@ -23,6 +23,7 @@ import {
   CheckCircle2,
   Folder,
   Users,
+  Zap,
 } from 'lucide-react';
 
 import type {
@@ -90,6 +91,7 @@ const INTENT_META: Record<string, { label: string; icon: React.ElementType; colo
   project_summary: { label: 'Project Summary', icon: TrendingUp,  color: 'text-purple-500' },
   blockers:        { label: 'Blockers',         icon: AlertCircle, color: 'text-red-500' },
   standup:         { label: 'Standup',           icon: Calendar,    color: 'text-blue-500' },
+  sprint_digest:   { label: 'Sprint Digest',     icon: Zap,         color: 'text-amber-500' },
   task_breakdown:  { label: 'Task Breakdown',    icon: ListTodo,    color: 'text-emerald-500' },
   writing_assist:  { label: 'Writing',           icon: FileText,    color: 'text-amber-500' },
   release_notes:   { label: 'Release Notes',     icon: Sparkles,    color: 'text-indigo-500' },
@@ -109,6 +111,14 @@ const ACTION_CARDS = [
     icon: FileText,
     iconBg: 'bg-blue-50 dark:bg-blue-950/40',
     iconColor: 'text-blue-600 dark:text-blue-400',
+  },
+  {
+    title: 'Sprint digest & health',
+    description: 'Analyze sprint burndown, velocity and rollover risks.',
+    prompt: 'Give me a sprint digest and burndown health report',
+    icon: Zap,
+    iconBg: 'bg-amber-50 dark:bg-amber-950/40',
+    iconColor: 'text-amber-500 dark:text-amber-400',
   },
   {
     title: 'Schedule team sync',
