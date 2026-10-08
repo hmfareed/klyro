@@ -3638,8 +3638,6 @@ const DeploymentSchema = new Schema<IDeploymentDocument>(
 
 DeploymentSchema.index({ workspaceId: 1, projectId: 1, createdAt: -1 });
 DeploymentSchema.index({ externalId: 1, provider: 1 }, { unique: true });
-DeploymentSchema.index({ commitSha: 1 });
-DeploymentSchema.index({ branch: 1 });
 
 export const Deployment: Model<IDeploymentDocument> =
   mongoose.models.Deployment || mongoose.model<IDeploymentDocument>('Deployment', DeploymentSchema);
@@ -3682,7 +3680,6 @@ const FigmaFileSchema = new Schema<IFigmaFileDocument>(
 
 FigmaFileSchema.index({ workspaceId: 1, projectId: 1, createdAt: -1 });
 FigmaFileSchema.index({ taskId: 1, createdAt: -1 });
-FigmaFileSchema.index({ fileKey: 1 });
 
 export const FigmaFile: Model<IFigmaFileDocument> =
   mongoose.models.FigmaFile || mongoose.model<IFigmaFileDocument>('FigmaFile', FigmaFileSchema);
