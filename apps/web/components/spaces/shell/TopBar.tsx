@@ -4,11 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { Menu as MenuIcon, LogOut, Settings as SettingsIcon, Keyboard, User as UserIcon, Monitor, Star, Sparkles } from 'lucide-react';
+import { Menu as MenuIcon, LogOut, Settings as SettingsIcon, Keyboard, User as UserIcon, Monitor, Bookmark as BookmarkIcon, Sparkles } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { NotificationBell } from './NotificationPanel';
 import { CommandSearch } from './CommandSearch';
-import { BookmarksDrawer } from '@/components/bookmarks/BookmarksDrawer';
+import { OPEN_BOOKMARKS_EVENT } from '@/components/bookmarks/BookmarksDrawerHost';
 import { Menu, MenuItem, MenuSeparator } from '../ui/Menu';
 import { Avatar } from '../ui/Avatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -164,25 +164,20 @@ export function TopBar({
   onOpenAiCopilot?: () => void;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const [bookmarksOpen, setBookmarksOpen] = useState(false);
 
+  // The bookmarks drawer and its Cmd/Ctrl+B shortcut are owned by
+  // BookmarksDrawerHost at the root, so /workspace gets them too.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setSearchOpen((v) => !v);
-      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
-        event.preventDefault();
-        setBookmarksOpen((v) => !v);
       }
     };
-    const onOpenBookmarks = () => setBookmarksOpen(true);
 
     document.addEventListener('keydown', onKeyDown);
-    window.addEventListener('klyro:open-bookmarks', onOpenBookmarks);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('klyro:open-bookmarks', onOpenBookmarks);
     };
   }, []);
 
@@ -259,12 +254,12 @@ export function TopBar({
           <HelpMenu />
           <button
             type="button"
-            onClick={() => setBookmarksOpen(true)}
-            aria-label="Saved items"
-            title={`Saved items (${isMac ? '⌘' : 'Ctrl'}+B)`}
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_BOOKMARKS_EVENT))}
+            aria-label="Bookmarks"
+            title={`Bookmarks (${isMac ? '⌘' : 'Ctrl'}+B)`}
             className="rounded-lg p-2 text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-surface-hover"
           >
-            <Star className="h-5 w-5" />
+            <BookmarkIcon className="h-5 w-5" />
           </button>
           <NotificationBell />
           <ThemeToggle />
@@ -283,12 +278,6 @@ export function TopBar({
           }}
         />
       ) : null}
-
-      <BookmarksDrawer
-        isOpen={bookmarksOpen}
-        onClose={() => setBookmarksOpen(false)}
-        workspaceId={workspaceId}
-      />
     </>
   );
 }

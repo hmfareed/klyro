@@ -1,12 +1,14 @@
 'use client';
 
 import React from 'react';
+import { Bookmark } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBookmarks } from '../lib/BookmarksContext';
 import { Avatar, UnassignedAvatar } from './Avatar';
 import { PriorityBadge, StatusBadge, statusTone } from './Badge';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from './Menu';
 import { timeAgo, isOverdue } from '../lib/api';
-import { WORK_PRIORITIES, WORK_STATUSES, type Member, type WorkItem } from '../lib/space';
+import { WORK_PRIORITIES, WORK_STATUSES, workItemHref, type Member, type WorkItem } from '../lib/space';
 
 export interface ListFilters {
   statuses: string[];
@@ -423,6 +425,9 @@ function RowMenu({
   item: WorkItem;
   onMutate: (item: WorkItem, patch: Record<string, unknown>) => void;
 }) {
+  const { isBookmarked, toggle: toggleBookmark } = useBookmarks();
+  const marked = isBookmarked('task', String(item.id));
+
   return (
     <Menu
       width="w-52"
@@ -453,6 +458,31 @@ function RowMenu({
               <StatusBadge status={s} />
             </MenuItem>
           ))}
+          <MenuSeparator />
+          <MenuItem
+            onClick={() => {
+              close();
+              toggleBookmark({
+                workspaceId: String(item.workspaceId ?? ''),
+                resourceType: 'task',
+                resourceId: String(item.id),
+                title: item.title,
+                subtitle: item.key,
+                url: workItemHref(item.projectId ?? '', String(item.id)),
+              }).catch(() => {
+                /* the store rolls the optimistic update back on its own */
+              });
+            }}
+          >
+            <Bookmark
+              className={cn(
+                'h-3.5 w-3.5 shrink-0',
+                marked && 'fill-current text-amber-500',
+              )}
+              aria-hidden
+            />
+            {marked ? 'Remove from bookmarks' : 'Add to bookmarks'}
+          </MenuItem>
           <MenuSeparator />
           <MenuItem
             onClick={() => {

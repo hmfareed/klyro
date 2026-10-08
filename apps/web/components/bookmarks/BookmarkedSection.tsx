@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { Bookmark, BookmarkResourceType } from '@klyro/types';
 import { useBookmarks } from '@/components/spaces/lib/BookmarksContext';
+import { OPEN_BOOKMARKS_EVENT } from './BookmarksDrawerHost';
 import { Skeleton } from '@/components/spaces/ui/States';
 import { cn } from '@/lib/utils';
 
@@ -116,7 +117,7 @@ export function BookmarkedSection({
   className,
 }: BookmarkedSectionProps) {
   const router = useRouter();
-  const { bookmarks, loading, toggle } = useBookmarks();
+  const { bookmarks, loading, error, reload, toggle } = useBookmarks();
   const [expanded, setExpanded] = useState(true);
   const style = VARIANTS[variant];
 
@@ -214,6 +215,20 @@ export function BookmarkedSection({
                 </div>
               ))}
             </div>
+          ) : error ? (
+            <div className="px-3 py-2">
+              <p className={cn('text-[11px] leading-relaxed', style.muted)}>{error}</p>
+              <button
+                type="button"
+                onClick={reload}
+                className={cn(
+                  'mt-1 text-[11px] font-semibold transition hover:underline',
+                  style.muted,
+                )}
+              >
+                Try again
+              </button>
+            </div>
           ) : bookmarks.length === 0 ? (
             <p className={cn('px-3 py-2 text-[11px] leading-relaxed', style.muted)}>
               No bookmarks yet. Hover a space or work item and click the bookmark to pin it here.
@@ -262,9 +277,16 @@ export function BookmarkedSection({
               })}
 
               {overflow > 0 ? (
-                <p className={cn('px-3 py-1 text-[11px] font-medium', style.muted)}>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent(OPEN_BOOKMARKS_EVENT))}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-lg px-3 py-[7px] text-left text-[11px] font-medium transition hover:bg-slate-50 dark:hover:bg-zinc-900',
+                    style.muted,
+                  )}
+                >
                   {overflow} more bookmarked
-                </p>
+                </button>
               ) : null}
             </>
           )}

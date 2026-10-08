@@ -17,7 +17,7 @@ import {
   Share2,
   ExternalLink,
   Check,
-  Star,
+  Bookmark,
   LayoutTemplate,
   ImagePlus,
   Layers,
@@ -35,6 +35,7 @@ import {
 import { CreateWorkItemDialog } from '../dialogs/CreateWorkItemDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { apiFetch } from '../lib/api';
+import { useBookmarks } from '../lib/BookmarksContext';
 import { tabHref, WORK_ITEM_TYPES, type Space, type WorkItem } from '../lib/space';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +46,28 @@ const VISIBILITY_LABEL: Record<string, string> = {
   organization: 'Organization',
 };
 
-const starKey = (spaceId: string) => `klyro:space-starred:${spaceId}`;
+/**
+ * Bookmarks that predate the shared store. The header used to keep its own
+ * per-browser localStorage flag; migrating it into the bookmark collection is
+ * what makes the space header and the sidebar Bookmarks section agree.
+ */
+const LEGACY_STAR_KEY_PREFIX = 'klyro:space-starred:';
+
+function readLegacyStar(spaceId: string): boolean {
+  try {
+    return window.localStorage.getItem(LEGACY_STAR_KEY_PREFIX + spaceId) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function clearLegacyStar(spaceId: string) {
+  try {
+    window.localStorage.removeItem(LEGACY_STAR_KEY_PREFIX + spaceId);
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /**
  * Revamp §6 / §7 — space identity first (icon, name, description, badge), then
@@ -77,14 +99,33 @@ export function SpaceHeader({
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [starred, setStarred] = useState(false);
   const [background, setBackground] = useState<string | null>(null);
   const titleMenuRef = useRef<HTMLDivElement>(null);
 
+  // Space stars now live in the shared bookmark store so the header, the
+  // sidebar section, and the drawer all agree.
+  const { isBookmarked, toggle: toggleBookmark } = useBookmarks();
+  const starred = isBookmarked('project', String(space.id));
+
+  // One-way migration: a space starred under the old localStorage key gets
+  // bookmarked for real the first time this space is opened.
   useEffect(() => {
-    try {
-      setStarred(window.localStorage.getItem(starKey(space.id)) === '1');
-    } catch { /* ignore */ }
+    if (starred || !space.workspaceId) return;
+    if (!readLegacyStar(space.id)) return;
+    clearLegacyStar(space.id);
+    toggleBookmark({
+      workspaceId: String(space.workspaceId),
+      resourceType: 'project',
+      resourceId: String(space.id),
+      title: space.name,
+      subtitle: space.key ? `Space ${space.key}` : undefined,
+      url: `/spaces/${space.id}`,
+    }).catch(() => {
+      /* the store rolls the optimistic update back on its own */
+    });
+  }, [space.id, space.name, space.key, space.workspaceId, starred, toggleBookmark]);
+
+  useEffect(() => {
     setBackground(readSpaceBackground(space.id));
     setTitleMenuOpen(false);
     setBgPickerOpen(false);
@@ -113,16 +154,23 @@ export function SpaceHeader({
   }, [titleMenuOpen]);
 
   const toggleStar = () => {
-    setStarred((prev) => {
-      const next = !prev;
-      try {
-        if (next) window.localStorage.setItem(starKey(space.id), '1');
-        else window.localStorage.removeItem(starKey(space.id));
-      } catch { /* ignore */ }
-      setFlash(next ? 'Added to starred' : 'Removed from starred');
-      window.setTimeout(() => setFlash(null), 2600);
-      return next;
-    });
+    if (!space.workspaceId) return;
+    clearLegacyStar(space.id);
+    toggleBookmark({
+      workspaceId: String(space.workspaceId),
+      resourceType: 'project',
+      resourceId: String(space.id),
+      title: space.name,
+      subtitle: space.key ? `Space ${space.key}` : undefined,
+      url: `/spaces/${space.id}`,
+    })
+      .then(() => {
+        setFlash('Bookmarks updated');
+        window.setTimeout(() => setFlash(null), 2600);
+      })
+      .catch(() => {
+        setError('Could not update bookmarks.');
+      });
     setTitleMenuOpen(false);
     setBgPickerOpen(false);
   };
@@ -171,7 +219,7 @@ export function SpaceHeader({
               {space.name}
             </h1>
             {starred ? (
-              <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" aria-label="Starred" />
+              <Bookmark className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" aria-label="Bookmarked" />
             ) : null}
             {space.key ? (
               <span className="rounded-md border border-line bg-background-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-muted">
@@ -239,14 +287,14 @@ export function SpaceHeader({
                       onClick={toggleStar}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover"
                     >
-                      <Star
+                      <Bookmark
                         className={cn(
                           'h-3.5 w-3.5 shrink-0',
                           starred && 'fill-amber-400 text-amber-400',
                         )}
                         aria-hidden
                       />
-                      {starred ? 'Remove from starred' : 'Add to starred'}
+                      {starred ? 'Remove from bookmarks' : 'Add to bookmarks'}
                     </button>
                     <button
                       type="button"
