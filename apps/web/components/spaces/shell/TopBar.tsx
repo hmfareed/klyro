@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { Menu as MenuIcon, LogOut, Settings as SettingsIcon, Keyboard, User as UserIcon, Monitor, Star } from 'lucide-react';
+import { Menu as MenuIcon, LogOut, Settings as SettingsIcon, Keyboard, User as UserIcon, Monitor, Star, Sparkles } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { NotificationBell } from './NotificationPanel';
 import { CommandSearch } from './CommandSearch';
@@ -157,9 +157,11 @@ function HelpMenu() {
 export function TopBar({
   onToggleSidebar,
   workspaceId,
+  onOpenAiCopilot,
 }: {
   onToggleSidebar: () => void;
   workspaceId?: string | null;
+  onOpenAiCopilot?: () => void;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
@@ -186,6 +188,14 @@ export function TopBar({
 
   const isMac =
     typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+  const handleOpenAi = () => {
+    if (onOpenAiCopilot) {
+      onOpenAiCopilot();
+    } else {
+      window.dispatchEvent(new CustomEvent('klyro:open-ai-assistant'));
+    }
+  };
 
   return (
     <>
@@ -230,7 +240,22 @@ export function TopBar({
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Mako AI Copilot Quick Trigger */}
+          <button
+            type="button"
+            onClick={handleOpenAi}
+            aria-label="Open Mako AI Copilot"
+            title={`Mako AI Copilot (${isMac ? '⌘' : 'Ctrl'}+J)`}
+            className="flex items-center gap-1.5 h-8.5 px-2.5 rounded-lg border border-purple-200 dark:border-purple-900/60 bg-gradient-to-r from-purple-50 via-indigo-50/60 to-blue-50/50 dark:from-purple-950/40 dark:via-indigo-950/30 dark:to-blue-950/30 text-purple-700 dark:text-purple-300 text-xs font-semibold hover:border-purple-400 dark:hover:border-purple-600 hover:shadow-xs transition shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+            <span className="hidden sm:inline font-medium">Ask Mako</span>
+            <kbd className="hidden md:inline rounded bg-white/70 dark:bg-black/30 px-1 py-0.5 text-[10px] font-mono text-purple-600 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/60">
+              {isMac ? '⌘' : 'Ctrl'}J
+            </kbd>
+          </button>
+
           <HelpMenu />
           <button
             type="button"
@@ -252,6 +277,10 @@ export function TopBar({
           open
           onClose={() => setSearchOpen(false)}
           workspaceId={workspaceId}
+          onOpenAiAssistant={() => {
+            setSearchOpen(false);
+            handleOpenAi();
+          }}
         />
       ) : null}
 

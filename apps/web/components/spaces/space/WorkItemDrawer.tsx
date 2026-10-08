@@ -11,6 +11,7 @@ import {
   Clock,
   Trash2,
   Archive,
+  Sparkles,
 } from 'lucide-react';
 import { Avatar, UnassignedAvatar } from '../ui/Avatar';
 import { Tag, statusTone } from '../ui/Badge';
@@ -193,14 +194,32 @@ export function WorkItemDrawer({
               {draft.title}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close work item"
-            className="shrink-0 rounded-lg p-1.5 text-ink-muted transition hover:bg-slate-100 hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-surface-hover"
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(
+                  new CustomEvent('klyro:open-ai-assistant', {
+                    detail: { projectId: draft.projectId || spaceId, taskId: draft.id },
+                  })
+                );
+              }}
+              aria-label="Ask Mako about this work item"
+              title="Ask Mako AI about this item (⌘J)"
+              className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-purple-200 dark:border-purple-900/60 bg-gradient-to-r from-purple-50 via-indigo-50/60 to-blue-50/50 dark:from-purple-950/40 dark:via-indigo-950/30 dark:to-blue-950/30 text-purple-700 dark:text-purple-300 text-xs font-semibold hover:border-purple-400 dark:hover:border-purple-600 transition"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+              <span className="font-medium">Ask Mako</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close work item"
+              className="shrink-0 rounded-lg p-1.5 text-ink-muted transition hover:bg-slate-100 hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-surface-hover"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">

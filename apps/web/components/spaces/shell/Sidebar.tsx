@@ -75,6 +75,26 @@ function NavRow({
     );
   }
 
+  if (href === '#ai') {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          window.dispatchEvent(new CustomEvent('klyro:open-ai-assistant'));
+        }}
+        title={collapsed ? label : undefined}
+        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition text-ink-secondary hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover ${
+          collapsed ? 'justify-center' : ''
+        }`}
+      >
+        <Icon className="h-[18px] w-[18px] shrink-0 text-purple-600 dark:text-purple-400" />
+        {!collapsed ? <span className="truncate">{label}</span> : null}
+        {collapsed ? <span className="sr-only">{label}</span> : null}
+      </button>
+    );
+  }
+
   return (
     <Link
       href={href}
