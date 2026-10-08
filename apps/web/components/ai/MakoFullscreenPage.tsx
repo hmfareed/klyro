@@ -5,7 +5,7 @@ import {
   Sparkles, Send, Loader2, Trash2, Plus, MessageSquare,
   AlertCircle, Calendar, ListTodo, FileText, Search,
   ChevronRight, Bot, User, Paperclip, Clock, ArrowRight,
-  Video, Folder, X, TrendingUp, LayoutGrid, ChevronDown,
+  Folder, X, TrendingUp, LayoutGrid, ChevronDown,
   Check, Menu, SquarePen, PenSquare, Mic, Square,
   Volume2, VolumeX, Radio,
 } from 'lucide-react';
@@ -1067,7 +1067,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                             <button onClick={()=>confirmMtg(msg.id,msg.eventDraft!)} disabled={msg.isScheduling} className="w-full flex items-center justify-center gap-2 py-2.5 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white rounded-xl text-[13px] font-semibold transition">
                               {msg.isScheduling?<><Loader2 className="w-3.5 h-3.5 animate-spin"/><span>Scheduling...</span></>:<><Calendar className="w-3.5 h-3.5"/><span>Confirm and Add to Calendar</span></>}
                             </button>
-                          ):msg.scheduledMeeting.roomName?(<a href={`/rooms/${msg.scheduledMeeting.roomName}`} target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[13px] font-semibold transition"><Video className="w-3.5 h-3.5"/><span>Join Meeting Room</span></a>):null}
+                          ):(<a href="/workspace?tab=Calendar" className="w-full flex items-center justify-center gap-2 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-[13px] font-semibold transition"><Calendar className="w-3.5 h-3.5"/><span>View in Calendar</span></a>)}
                         </div>
                       )}
                       {(msg.taskDraft||msg.createdTask)&&(

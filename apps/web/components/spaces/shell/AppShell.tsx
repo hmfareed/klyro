@@ -7,7 +7,9 @@ import { Loader2 } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { Sidebar, MobileSidebarDrawer } from './Sidebar';
 import { SpacesProvider, useSpaces } from '../lib/SpacesContext';
+import { BookmarksProvider } from '../lib/BookmarksContext';
 import { CreateSpaceDialog } from '../dialogs/CreateSpaceDialog';
+import { AiCopilotDrawer } from '@/components/ai/AiCopilotDrawer';
 
 const COLLAPSE_KEY = 'klyro:sidebarCollapsed';
 
@@ -45,10 +47,18 @@ function useActiveWorkspaceId(): string | null {
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const { upsert } = useSpaces();
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+  const [customAiProjectId, setCustomAiProjectId] = useState<string | null>(null);
   const workspaceId = useActiveWorkspaceId();
+
+  // Extract space ID from /spaces/[spaceId] paths
+  const spaceMatch = pathname ? pathname.match(/^\/spaces\/([^/?#]+)/) : null;
+  const currentSpaceId = spaceMatch && spaceMatch[1] !== 'all' ? spaceMatch[1] : null;
+  const effectiveProjectId = customAiProjectId || currentSpaceId;
 
   useEffect(() => {
     try {
@@ -62,6 +72,31 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     const handleOpenCreateSpace = () => setCreateOpen(true);
     window.addEventListener('klyro:open-create-space', handleOpenCreateSpace);
     return () => window.removeEventListener('klyro:open-create-space', handleOpenCreateSpace);
+  }, []);
+
+  // Keyboard shortcut: Cmd/Ctrl + J toggles Mako AI Copilot drawer
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setAiDrawerOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Listen for custom open event dispatched across the app
+  useEffect(() => {
+    const handleOpenAi = (e: Event) => {
+      const customEvent = e as CustomEvent<{ projectId?: string }>;
+      if (customEvent.detail?.projectId) {
+        setCustomAiProjectId(customEvent.detail.projectId);
+      }
+      setAiDrawerOpen(true);
+    };
+    window.addEventListener('klyro:open-ai-assistant', handleOpenAi);
+    return () => window.removeEventListener('klyro:open-ai-assistant', handleOpenAi);
   }, []);
 
   // No session in the SPA context. Redirect in an effect — doing this during
@@ -100,6 +135,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       <TopBar
         onToggleSidebar={() => setDrawerOpen(true)}
         workspaceId={workspaceId}
+        onOpenAiCopilot={() => setAiDrawerOpen(true)}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -138,6 +174,16 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           }}
         />
       ) : null}
+
+      <AiCopilotDrawer
+        isOpen={aiDrawerOpen}
+        onClose={() => {
+          setAiDrawerOpen(false);
+          setCustomAiProjectId(null);
+        }}
+        workspaceId={workspaceId}
+        projectId={effectiveProjectId}
+      />
     </div>
   );
 }
@@ -149,9 +195,12 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SpacesProvider>
-      <ShellFrame>{children}</ShellFrame>
+      <BookmarksProvider>
+        <ShellFrame>{children}</ShellFrame>
+      </BookmarksProvider>
     </SpacesProvider>
   );
 }
 
 export { useSpaces };
+export { useBookmarks } from '../lib/BookmarksContext';

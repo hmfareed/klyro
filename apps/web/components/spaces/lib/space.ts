@@ -143,7 +143,7 @@ export const primaryNav = [
   { key: 'milestones', label: 'Milestones', href: '/workspace?tab=Milestones' },
   { key: 'roadmaps', label: 'Roadmaps', href: '/workspace?tab=Roadmaps' },
   { key: 'people', label: 'People', href: '/people' },
-  { key: 'ai', label: 'AI Assistant', href: '/workspace?tab=AI' },
+  { key: 'ai', label: 'AI Assistant', href: '#ai' },
   { key: 'settings', label: 'Settings', href: '/settings' },
 ] as const;
 

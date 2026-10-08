@@ -21,7 +21,6 @@ import {
   Clock,
   ArrowRight,
   CheckCircle2,
-  Video,
   Folder,
   Users,
 } from 'lucide-react';
@@ -965,17 +964,13 @@ export function AiChatPanel({
                           </div>
                         ) : (
                           <div className="pt-1 flex items-center gap-2">
-                            {msg.scheduledMeeting.roomName && (
-                              <a
-                                href={`/rooms/${msg.scheduledMeeting.roomName}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition"
-                              >
-                                <Video className="w-3.5 h-3.5" />
-                                <span>Join Meeting Room</span>
-                              </a>
-                            )}
+                            <a
+                              href="/workspace?tab=Calendar"
+                              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              <span>View in Calendar</span>
+                            </a>
                           </div>
                         )}
                       </div>
