@@ -472,3 +472,244 @@ export async function createInstantMeeting(
   return meeting;
 }
 
+/**
+ * Resolves a meeting by its unguessable, opaque roomName.
+ */
+export async function getMeetingByRoomName(roomName: string) {
+  if (!roomName) return null;
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const meeting = await Meeting.findOne({ roomName }).lean();
+    return meeting ? toJSON(meeting) : null;
+  }
+  for (const m of devStore.meetings.values()) {
+    if (m.roomName === roomName) {
+      return toJSON(m);
+    }
+  }
+  return null;
+}
+
+/**
+ * Toggles meeting lock status (§12.3, §12.4).
+ * Only the meeting host or co-host can lock/unlock the meeting.
+ */
+export async function toggleMeetingLock(
+  meetingId: string,
+  userId: string,
+  locked?: boolean
+) {
+  const meeting = await getMeetingById(meetingId);
+  if (!meeting) throw new Error('Meeting not found.');
+
+  const hostId = meeting.hostId?.toString?.() || meeting.hostId;
+  const isHost = hostId === userId;
+  const isCoHost = (meeting.participants || []).some(
+    (p: any) => (p.userId?.toString?.() || p.userId) === userId && p.role === 'co-host'
+  );
+
+  if (!isHost && !isCoHost) {
+    throw new Error('Forbidden: Only the meeting host or co-host can toggle meeting lock.');
+  }
+
+  const nextLocked = locked !== undefined ? locked : !meeting.isLocked;
+  return updateMeeting(meetingId, { isLocked: nextLocked });
+}
+
+/**
+ * Adds an incoming user to the waiting room queue when a meeting is locked (§12.3).
+ */
+export async function joinWaitingRoom(
+  meetingId: string,
+  userId: string,
+  userName: string
+) {
+  const meeting = await getMeetingById(meetingId);
+  if (!meeting) throw new Error('Meeting not found.');
+
+  const mongoOk = await isMongoAvailable();
+  const existingWaiting = meeting.waitingParticipants || [];
+  if (existingWaiting.some((w: any) => (w.userId?.toString?.() || w.userId) === userId)) {
+    return meeting;
+  }
+
+  if (mongoOk) {
+    await connectDB();
+    const updated = await Meeting.findByIdAndUpdate(
+      meetingId,
+      {
+        $push: {
+          waitingParticipants: {
+            userId: new mongoose.Types.ObjectId(userId),
+            name: userName,
+            requestedAt: new Date(),
+          },
+        },
+      },
+      { new: true }
+    ).lean();
+    return updated ? toJSON(updated) : null;
+  }
+
+  const devWaiting = [
+    ...existingWaiting,
+    { userId, name: userName, requestedAt: new Date() },
+  ];
+  return updateMeeting(meetingId, { waitingParticipants: devWaiting } as any);
+}
+
+/**
+ * Admits or denies a participant from the waiting room (§12.3, §12.4).
+ * Host or co-host action.
+ */
+export async function admitWaitingParticipant(
+  meetingId: string,
+  hostId: string,
+  targetUserId: string,
+  admit: boolean
+) {
+  const meeting = await getMeetingById(meetingId);
+  if (!meeting) throw new Error('Meeting not found.');
+
+  const actualHostId = meeting.hostId?.toString?.() || meeting.hostId;
+  const isHost = actualHostId === hostId;
+  const isCoHost = (meeting.participants || []).some(
+    (p: any) => (p.userId?.toString?.() || p.userId) === hostId && p.role === 'co-host'
+  );
+
+  if (!isHost && !isCoHost) {
+    throw new Error('Forbidden: Only host or co-host can admit or deny waiting participants.');
+  }
+
+  const mongoOk = await isMongoAvailable();
+  if (mongoOk) {
+    await connectDB();
+    const targetOid = new mongoose.Types.ObjectId(targetUserId);
+
+    if (admit) {
+      const existingParticipant = (meeting.participants || []).find(
+        (p: any) => (p.userId?.toString?.() || p.userId) === targetUserId
+      );
+
+      const updateOp: any = {
+        $pull: { waitingParticipants: { userId: targetOid } },
+      };
+
+      if (!existingParticipant) {
+        updateOp.$push = {
+          participants: {
+            userId: targetOid,
+            role: 'participant',
+            status: 'joined',
+          },
+        };
+      } else {
+        updateOp.$set = { 'participants.$[elem].status': 'joined' };
+      }
+
+      const updated = await Meeting.findByIdAndUpdate(
+        meetingId,
+        updateOp,
+        existingParticipant ? { arrayFilters: [{ 'elem.userId': targetOid }], new: true } : { new: true }
+      ).lean();
+      return updated ? toJSON(updated) : null;
+    } else {
+      const updated = await Meeting.findByIdAndUpdate(
+        meetingId,
+        { $pull: { waitingParticipants: { userId: targetOid } } },
+        { new: true }
+      ).lean();
+      return updated ? toJSON(updated) : null;
+    }
+  }
+
+  // devStore fallback
+  const waiting = (meeting.waitingParticipants || []).filter(
+    (w: any) => (w.userId?.toString?.() || w.userId) !== targetUserId
+  );
+  let participants = [...(meeting.participants || [])];
+  if (admit) {
+    const existingIdx = participants.findIndex(
+      (p: any) => (p.userId?.toString?.() || p.userId) === targetUserId
+    );
+    if (existingIdx >= 0) {
+      participants[existingIdx] = { ...participants[existingIdx], status: 'joined' };
+    } else {
+      participants.push({ userId: targetUserId, role: 'participant', status: 'joined' });
+    }
+  }
+
+  const updated = {
+    ...meeting,
+    waitingParticipants: waiting,
+    participants,
+    updatedAt: new Date(),
+  };
+  devStore.meetings.set(meetingId, updated);
+  return toJSON(updated);
+}
+
+/**
+ * Updates meeting recording metadata (§12.3).
+ * Host or co-host action.
+ */
+export async function updateMeetingRecording(
+  meetingId: string,
+  hostId: string,
+  action: 'start' | 'stop',
+  recordingUrl?: string,
+  duration?: number
+) {
+  const meeting = await getMeetingById(meetingId);
+  if (!meeting) throw new Error('Meeting not found.');
+
+  const actualHostId = meeting.hostId?.toString?.() || meeting.hostId;
+  const isHost = actualHostId === hostId;
+  const isCoHost = (meeting.participants || []).some(
+    (p: any) => (p.userId?.toString?.() || p.userId) === hostId && p.role === 'co-host'
+  );
+
+  if (!isHost && !isCoHost) {
+    throw new Error('Forbidden: Only host or co-host can manage recording.');
+  }
+
+  const recording = {
+    status: (action === 'start' ? 'recording' : 'saved') as 'recording' | 'saved',
+    recordingUrl: recordingUrl || meeting.recording?.recordingUrl,
+    duration: duration || meeting.recording?.duration,
+    startedAt: action === 'start' ? new Date().toISOString() : meeting.recording?.startedAt,
+    stoppedAt: action === 'stop' ? new Date().toISOString() : undefined,
+  };
+
+  return updateMeeting(meetingId, { recording });
+}
+
+/**
+ * Resolves lobby context for a user entering via roomName (§12.2).
+ */
+export async function getMeetingLobbyDetails(
+  roomName: string,
+  userId: string
+) {
+  const meeting = await getMeetingByRoomName(roomName);
+  if (!meeting) return null;
+
+  const hostId = meeting.hostId?.toString?.() || meeting.hostId;
+  const isHost = hostId === userId;
+  const isCoHost = (meeting.participants || []).some(
+    (p: any) => (p.userId?.toString?.() || p.userId) === userId && p.role === 'co-host'
+  );
+  const inWaitingRoom = (meeting.waitingParticipants || []).some(
+    (w: any) => (w.userId?.toString?.() || w.userId) === userId
+  );
+
+  return {
+    meeting,
+    isHost,
+    isCoHost,
+    isLocked: Boolean(meeting.isLocked),
+    inWaitingRoom,
+  };
+}
+

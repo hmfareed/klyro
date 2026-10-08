@@ -26,6 +26,12 @@ import {
   Shield,
   Radio,
   Share2,
+  Lock,
+  Unlock,
+  Disc,
+  UserCheck,
+  UserX,
+  UserMinus,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
@@ -51,11 +57,17 @@ interface InMeetingChatMessage {
 interface ParticipantInfo {
   userId: string;
   userName: string;
-  role: 'host' | 'participant';
+  role: 'host' | 'co-host' | 'participant' | 'guest';
   isMuted?: boolean;
   isVideoOff?: boolean;
   isHandRaised?: boolean;
   isScreenSharing?: boolean;
+}
+
+interface WaitingParticipantInfo {
+  userId: string;
+  userName: string;
+  knockedAt?: string;
 }
 
 export function LiveMeetingRoom({
@@ -93,6 +105,12 @@ export function LiveMeetingRoom({
   // Active Participants state
   const [participants, setParticipants] = useState<Map<string, ParticipantInfo>>(new Map());
 
+  // Host moderation & Waiting room states (§12)
+  const [isLocked, setIsLocked] = useState(false);
+  const [waitingList, setWaitingList] = useState<WaitingParticipantInfo[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingDuration, setRecordingDuration] = useState(0);
+
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const screenVideoRef = useRef<HTMLVideoElement>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -101,6 +119,25 @@ export function LiveMeetingRoom({
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   const isHost = meeting && (meeting.hostId?.toString?.() || meeting.hostId) === user?.id;
+  const isCoHost = Boolean(
+    meeting?.participants?.some(
+      (p: any) => (p.userId?.toString?.() || p.userId) === user?.id && p.role === 'co-host'
+    )
+  );
+  const canModerate = isHost || isCoHost;
+
+  // Recording duration timer
+  useEffect(() => {
+    let interval: any = null;
+    if (isRecording) {
+      interval = setInterval(() => {
+        setRecordingDuration((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isRecording]);
 
   // 1. Fetch Meeting details
   useEffect(() => {
@@ -114,6 +151,22 @@ export function LiveMeetingRoom({
           setNotes(json.data.notes || '');
           setAgenda(json.data.agenda || []);
           setActionItems(json.data.actionItems || []);
+          setIsLocked(Boolean(json.data.isLocked));
+
+          if (Array.isArray(json.data.waitingParticipants)) {
+            setWaitingList(
+              json.data.waitingParticipants.map((p: any) => ({
+                userId: p.userId?.toString?.() || p.userId,
+                userName: p.userName || 'Guest',
+                knockedAt: p.knockedAt,
+              }))
+            );
+          }
+
+          if (json.data.recording?.status === 'recording') {
+            setIsRecording(true);
+            setRecordingDuration(json.data.recording.duration || 0);
+          }
 
           // Initialize local participant
           const selfId = user?.id || 'self';
@@ -248,6 +301,54 @@ export function LiveMeetingRoom({
         setNotes(data.notes);
       });
 
+      // Meeting lock status changed (§12.3)
+      socket.on('meeting:lock-changed', (data: { locked: boolean }) => {
+        setIsLocked(data.locked);
+      });
+
+      // Recording status changed (§12.4)
+      socket.on('meeting:recording-changed', (data: { action: 'start' | 'stop'; duration?: number }) => {
+        if (data.action === 'start') {
+          setIsRecording(true);
+          setRecordingDuration(0);
+        } else {
+          setIsRecording(false);
+        }
+      });
+
+      // Waiting participant arrived (§12.3)
+      socket.on('meeting:waiting-user-arrived', (userData: { userId: string; userName: string; knockedAt?: string }) => {
+        setWaitingList((prev) => {
+          if (prev.some((p) => p.userId === userData.userId)) return prev;
+          return [...prev, userData];
+        });
+      });
+
+      // Participant admitted or denied by host
+      socket.on('meeting:admitted', (data: { targetUserId: string; admit: boolean }) => {
+        setWaitingList((prev) => prev.filter((p) => p.userId !== data.targetUserId));
+      });
+
+      // Participant force muted by host
+      socket.on('meeting:force-muted', (data: { targetUserId: string }) => {
+        if (data.targetUserId === user?.id) {
+          setIsMuted(true);
+          if (localStreamRef.current) {
+            localStreamRef.current.getAudioTracks().forEach((t) => (t.enabled = false));
+          }
+        }
+      });
+
+      // Participant removed by host
+      socket.on('meeting:removed', (data: { targetUserId: string }) => {
+        if (data.targetUserId === user?.id) {
+          alert('You have been removed from the meeting by the host.');
+          localStreamRef.current?.getTracks().forEach((t) => t.stop());
+          screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+          onLeave?.();
+        }
+      });
+
       // Meeting ended by host
       socket.on('meeting:ended', () => {
         alert('The host has ended the meeting.');
@@ -263,7 +364,7 @@ export function LiveMeetingRoom({
         socket.disconnect();
       }
     };
-  }, [meetingId, user?.name, user?.username, activeSideTab, onLeave]);
+  }, [meetingId, user?.id, user?.name, user?.username, activeSideTab, onLeave]);
 
   // Scroll chat to bottom when messages change
   useEffect(() => {
@@ -443,9 +544,84 @@ export function LiveMeetingRoom({
     }
   };
 
-  // End meeting for everyone (Host only)
-  const handleEndMeeting = () => {
+  // Host Moderation Handlers (§12.3, §12.4)
+  const handleToggleLock = async () => {
+    const nextLocked = !isLocked;
+    setIsLocked(nextLocked);
+    try {
+      await fetch(`/api/v1/meetings/${meetingId}/lock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locked: nextLocked }),
+      });
+      socketRef.current?.emit('meeting:lock', { meetingId, locked: nextLocked });
+    } catch (err) {
+      console.error('Failed to toggle meeting lock', err);
+    }
+  };
+
+  const handleToggleRecording = async () => {
+    const action = isRecording ? 'stop' : 'start';
+    try {
+      const res = await fetch(`/api/v1/meetings/${meetingId}/recording`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, duration: recordingDuration }),
+      });
+      if (res.ok) {
+        setIsRecording(!isRecording);
+        if (action === 'start') setRecordingDuration(0);
+        socketRef.current?.emit('meeting:recording', {
+          meetingId,
+          action,
+          duration: recordingDuration,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to toggle recording', err);
+    }
+  };
+
+  const handleAdmitWaiting = async (targetUserId: string, admit: boolean) => {
+    try {
+      await fetch(`/api/v1/meetings/${meetingId}/waiting-room`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId, action: admit ? 'admit' : 'deny' }),
+      });
+      socketRef.current?.emit('meeting:admit', { meetingId, targetUserId, admit });
+      setWaitingList((prev) => prev.filter((p) => p.userId !== targetUserId));
+    } catch (err) {
+      console.error('Failed to process waiting participant', err);
+    }
+  };
+
+  const handleHostMute = (targetUserId: string) => {
+    socketRef.current?.emit('meeting:host-mute', { meetingId, targetUserId });
+  };
+
+  const handleHostRemove = (targetUserId: string) => {
+    if (!confirm('Are you sure you want to remove this participant from the meeting?')) return;
+    socketRef.current?.emit('meeting:host-remove', { meetingId, targetUserId });
+    setParticipants((prev) => {
+      const next = new Map(prev);
+      next.delete(targetUserId);
+      return next;
+    });
+  };
+
+  // End meeting for everyone (Host only, §32)
+  const handleEndMeeting = async () => {
     if (!confirm('Are you sure you want to end this meeting for all participants?')) return;
+    try {
+      await fetch(`/api/v1/meetings/${meetingId}/end`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ duration: recordingDuration }),
+      });
+    } catch (err) {
+      console.error('Failed to end meeting on backend', err);
+    }
     socketRef.current?.emit('meeting:end', { meetingId });
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -487,6 +663,48 @@ export function LiveMeetingRoom({
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Live Recording Indicator (§12.4) */}
+            {isRecording && (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/20 border border-red-500/40 text-red-400 text-xs font-mono font-semibold animate-pulse mr-1">
+                <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                <span>REC {Math.floor(recordingDuration / 60).toString().padStart(2, '0')}:{(recordingDuration % 60).toString().padStart(2, '0')}</span>
+              </div>
+            )}
+
+            {/* Host: Lock Meeting Toggle (§12.3) */}
+            {canModerate && (
+              <button
+                type="button"
+                onClick={handleToggleLock}
+                className={`p-2 rounded-xl text-xs flex items-center gap-1.5 transition ${
+                  isLocked
+                    ? 'bg-amber-500/20 border border-amber-500/40 text-amber-400 hover:bg-amber-500/30'
+                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800'
+                }`}
+                title={isLocked ? 'Meeting is Locked (Knock required to enter)' : 'Meeting is Unlocked (Anyone with link can join)'}
+              >
+                {isLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                <span className="hidden md:inline">{isLocked ? 'Locked' : 'Lock Room'}</span>
+              </button>
+            )}
+
+            {/* Host: Recording Toggle (§12.4) */}
+            {canModerate && (
+              <button
+                type="button"
+                onClick={handleToggleRecording}
+                className={`p-2 rounded-xl text-xs flex items-center gap-1.5 transition ${
+                  isRecording
+                    ? 'bg-red-500/20 border border-red-500/40 text-red-400 hover:bg-red-500/30'
+                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800'
+                }`}
+                title={isRecording ? 'Stop Cloud Recording' : 'Start Cloud Recording'}
+              >
+                <Disc className={`w-3.5 h-3.5 ${isRecording ? 'animate-spin' : ''}`} />
+                <span className="hidden md:inline">{isRecording ? 'Stop Rec' : 'Record'}</span>
+              </button>
+            )}
+
             {/* Copy Meeting Link */}
             <button
               type="button"
@@ -502,7 +720,7 @@ export function LiveMeetingRoom({
             <button
               type="button"
               onClick={() => setActiveSideTab(activeSideTab === 'participants' ? null : 'participants')}
-              className={`p-2 rounded-xl text-xs flex items-center gap-1.5 transition ${
+              className={`relative p-2 rounded-xl text-xs flex items-center gap-1.5 transition ${
                 activeSideTab === 'participants'
                   ? 'bg-blue-600 text-white font-semibold'
                   : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800'
@@ -510,6 +728,11 @@ export function LiveMeetingRoom({
             >
               <Users className="w-3.5 h-3.5" />
               <span>{Math.max(1, participantList.length)}</span>
+              {canModerate && waitingList.length > 0 && (
+                <span className="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-amber-500 text-[10px] font-bold text-slate-950 flex items-center justify-center animate-pulse">
+                  {waitingList.length}
+                </span>
+              )}
             </button>
 
             {/* In-Meeting Chat Toggle */}
@@ -563,6 +786,23 @@ export function LiveMeetingRoom({
             </button>
           </div>
         </div>
+
+        {/* Floating Waiting Room Notification for Host (§12.3) */}
+        {canModerate && waitingList.length > 0 && activeSideTab !== 'participants' && (
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 rounded-2xl bg-slate-900/95 border border-amber-500/40 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top duration-300">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+            <span className="text-xs font-semibold text-slate-200">
+              {waitingList.length} {waitingList.length === 1 ? 'person is' : 'people are'} in the waiting room
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveSideTab('participants')}
+              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition ml-2"
+            >
+              Admit
+            </button>
+          </div>
+        )}
 
         {/* Video Grid & Stage */}
         <div className="flex-1 p-4 overflow-y-auto flex flex-col justify-center items-center gap-4">
@@ -922,31 +1162,121 @@ export function LiveMeetingRoom({
             </div>
           )}
 
-          {/* 4. Participants Tab */}
+          {/* 4. Participants Tab (§12.3) */}
           {activeSideTab === 'participants' && (
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
-              {participantList.map((p) => (
-                <div
-                  key={p.userId}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-blue-600/30 text-blue-300 flex items-center justify-center text-xs font-bold">
-                      {p.userName?.[0]?.toUpperCase() || 'P'}
-                    </div>
-                    <div>
-                      <span className="text-xs font-semibold text-slate-200 block">
-                        {p.userName} {p.userId === (user?.id || 'self') && '(You)'}
-                      </span>
-                      <span className="text-[10px] text-slate-500 capitalize">{p.role}</span>
-                    </div>
+            <div className="flex-1 overflow-y-auto flex flex-col min-h-0">
+              {/* Waiting Room Queue for Host / Co-host (§12.3) */}
+              {canModerate && waitingList.length > 0 && (
+                <div className="p-3 bg-amber-500/10 border-b border-amber-500/20">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Lock className="w-3 h-3" />
+                      Waiting Room ({waitingList.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        waitingList.forEach((w) => handleAdmitWaiting(w.userId, true));
+                      }}
+                      className="text-[10px] text-amber-300 hover:text-white underline font-semibold transition"
+                    >
+                      Admit All
+                    </button>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {p.isHandRaised && <Hand className="w-3.5 h-3.5 text-amber-400 animate-bounce" />}
-                    {p.isMuted && <MicOff className="w-3.5 h-3.5 text-red-400" />}
+                  <div className="space-y-1.5">
+                    {waitingList.map((w) => (
+                      <div
+                        key={w.userId}
+                        className="flex items-center justify-between p-2 rounded-xl bg-slate-900/90 border border-slate-800"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-xs font-bold shrink-0">
+                            {w.userName?.[0]?.toUpperCase() || 'W'}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-xs font-medium text-slate-200 truncate block">
+                              {w.userName}
+                            </span>
+                            <span className="text-[10px] text-slate-400">Waiting to join</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0 ml-2">
+                          <button
+                            type="button"
+                            onClick={() => handleAdmitWaiting(w.userId, true)}
+                            className="p-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white transition"
+                            title="Admit to meeting"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAdmitWaiting(w.userId, false)}
+                            className="p-1.5 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white transition"
+                            title="Deny entry"
+                          >
+                            <UserX className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
+              )}
+
+              {/* Active Participants List */}
+              <div className="p-4 space-y-2 flex-1 overflow-y-auto">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide block mb-1">
+                  In this meeting ({participantList.length})
+                </span>
+                {participantList.map((p) => {
+                  const isSelf = p.userId === (user?.id || 'self');
+                  return (
+                    <div
+                      key={p.userId}
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 group transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-blue-600/30 text-blue-300 flex items-center justify-center text-xs font-bold shrink-0">
+                          {p.userName?.[0]?.toUpperCase() || 'P'}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-xs font-semibold text-slate-200 truncate block">
+                            {p.userName} {isSelf && '(You)'}
+                          </span>
+                          <span className="text-[10px] text-slate-500 capitalize">{p.role}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {p.isHandRaised && <Hand className="w-3.5 h-3.5 text-amber-400 animate-bounce" />}
+                        {p.isMuted && <MicOff className="w-3.5 h-3.5 text-red-400" />}
+
+                        {/* Host Moderation: Mute & Remove (§12) */}
+                        {canModerate && !isSelf && (
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-1">
+                            <button
+                              type="button"
+                              onClick={() => handleHostMute(p.userId)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition"
+                              title="Mute participant"
+                            >
+                              <MicOff className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleHostRemove(p.userId)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition"
+                              title="Remove from meeting"
+                            >
+                              <UserMinus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

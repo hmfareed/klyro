@@ -1626,6 +1626,9 @@ export type RoadmapItem = z.infer<typeof RoadmapItemSchema>;
 export const MeetingStatusSchema = z.enum(['scheduled', 'live', 'ended', 'canceled']);
 export type MeetingStatus = z.infer<typeof MeetingStatusSchema>;
 
+export const MeetingParticipantRoleSchema = z.enum(['host', 'co-host', 'participant', 'guest']);
+export type MeetingParticipantRole = z.infer<typeof MeetingParticipantRoleSchema>;
+
 export const MeetingSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
@@ -1637,11 +1640,24 @@ export const MeetingSchema = z.object({
   hostId: z.string(),
   participants: z.array(z.object({
     userId: z.string(),
-    role: z.enum(['host', 'participant', 'guest']).default('participant'),
+    role: MeetingParticipantRoleSchema.default('participant'),
     status: z.enum(['accepted', 'declined', 'tentative', 'joined']).default('accepted'),
   })).default([]),
   roomName: z.string().optional(),
   status: MeetingStatusSchema.default('scheduled'),
+  isLocked: z.boolean().optional().default(false),
+  waitingParticipants: z.array(z.object({
+    userId: z.string(),
+    name: z.string().optional(),
+    requestedAt: z.string().or(z.date()),
+  })).optional().default([]),
+  recording: z.object({
+    status: z.enum(['idle', 'recording', 'saved']),
+    recordingUrl: z.string().optional(),
+    duration: z.number().optional(),
+    startedAt: z.string().or(z.date()).optional(),
+    stoppedAt: z.string().or(z.date()).optional(),
+  }).optional(),
   notes: z.string().optional(),
   actionItems: z.array(z.object({
     id: z.string(),
@@ -2237,6 +2253,14 @@ export const UpdateMeetingInputSchema = z.object({
   status: MeetingStatusSchema.optional(),
   roomName: z.string().optional(),
   notes: z.string().optional(),
+  isLocked: z.boolean().optional(),
+  recording: z.object({
+    status: z.enum(['idle', 'recording', 'saved']),
+    recordingUrl: z.string().optional(),
+    duration: z.number().optional(),
+    startedAt: z.string().or(z.date()).optional(),
+    stoppedAt: z.string().or(z.date()).optional(),
+  }).optional(),
   agenda: z.array(z.object({
     id: z.string(),
     text: z.string(),
@@ -2253,6 +2277,24 @@ export const UpdateMeetingInputSchema = z.object({
   })).optional(),
 });
 export type UpdateMeetingInput = z.infer<typeof UpdateMeetingInputSchema>;
+
+export const ToggleMeetingLockInputSchema = z.object({
+  locked: z.boolean(),
+});
+export type ToggleMeetingLockInput = z.infer<typeof ToggleMeetingLockInputSchema>;
+
+export const WaitingRoomActionInputSchema = z.object({
+  targetUserId: z.string(),
+  action: z.enum(['admit', 'deny']),
+});
+export type WaitingRoomActionInput = z.infer<typeof WaitingRoomActionInputSchema>;
+
+export const MeetingRecordingInputSchema = z.object({
+  action: z.enum(['start', 'stop']),
+  recordingUrl: z.string().optional(),
+  duration: z.number().optional(),
+});
+export type MeetingRecordingInput = z.infer<typeof MeetingRecordingInputSchema>;
 
 // ==========================================
 // 10. Canvas Connections, Bulk Save, Versions, Templates, Export

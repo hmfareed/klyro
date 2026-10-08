@@ -510,7 +510,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Host Controls: End Meeting for All (§32)
+  // Host Controls: End Meeting for All (§32, §12.4)
   socket.on('meeting:end', async (data: { meetingId: string }) => {
     try {
       if (!data?.meetingId) return;
@@ -528,6 +528,66 @@ io.on('connection', (socket) => {
     } catch (err) {
       console.error('[realtime:meeting:end] Error:', err);
     }
+  });
+
+  // Host Controls: Lock/Unlock Meeting (§12.3, §12.4)
+  socket.on('meeting:lock', async (data: { meetingId: string; locked: boolean }) => {
+    try {
+      if (!data?.meetingId) return;
+      io.to(`meeting:${data.meetingId}`).emit('meeting:lock-changed', {
+        meetingId: data.meetingId,
+        isLocked: Boolean(data.locked),
+      });
+    } catch (err) {
+      console.error('[realtime:meeting:lock] Error:', err);
+    }
+  });
+
+  // Waiting Room: User Knocking (§12.2, §12.3)
+  socket.on('meeting:waiting-request', (data: { meetingId: string; name: string }) => {
+    if (!data?.meetingId) return;
+    socket.to(`meeting:${data.meetingId}`).emit('meeting:waiting-user-arrived', {
+      meetingId: data.meetingId,
+      userId,
+      name: data.name || socket.data.name || 'Guest',
+      requestedAt: new Date().toISOString(),
+    });
+  });
+
+  // Host Controls: Admit Waiting User (§12.3, §12.4)
+  socket.on('meeting:admit', (data: { meetingId: string; targetUserId: string }) => {
+    if (!data?.meetingId || !data?.targetUserId) return;
+    io.to(`meeting:${data.meetingId}`).emit('meeting:admitted', {
+      meetingId: data.meetingId,
+      userId: data.targetUserId,
+    });
+  });
+
+  // Host Controls: Mute Participant (§12.4)
+  socket.on('meeting:host-mute', (data: { meetingId: string; targetUserId: string }) => {
+    if (!data?.meetingId || !data?.targetUserId) return;
+    io.to(`meeting:${data.meetingId}`).emit('meeting:force-muted', {
+      meetingId: data.meetingId,
+      targetUserId: data.targetUserId,
+    });
+  });
+
+  // Host Controls: Remove Participant (§12.4)
+  socket.on('meeting:host-remove', (data: { meetingId: string; targetUserId: string }) => {
+    if (!data?.meetingId || !data?.targetUserId) return;
+    io.to(`meeting:${data.meetingId}`).emit('meeting:removed', {
+      meetingId: data.meetingId,
+      targetUserId: data.targetUserId,
+    });
+  });
+
+  // Host Controls: Recording Toggle (§12.3, §12.4)
+  socket.on('meeting:recording', (data: { meetingId: string; status: 'recording' | 'saved' | 'idle' }) => {
+    if (!data?.meetingId) return;
+    io.to(`meeting:${data.meetingId}`).emit('meeting:recording-changed', {
+      meetingId: data.meetingId,
+      status: data.status,
+    });
   });
 
   // ── Disconnect ─────────────────────────────────────────────────────────────

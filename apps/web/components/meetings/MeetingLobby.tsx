@@ -14,6 +14,8 @@ import {
   Users,
   ShieldCheck,
   CheckCircle2,
+  Shield,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
@@ -21,13 +23,33 @@ interface MeetingLobbyProps {
   meeting: any;
   onJoin: (settings: { isMuted: boolean; isVideoOff: boolean }) => void;
   onCancel: () => void;
+  isLocked?: boolean;
+  isHost?: boolean;
+  isCoHost?: boolean;
+  inWaitingRoom?: boolean;
+  onWaitingRequested?: () => void;
 }
 
-export function MeetingLobby({ meeting, onJoin, onCancel }: MeetingLobbyProps) {
+export function MeetingLobby({
+  meeting,
+  onJoin,
+  onCancel,
+  isLocked: initialLocked = false,
+  isHost = false,
+  isCoHost = false,
+  inWaitingRoom: initialInWaiting = false,
+  onWaitingRequested,
+}: MeetingLobbyProps) {
   const { user } = useAuth();
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
+
+  // Waiting room & lock state (§12.3)
+  const [isLocked, setIsLocked] = useState(initialLocked);
+  const [isAdmitted, setIsAdmitted] = useState(false);
+  const [waitingRequested, setWaitingRequested] = useState(initialInWaiting);
+  const [isRequestingAdmit, setIsRequestingAdmit] = useState(false);
 
   // Device selectors
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
@@ -39,6 +61,7 @@ export function MeetingLobby({ meeting, onJoin, onCancel }: MeetingLobbyProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const animFrameRef = useRef<number | null>(null);
+  const socketRef = useRef<any>(null);
 
   // Initialize camera and mic preview
   useEffect(() => {
@@ -140,6 +163,59 @@ export function MeetingLobby({ meeting, onJoin, onCancel }: MeetingLobbyProps) {
       streamRef.current.getVideoTracks().forEach((t) => (t.enabled = isVideoOff));
     }
     setIsVideoOff(!isVideoOff);
+  };
+
+  // Socket listener for real-time lock and admit notifications (§12.3)
+  useEffect(() => {
+    const mId = meeting?.id || meeting?._id;
+    if (!mId) return;
+
+    const realtimeUrl = process.env.NEXT_PUBLIC_REALTIME_URL || 'http://localhost:4000';
+    import('socket.io-client').then(({ io }) => {
+      const socket = io(realtimeUrl, { withCredentials: true, transports: ['websocket', 'polling'] });
+      socketRef.current = socket;
+
+      socket.on('connect', () => {
+        socket.emit('room:join', { type: 'meeting', id: mId });
+      });
+
+      socket.on('meeting:lock-changed', (d: any) => {
+        if (d.meetingId === mId) setIsLocked(Boolean(d.isLocked));
+      });
+
+      socket.on('meeting:admitted', (d: any) => {
+        if (d.meetingId === mId && (d.userId === user?.id || !user)) {
+          setIsAdmitted(true);
+          setWaitingRequested(false);
+        }
+      });
+    });
+
+    return () => {
+      socketRef.current?.disconnect();
+    };
+  }, [meeting?.id, meeting?._id, user?.id]);
+
+  const handleAskToJoin = async () => {
+    const mId = meeting?.id || meeting?._id;
+    if (!mId) return;
+    setIsRequestingAdmit(true);
+    try {
+      const res = await fetch(`/api/v1/meetings/${mId}/waiting-room`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'join', name: user?.name || user?.username || 'Guest' }),
+      });
+      if (res.ok) {
+        setWaitingRequested(true);
+        onWaitingRequested?.();
+        socketRef.current?.emit('meeting:waiting-request', {
+          meetingId: mId,
+          name: user?.name || user?.username || 'Guest',
+        });
+      }
+    } catch {}
+    setIsRequestingAdmit(false);
   };
 
   const handleJoinClick = () => {
@@ -299,23 +375,61 @@ export function MeetingLobby({ meeting, onJoin, onCancel }: MeetingLobbyProps) {
           </div>
         </div>
 
-        {/* Join CTA */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={handleJoinClick}
-            className="w-full sm:w-auto px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-semibold text-sm shadow-lg shadow-blue-600/30 transition transform hover:-translate-y-0.5 active:translate-y-0"
-          >
-            Join Meeting Now
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="w-full sm:w-auto px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-2xl font-semibold text-sm transition"
-          >
-            Cancel
-          </button>
-        </div>
+        {/* Join CTA & Waiting Room Handling (§12.2, §12.3) */}
+        {isLocked && !isHost && !isCoHost && !isAdmitted ? (
+          <div className="mt-8 flex flex-col items-center gap-3 p-5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-center max-w-lg mx-auto">
+            <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
+              <Shield className="w-4 h-4 text-amber-400" />
+              <span>Room is Locked by Host</span>
+            </div>
+            <p className="text-xs text-slate-300">
+              {waitingRequested
+                ? 'Knocked! Waiting for the host to admit you to the meeting...'
+                : 'The host has locked this room. Ask the host for admission before entering.'}
+            </p>
+            <div className="flex items-center gap-3 mt-1">
+              {waitingRequested ? (
+                <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/20 text-amber-300 rounded-xl text-xs font-semibold">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Waiting in Lobby...</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleAskToJoin}
+                  disabled={isRequestingAdmit}
+                  className="px-6 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md transition"
+                >
+                  {isRequestingAdmit ? 'Knocking...' : 'Ask Host to Join'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleJoinClick}
+              className="w-full sm:w-auto px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-semibold text-sm shadow-lg shadow-blue-600/30 transition transform hover:-translate-y-0.5 active:translate-y-0"
+            >
+              {isAdmitted ? 'Admitted! Join Meeting Now' : 'Join Meeting Now'}
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="w-full sm:w-auto px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-2xl font-semibold text-sm transition"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

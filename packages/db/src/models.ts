@@ -739,11 +739,24 @@ export interface IMeetingDocument extends Document {
   hostId: mongoose.Types.ObjectId;
   participants: Array<{
     userId: mongoose.Types.ObjectId;
-    role: 'host' | 'participant' | 'guest';
+    role: 'host' | 'co-host' | 'participant' | 'guest';
     status: 'accepted' | 'declined' | 'tentative' | 'joined';
   }>;
   status: 'scheduled' | 'live' | 'ended' | 'canceled';
   roomName?: string;
+  isLocked?: boolean;
+  waitingParticipants?: Array<{
+    userId: mongoose.Types.ObjectId;
+    name: string;
+    requestedAt: Date;
+  }>;
+  recording?: {
+    status: 'idle' | 'recording' | 'saved';
+    recordingUrl?: string;
+    duration?: number;
+    startedAt?: Date;
+    stoppedAt?: Date;
+  };
   notes?: string;
   actionItems: Array<{
     id: string;
@@ -781,7 +794,7 @@ const MeetingSchema = new Schema<IMeetingDocument>(
     participants: [
       {
         userId: { type: Schema.Types.ObjectId, ref: 'User' },
-        role: { type: String, enum: ['host', 'participant', 'guest'], default: 'participant' },
+        role: { type: String, enum: ['host', 'co-host', 'participant', 'guest'], default: 'participant' },
         status: { type: String, enum: ['accepted', 'declined', 'tentative', 'joined'], default: 'accepted' },
       },
     ],
@@ -790,7 +803,22 @@ const MeetingSchema = new Schema<IMeetingDocument>(
       enum: ['scheduled', 'live', 'ended', 'canceled'],
       default: 'scheduled',
     },
-    roomName: { type: String },
+    roomName: { type: String, index: true, sparse: true },
+    isLocked: { type: Boolean, default: false },
+    waitingParticipants: [
+      {
+        userId: { type: Schema.Types.ObjectId, ref: 'User' },
+        name: { type: String },
+        requestedAt: { type: Date, default: Date.now },
+      },
+    ],
+    recording: {
+      status: { type: String, enum: ['idle', 'recording', 'saved'], default: 'idle' },
+      recordingUrl: { type: String },
+      duration: { type: Number },
+      startedAt: { type: Date },
+      stoppedAt: { type: Date },
+    },
     notes: { type: String, default: '' },
     actionItems: [
       {
