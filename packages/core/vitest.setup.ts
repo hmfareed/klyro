@@ -16,9 +16,13 @@ export function resetDevStore() {
 }
 
 beforeAll(() => {
-  if (fs.existsSync(storePath)) {
-    stashed = fs.readFileSync(storePath, 'utf8');
-    fs.rmSync(storePath);
+  try {
+    if (fs.existsSync(storePath)) {
+      stashed = fs.readFileSync(storePath, 'utf8');
+      fs.rmSync(storePath, { force: true });
+    }
+  } catch {
+    /* best-effort stash/cleanup */
   }
   resetDevStore();
 });
