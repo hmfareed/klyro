@@ -438,13 +438,14 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
     try {
       const r = await fetch('/api/v1/ai/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({
           message: sentMessageText,
           workspaceId: workspaceId || undefined,
           projectId: selProjId || undefined,
           projectAware: projAware !== false,
           conversationId: conversationId || undefined,
+          stream: true,
           attachments: readyFiles.map(f => ({
             name: f.name,
             mimeType: f.mimeType,
@@ -453,26 +454,88 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
           })),
         })
       });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error?.message || j.error || 'Failed');
-      const data = j.data as AiChatResponse;
-      if (!conversationId) setConversationId(data.conversationId);
-      loadConvs();
-      setMessages(prev => prev.map(m => m.isLoading ? {
-        id: data.messageId,
-        role: 'assistant' as const,
-        content: data.answer,
-        intent: data.intent,
-        citations: data.citations,
-        eventDraft: data.eventDraft,
-        taskDraft: data.taskDraft || null,
-        createdAt: new Date().toISOString(),
-        isLoading: false
-      } : m));
+
+      if (!r.ok) {
+        const errJson = await r.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || errJson.error || `HTTP ${r.status}`);
+      }
+
+      let finalAnswer = '';
+      const contentType = r.headers.get('content-type') || '';
+
+      if (contentType.includes('text/event-stream') && r.body) {
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (dataStr === '[DONE]') continue;
+            try {
+              const event = JSON.parse(dataStr);
+              if (event.type === 'start') {
+                if (event.intent) {
+                  setMessages(prev => prev.map(m => m.id === lm.id ? { ...m, intent: event.intent } : m));
+                }
+              } else if (event.type === 'chunk') {
+                finalAnswer += event.text;
+                setMessages(prev => prev.map(m => m.id === lm.id ? { ...m, content: finalAnswer } : m));
+              } else if (event.type === 'done') {
+                finalAnswer = event.answer || finalAnswer;
+                if (event.conversationId) setConversationId(event.conversationId);
+                loadConvs();
+                setMessages(prev => prev.map(m => m.id === lm.id ? {
+                  id: event.messageId || m.id,
+                  role: 'assistant' as const,
+                  content: finalAnswer,
+                  intent: event.intent,
+                  citations: event.citations,
+                  eventDraft: event.eventDraft,
+                  taskDraft: event.taskDraft || null,
+                  createdAt: event.createdAt || new Date().toISOString(),
+                  isLoading: false,
+                } : m));
+              } else if (event.type === 'error') {
+                throw new Error(event.error);
+              }
+            } catch (pErr: any) {
+              if (pErr.message && !pErr.message.includes('JSON')) {
+                throw pErr;
+              }
+            }
+          }
+        }
+      } else {
+        const j = await r.json();
+        const data = j.data as AiChatResponse;
+        finalAnswer = data.answer;
+        if (!conversationId) setConversationId(data.conversationId);
+        loadConvs();
+        setMessages(prev => prev.map(m => m.isLoading ? {
+          id: data.messageId,
+          role: 'assistant' as const,
+          content: data.answer,
+          intent: data.intent,
+          citations: data.citations,
+          eventDraft: data.eventDraft,
+          taskDraft: data.taskDraft || null,
+          createdAt: new Date().toISOString(),
+          isLoading: false
+        } : m));
+      }
 
       // Voice playback: speak back if sound is enabled or in live conversation mode
-      if (soundEnabledRef.current || liveModeRef.current) {
-        speak(data.answer, () => {
+      if (finalAnswer && (soundEnabledRef.current || liveModeRef.current)) {
+        speak(finalAnswer, () => {
           if (liveModeRef.current) {
             setTimeout(() => {
               if (liveModeRef.current && !isLoadingRef.current) {
@@ -1005,8 +1068,8 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                     )}
                     <div className={`flex flex-col gap-1 max-w-[82%] ${msg.role==='user'?'items-end':'items-start'}`}>
                       {msg.role==='assistant'&&(
-                        <div className={`flex items-center gap-1.5 ${msg.isLoading ? 'h-8' : 'mb-0.5'}`}>
-                          {msg.isLoading ? (
+                        <div className={`flex items-center gap-1.5 ${msg.isLoading && !msg.content ? 'h-8' : 'mb-0.5'}`}>
+                          {msg.isLoading && !msg.content ? (
                             <span className="text-[12px] font-medium text-slate-400 dark:text-zinc-400">
                               Thinking<span className="thinking-ellipsis" aria-hidden />
                             </span>
@@ -1020,20 +1083,23 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                                   <span>{INTENT_META[msg.intent].label}</span>
                                 </span>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => replayMessage(msg.id, msg.content)}
-                                title={speakingMessageId === msg.id ? "Stop reading" : "Listen to response"}
-                                className={`ml-1 p-1 rounded-md transition ${speakingMessageId === msg.id ? 'text-violet-600 bg-violet-100 dark:bg-violet-900/40' : 'text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300'}`}
-                              >
-                                {speakingMessageId === msg.id ? <Square className="w-2.5 h-2.5 fill-current text-violet-600" /> : <Volume2 className="w-3.5 h-3.5" />}
-                              </button>
+                              {!msg.isLoading && (
+                                <button
+                                  type="button"
+                                  onClick={() => replayMessage(msg.id, msg.content)}
+                                  title={speakingMessageId === msg.id ? "Stop reading" : "Listen to response"}
+                                  className={`ml-1 p-1 rounded-md transition ${speakingMessageId === msg.id ? 'text-violet-600 bg-violet-100 dark:bg-violet-900/40' : 'text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300'}`}
+                                >
+                                  {speakingMessageId === msg.id ? <Square className="w-2.5 h-2.5 fill-current text-violet-600" /> : <Volume2 className="w-3.5 h-3.5" />}
+                                </button>
+                              )}
                             </>
                           )}
                         </div>
                       )}
-                      <div className={`${msg.isLoading ? 'hidden' : ''} rounded-2xl px-4 py-3 ${msg.role==='user'?'bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-tr-sm shadow-md shadow-violet-200/60 dark:shadow-violet-950/40':'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'}`}>
-                        {msg.isLoading?(<div className="flex gap-1 py-1"><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'0ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'150ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'300ms'}}/></div>
+                      <div className={`${msg.isLoading && !msg.content ? 'hidden' : ''} rounded-2xl px-4 py-3 ${msg.role==='user'?'bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-tr-sm shadow-md shadow-violet-200/60 dark:shadow-violet-950/40':'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'}`}>
+                        {msg.isLoading && !msg.content ? (
+                          <div className="flex gap-1 py-1"><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'0ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'150ms'}}/><span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{animationDelay:'300ms'}}/></div>
                         ):msg.role==='user'?(
                           <div>
                             {msg.attachments && msg.attachments.length > 0 && (
@@ -1049,7 +1115,14 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                             )}
                             <p className="text-sm leading-relaxed">{msg.content}</p>
                           </div>
-                        ):(<RenderMessage content={msg.content}/>)}
+                        ):(
+                          <div>
+                            <RenderMessage content={msg.content}/>
+                            {msg.isLoading && (
+                              <span className="inline-block w-1.5 h-4 bg-violet-500 animate-pulse ml-0.5 align-middle rounded-xs" />
+                            )}
+                          </div>
+                        )}
                       </div>
                       {(msg.eventDraft||msg.scheduledMeeting)&&(
                         <div className="w-full mt-1 rounded-2xl border border-violet-200 dark:border-violet-900/50 bg-gradient-to-b from-violet-50/80 to-white dark:from-violet-950/20 dark:to-zinc-900 p-4 shadow-sm space-y-3">

@@ -554,48 +554,125 @@ export function AiChatPanel({
     try {
       const res = await fetch('/api/v1/ai/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({
           message: text,
           workspaceId: workspaceId || undefined,
           projectId: projectId || undefined,
           projectAware: projectAware !== false,
           conversationId: conversationId || undefined,
+          stream: true,
         }),
       });
 
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error?.message || json.error || 'Failed to get response');
-
-      const data = json.data as AiChatResponse;
-      if (!conversationId) {
-        setConversationId(data.conversationId);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error?.message || errJson.error || `HTTP ${res.status}`);
       }
-      // Keep the sidebar ordering/recency fresh after every turn.
-      loadConversations();
 
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.isLoading
-            ? {
-                id: data.messageId,
-                role: 'assistant' as const,
-                content: data.answer,
-                intent: data.intent,
-                citations: data.citations,
-                eventDraft: data.eventDraft,
-                taskDraft: data.taskDraft || null,
-                createdAt: new Date().toISOString(),
-                isLoading: false,
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('text/event-stream') && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let accumulatedText = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (dataStr === '[DONE]') continue;
+            try {
+              const event = JSON.parse(dataStr);
+              if (event.type === 'start') {
+                if (event.intent) {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === loadingMsg.id ? { ...m, intent: event.intent } : m
+                    )
+                  );
+                }
+              } else if (event.type === 'chunk') {
+                accumulatedText += event.text;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === loadingMsg.id
+                      ? {
+                          ...m,
+                          content: accumulatedText,
+                        }
+                      : m
+                  )
+                );
+              } else if (event.type === 'done') {
+                if (event.conversationId) {
+                  setConversationId(event.conversationId);
+                }
+                loadConversations();
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === loadingMsg.id
+                      ? {
+                          id: event.messageId || m.id,
+                          role: 'assistant' as const,
+                          content: event.answer || accumulatedText,
+                          intent: event.intent,
+                          citations: event.citations,
+                          eventDraft: event.eventDraft,
+                          taskDraft: event.taskDraft || null,
+                          createdAt: event.createdAt || new Date().toISOString(),
+                          isLoading: false,
+                        }
+                      : m
+                  )
+                );
+              } else if (event.type === 'error') {
+                throw new Error(event.error);
               }
-            : m
-        )
-      );
+            } catch (pErr: any) {
+              if (pErr.message && !pErr.message.includes('JSON')) {
+                throw pErr;
+              }
+            }
+          }
+        }
+      } else {
+        const json = await res.json();
+        const data = json.data as AiChatResponse;
+        if (!conversationId) {
+          setConversationId(data.conversationId);
+        }
+        loadConversations();
 
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === loadingMsg.id
+              ? {
+                  id: data.messageId,
+                  role: 'assistant' as const,
+                  content: data.answer,
+                  intent: data.intent,
+                  citations: data.citations,
+                  eventDraft: data.eventDraft,
+                  taskDraft: data.taskDraft || null,
+                  createdAt: new Date().toISOString(),
+                  isLoading: false,
+                }
+              : m
+          )
+        );
+      }
     } catch (err: any) {
       setMessages((prev) =>
         prev.map((m) =>
-          m.isLoading
+          m.id === loadingMsg.id
             ? {
                 id: `err-${Date.now()}`,
                 role: 'assistant' as const,
@@ -802,7 +879,7 @@ export function AiChatPanel({
                           : 'bg-white dark:bg-surface border border-slate-200 dark:border-line-soft text-slate-800 dark:text-zinc-200 rounded-tl-sm shadow-sm'
                       }`}
                     >
-                      {msg.isLoading ? (
+                      {msg.isLoading && !msg.content ? (
                         <div className="flex items-center gap-2 text-slate-400 py-0.5">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           <span className="text-xs">Thinking…</span>
@@ -810,7 +887,12 @@ export function AiChatPanel({
                       ) : msg.role === 'user' ? (
                         <p className="text-xs leading-relaxed">{msg.content}</p>
                       ) : (
-                        <RenderMessage content={msg.content} />
+                        <div>
+                          <RenderMessage content={msg.content} />
+                          {msg.isLoading && (
+                            <span className="inline-block w-1.5 h-3.5 bg-purple-500 animate-pulse ml-0.5 align-middle rounded-xs" />
+                          )}
+                        </div>
                       )}
                     </div>
 
