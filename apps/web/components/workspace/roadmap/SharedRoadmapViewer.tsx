@@ -28,6 +28,7 @@ import {
 } from './CanvasRoadmapAdapter';
 import {
   exportCanvasAsPng,
+  exportCanvasAsJpeg,
   exportCanvasAsSvg,
   exportCanvasAsPdf,
 } from './CanvasExportEngine';
@@ -206,6 +207,22 @@ export function SharedRoadmapViewer({
     }
   };
 
+  const handleExportJPEG = async () => {
+    try {
+      setExporting(true);
+      await exportCanvasAsJpeg(objects, connections, {
+        title: roadmap.name || 'Roadmap',
+        scale: 2,
+      });
+      showToast('JPEG download started');
+    } catch {
+      showToast('Failed to export JPEG');
+    } finally {
+      setExporting(false);
+      setExportOpen(false);
+    }
+  };
+
   const handleExportSVG = () => {
     try {
       exportCanvasAsSvg(objects, connections, {
@@ -312,6 +329,13 @@ export function SharedRoadmapViewer({
                   >
                     <span>Download PNG</span>
                     <span className="text-[10px] text-slate-400 uppercase">2x Retina</span>
+                  </button>
+                  <button
+                    onClick={handleExportJPEG}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center justify-between"
+                  >
+                    <span>Download JPEG</span>
+                    <span className="text-[10px] text-slate-400 uppercase">High Res</span>
                   </button>
                   <button
                     onClick={handleExportSVG}

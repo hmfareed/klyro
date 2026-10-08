@@ -44,6 +44,7 @@ export interface DevStore {
   roadmapItems: Map<string, any>;
   roadmapConnections: Map<string, any>;
   roadmapSnapshots: Map<string, any>;
+  roadmapExportJobs: Map<string, any>;
   meetings: Map<string, any>;
   notes: Map<string, any>;
   goals: Map<string, any>;
@@ -303,6 +304,9 @@ function loadDevStoreFromDisk(store: DevStore) {
     if (Array.isArray(parsed.roadmapSnapshots)) {
       for (const [k, v] of parsed.roadmapSnapshots) store.roadmapSnapshots.set(k, v);
     }
+    if (Array.isArray((parsed as any).roadmapExportJobs)) {
+      for (const [k, v] of (parsed as any).roadmapExportJobs) store.roadmapExportJobs.set(k, v);
+    }
     if (Array.isArray(parsed.meetings)) {
       for (const [k, v] of parsed.meetings) store.meetings.set(k, v);
     }
@@ -410,6 +414,7 @@ export function saveDevStore() {
       roadmapItems: Array.from(store.roadmapItems.entries()),
       roadmapConnections: Array.from(store.roadmapConnections.entries()),
       roadmapSnapshots: Array.from(store.roadmapSnapshots.entries()),
+      roadmapExportJobs: Array.from((store as any).roadmapExportJobs?.entries?.() ?? []),
       meetings: Array.from(store.meetings.entries()),
       notes: Array.from(store.notes.entries()),
       goals: Array.from(store.goals.entries()),
@@ -515,6 +520,7 @@ if (!g.__klyro_dev_store) {
     roadmapItems: autoPersistMap(new Map()),
     roadmapConnections: autoPersistMap(new Map()),
     roadmapSnapshots: autoPersistMap(new Map()),
+    roadmapExportJobs: autoPersistMap(new Map()),
     meetings: autoPersistMap(new Map()),
     notes: autoPersistMap(new Map()),
     goals: autoPersistMap(new Map()),
@@ -657,6 +663,9 @@ if (!g.__klyro_dev_store) {
   );
   g.__klyro_dev_store.roadmapSnapshots = autoPersistMap(
     (g.__klyro_dev_store as any).roadmapSnapshots ?? new Map()
+  );
+  g.__klyro_dev_store.roadmapExportJobs = autoPersistMap(
+    (g.__klyro_dev_store as any).roadmapExportJobs ?? new Map()
   );
   g.__klyro_dev_store.meetings = autoPersistMap(g.__klyro_dev_store.meetings);
   g.__klyro_dev_store.sprints = autoPersistMap(

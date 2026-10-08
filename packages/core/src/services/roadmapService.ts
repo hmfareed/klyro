@@ -1557,11 +1557,73 @@ export async function buildRoadmapExport(roadmapId: string) {
   };
 }
 
-export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; connections: any[]; exportedAt?: string }) {
-  const items = payload.items ?? [];
-  const conns = payload.connections ?? [];
+export interface ServerRoadmapExportOptions {
+  background?: boolean | string;
+  includeBackground?: boolean;
+  includeTaskInfo?: boolean;
+  includeDates?: boolean;
+  includeBranding?: boolean;
+  area?: 'entire' | 'selected' | 'viewport' | 'frame';
+  selectedIds?: string[];
+  viewport?: { x: number; y: number; zoom?: number; width?: number; height?: number };
+}
+
+export interface RoadmapExportJob {
+  id: string;
+  roadmapId: string;
+  userId?: string;
+  format: 'png' | 'jpeg' | 'jpg' | 'svg' | 'pdf' | 'json';
+  quality: 'standard' | 'high' | 'print';
+  options: ServerRoadmapExportOptions;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  progress: number;
+  downloadUrl?: string;
+  resultData?: string;
+  mimeType?: string;
+  fileName?: string;
+  error?: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+function slugify(text: string): string {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'roadmap'
+  );
+}
+
+export function renderRoadmapExportSVG(
+  payload: { roadmap: any; items: any[]; connections: any[]; exportedAt?: string },
+  options?: ServerRoadmapExportOptions
+) {
+  let items = payload.items ?? [];
+  let conns = payload.connections ?? [];
   const esc = (s: string) =>
     String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  // Area: selected filter
+  if (options?.area === 'selected' && options.selectedIds && options.selectedIds.length > 0) {
+    const selSet = new Set(options.selectedIds.map(String));
+    const selItems = items.filter((it: any) => selSet.has(String(it.id || it._id)));
+    if (selItems.length > 0) {
+      items = selItems;
+      conns = conns.filter(
+        (c: any) => selSet.has(String(c.sourceObjectId)) && selSet.has(String(c.targetObjectId))
+      );
+    }
+  }
+
+  const includeBranding = options?.includeBranding !== false;
+  const includeBackground = options?.includeBackground !== false;
+  const includeTaskInfo = options?.includeTaskInfo !== false;
+  const includeDates = options?.includeDates !== false;
+  const bg = includeBackground
+    ? (typeof options?.background === 'string' ? options.background : '#F8FAFC')
+    : 'none';
 
   const has2D = items.some((it: any) => it.position && typeof it.position.x === 'number');
 
@@ -1578,7 +1640,7 @@ export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; co
         return `<g><rect x="60" y="${y}" width="1080" height="44" rx="10" fill="${color}" opacity="0.92"/><text x="80" y="${y + 20}" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#fff">${title}</text><text x="80" y="${y + 35}" font-family="Inter,Arial,sans-serif" font-size="10" fill="#ffffff" opacity="0.85">${meta}</text></g>`;
       })
       .join('');
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#F8FAFC"/><text x="60" y="44" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="800" fill="#0f172a">${esc(payload.roadmap?.name || 'Roadmap')}</text><text x="60" y="66" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748b">Exported ${esc(payload.exportedAt || '')} · ${items.length} objects · ${conns.length} connections</text>${bars}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${includeBackground ? `<rect width="${W}" height="${H}" fill="${bg}"/>` : ''}${includeBranding ? `<text x="60" y="44" font-family="Inter,Arial,sans-serif" font-size="20" font-weight="800" fill="#0f172a">${esc(payload.roadmap?.name || 'Roadmap')}</text><text x="60" y="66" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748b">${includeDates ? `Exported ${esc(payload.exportedAt || '')} · ` : ''}${items.length} objects · ${conns.length} connections · Powered by Klyro</text>` : ''}${bars}</svg>`;
   }
 
   // 2D Spatial Canvas Layout
@@ -1602,11 +1664,23 @@ export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; co
   }
 
   const pad = 100;
-  const topPad = 120;
+  const topPad = includeBranding ? 120 : 80;
   minX = Number.isFinite(minX) ? minX - pad : 0;
   minY = Number.isFinite(minY) ? minY - topPad : 0;
   maxX = Number.isFinite(maxX) ? maxX + pad : 1200;
   maxY = Number.isFinite(maxY) ? maxY + pad : 800;
+
+  // Viewport override
+  if (options?.area === 'viewport' && options.viewport) {
+    const vp = options.viewport;
+    const zoom = Math.max(0.1, vp.zoom || 1);
+    const vpW = (vp.width || 1200) / zoom;
+    const vpH = (vp.height || 800) / zoom;
+    minX = -vp.x / zoom;
+    minY = -vp.y / zoom;
+    maxX = minX + vpW;
+    maxY = minY + vpH;
+  }
 
   const W = Math.max(900, maxX - minX);
   const H = Math.max(600, maxY - minY);
@@ -1663,7 +1737,12 @@ export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; co
       const commentsCount = typeof live.commentsCount === 'number' ? live.commentsCount : 0;
 
       if (isMilestone) {
-        return `<g transform="translate(${x}, ${y})"><rect width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="#334155" stroke-width="1.5"/><text x="18" y="${h / 2 + 5}" font-family="Inter,Arial,sans-serif" font-size="14" fill="#F59E0B">◆</text><text x="36" y="${h / 2 + 5}" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">${title}</text></g>`;
+        const dateStr = includeDates && (it.startDate || live.date) ? new Date(it.startDate || live.date).toLocaleDateString() : '';
+        return `<g transform="translate(${x}, ${y})"><rect width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="#334155" stroke-width="1.5"/><text x="18" y="${h / 2 + 5}" font-family="Inter,Arial,sans-serif" font-size="14" fill="#F59E0B">◆</text><text x="36" y="${h / 2 + (dateStr ? 0 : 5)}" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">${title}</text>${dateStr ? `<text x="36" y="${h / 2 + 14}" font-family="Inter,Arial,sans-serif" font-size="9" fill="#94A3B8">${esc(dateStr)}</text>` : ''}</g>`;
+      }
+
+      if (!includeTaskInfo) {
+        return `<g transform="translate(${x}, ${y})"><rect width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" filter="url(#shadow)"/><text x="16" y="${h / 2 + 5}" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" fill="#1E293B">${title}</text></g>`;
       }
 
       const accentStrip = `<rect x="0" y="0" width="4" height="${h}" fill="${isBlocked ? '#EF4444' : '#2563EB'}" rx="2"/>`;
@@ -1682,6 +1761,14 @@ export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; co
     })
     .join('');
 
+  const bgEl = includeBackground ? `<rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="${bg}"/>` : '';
+  const headerEl = includeBranding
+    ? `<!-- Header Bar -->
+  <rect x="${minX}" y="${minY}" width="${W}" height="70" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="${minX + 32}" y="${minY + 34}" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="800" fill="#0F172A">${esc(payload.roadmap?.name || 'Roadmap')}</text>
+  <text x="${minX + 32}" y="${minY + 54}" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748B">${includeDates ? `Exported ${esc(payload.exportedAt || new Date().toISOString())} · ` : ''}${items.length} objects · ${conns.length} connections · Powered by Klyro</text>`
+    : '';
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${minX} ${minY} ${W} ${H}">
   <defs>
     <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
@@ -1694,14 +1781,113 @@ export function renderRoadmapExportSVG(payload: { roadmap: any; items: any[]; co
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#EF4444"/>
     </marker>
   </defs>
-  <rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#F8FAFC"/>
-  <!-- Header Bar -->
-  <rect x="${minX}" y="${minY}" width="${W}" height="70" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="${minX + 32}" y="${minY + 34}" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="800" fill="#0F172A">${esc(payload.roadmap?.name || 'Roadmap')}</text>
-  <text x="${minX + 32}" y="${minY + 54}" font-family="Inter,Arial,sans-serif" font-size="11" fill="#64748B">Exported ${esc(payload.exportedAt || new Date().toISOString())} · ${items.length} objects · ${conns.length} connections · Powered by Klyro</text>
+  ${bgEl}
+  ${headerEl}
   <!-- Connections -->
   ${renderedConns}
   <!-- Objects -->
   ${renderedItems}
 </svg>`;
 }
+
+export async function processRoadmapExportJob(jobId: string, jobData?: any): Promise<RoadmapExportJob> {
+  const job: RoadmapExportJob | undefined = (devStore as any).roadmapExportJobs?.get(jobId);
+  if (!job) throw new Error(`Roadmap export job ${jobId} not found`);
+
+  try {
+    job.status = 'processing';
+    job.progress = 25;
+
+    const payload = await buildRoadmapExport(job.roadmapId);
+    job.progress = 60;
+
+    const title = payload.roadmap?.name || 'Roadmap';
+    const baseSlug = slugify(title);
+
+    if (job.format === 'json') {
+      job.resultData = JSON.stringify(payload, null, 2);
+      job.mimeType = 'application/json';
+      job.fileName = `${baseSlug}-roadmap.json`;
+    } else if (job.format === 'svg') {
+      job.resultData = renderRoadmapExportSVG(payload, job.options);
+      job.mimeType = 'image/svg+xml';
+      job.fileName = `${baseSlug}-roadmap.svg`;
+    } else if (job.format === 'pdf') {
+      job.resultData = renderRoadmapExportSVG(payload, job.options);
+      job.mimeType = 'application/pdf';
+      job.fileName = `${baseSlug}-roadmap.pdf`;
+    } else if (job.format === 'jpg' || job.format === 'jpeg') {
+      job.resultData = renderRoadmapExportSVG(payload, { ...job.options, background: '#FFFFFF' });
+      job.mimeType = 'image/jpeg';
+      job.fileName = `${baseSlug}-roadmap.jpg`;
+    } else {
+      // png
+      job.resultData = renderRoadmapExportSVG(payload, job.options);
+      job.mimeType = 'image/png';
+      job.fileName = `${baseSlug}-roadmap.png`;
+    }
+
+    job.status = 'completed';
+    job.progress = 100;
+    job.completedAt = new Date().toISOString();
+    job.downloadUrl = `/api/v1/roadmaps/${job.roadmapId}/export/download/${job.id}`;
+    return job;
+  } catch (err: any) {
+    job.status = 'failed';
+    job.error = err?.message || 'Export generation failed';
+    return job;
+  }
+}
+
+export async function queueRoadmapExport(
+  roadmapId: string,
+  format: string = 'svg',
+  options: any = {},
+  userId?: string
+): Promise<RoadmapExportJob> {
+  const jobId = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const validFormat = (['png', 'jpeg', 'jpg', 'svg', 'pdf', 'json'].includes(String(format).toLowerCase())
+    ? String(format).toLowerCase()
+    : 'svg') as RoadmapExportJob['format'];
+  const validQuality = (['standard', 'high', 'print'].includes(options.quality)
+    ? options.quality
+    : 'high') as RoadmapExportJob['quality'];
+
+  const job: RoadmapExportJob = {
+    id: jobId,
+    roadmapId,
+    userId,
+    format: validFormat,
+    quality: validQuality,
+    options: {
+      background: options.background,
+      includeBackground: options.includeBackground ?? (options.background !== false),
+      includeTaskInfo: options.taskInfo ?? options.includeTaskInfo,
+      includeDates: options.dates ?? options.includeDates,
+      includeBranding: options.branding ?? options.includeBranding,
+      area: options.area || 'entire',
+      selectedIds: options.selectedIds,
+      viewport: options.viewport,
+    },
+    status: 'pending',
+    progress: 0,
+    createdAt: new Date().toISOString(),
+  };
+
+  (devStore as any).roadmapExportJobs?.set(jobId, job);
+
+  // Run in background asynchronously so it completes promptly even without BullMQ
+  setTimeout(() => {
+    processRoadmapExportJob(jobId).catch((e) =>
+      console.error('[roadmap-export] Background job error:', e)
+    );
+  }, 15);
+
+  return job;
+}
+
+export async function getRoadmapExportJob(jobId: string): Promise<RoadmapExportJob | null> {
+  const job = (devStore as any).roadmapExportJobs?.get(jobId);
+  return job || null;
+}
+

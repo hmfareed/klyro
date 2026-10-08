@@ -56,9 +56,10 @@ function SavePopup({ status, onRetry, onDismiss }: { status: 'saved' | 'error'; 
   );
 }
 
-function ExportDialog({ open, objectsCount, onClose, onConfirm }: {
+function ExportDialog({ open, objectsCount, selectedCount = 0, onClose, onConfirm }: {
   open: boolean;
   objectsCount: number;
+  selectedCount?: number;
   onClose: () => void;
   onConfirm: (format: 'png' | 'jpg' | 'jpeg' | 'heic' | 'pdf' | 'svg' | 'json', opts: { area: string; quality: string; background: boolean; taskInfo: boolean; dates: boolean; branding: boolean }) => void;
 }) {
@@ -235,7 +236,21 @@ export interface CanvasWorkspaceProps {
   initialViewport?: { x: number; y: number; zoom: number };
   saveStatus: 'saved' | 'saving' | 'error' | 'dirty';
   onSave: (objects: CanvasObject[], connections: CanvasConnection[], viewport?: { x: number; y: number; zoom: number }) => void;
-  onExport: (format: 'png' | 'jpg' | 'jpeg' | 'heic' | 'pdf' | 'svg' | 'json', objects?: CanvasObject[], connections?: CanvasConnection[], options?: { area?: string; quality?: string; background?: boolean; taskInfo?: boolean; dates?: boolean; branding?: boolean }) => void;
+  onExport: (
+    format: 'png' | 'jpg' | 'jpeg' | 'heic' | 'pdf' | 'svg' | 'json',
+    objects?: CanvasObject[],
+    connections?: CanvasConnection[],
+    options?: {
+      area?: string;
+      quality?: string;
+      background?: boolean;
+      taskInfo?: boolean;
+      dates?: boolean;
+      branding?: boolean;
+      selectedIds?: string[];
+      viewport?: { x: number; y: number; zoom: number; width?: number; height?: number };
+    }
+  ) => void;
   onShare: () => void;
   onVersionHistory: () => void;
   onAddObject?: (obj: CanvasObject) => void;
@@ -1656,8 +1671,21 @@ export function CanvasWorkspace({
       <ExportDialog
         open={showExportDialog}
         objectsCount={objects.length}
+        selectedCount={selectedIds.length}
         onClose={() => setShowExportDialog(false)}
-        onConfirm={(format, opts) => onExport(format, objects, connections, opts)}
+        onConfirm={(format, opts) =>
+          onExport(format, objects, connections, {
+            ...opts,
+            selectedIds,
+            viewport: {
+              x: viewport.x,
+              y: viewport.y,
+              zoom: viewport.zoom,
+              width: typeof window !== 'undefined' ? window.innerWidth : 1200,
+              height: typeof window !== 'undefined' ? window.innerHeight : 800,
+            },
+          })
+        }
       />
 
       {taskModalObjectId && (
