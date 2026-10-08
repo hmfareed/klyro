@@ -12,7 +12,7 @@
     "clean:users": "tsx packages/db/src/clearUsers.ts"
   },
   "devDependencies": {
-    "turbo": "^2.4.4",
+    "turbo": "^2.11.7",
     "typescript": "^5.8.2"
   },
   "workspaces": [
