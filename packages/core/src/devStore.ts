@@ -165,6 +165,7 @@ export function syncDevStoreFromDisk(force = false) {
 }
 
 function loadDevStoreFromDisk(store: DevStore) {
+  if (process.env.NODE_ENV === 'test') return;
   isLoadingFromDisk = true;
   try {
     const filePath = getLocalStorePath();
@@ -369,6 +370,7 @@ function loadDevStoreFromDisk(store: DevStore) {
 }
 
 export function saveDevStore() {
+  if (process.env.NODE_ENV === 'test') return;
   const store = g.__klyro_dev_store;
   if (!store) return;
   try {
@@ -441,6 +443,7 @@ export function saveDevStore() {
 }
 
 export function scheduleSaveDevStore() {
+  if (process.env.NODE_ENV === 'test') return;
   if (isLoadingFromDisk) return;
   if (g.__klyro_save_timer) clearTimeout(g.__klyro_save_timer);
   g.__klyro_save_timer = setTimeout(() => {
