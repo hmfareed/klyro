@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
+import { BookmarksProvider } from '@/components/spaces/lib/BookmarksContext';
 import { getCurrentUser } from '@/lib/session';
 import { themeInitScript } from '@/lib/theme';
 
@@ -59,7 +60,11 @@ export default async function RootLayout({
       </head>
       <body className={inter.className}>
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          {/* Starred state is global: both the AppShell sidebar and the
+              standalone /workspace sidebar read from it. */}
+          <AuthProvider>
+            <BookmarksProvider>{children}</BookmarksProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

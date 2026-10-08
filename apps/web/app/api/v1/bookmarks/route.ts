@@ -6,6 +6,10 @@ import { getSession } from '@/lib/session';
 /**
  * GET /api/v1/bookmarks?workspaceId=...&resourceType=...&q=...&limit=50&skip=0
  * Retrieves personal bookmarks for the authenticated user within a workspace.
+ *
+ * GET /api/v1/bookmarks?scope=all&limit=100
+ * Same list aggregated across every workspace the user belongs to. Backs the
+ * sidebar's Starred section, which is global and has no single active workspace.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -16,20 +20,25 @@ export async function GET(req: NextRequest) {
     if (!rl.allowed) return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
 
     const { searchParams } = new URL(req.url);
+    const scopeAll = searchParams.get('scope') === 'all';
     const workspaceId = searchParams.get('workspaceId');
-    if (!workspaceId) {
+
+    if (!scopeAll && !workspaceId) {
       return NextResponse.json({ error: 'workspaceId parameter is required' }, { status: 400 });
     }
 
-    const hasAccess = await canReadWorkspace(session.sub, workspaceId);
-    if (!hasAccess) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    // The unscoped read is still user-scoped, so it needs no workspace check.
+    if (!scopeAll) {
+      const hasAccess = await canReadWorkspace(session.sub, workspaceId!);
+      if (!hasAccess) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const resourceType = searchParams.get('resourceType') as BookmarkResourceType | null;
     const query = searchParams.get('q') || undefined;
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 50;
     const skip = searchParams.get('skip') ? parseInt(searchParams.get('skip')!, 10) : 0;
 
-    const data = await getUserBookmarks(session.sub, workspaceId, {
+    const data = await getUserBookmarks(session.sub, scopeAll ? null : workspaceId, {
       resourceType: resourceType || undefined,
       query,
       limit,

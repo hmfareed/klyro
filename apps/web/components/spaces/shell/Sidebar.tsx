@@ -14,13 +14,15 @@ import {
   Settings as SettingsIcon,
   Plus,
   MoreHorizontal,
-  Star,
+  Bookmark,
   Archive,
   Copy,
   Pencil,
 } from 'lucide-react';
 import { useSpaces, sortSpaces } from '../lib/SpacesContext';
+import { useBookmarks } from '../lib/BookmarksContext';
 import { SpaceIcon } from '../ui/SpaceIcon';
+import { BookmarkedSection } from '@/components/bookmarks/BookmarkedSection';
 import { MenuItem, MenuSeparator } from '../ui/Menu';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/States';
@@ -30,7 +32,6 @@ const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   home: Home,
   spaces: LayoutGrid,
   projects: FolderKanban,
-  bookmarks: Star,
   milestones: Flag,
   roadmaps: GitBranch,
   people: Users,
@@ -55,26 +56,6 @@ function NavRow({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
-  if (href === '#saved') {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          onNavigate?.();
-          window.dispatchEvent(new CustomEvent('klyro:open-bookmarks'));
-        }}
-        title={collapsed ? label : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition text-ink-secondary hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover ${
-          collapsed ? 'justify-center' : ''
-        }`}
-      >
-        <Icon className="h-[18px] w-[18px] shrink-0 text-amber-500" />
-        {!collapsed ? <span className="truncate">{label}</span> : null}
-        {collapsed ? <span className="sr-only">{label}</span> : null}
-      </button>
-    );
-  }
-
   if (href === '#ai') {
     return (
       <button
@@ -118,12 +99,16 @@ function SpaceRow({
   space,
   active,
   collapsed,
+  starred,
   onOpenMenu,
+  onToggleStar,
 }: {
   space: Space;
   active: boolean;
   collapsed: boolean;
+  starred: boolean;
   onOpenMenu: (space: Space) => void;
+  onToggleStar: (space: Space) => void;
 }) {
   return (
     <div className="group relative flex items-center">
@@ -131,7 +116,7 @@ function SpaceRow({
         href={`/spaces/${space.id}`}
         title={collapsed ? space.name : undefined}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-8 text-[13px] transition ${
+        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-14 text-[13px] transition ${
           active
             ? 'bg-primary-soft font-semibold text-primary'
             : 'font-medium text-ink-secondary hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover'
@@ -143,14 +128,29 @@ function SpaceRow({
       </Link>
 
       {!collapsed ? (
-        <button
-          type="button"
-          onClick={() => onOpenMenu(space)}
-          aria-label={`Actions for ${space.name}`}
-          className="absolute right-1 rounded-md p-1 text-ink-muted opacity-0 transition hover:bg-slate-200 hover:text-ink-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 dark:hover:bg-surface-hover"
-        >
-          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => onToggleStar(space)}
+            aria-label={`${starred ? 'Remove from' : 'Add to'} bookmarks: ${space.name}`}
+            title={starred ? 'Remove from bookmarks' : 'Add to bookmarks'}
+            className={`absolute right-7 rounded-md p-1 transition hover:bg-amber-50 hover:text-amber-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-amber-950/40 ${
+              starred
+                ? 'text-amber-500'
+                : 'text-ink-muted opacity-0 group-hover:opacity-100'
+            }`}
+          >
+            <Bookmark className={`h-3.5 w-3.5 ${starred ? 'fill-current' : ''}`} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenMenu(space)}
+            aria-label={`Actions for ${space.name}`}
+            className="absolute right-1 rounded-md p-1 text-ink-muted opacity-0 transition hover:bg-slate-200 hover:text-ink-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 dark:hover:bg-surface-hover"
+          >
+            <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </>
       ) : null}
     </div>
   );
@@ -178,7 +178,25 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { spaces, loading } = useSpaces();
+  const { isBookmarked, toggle: toggleBookmark } = useBookmarks();
   const [menuSpace, setMenuSpace] = useState<Space | null>(null);
+
+  const isSpaceStarred = (space: Space) => isBookmarked('project', String(space.id));
+
+  const toggleSpaceStar = (space: Space) => {
+    const workspaceId = String(space.workspaceId || '');
+    if (!workspaceId) return;
+    toggleBookmark({
+      workspaceId,
+      resourceType: 'project',
+      resourceId: String(space.id),
+      title: space.name,
+      subtitle: space.key ? `Space ${space.key}` : undefined,
+      url: `/spaces/${space.id}`,
+    }).catch(() => {
+      /* the store rolls the optimistic update back on its own */
+    });
+  };
 
   const sorted = useMemo(() => sortSpaces(spaces), [spaces]);
   const visible = useMemo(
@@ -220,6 +238,28 @@ export function Sidebar({
           );
         })}
       </nav>
+
+      {/* Bookmarks — every bookmarked resource, backed by the bookmark store. The
+          collapsed rail has no room for a list, so it falls back to opening the
+          Saved Items drawer instead. Padding lives on the section itself so its
+          header aligns with the nav rows above. */}
+      {collapsed && !mobile ? (
+        <div className="shrink-0 pb-1 pt-3">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('klyro:open-bookmarks'))}
+            aria-label="Open bookmarks"
+            title="Bookmarks"
+            className="flex w-full items-center justify-center rounded-lg px-2.5 py-2 text-ink-secondary transition hover:bg-slate-100 hover:text-ink-primary dark:hover:bg-surface-hover"
+          >
+            <Bookmark className="h-[18px] w-[18px] shrink-0" aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <div className="shrink-0 pb-1 pt-3">
+          <BookmarkedSection spaces={spaces} onNavigate={onNavigate} />
+        </div>
+      )}
 
       <div className="mt-5 flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center justify-between px-3 pb-1.5">
@@ -272,7 +312,9 @@ export function Sidebar({
                   space={space}
                   active={activeSpaceId === String(space.id)}
                   collapsed={collapsed && !mobile}
+                  starred={isSpaceStarred(space)}
                   onOpenMenu={setMenuSpace}
+                  onToggleStar={toggleSpaceStar}
                 />
               ))}
               {overflow > 0 && !collapsed ? (
@@ -365,9 +407,17 @@ export function Sidebar({
               <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden />
               Rename space
             </MenuItem>
-            <MenuItem disabled>
-              <Star className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              Add to favourites
+            <MenuItem
+              onClick={() => {
+                setMenuSpace(null);
+                toggleSpaceStar(menuSpace);
+              }}
+            >
+              <Bookmark
+                className={`h-3.5 w-3.5 shrink-0 ${isSpaceStarred(menuSpace) ? 'fill-current text-amber-500' : ''}`}
+                aria-hidden
+              />
+              {isSpaceStarred(menuSpace) ? 'Remove from bookmarks' : 'Add to bookmarks'}
             </MenuItem>
             <MenuItem disabled>
               <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />

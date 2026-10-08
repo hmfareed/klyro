@@ -304,10 +304,15 @@ export async function toggleBookmark(
 
 /**
  * Retrieves the current user's personal bookmarks.
+ *
+ * `workspaceId` is optional. Omit it (or pass null) to aggregate across every
+ * workspace the user belongs to — the sidebar's Starred section is global, so it
+ * cannot scope to a single one. The read is always filtered by `userId`, so the
+ * unscoped form still only ever returns the caller's own rows.
  */
 export async function getUserBookmarks(
   userId: string,
-  workspaceId: string,
+  workspaceId?: string | null,
   options?: {
     resourceType?: BookmarkResourceType;
     query?: string;
@@ -319,13 +324,14 @@ export async function getUserBookmarks(
   const limit = Math.min(options?.limit ?? 50, 100);
   const skip = options?.skip ?? 0;
   const qLower = (options?.query || '').trim().toLowerCase();
+  const scopedWorkspaceId = workspaceId || null;
 
   if (mongoOk) {
     await connectDB();
-    const query: any = {
-      userId: oid(userId),
-      workspaceId: oid(workspaceId),
-    };
+    const query: any = { userId: oid(userId) };
+    if (scopedWorkspaceId) {
+      query.workspaceId = oid(scopedWorkspaceId);
+    }
 
     if (options?.resourceType) {
       query.resourceType = options.resourceType;
@@ -357,7 +363,8 @@ export async function getUserBookmarks(
   // devStore
   const filtered: any[] = [];
   for (const b of devStore.bookmarks.values()) {
-    if (toId(b.userId) !== userId || toId(b.workspaceId) !== workspaceId) continue;
+    if (toId(b.userId) !== userId) continue;
+    if (scopedWorkspaceId && toId(b.workspaceId) !== scopedWorkspaceId) continue;
     if (options?.resourceType && b.resourceType !== options.resourceType) continue;
     if (qLower) {
       const matchTitle = b.title && b.title.toLowerCase().includes(qLower);
