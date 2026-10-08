@@ -7,7 +7,7 @@ import {
   ChevronRight, Bot, User, Paperclip, Clock, ArrowRight,
   Folder, X, TrendingUp, LayoutGrid, ChevronDown,
   Check, Menu, SquarePen, PenSquare, Mic, Square,
-  Volume2, VolumeX, Radio,
+  Volume2, VolumeX, Radio, Zap,
 } from 'lucide-react';
 import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft, AiTaskDraft, AiAttachmentMeta } from '@klyro/types';
 import { SharkAvatar } from './SharkAvatar';
@@ -81,6 +81,7 @@ const INTENT_META: Record<string,{label:string;icon:React.ElementType;color:stri
   project_summary:{label:'Project Summary',icon:TrendingUp,color:'text-purple-500'},
   blockers:{label:'Blockers',icon:AlertCircle,color:'text-red-500'},
   standup:{label:'Standup',icon:Calendar,color:'text-blue-500'},
+  sprint_digest:{label:'Sprint Digest',icon:Zap,color:'text-amber-500'},
   task_breakdown:{label:'Task Breakdown',icon:ListTodo,color:'text-emerald-500'},
   writing_assist:{label:'Writing',icon:FileText,color:'text-amber-500'},
   release_notes:{label:'Release Notes',icon:Sparkles,color:'text-indigo-500'},
@@ -91,6 +92,7 @@ const INTENT_META: Record<string,{label:string;icon:React.ElementType;color:stri
 };
 const CARDS = [
   {title:'Summarize project',desc:'Get a quick overview of progress and recent updates.',prompt:'Summarize the current project progress',icon:FileText,bg:'bg-blue-50 dark:bg-blue-950/40',ic:'text-blue-600 dark:text-blue-400'},
+  {title:'Sprint digest & health',desc:'Analyze sprint burndown, velocity and rollover risks.',prompt:'Give me a sprint digest and burndown health report',icon:Zap,bg:'bg-amber-50 dark:bg-amber-950/40',ic:'text-amber-500 dark:text-amber-400'},
   {title:'Schedule team sync',desc:'Book a meeting or standup on your calendar.',prompt:'Schedule a 30-minute team sync for tomorrow at 2 PM',icon:Calendar,bg:'bg-purple-50 dark:bg-purple-950/40',ic:'text-purple-600 dark:text-purple-400'},
   {title:'Find blockers',desc:"Detect issues and risks slowing down your team.",prompt:'What is currently blocked or at risk?',icon:AlertCircle,bg:'bg-red-50 dark:bg-red-950/40',ic:'text-red-500 dark:text-red-400'},
   {title:'Draft release notes',desc:'Turn changes into clear release notes.',prompt:'Generate release notes for completed work',icon:Sparkles,bg:'bg-emerald-50 dark:bg-emerald-950/40',ic:'text-emerald-600 dark:text-emerald-400'},

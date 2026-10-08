@@ -2650,17 +2650,65 @@ export interface AiBlockersResponse {
   recommendations: string[];
 }
 
+export const AiStandupScopeSchema = z.enum(['user', 'team', 'sprint']);
+export type AiStandupScope = z.infer<typeof AiStandupScopeSchema>;
+
 export const AiStandupInputSchema = z.object({
   workspaceId: z.string().min(1, 'Workspace ID is required'),
   projectId: z.string().optional(),
+  scope: AiStandupScopeSchema.default('user').optional(),
+  sprintId: z.string().optional(),
+  timeframeDays: z.number().int().min(1).max(30).default(1).optional(),
 });
 export type AiStandupInput = z.infer<typeof AiStandupInputSchema>;
 
+export interface AiStandupMemberSummary {
+  userId: string;
+  userName: string;
+  avatarUrl?: string;
+  yesterday: { taskId: string; key?: string; title: string; points?: number }[];
+  today: { taskId: string; key?: string; title: string; points?: number; priority?: string }[];
+  blockers: { taskId: string; key?: string; title: string; reason: string }[];
+  summary?: string;
+}
+
+export interface AiSprintDigestResponse {
+  sprintId?: string;
+  sprintName?: string;
+  status: string;
+  progressPercent: number;
+  totalPoints: number;
+  completedPoints: number;
+  remainingPoints: number;
+  totalTasks: number;
+  completedTasks: number;
+  remainingTasks: number;
+  daysRemaining: number;
+  burndownStatus: 'on_track' | 'at_risk' | 'behind';
+  completedHighlights: string[];
+  rolloverRisks: {
+    taskId: string;
+    key?: string;
+    title: string;
+    points?: number;
+    assigneeName?: string;
+    reason: string;
+  }[];
+  recentCommitsCount?: number;
+  openPrsCount?: number;
+  aiSummary: string;
+  recommendations: string[];
+}
+
 export interface AiStandupResponse {
+  scope: 'user' | 'team' | 'sprint';
   yesterday: { taskId: string; key?: string; title: string }[];
   today: { taskId: string; key?: string; title: string }[];
   blockers: { taskId: string; key?: string; title: string; reason: string }[];
+  teamMembers?: AiStandupMemberSummary[];
+  sprintDigest?: AiSprintDigestResponse;
   summaryText: string;
+  citations?: { entityType: string; entityId: string; title: string; url?: string }[];
 }
 
 export const AiWritingAssistantInputSchema = z.object({

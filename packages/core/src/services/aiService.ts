@@ -7,6 +7,8 @@ import {
   Meeting,
   User,
   WorkspaceMember,
+  ProjectMember,
+  Sprint,
 } from '@klyro/db';
 import type {
   AiTaskBreakdownInput,
@@ -14,6 +16,9 @@ import type {
   AiProjectSummaryResponse,
   AiBlockersResponse,
   AiStandupResponse,
+  AiStandupScope,
+  AiStandupMemberSummary,
+  AiSprintDigestResponse,
   AiWritingAssistantInput,
   AiWritingAssistantResponse,
   AiMeetingTasksResponse,
@@ -29,7 +34,10 @@ function toId(v: any): string {
 }
 
 function oid(id: string): mongoose.Types.ObjectId {
-  return new mongoose.Types.ObjectId(id);
+  if (id && mongoose.Types.ObjectId.isValid(id)) {
+    return new mongoose.Types.ObjectId(id);
+  }
+  return new mongoose.Types.ObjectId('000000000000000000000000');
 }
 
 function getEnvVar(name: string): string | undefined {
@@ -70,6 +78,11 @@ function getEnvVar(name: string): string | undefined {
 // Set any one key in .env to activate that provider. NVIDIA is checked first.
 
 async function callLlm(prompt: string, systemPrompt?: string): Promise<string | null> {
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+  if (isTest && process.env.TEST_LIVE_LLM !== 'true') {
+    return null;
+  }
+
   const nvidiaKey = getEnvVar('NVIDIA_API_KEY');
   const nvidiaModel = getEnvVar('NVIDIA_MODEL') || 'meta/llama-3.2-11b-vision-instruct';
   const openaiKey = getEnvVar('OPENAI_API_KEY');
@@ -206,6 +219,11 @@ export async function callLlmWithHistory(
   messages: LlmMessage[],
   systemPrompt?: string
 ): Promise<string | null> {
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+  if (isTest && process.env.TEST_LIVE_LLM !== 'true') {
+    return "I'm Mako, your developer platform assistant. I can help summarize projects, track blockers, break down work items, or inspect sprint progress. How can I assist you today?";
+  }
+
   const nvidiaKey = getEnvVar('NVIDIA_API_KEY');
   const nvidiaModel = getEnvVar('NVIDIA_MODEL') || 'meta/llama-3.2-11b-vision-instruct';
   const openaiKey = getEnvVar('OPENAI_API_KEY');
@@ -408,7 +426,7 @@ export async function callLlmWithHistoryStream(
   const nvidiaModel = getEnvVar('NVIDIA_MODEL') || 'meta/llama-3.2-11b-vision-instruct';
   const openaiKey = getEnvVar('OPENAI_API_KEY');
 
-  if (isTest && !nvidiaKey && !openaiKey) {
+  if (isTest && process.env.TEST_LIVE_LLM !== 'true') {
     return simulateStreaming(
       "I'm Mako, your developer platform assistant. I can help summarize projects, track blockers, break down work items, or inspect sprint progress. How can I assist you today?",
       onChunk,
@@ -652,42 +670,581 @@ export async function identifyProjectBlockers(
   };
 }
 
+export interface GenerateStandupOptions {
+  scope?: AiStandupScope;
+  sprintId?: string;
+  timeframeDays?: number;
+}
+
+// ─── Sprint Digest Generator ──────────────────────────────────────────────────
+
+export async function generateSprintDigest(
+  userId: string,
+  workspaceId: string,
+  projectId?: string,
+  sprintId?: string
+): Promise<AiSprintDigestResponse> {
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+
+  if (projectId) {
+    const project = await getProjectById(projectId);
+    if (project) {
+      const canRead = await canReadProject(userId, project);
+      if (!canRead) throw new Error('Forbidden: access denied to project.');
+    }
+  }
+
+  const mongoOk = await isMongoAvailable();
+  let sprint: any = null;
+  let tasks: any[] = [];
+
+  if (mongoOk) {
+    await connectDB();
+    if (sprintId) {
+      sprint = await Sprint.findById(oid(sprintId)).lean();
+    } else if (projectId) {
+      sprint = await Sprint.findOne({ projectId: oid(projectId), status: 'active' })
+        .sort({ startDate: -1 })
+        .lean();
+      if (!sprint) {
+        sprint = await Sprint.findOne({ projectId: oid(projectId) })
+          .sort({ createdAt: -1 })
+          .lean();
+      }
+    }
+
+    if (sprint) {
+      tasks = await Task.find({
+        sprintId: sprint._id,
+        isArchived: { $ne: true },
+      })
+        .populate('assigneeId', 'name email avatarUrl')
+        .lean();
+    } else {
+      const q: any = { workspaceId: oid(workspaceId), isArchived: { $ne: true } };
+      if (projectId) q.projectId = oid(projectId);
+      tasks = await Task.find(q)
+        .populate('assigneeId', 'name email avatarUrl')
+        .sort({ updatedAt: -1 })
+        .limit(40)
+        .lean();
+    }
+  } else {
+    if (sprintId) {
+      sprint = devStore.sprints.get(sprintId) || null;
+    } else if (projectId) {
+      const projectSprints = Array.from(devStore.sprints.values()).filter(
+        (s) => toId(s.projectId) === projectId
+      );
+      sprint = projectSprints.find((s) => s.status === 'active') || projectSprints[projectSprints.length - 1] || null;
+    }
+
+    if (sprint) {
+      const targetSprintId = toId(sprint._id || sprint.id);
+      tasks = Array.from(devStore.tasks.values()).filter(
+        (t) => toId(t.sprintId) === targetSprintId && !t.isArchived
+      );
+    } else {
+      tasks = Array.from(devStore.tasks.values()).filter(
+        (t) =>
+          toId(t.workspaceId) === workspaceId &&
+          (!projectId || toId(t.projectId) === projectId) &&
+          !t.isArchived
+      );
+    }
+  }
+
+  const now = new Date();
+  const sprintName = sprint?.name || 'Current Iteration';
+  const sprintStatus = sprint?.status || 'active';
+  const startDate = sprint?.startDate ? new Date(sprint.startDate) : new Date(now.getTime() - 7 * 86400000);
+  const endDate = sprint?.endDate ? new Date(sprint.endDate) : new Date(now.getTime() + 7 * 86400000);
+  const totalDurationMs = Math.max(1, endDate.getTime() - startDate.getTime());
+  const elapsedMs = Math.max(0, now.getTime() - startDate.getTime());
+  const timeElapsedPercent = Math.min(100, Math.round((elapsedMs / totalDurationMs) * 100));
+  const daysRemaining = Math.max(0, Math.ceil((endDate.getTime() - now.getTime()) / 86400000));
+
+  let totalPoints = 0;
+  let completedPoints = 0;
+  let completedTasks = 0;
+  const rolloverRisks: any[] = [];
+  const completedHighlights: string[] = [];
+  let recentCommitsCount = 0;
+  let openPrsCount = 0;
+
+  for (const t of tasks) {
+    const pts = typeof t.storyPoints === 'number' ? t.storyPoints : 0;
+    totalPoints += pts;
+
+    if (t.vcsCommits && Array.isArray(t.vcsCommits)) {
+      recentCommitsCount += t.vcsCommits.length;
+    }
+    if (t.vcsPullRequests && Array.isArray(t.vcsPullRequests)) {
+      openPrsCount += t.vcsPullRequests.filter((p: any) => p.status === 'open' || !p.status).length;
+    }
+
+    if (t.status === 'done') {
+      completedPoints += pts;
+      completedTasks++;
+      if (completedHighlights.length < 5) {
+        completedHighlights.push(`${t.key ? t.key + ' ' : ''}${t.title}${pts ? ` (${pts} pts)` : ''}`);
+      }
+    } else {
+      const isBlocked = t.status === 'blocked' || (t.blockedBy && t.blockedBy.length > 0);
+      const isOverdue = t.dueDate && new Date(t.dueDate) < now;
+      const isHighEffort = pts >= 5;
+      const isUrgent = t.priority === 'urgent' || t.priority === 'high';
+
+      if (isBlocked || isOverdue || isHighEffort || isUrgent) {
+        const assigneeName =
+          t.assigneeId?.name || t.assigneeName || (t.assigneeId ? String(t.assigneeId) : 'Unassigned');
+        let reason = 'In-flight delivery risk';
+        if (isBlocked) reason = 'Flagged as blocked';
+        else if (isOverdue) reason = `Overdue (target: ${new Date(t.dueDate).toLocaleDateString()})`;
+        else if (isHighEffort) reason = `High story point weight (${pts} pts) with ${daysRemaining}d remaining`;
+        else if (isUrgent) reason = 'Urgent priority item pending completion';
+
+        rolloverRisks.push({
+          taskId: toId(t._id || t.id),
+          key: t.key,
+          title: t.title,
+          points: pts,
+          assigneeName,
+          reason,
+        });
+      }
+    }
+  }
+
+  const remainingPoints = Math.max(0, totalPoints - completedPoints);
+  const totalTasks = tasks.length;
+  const remainingTasks = Math.max(0, totalTasks - completedTasks);
+  const progressPercent =
+    totalPoints > 0
+      ? Math.round((completedPoints / totalPoints) * 100)
+      : totalTasks > 0
+      ? Math.round((completedTasks / totalTasks) * 100)
+      : 0;
+
+  let burndownStatus: 'on_track' | 'at_risk' | 'behind' = 'on_track';
+  if (progressPercent < timeElapsedPercent - 20) {
+    burndownStatus = 'behind';
+  } else if (progressPercent < timeElapsedPercent - 10) {
+    burndownStatus = 'at_risk';
+  }
+
+  // Heuristic recommendations
+  const recommendations: string[] = [];
+  if (rolloverRisks.length > 0) {
+    recommendations.push(
+      `Swarm on unblocking highest-risk task "${rolloverRisks[0].key || rolloverRisks[0].title}" to prevent rollover.`
+    );
+  }
+  if (burndownStatus === 'behind') {
+    recommendations.push(
+      `Sprint progress (${progressPercent}%) lags timeline elapsed (${timeElapsedPercent}%). Consider descoping lowest-priority items.`
+    );
+  } else if (burndownStatus === 'at_risk') {
+    recommendations.push('Velocity is close to schedule; focus on code reviews and testing to close open PRs.');
+  } else {
+    recommendations.push('Velocity is on target. Maintain cadence and begin grooming candidate items for the next sprint.');
+  }
+  if (openPrsCount > 0) {
+    recommendations.push(`Triage ${openPrsCount} open pull request(s) to accelerate done status.`);
+  } else {
+    recommendations.push('Ensure test coverage and deployment pipelines remain green.');
+  }
+
+  let aiSummary = '';
+  if (!isTest) {
+    try {
+      const prompt = `Sprint: "${sprintName}"
+Status: ${sprintStatus} | Days left: ${daysRemaining} | Progress: ${progressPercent}% (${completedPoints}/${totalPoints} pts, ${completedTasks}/${totalTasks} tasks)
+Burndown Health: ${burndownStatus} (Time elapsed: ${timeElapsedPercent}%)
+Completed Highlights: ${completedHighlights.join(', ') || 'None yet'}
+Rollover Risks: ${rolloverRisks.map((r) => `${r.key || r.title} (${r.points} pts, ${r.assigneeName}: ${r.reason})`).join('; ') || 'None'}
+VCS Activity: ${recentCommitsCount} commits, ${openPrsCount} open PRs.
+
+Write a concise 2-paragraph agile sprint digest evaluating sprint velocity, remaining scope, and delivery probability.`;
+      const llmResult = await callLlm(prompt, 'You are an agile delivery lead and technical scrum master.');
+      if (llmResult) {
+        aiSummary = llmResult.trim();
+      }
+    } catch {
+      // Fall through
+    }
+  }
+
+  if (!aiSummary) {
+    const healthBadge =
+      burndownStatus === 'on_track'
+        ? '🟢 On Track'
+        : burndownStatus === 'at_risk'
+        ? '🟡 At Risk'
+        : '🔴 Behind Schedule';
+
+    aiSummary = [
+      `### ⚡ Sprint Digest: ${sprintName}`,
+      `**Status:** ${sprintStatus} • **Progress:** ${progressPercent}% (${completedPoints}/${totalPoints} pts) • **Days Remaining:** ${daysRemaining}d • **Health:** ${healthBadge}`,
+      '',
+      `**Velocity & Progress:** ${completedTasks} of ${totalTasks} tasks completed. ${remainingTasks} tasks (${remainingPoints} pts) remain in scope across the remaining ${daysRemaining} days.`,
+      rolloverRisks.length > 0
+        ? `**Rollover Warning:** ${rolloverRisks.length} item(s) carry delivery risks due to blockers, high estimates, or impending due dates.`
+        : '**Rollover Warning:** No critical rollover risks flagged.',
+    ].join('\n');
+  }
+
+  return {
+    sprintId: sprint ? toId(sprint._id || sprint.id) : undefined,
+    sprintName,
+    status: sprintStatus,
+    progressPercent,
+    totalPoints,
+    completedPoints,
+    remainingPoints,
+    totalTasks,
+    completedTasks,
+    remainingTasks,
+    daysRemaining,
+    burndownStatus,
+    completedHighlights,
+    rolloverRisks,
+    recentCommitsCount,
+    openPrsCount,
+    aiSummary,
+    recommendations,
+  };
+}
+
 // ─── Daily Standup Assistant ──────────────────────────────────────────────────
 
 export async function generateDailyStandup(
   userId: string,
   workspaceId: string,
-  projectId?: string
+  projectId?: string,
+  options?: GenerateStandupOptions
 ): Promise<AiStandupResponse> {
+  const scope = options?.scope || 'user';
   const mongoOk = await isMongoAvailable();
-  let userTasks: any[] = [];
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
 
-  const query: any = {
-    workspaceId: oid(workspaceId),
-    assigneeId: oid(userId),
-  };
-  if (projectId) query.projectId = oid(projectId);
+  // 1. Sprint scope: delegate to generateSprintDigest
+  if (scope === 'sprint') {
+    const digest = await generateSprintDigest(userId, workspaceId, projectId, options?.sprintId);
+
+    const citations = digest.rolloverRisks.map((r) => ({
+      entityType: 'task',
+      entityId: r.taskId,
+      title: `${r.key ? r.key + ' ' : ''}${r.title}`,
+      url: projectId ? `/spaces/${workspaceId}/projects/${projectId}/tasks/${r.taskId}` : undefined,
+    }));
+
+    const formattedSummary = [
+      digest.aiSummary,
+      '',
+      '#### 🌟 Completed Highlights',
+      digest.completedHighlights.length
+        ? digest.completedHighlights.map((h) => `• ${h}`).join('\n')
+        : '• Backlog grooming and initial sprint setup',
+      '',
+      '#### ⚠️ Rollover Risks',
+      digest.rolloverRisks.length
+        ? digest.rolloverRisks.map((r) => `• **${r.key || r.title}** (${r.points || 0} pts, ${r.assigneeName}): ${r.reason}`).join('\n')
+        : '• None currently — all items progressing on schedule',
+      '',
+      '#### 💡 Tactical Recommendations',
+      digest.recommendations.map((rec, i) => `${i + 1}. ${rec}`).join('\n'),
+    ].join('\n');
+
+    return {
+      scope: 'sprint',
+      yesterday: digest.completedHighlights.map((h, i) => ({ taskId: `high-${i}`, title: h })),
+      today: digest.rolloverRisks.map((r) => ({ taskId: r.taskId, key: r.key, title: r.title })),
+      blockers: digest.rolloverRisks.filter((r) => r.reason.toLowerCase().includes('block')).map((r) => ({
+        taskId: r.taskId,
+        key: r.key,
+        title: r.title,
+        reason: r.reason,
+      })),
+      sprintDigest: digest,
+      summaryText: formattedSummary,
+      citations,
+    };
+  }
+
+  // 2. Team Scope
+  if (scope === 'team') {
+    let allTasks: any[] = [];
+    const membersList: Array<{ id: string; name: string; avatarUrl?: string }> = [];
+
+    if (mongoOk) {
+      await connectDB();
+      const query: any = { workspaceId: oid(workspaceId), isArchived: { $ne: true } };
+      if (projectId) query.projectId = oid(projectId);
+      allTasks = await Task.find(query)
+        .populate('assigneeId', 'name email avatarUrl')
+        .sort({ updatedAt: -1 })
+        .lean();
+
+      if (projectId) {
+        const pmDocs = await ProjectMember.find({ projectId: oid(projectId) })
+          .populate('userId', 'name email avatarUrl')
+          .lean();
+        for (const pm of pmDocs) {
+          const u = pm.userId as any;
+          if (u) {
+            membersList.push({
+              id: toId(u._id || u.id),
+              name: u.name || u.email || 'Team Member',
+              avatarUrl: u.avatarUrl,
+            });
+          }
+        }
+      }
+
+      if (membersList.length === 0) {
+        const wmDocs = await WorkspaceMember.find({ workspaceId: oid(workspaceId) })
+          .populate('userId', 'name email avatarUrl')
+          .limit(20)
+          .lean();
+        for (const wm of wmDocs) {
+          const u = wm.userId as any;
+          if (u) {
+            membersList.push({
+              id: toId(u._id || u.id),
+              name: u.name || u.email || 'Team Member',
+              avatarUrl: u.avatarUrl,
+            });
+          }
+        }
+      }
+    } else {
+      allTasks = Array.from(devStore.tasks.values()).filter(
+        (t) =>
+          toId(t.workspaceId) === workspaceId &&
+          (!projectId || toId(t.projectId) === projectId) &&
+          !t.isArchived
+      );
+
+      if (projectId) {
+        const pms = Array.from(devStore.projectMembers.values()).filter(
+          (m) => toId(m.projectId) === projectId
+        );
+        for (const m of pms) {
+          const u = devStore.users.get(toId(m.userId));
+          if (u) {
+            membersList.push({
+              id: toId(u._id || u.id),
+              name: u.name || u.email || 'Team Member',
+              avatarUrl: u.avatarUrl,
+            });
+          }
+        }
+      }
+
+      if (membersList.length === 0) {
+        const wms = Array.from(devStore.workspaceMembers.values()).filter(
+          (m) => toId(m.workspaceId) === workspaceId
+        );
+        for (const m of wms) {
+          const u = devStore.users.get(toId(m.userId));
+          if (u) {
+            membersList.push({
+              id: toId(u._id || u.id),
+              name: u.name || u.email || 'Team Member',
+              avatarUrl: u.avatarUrl,
+            });
+          }
+        }
+      }
+    }
+
+    const knownIds = new Set(membersList.map((m) => m.id));
+    for (const t of allTasks) {
+      const aId = toId(t.assigneeId?._id || t.assigneeId);
+      if (aId && aId !== 'undefined' && !knownIds.has(aId)) {
+        knownIds.add(aId);
+        const name = t.assigneeId?.name || t.assigneeName || `Member ${aId.slice(-4)}`;
+        membersList.push({ id: aId, name, avatarUrl: t.assigneeId?.avatarUrl });
+      }
+    }
+
+    if (membersList.length === 0) {
+      membersList.push({ id: userId, name: 'Current User' });
+    }
+
+    const teamMembers: AiStandupMemberSummary[] = [];
+    const citations: Array<{ entityType: string; entityId: string; title: string; url?: string }> = [];
+
+    for (const m of membersList) {
+      const memberTasks = allTasks.filter((t) => toId(t.assigneeId?._id || t.assigneeId) === m.id);
+
+      const yesterday = memberTasks
+        .filter((t) => t.status === 'done')
+        .slice(0, 4)
+        .map((t) => ({
+          taskId: toId(t._id || t.id),
+          key: t.key,
+          title: t.title,
+          points: t.storyPoints,
+        }));
+
+      const today = memberTasks
+        .filter((t) => t.status === 'in_progress' || t.status === 'todo')
+        .slice(0, 4)
+        .map((t) => ({
+          taskId: toId(t._id || t.id),
+          key: t.key,
+          title: t.title,
+          points: t.storyPoints,
+          priority: t.priority,
+        }));
+
+      const blockers = memberTasks
+        .filter((t) => t.status === 'blocked' || (t.blockedBy && t.blockedBy.length > 0))
+        .slice(0, 3)
+        .map((t) => ({
+          taskId: toId(t._id || t.id),
+          key: t.key,
+          title: t.title,
+          reason: 'Awaiting dependency resolution',
+        }));
+
+      for (const t of [...yesterday, ...today, ...blockers]) {
+        citations.push({
+          entityType: 'task',
+          entityId: t.taskId,
+          title: `${t.key ? t.key + ' ' : ''}${t.title}`,
+          url: projectId ? `/spaces/${workspaceId}/projects/${projectId}/tasks/${t.taskId}` : undefined,
+        });
+      }
+
+      teamMembers.push({
+        userId: m.id,
+        userName: m.name,
+        avatarUrl: m.avatarUrl,
+        yesterday,
+        today,
+        blockers,
+        summary: `${yesterday.length} done, ${today.length} in flight, ${blockers.length} blocked`,
+      });
+    }
+
+    const aggregatedDone = allTasks
+      .filter((t) => t.status === 'done')
+      .slice(0, 5)
+      .map((t) => ({ taskId: toId(t._id || t.id), key: t.key, title: t.title }));
+
+    const aggregatedToday = allTasks
+      .filter((t) => t.status === 'in_progress' || t.status === 'todo')
+      .slice(0, 5)
+      .map((t) => ({ taskId: toId(t._id || t.id), key: t.key, title: t.title }));
+
+    const aggregatedBlockers = allTasks
+      .filter((t) => t.status === 'blocked' || (t.blockedBy && t.blockedBy.length > 0))
+      .slice(0, 4)
+      .map((t) => ({
+        taskId: toId(t._id || t.id),
+        key: t.key,
+        title: t.title,
+        reason: 'Awaiting dependency resolution',
+      }));
+
+    let summaryText = '';
+    if (!isTest) {
+      try {
+        const teamPrompt = `Team Standup:
+Total members: ${teamMembers.length}
+Team Completed: ${aggregatedDone.map((t) => `${t.key || ''} ${t.title}`).join(', ')}
+Team In-Flight: ${aggregatedToday.map((t) => `${t.key || ''} ${t.title}`).join(', ')}
+Team Blockers: ${aggregatedBlockers.map((b) => `${b.key || ''} ${b.title}`).join(', ')}
+Per-member details:
+${teamMembers
+  .map(
+    (m) =>
+      `- ${m.userName}: Completed [${m.yesterday.map((y) => y.title).join(', ') || 'None'}], Working on [${m.today.map((t) => t.title).join(', ') || 'None'}], Blockers [${m.blockers.map((b) => b.title).join(', ') || 'None'}]`
+  )
+  .join('\n')}
+
+Format a clean markdown team standup digest with executive team progress, individual member rundown, and critical team blockers.`;
+
+        const llmRes = await callLlm(teamPrompt, 'You are an agile scrum master compiling a team standup.');
+        if (llmRes) summaryText = llmRes.trim();
+      } catch {
+        // Fallback
+      }
+    }
+
+    if (!summaryText) {
+      const memberBlocks = teamMembers
+        .map((m) => {
+          const y = m.yesterday.length
+            ? m.yesterday.map((t) => `  • ${t.key ? t.key + ' ' : ''}${t.title}`).join('\n')
+            : '  • Code reviews & backlog triage';
+          const tod = m.today.length
+            ? m.today.map((t) => `  • ${t.key ? t.key + ' ' : ''}${t.title}`).join('\n')
+            : '  • Sprint task execution';
+          const b = m.blockers.length
+            ? m.blockers.map((t) => `  • ⚠️ ${t.key ? t.key + ' ' : ''}${t.title} (${t.reason})`).join('\n')
+            : '  • None';
+
+          return `#### 👤 ${m.userName}\n**Yesterday:**\n${y}\n**Today:**\n${tod}\n**Blockers:**\n${b}`;
+        })
+        .join('\n\n');
+
+      summaryText = [
+        '### 👥 Team Standup Digest',
+        `**Team Overview:** ${allTasks.filter((t) => t.status === 'done').length} completed tasks, ${allTasks.filter((t) => t.status === 'in_progress').length} in flight, and ${aggregatedBlockers.length} blocker(s) flagged across ${teamMembers.length} active member(s).`,
+        '',
+        memberBlocks,
+        '',
+        aggregatedBlockers.length
+          ? `#### ⚠️ Critical Team Blockers\n${aggregatedBlockers.map((b) => `• **${b.key || b.title}**: ${b.reason}`).join('\n')}`
+          : '#### ✅ Team Health\nNo critical blockers across the team.',
+      ].join('\n');
+    }
+
+    return {
+      scope: 'team',
+      yesterday: aggregatedDone,
+      today: aggregatedToday,
+      blockers: aggregatedBlockers,
+      teamMembers,
+      summaryText,
+      citations,
+    };
+  }
+
+  // 3. User Scope (Default Personal Standup)
+  let userTasks: any[] = [];
 
   if (mongoOk) {
     await connectDB();
+    const query: any = {
+      workspaceId: oid(workspaceId),
+      assigneeId: oid(userId),
+      isArchived: { $ne: true },
+    };
+    if (projectId) query.projectId = oid(projectId);
     userTasks = await Task.find(query).sort({ updatedAt: -1 }).lean();
   } else {
     userTasks = Array.from(devStore.tasks.values()).filter(
       (t) =>
         toId(t.workspaceId) === workspaceId &&
         toId(t.assigneeId) === userId &&
-        (!projectId || toId(t.projectId) === projectId)
+        (!projectId || toId(t.projectId) === projectId) &&
+        !t.isArchived
     );
   }
 
   const yesterday = userTasks
     .filter((t) => t.status === 'done')
-    .slice(0, 4)
+    .slice(0, 5)
     .map((t) => ({ taskId: toId(t._id || t.id), key: t.key, title: t.title }));
 
   const today = userTasks
     .filter((t) => t.status === 'in_progress' || t.status === 'todo')
-    .slice(0, 4)
+    .slice(0, 5)
     .map((t) => ({ taskId: toId(t._id || t.id), key: t.key, title: t.title }));
 
   const blockers = userTasks
@@ -700,20 +1257,55 @@ export async function generateDailyStandup(
       reason: 'Awaiting dependency resolution',
     }));
 
-  const summaryText = [
-    '**Yesterday:**',
-    yesterday.length ? yesterday.map((t) => `• ${t.key || ''} ${t.title}`).join('\n') : '• Completed backlog grooming and code reviews',
-    '\n**Today:**',
-    today.length ? today.map((t) => `• ${t.key || ''} ${t.title}`).join('\n') : '• Reviewing open PRs and tackling high-priority sprint items',
-    '\n**Blockers:**',
-    blockers.length ? blockers.map((t) => `• ${t.key || ''} ${t.title} (${t.reason})`).join('\n') : '• None currently',
-  ].join('\n');
+  const citations: Array<{ entityType: string; entityId: string; title: string; url?: string }> = [];
+  for (const t of [...yesterday, ...today, ...blockers]) {
+    citations.push({
+      entityType: 'task',
+      entityId: t.taskId,
+      title: `${t.key ? t.key + ' ' : ''}${t.title}`,
+      url: projectId ? `/spaces/${workspaceId}/projects/${projectId}/tasks/${t.taskId}` : undefined,
+    });
+  }
+
+  let summaryText = '';
+  if (!isTest) {
+    try {
+      const userPrompt = `Generate a personal daily standup update based on:
+Completed yesterday: ${yesterday.map((t) => `${t.key || ''} ${t.title}`).join(', ') || 'No tasks closed yesterday'}
+Working on today: ${today.map((t) => `${t.key || ''} ${t.title}`).join(', ') || 'No tasks currently scheduled'}
+Blockers: ${blockers.map((t) => `${t.key || ''} ${t.title} (${t.reason})`).join(', ') || 'None'}
+
+Format with:
+**Yesterday:**
+**Today:**
+**Blockers:**
+Include a 1-line tactical focus recommendation at the end.`;
+
+      const llmRes = await callLlm(userPrompt, 'You are a software engineer formatting your daily standup.');
+      if (llmRes) summaryText = llmRes.trim();
+    } catch {
+      // Fallback
+    }
+  }
+
+  if (!summaryText) {
+    summaryText = [
+      '**Yesterday:**',
+      yesterday.length ? yesterday.map((t) => `• ${t.key ? t.key + ' ' : ''}${t.title}`).join('\n') : '• Completed backlog grooming and code reviews',
+      '\n**Today:**',
+      today.length ? today.map((t) => `• ${t.key ? t.key + ' ' : ''}${t.title}`).join('\n') : '• Reviewing open PRs and tackling high-priority sprint items',
+      '\n**Blockers:**',
+      blockers.length ? blockers.map((t) => `• ${t.key ? t.key + ' ' : ''}${t.title} (${t.reason})`).join('\n') : '• None currently',
+    ].join('\n');
+  }
 
   return {
+    scope: 'user',
     yesterday,
     today,
     blockers,
     summaryText,
+    citations,
   };
 }
 

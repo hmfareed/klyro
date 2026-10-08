@@ -1,5 +1,10 @@
 import { Job } from 'bullmq';
-import { generateMeetingSummary, generateDailyStandup, generateProjectSummary } from '@klyro/core';
+import {
+  generateMeetingSummary,
+  generateDailyStandup,
+  generateSprintDigest,
+  generateProjectSummary,
+} from '@klyro/core';
 
 export async function processAiJob(job: Job): Promise<any> {
   const { name, data } = job;
@@ -19,12 +24,31 @@ export async function processAiJob(job: Job): Promise<any> {
     }
 
     case 'ai.standup.generate': {
-      const { userId, workspaceId, projectId } = data;
+      const { userId, workspaceId, projectId, scope, sprintId, timeframeDays } = data;
       if (!userId || !workspaceId) {
         throw new Error('userId and workspaceId are required for standup job');
       }
-      const standup = await generateDailyStandup(userId, workspaceId, projectId);
-      return { status: 'completed', summary: standup.summaryText };
+      const standup = await generateDailyStandup(userId, workspaceId, projectId, {
+        scope,
+        sprintId,
+        timeframeDays,
+      });
+      return { status: 'completed', summary: standup.summaryText, scope: standup.scope };
+    }
+
+    case 'ai.sprint.digest': {
+      const { userId, workspaceId, projectId, sprintId } = data;
+      if (!userId || !workspaceId) {
+        throw new Error('userId and workspaceId are required for sprint digest job');
+      }
+      const digest = await generateSprintDigest(userId, workspaceId, projectId, sprintId);
+      return {
+        status: 'completed',
+        sprintName: digest.sprintName,
+        progress: digest.progressPercent,
+        burndownStatus: digest.burndownStatus,
+        summary: digest.aiSummary,
+      };
     }
 
     case 'ai.project.summary': {

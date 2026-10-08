@@ -21,6 +21,8 @@ import {
   ChevronDown,
   Folder,
   LayoutGrid,
+  Users,
+  Zap,
 } from 'lucide-react';
 import type {
   AiProjectSummaryResponse,
@@ -114,6 +116,7 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
   const [summaryData, setSummaryData] = useState<AiProjectSummaryResponse | null>(null);
   const [blockersData, setBlockersData] = useState<AiBlockersResponse | null>(null);
   const [standupData, setStandupData] = useState<AiStandupResponse | null>(null);
+  const [standupScope, setStandupScope] = useState<'user' | 'team' | 'sprint'>('user');
   const [breakdownData, setBreakdownData] = useState<AiTaskBreakdownResponse | null>(null);
   const [releaseData, setReleaseData] = useState<AiReleaseNotesResponse | null>(null);
 
@@ -185,15 +188,20 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
     }
   };
 
-  // 3. Fetch Standup
-  const handleGenerateStandup = async () => {
+  // 3. Fetch Standup & Sprint Digest
+  const handleGenerateStandup = async (overrideScope?: 'user' | 'team' | 'sprint') => {
+    const targetScope = overrideScope || standupScope;
     setIsLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/v1/ai/standup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceId, projectId: selectedProjectId }),
+        body: JSON.stringify({
+          workspaceId,
+          projectId: selectedProjectId || undefined,
+          scope: targetScope,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Failed to generate standup');
@@ -734,31 +742,184 @@ export function AiAssistantPanel({ workspaceId, projectId, onClose, onMeetingSch
           </div>
         )}
 
-        {/* ── 3. Standup Tab ── */}
+        {/* ── 3. Standup & Digest Tab ── */}
         {activeTab === 'standup' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Daily Standup Digest</h4>
-                <p className="text-[11px] text-slate-500">Auto-generated from your completed and in-flight tasks.</p>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-ink-primary">Daily Standup & Sprint Digest</h4>
+                <p className="text-[11px] text-slate-500">Auto-synthesized from completed tasks, PRs, and sprint health.</p>
               </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleGenerateStandup()}
+                  disabled={isLoading}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                >
+                  {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calendar className="w-3.5 h-3.5" />}
+                  <span>Generate</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Scope switcher pills */}
+            <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-surface border border-slate-200 dark:border-line-soft rounded-lg">
               <button
-                onClick={handleGenerateStandup}
-                disabled={isLoading}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                type="button"
+                onClick={() => {
+                  setStandupScope('user');
+                  if (standupData && standupData.scope !== 'user') handleGenerateStandup('user');
+                }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition ${
+                  standupScope === 'user'
+                    ? 'bg-white dark:bg-surface-hover text-slate-900 dark:text-ink-primary shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
               >
-                {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calendar className="w-3.5 h-3.5" />}
-                <span>Generate</span>
+                <span>👤 My Standup</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStandupScope('team');
+                  if (standupData && standupData.scope !== 'team') handleGenerateStandup('team');
+                }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition ${
+                  standupScope === 'team'
+                    ? 'bg-white dark:bg-surface-hover text-slate-900 dark:text-ink-primary shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                <span>👥 Team Standup</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStandupScope('sprint');
+                  if (standupData && standupData.scope !== 'sprint') handleGenerateStandup('sprint');
+                }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition ${
+                  standupScope === 'sprint'
+                    ? 'bg-white dark:bg-surface-hover text-slate-900 dark:text-ink-primary shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                <span>⚡ Sprint Digest</span>
               </button>
             </div>
 
             {standupData && (
-              <div className="space-y-3">
+              <div className="space-y-4">
+                {/* Sprint Digest Special View */}
+                {standupData.scope === 'sprint' && standupData.sprintDigest && (
+                  <div className="p-3.5 bg-amber-500/5 border border-amber-500/20 rounded-xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900 dark:text-ink-primary">
+                            {standupData.sprintDigest.sprintName || 'Current Sprint'}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                              standupData.sprintDigest.burndownStatus === 'on_track'
+                                ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
+                                : standupData.sprintDigest.burndownStatus === 'at_risk'
+                                ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
+                                : 'bg-red-500/10 text-red-600 border border-red-500/20'
+                            }`}
+                          >
+                            {standupData.sprintDigest.burndownStatus === 'on_track'
+                              ? '🟢 On Track'
+                              : standupData.sprintDigest.burndownStatus === 'at_risk'
+                              ? '🟡 At Risk'
+                              : '🔴 Behind Schedule'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          {standupData.sprintDigest.daysRemaining} days remaining in cycle
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-sm font-bold text-slate-900 dark:text-ink-primary">
+                          {standupData.sprintDigest.progressPercent}%
+                        </span>
+                        <p className="text-[10px] text-slate-500">
+                          {standupData.sprintDigest.completedPoints} / {standupData.sprintDigest.totalPoints} pts
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div className="w-full h-2 bg-slate-200 dark:bg-surface-hover rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
+                        style={{ width: `${Math.min(100, standupData.sprintDigest.progressPercent)}%` }}
+                      />
+                    </div>
+
+                    {/* 3 Metric Pills */}
+                    <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                      <div className="p-2 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-lg">
+                        <div className="text-xs font-bold text-slate-900 dark:text-ink-primary">
+                          {standupData.sprintDigest.completedTasks}/{standupData.sprintDigest.totalTasks}
+                        </div>
+                        <div className="text-[10px] text-slate-500">Tasks Done</div>
+                      </div>
+                      <div className="p-2 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-lg">
+                        <div className="text-xs font-bold text-amber-600">
+                          {standupData.sprintDigest.rolloverRisks.length}
+                        </div>
+                        <div className="text-[10px] text-slate-500">Rollover Risks</div>
+                      </div>
+                      <div className="p-2 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-lg">
+                        <div className="text-xs font-bold text-slate-900 dark:text-ink-primary">
+                          {standupData.sprintDigest.recentCommitsCount || 0}
+                        </div>
+                        <div className="text-[10px] text-slate-500">Commits / PRs</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Team Members Card List in Team View */}
+                {standupData.scope === 'team' && standupData.teamMembers && standupData.teamMembers.length > 0 && (
+                  <div className="space-y-2">
+                    <h5 className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                      Team Member Breakdown ({standupData.teamMembers.length})
+                    </h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {standupData.teamMembers.map((member) => (
+                        <div
+                          key={member.userId}
+                          className="p-2.5 bg-white dark:bg-surface border border-slate-200 dark:border-line-soft rounded-xl space-y-1.5 shadow-sm"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-ink-primary truncate">
+                              👤 {member.userName}
+                            </span>
+                            {member.blockers.length > 0 && (
+                              <span className="text-[10px] font-medium text-red-600 bg-red-500/10 px-1.5 py-0.5 rounded">
+                                {member.blockers.length} blocked
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                            <span>✅ {member.yesterday.length} done</span>
+                            <span>⏳ {member.today.length} in flight</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Formatted Markdown Box ready to copy */}
                 <div className="relative p-4 bg-slate-50 dark:bg-surface/60 border border-slate-200 dark:border-line-soft rounded-xl font-mono text-xs text-slate-800 dark:text-slate-600 whitespace-pre-wrap leading-relaxed">
                   <button
                     onClick={() => copyToClipboard(standupData.summaryText)}
-                    className="absolute top-3 right-3 p-1.5 bg-white dark:bg-surface-hover border border-slate-200 dark:border-line rounded-lg text-slate-600 dark:text-slate-500 hover:bg-slate-50 shadow-sm"
-                    title="Copy Standup"
+                    className="absolute top-3 right-3 p-1.5 bg-white dark:bg-surface-hover border border-slate-200 dark:border-line rounded-lg text-slate-600 dark:text-slate-500 hover:bg-slate-50 shadow-sm transition"
+                    title="Copy for Slack / Teams"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>

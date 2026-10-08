@@ -5,6 +5,7 @@ import {
   generateProjectSummary,
   identifyProjectBlockers,
   generateDailyStandup,
+  generateSprintDigest,
   breakdownTaskWithAi,
   assistWritingWithAi,
   generateReleaseNotesWithAi,
@@ -37,6 +38,7 @@ export type AiIntent =
   | 'project_summary'
   | 'blockers'
   | 'standup'
+  | 'sprint_digest'
   | 'task_breakdown'
   | 'writing_assist'
   | 'release_notes'
@@ -69,6 +71,10 @@ export function detectIntent(message: string): AiIntent {
     /\bcreate a task\b/i.test(m)
   ) {
     return 'create_task';
+  }
+
+  if (/\b(sprint (digest|summary|report|health|burndown|velocity|status)|sprint status|sprint health|sprint digest|sprint burndown)\b/i.test(m)) {
+    return 'sprint_digest';
   }
 
   if (/\b(summar(ize|y)|overview|status|progress|how (are|is) (we|it) doing|project (status|update))\b/.test(m)) {
@@ -398,13 +404,42 @@ export async function processAiChatMessage(
           break;
         }
 
-        case 'standup': {
-          const result = await generateDailyStandup(
+        case 'sprint_digest': {
+          const result = await generateSprintDigest(
             userId,
             input.workspaceId || '',
             input.projectId || undefined
           );
+          answer =
+            result.aiSummary +
+            '\n\n' +
+            '#### 💡 Tactical Recommendations\n' +
+            result.recommendations.map((r, i) => `${i + 1}. ${r}`).join('\n');
+          citations = result.rolloverRisks.map((r) => ({
+            kind: 'task' as const,
+            id: r.taskId,
+            label: r.title,
+            key: r.key,
+          }));
+          break;
+        }
+
+        case 'standup': {
+          const isTeam = /\b(team|everyone|all members|whole team|project standup)\b/i.test(input.message);
+          const result = await generateDailyStandup(
+            userId,
+            input.workspaceId || '',
+            input.projectId || undefined,
+            { scope: isTeam ? 'team' : 'user' }
+          );
           answer = result.summaryText;
+          if (result.citations) {
+            citations = result.citations.map((c) => ({
+              kind: 'task' as const,
+              id: c.entityId,
+              label: c.title,
+            }));
+          }
           break;
         }
 
@@ -466,6 +501,8 @@ export async function processAiChatMessage(
     taskDraft,
   };
 }
+
+export const sendAiChatMessage = processAiChatMessage;
 
 /**
  * Streaming entry point: process a user chat message and stream tokens via Server-Sent Events.
@@ -598,12 +635,44 @@ export async function streamAiChatMessage(
           break;
         }
 
-        case 'standup': {
-          const result = await generateDailyStandup(
+        case 'sprint_digest': {
+          const result = await generateSprintDigest(
             userId,
             input.workspaceId || '',
             input.projectId || undefined
           );
+          const fullText =
+            result.aiSummary +
+            '\n\n' +
+            '#### 💡 Tactical Recommendations\n' +
+            result.recommendations.map((r, i) => `${i + 1}. ${r}`).join('\n');
+          citations = result.rolloverRisks.map((r) => ({
+            kind: 'task' as const,
+            id: r.taskId,
+            label: r.title,
+            key: r.key,
+          }));
+          answer = await simulateStreaming(fullText, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'standup': {
+          const isTeam = /\b(team|everyone|all members|whole team|project standup)\b/i.test(input.message);
+          const result = await generateDailyStandup(
+            userId,
+            input.workspaceId || '',
+            input.projectId || undefined,
+            { scope: isTeam ? 'team' : 'user' }
+          );
+          if (result.citations) {
+            citations = result.citations.map((c) => ({
+              kind: 'task' as const,
+              id: c.entityId,
+              label: c.title,
+            }));
+          }
           answer = await simulateStreaming(result.summaryText, async (chunk) => {
             await onEvent({ type: 'chunk', text: chunk });
           });
