@@ -25,7 +25,6 @@ import {
   Sun,
   Moon,
   MoreHorizontal,
-  Star,
   ChevronDown,
   ChevronUp,
   ChevronsUp,
@@ -44,6 +43,8 @@ import {
 import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
+import { useBookmarks } from '@/components/spaces/lib/BookmarksContext';
+import { BookmarkedSection } from '@/components/bookmarks/BookmarkedSection';
 import { KanbanBoard } from '@/components/workspace/KanbanBoard';
 import { TaskDetailModal } from '@/components/workspace/TaskDetailModal';
 import { CreateTaskModal } from '@/components/workspace/CreateTaskModal';
@@ -1351,16 +1352,17 @@ export default function WorkspaceDashboard() {
   const canCreateSpace = !selectedOrgId || canOrg(selectedOrg, 'space.create');
   const canCreateProject = !selectedOrgId || canOrg(selectedOrg, 'project.create');
 
-  // Jira sidebar: starred spaces (persisted) + "More spaces" overflow.
-  const [starredIds, setStarredIds] = useState<string[]>(() => {
-    try {
-      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('klyro:starredSpaces') : null;
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
+  // Jira sidebar: bookmarked spaces + "More spaces" overflow. Stars come from the
+  // shared bookmark store rather than a local key, so they survive across
+  // browsers and line up with the top-level Bookmarks section below.
+  const { bookmarks, toggle: toggleBookmark } = useBookmarks();
+  const starredIds = useMemo(
+    () =>
+      bookmarks
+        .filter((b) => b.resourceType === 'project')
+        .map((b) => String(b.resourceId)),
+    [bookmarks],
+  );
   const [spacesExpanded, setSpacesExpanded] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('klyro:spacesExpanded') !== 'collapsed';
@@ -1437,14 +1439,18 @@ export default function WorkspaceDashboard() {
     });
   }, [currentProject]);
   const toggleStarredSpace = (id: string) => {
-    setStarredIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        window.localStorage.setItem('klyro:starredSpaces', JSON.stringify(next));
-      } catch {
-        /* storage unavailable */
-      }
-      return next;
+    const proj = displayProjects.find((p) => spaceIdOf(p) === id);
+    const workspaceId = String(proj?.workspaceId || '');
+    if (!workspaceId) return;
+    toggleBookmark({
+      workspaceId,
+      resourceType: 'project',
+      resourceId: id,
+      title: proj?.name || 'Space',
+      subtitle: proj?.key ? `Space ${proj.key}` : undefined,
+      url: `/spaces/${id}`,
+    }).catch(() => {
+      /* the store rolls the optimistic update back on its own */
     });
   };
   const spaceIdOf = (p: any) => String(p.id || p._id);
@@ -1458,8 +1464,16 @@ export default function WorkspaceDashboard() {
   const unstarredSpaces = displayProjects.filter((p) => !starredIds.includes(spaceIdOf(p)));
   const recentSpace =
     recentSpaceIds.map((id) => displayProjects.find((p) => spaceIdOf(p) === id)).find(Boolean) || null;
-  const listedUnstarred =
-    spacesView === 'all' ? unstarredSpaces : spacesView === 'recent' && recentSpace ? [recentSpace] : [];
+  // The top-level Bookmarks section owns the "what you've bookmarked" view, so
+  // the Spaces list only needs the bookmarked set to honour its own filter mode.
+  const listedSpaces =
+    spacesView === 'all'
+      ? unstarredSpaces
+      : spacesView === 'starred'
+        ? starredSpaces
+        : recentSpace
+          ? [recentSpace]
+          : [];
 
   // Jira-style list directory: resolve assignee/reporter ids to people.
   const spaceUserById = useMemo(() => {
@@ -1649,6 +1663,18 @@ export default function WorkspaceDashboard() {
                     </button>
                   );
                 })}
+
+                {/* Bookmarks — lives inside this <nav> so it inherits the exact
+                    padding, gap, and rhythm of the rows above it. */}
+                <BookmarkedSection
+                  variant="workspace"
+                  spaces={displayProjects.map((p: any) => ({
+                    id: spaceIdOf(p),
+                    name: p.name,
+                    key: p.key,
+                    color: p.color,
+                  }))}
+                />
               </nav>
 
               {/* Spaces — inline expandable nav group (row + collapsible projects) */}
@@ -1725,7 +1751,7 @@ export default function WorkspaceDashboard() {
                   </button>
                 </div>
 
-                {/* Spaces List — starred section + capped recents + More spaces */}
+                {/* Spaces List — capped recents + More spaces */}
                 {spacesExpanded && (
                 <div className="ml-4 min-h-0 max-h-80 space-y-1 overflow-y-auto pb-3">
                   {displayProjects.length === 0 ? (
@@ -1759,67 +1785,12 @@ export default function WorkspaceDashboard() {
                     </div>
                   ) : (
                     <>
-                      {spacesView !== 'recent' && starredSpaces.length > 0 && (
-                        <div className="space-y-1">
-                          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-                            Starred
-                          </p>
-                          {starredSpaces.map((proj) => {
-                            const pid = spaceIdOf(proj);
-                            const isSelected =
-                              String(currentProject?.id || currentProject?._id) === pid &&
-                              activeNav === 'Spaces';
-                            return (
-                              <div
-                                key={pid}
-                                className={`group w-full flex items-center gap-2 px-3 py-[7px] rounded-lg text-[13px] font-medium transition ${
-                                  isSelected
-                                    ? 'bg-[#E9F2FF] text-[#0C66E4] font-semibold dark:bg-blue-950 dark:text-blue-200'
-                                    : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-900'
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setCurrentProject(proj);
-                                    setProjectFilter(proj.id || proj._id);
-                                    setActiveNav('Spaces');
-                                  }}
-                                  className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                                >
-                                  <div
-                                    className="w-5 h-5 rounded-md flex items-center justify-center font-bold text-[10px] text-white shrink-0 shadow-sm"
-                                    style={{ backgroundColor: proj.color || getSpaceColor(proj.name || proj.key || 'S') }}
-                                  >
-                                    {(proj.key ? proj.key.slice(0, 2) : proj.name ? proj.name.slice(0, 1) : 'S').toUpperCase()}
-                                  </div>
-                                  <span className="truncate flex-1">{proj.name}</span>
-                                  {isSharedSpace(proj) && (
-                                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-violet-100 dark:bg-violet-950/50 text-violet-600 dark:text-violet-300 shrink-0">
-                                      Shared
-                                    </span>
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleStarredSpace(pid)}
-                                  aria-label={`Unstar ${proj.name}`}
-                                  title="Unstar"
-                                  className="p-1 rounded text-amber-500 hover:text-amber-600 transition shrink-0"
-                                >
-                                  <Star className="w-3.5 h-3.5 fill-current" />
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {spacesView === 'all' && listedUnstarred.length > 0 && (
+                      {spacesView === 'all' && listedSpaces.length > 0 && (
                         <p className="px-3 pt-1 text-[13px] font-medium text-slate-500 dark:text-zinc-400">
                           Recent
                         </p>
                       )}
-                      {listedUnstarred.map((proj) => {
+                      {listedSpaces.map((proj) => {
                         const pid = spaceIdOf(proj);
                         const isSelected =
                           String(currentProject?.id || currentProject?._id) === pid &&
@@ -1858,11 +1829,15 @@ export default function WorkspaceDashboard() {
                             <button
                               type="button"
                               onClick={() => toggleStarredSpace(pid)}
-                              aria-label={`Star ${proj.name}`}
-                              title="Star"
-                              className="p-1 rounded text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-amber-500 transition shrink-0"
+                              aria-label={`${starredIds.includes(pid) ? 'Remove from' : 'Add to'} bookmarks: ${proj.name}`}
+                              title={starredIds.includes(pid) ? 'Remove from bookmarks' : 'Add to bookmarks'}
+                              className={`p-1 rounded transition shrink-0 hover:text-amber-500 ${
+                                starredIds.includes(pid)
+                                  ? 'text-amber-500'
+                                  : 'text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100'
+                              }`}
                             >
-                              <Star className="w-3.5 h-3.5" />
+                              <Bookmark className={`w-3.5 h-3.5 ${starredIds.includes(pid) ? 'fill-current' : ''}`} />
                             </button>
                           </div>
                         );
@@ -1884,7 +1859,7 @@ export default function WorkspaceDashboard() {
                       )}
                       {spacesView === 'starred' && starredSpaces.length === 0 && (
                         <p className="px-3 py-2 text-[11px] text-slate-400 dark:text-zinc-500">
-                          No starred spaces yet. Hover a space and click the star to pin it here.
+                          No bookmarked spaces yet. Hover a space and click the bookmark to pin it here.
                         </p>
                       )}
                       {spacesView === 'recent' && !recentSpace && (

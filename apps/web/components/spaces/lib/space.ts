@@ -138,7 +138,6 @@ export const workItemHref = (spaceId: string, itemId: string) =>
 export const primaryNav = [
   { key: 'home', label: 'Home', href: '/workspace' },
   { key: 'spaces', label: 'Spaces', href: '/spaces' },
-  { key: 'bookmarks', label: 'Saved Items', href: '#saved' },
   { key: 'projects', label: 'Projects', href: '/projects' },
   { key: 'milestones', label: 'Milestones', href: '/workspace?tab=Milestones' },
   { key: 'roadmaps', label: 'Roadmaps', href: '/workspace?tab=Roadmaps' },

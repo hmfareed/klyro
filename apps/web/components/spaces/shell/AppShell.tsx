@@ -7,7 +7,6 @@ import { Loader2 } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { Sidebar, MobileSidebarDrawer } from './Sidebar';
 import { SpacesProvider, useSpaces } from '../lib/SpacesContext';
-import { BookmarksProvider } from '../lib/BookmarksContext';
 import { CreateSpaceDialog } from '../dialogs/CreateSpaceDialog';
 import { AiCopilotDrawer } from '@/components/ai/AiCopilotDrawer';
 
@@ -195,9 +194,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SpacesProvider>
-      <BookmarksProvider>
-        <ShellFrame>{children}</ShellFrame>
-      </BookmarksProvider>
+      <ShellFrame>{children}</ShellFrame>
     </SpacesProvider>
   );
 }
