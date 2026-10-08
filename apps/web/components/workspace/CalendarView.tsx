@@ -5,7 +5,7 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
-  Video,
+  Users,
   CheckSquare,
   Clock,
   Plus,
@@ -193,7 +193,7 @@ export function CalendarView({
               onClick={onScheduleMeeting}
               className="flex items-center gap-1 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-xs transition"
             >
-              <Video className="w-3.5 h-3.5" />
+              <Users className="w-3.5 h-3.5" />
               <span>Schedule Sync</span>
             </button>
           )}
@@ -271,7 +271,7 @@ export function CalendarView({
                       className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 truncate flex items-center gap-1 transition"
                       title={m.title}
                     >
-                      <Video className="w-2.5 h-2.5 flex-shrink-0" />
+                      <Users className="w-2.5 h-2.5 flex-shrink-0" />
                       <span className="truncate">{m.title}</span>
                     </div>
                   ))}
@@ -336,7 +336,7 @@ export function CalendarView({
               {/* Meetings on this day */}
               <div className="space-y-3">
                 <h4 className="font-bold text-slate-800 flex items-center gap-1.5 text-xs">
-                  <Video className="w-3.5 h-3.5 text-purple-600" />
+                  <Users className="w-3.5 h-3.5 text-purple-600" />
                   <span>Meetings ({selectedDayEvents.meetings.length})</span>
                 </h4>
 

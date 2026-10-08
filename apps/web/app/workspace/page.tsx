@@ -2592,27 +2592,8 @@ export default function WorkspaceDashboard() {
                 projects={displayProjects}
                 teams={orgTeams}
                 members={members}
-                onStartMeeting={(params) => {
+                onStartMeeting={() => {
                   setActiveNav('Meetings');
-                  if (params?.title) {
-                    const wsId = currentWorkspace.id || currentWorkspace._id;
-                    fetch('/api/v1/meetings/instant', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        workspaceId: wsId,
-                        projectId: params.projectId,
-                        title: params.title,
-                      }),
-                    })
-                      .then((r) => r.json())
-                      .then((res) => {
-                        if (res.data) {
-                          setMeetings((prev) => [res.data, ...prev]);
-                        }
-                      })
-                      .catch(() => {});
-                  }
                 }}
                 onSelectTask={(taskKeyOrId) => {
                   const found = tasks.find(

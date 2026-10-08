@@ -61,7 +61,7 @@ const STATIC_NAV_ITEMS: GlobalSearchResultItem[] = [
   { id: 'nav-projects', title: 'Portfolio Projects', subtitle: 'Cross-space portfolio view', url: '/projects', category: 'navigation', icon: 'Layers' },
   { id: 'nav-people', title: 'People & Teams', subtitle: 'Member directory & user profiles', url: '/people', category: 'navigation', icon: 'User' },
   { id: 'nav-roadmaps', title: 'Roadmaps & Milestones', subtitle: 'Strategic Gantt and dependency canvas', url: '/spaces', category: 'navigation', icon: 'MapPin' },
-  { id: 'nav-meetings', title: 'Meetings & Huddles', subtitle: 'Video calls, agenda & transcripts', url: '/spaces', category: 'navigation', icon: 'Video' },
+  { id: 'nav-meetings', title: 'Meetings & Agendas', subtitle: 'Agendas, minutes, decisions & action items', url: '/spaces', category: 'navigation', icon: 'Calendar' },
   { id: 'nav-channels', title: 'Channels & Chat', subtitle: 'Real-time team communication', url: '/workspace', category: 'navigation', icon: 'Hash' },
   { id: 'nav-settings', title: 'Workspace Settings', subtitle: 'Account, members, custom fields & billing', url: '/settings', category: 'navigation', icon: 'Settings' },
   { id: 'nav-appearance', title: 'Appearance & Theme', subtitle: 'Color mode and visual preferences', url: '/settings/appearance', category: 'navigation', icon: 'Monitor' },
