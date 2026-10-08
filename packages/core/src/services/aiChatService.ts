@@ -10,9 +10,17 @@ import {
   generateReleaseNotesWithAi,
   callLlmPublic,
   callLlmWithHistory,
+  callLlmWithHistoryStream,
+  simulateStreaming,
   type LlmMessage,
 } from './aiService';
-import type { AiChatMessageInput, AiChatResponse, AiEventDraft, AiTaskDraft } from '@klyro/types';
+import type {
+  AiChatMessageInput,
+  AiChatResponse,
+  AiChatStreamEvent,
+  AiEventDraft,
+  AiTaskDraft,
+} from '@klyro/types';
 
 
 function toOid(id?: string | null): mongoose.Types.ObjectId | null {
@@ -48,7 +56,7 @@ export function detectIntent(message: string): AiIntent {
   // Calendar / Meeting scheduling intent
   if (
     /\b(schedule|book|set up|plan|organize)\b.*\b(meeting|event|sync|standup|call|calendar|retro|retrospective|review|session)\b/i.test(m) ||
-    /\b(add to|put on)\b.*\bcalendar\b/i.test(m) ||
+    /\b(add|put)\b.*\b(to|on)\b.*\bcalendar\b/i.test(m) ||
     /\bcalendar event\b/i.test(m)
   ) {
     return 'schedule_event';
@@ -66,7 +74,7 @@ export function detectIntent(message: string): AiIntent {
   if (/\b(summar(ize|y)|overview|status|progress|how (are|is) (we|it) doing|project (status|update))\b/.test(m)) {
     return 'project_summary';
   }
-  if (/\b(block(er|ed|ing)|stuck|at risk|overdue|risk|delay|behind)\b/.test(m)) {
+  if (/\b(block(ers?|ed|ing)|stuck|at risk|overdue|risk|delay|behind)\b/.test(m)) {
     return 'blockers';
   }
   if (/\b(standup|stand(\s|-)up|daily|yesterday|today|what did (i|we)|scrum)\b/.test(m)) {
@@ -459,6 +467,230 @@ export async function processAiChatMessage(
   };
 }
 
+/**
+ * Streaming entry point: process a user chat message and stream tokens via Server-Sent Events.
+ * 1. Emits { type: 'start', intent }
+ * 2. Emits { type: 'chunk', text } on every token (realtime LLM stream or typewriter effect)
+ * 3. Persists conversation and messages to MongoDB / devStore
+ * 4. Emits { type: 'done', conversationId, messageId, answer, intent, citations, eventDraft, taskDraft }
+ * 5. Returns the complete structured AiChatResponse
+ */
+export async function streamAiChatMessage(
+  userId: string,
+  input: AiChatMessageInput,
+  onEvent: (event: AiChatStreamEvent) => void | Promise<void>
+): Promise<AiChatResponse> {
+  const hasAttachments = !!input.attachments && input.attachments.some((a) => a.text);
+  const intent: AiIntent = hasAttachments ? 'freeform' : detectIntent(input.message);
+  const isProjectAware = input.projectAware !== false;
+
+  await onEvent({ type: 'start', intent });
+
+  let answer = '';
+  let citations: AiChatResponse['citations'] = [];
+  let eventDraft: AiEventDraft | null = null;
+  let taskDraft: AiTaskDraft | null = null;
+
+  try {
+    const fastAnswer = !hasAttachments ? getFastPathResponse(input.message) : null;
+    if (fastAnswer) {
+      answer = await simulateStreaming(fastAnswer, async (chunk) => {
+        await onEvent({ type: 'chunk', text: chunk });
+      });
+    } else if (!isProjectAware && intent !== 'writing_assist') {
+      const { allMessages, systemPrompt } = await buildFreeformChatContext(userId, input);
+      answer = await callLlmWithHistoryStream(allMessages, systemPrompt, async (chunk) => {
+        await onEvent({ type: 'chunk', text: chunk });
+      });
+    } else {
+      switch (intent) {
+        case 'create_task': {
+          const result = await draftTaskProposal(
+            userId,
+            input.workspaceId || '',
+            input.message,
+            input.projectId || undefined
+          );
+          taskDraft = result.taskDraft;
+          citations = result.citations;
+          answer = await simulateStreaming(result.answer, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'schedule_event': {
+          const { draftMeetingSchedule } = await import('./aiMeetingService');
+          const result = await draftMeetingSchedule(
+            userId,
+            input.workspaceId || '',
+            input.message,
+            input.projectId || undefined
+          );
+          eventDraft = result.eventDraft;
+          citations = [
+            {
+              kind: 'meeting' as const,
+              id: 'draft-meeting',
+              label: result.eventDraft.title,
+            },
+          ];
+          answer = await simulateStreaming(result.answer, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'project_summary': {
+          if (!input.projectId) {
+            answer = await simulateStreaming(
+              'Please open or select a project first so I can summarize it for you.',
+              async (chunk) => {
+                await onEvent({ type: 'chunk', text: chunk });
+              }
+            );
+            break;
+          }
+          const result = await generateProjectSummary(userId, input.projectId);
+          const fullText = result.summary + '\n\n' + result.highlights.map((h) => `• ${h}`).join('\n');
+          citations = result.citations.map((c) => ({
+            kind: 'task' as const,
+            id: c.id,
+            label: c.title,
+            key: c.key,
+          }));
+          answer = await simulateStreaming(fullText, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'blockers': {
+          if (!input.projectId) {
+            answer = await simulateStreaming(
+              'Please open or select a project first so I can analyze blockers.',
+              async (chunk) => {
+                await onEvent({ type: 'chunk', text: chunk });
+              }
+            );
+            break;
+          }
+          const result = await identifyProjectBlockers(userId, input.projectId);
+          let fullText = '';
+          if (result.blockers.length === 0) {
+            fullText = `No blockers detected. Overall risk level is **${result.riskLevel}**. The sprint looks healthy!`;
+          } else {
+            fullText =
+              `Found **${result.blockers.length} blocker(s)** — Risk level: **${result.riskLevel}**\n\n` +
+              result.blockers
+                .map((b) => `• **${b.taskKey || b.title}**: ${b.reason} → _${b.suggestedAction}_`)
+                .join('\n');
+          }
+          citations = result.blockers.map((b) => ({
+            kind: 'task' as const,
+            id: b.taskId,
+            label: b.title,
+            key: b.taskKey,
+          }));
+          answer = await simulateStreaming(fullText, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'standup': {
+          const result = await generateDailyStandup(
+            userId,
+            input.workspaceId || '',
+            input.projectId || undefined
+          );
+          answer = await simulateStreaming(result.summaryText, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'release_notes': {
+          if (!input.projectId) {
+            answer = await simulateStreaming(
+              'Please open or select a project first so I can generate release notes.',
+              async (chunk) => {
+                await onEvent({ type: 'chunk', text: chunk });
+              }
+            );
+            break;
+          }
+          const result = await generateReleaseNotesWithAi(userId, { projectId: input.projectId });
+          answer = await simulateStreaming(result.markdown, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'writing_assist': {
+          const result = await assistWritingWithAi(userId, {
+            text: input.message,
+            action: 'improve',
+          });
+          answer = await simulateStreaming(result.result, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+
+        case 'freeform':
+        case 'task_search':
+        case 'meeting_summary':
+        default: {
+          const { allMessages, systemPrompt } = await buildFreeformChatContext(userId, input);
+          answer = await callLlmWithHistoryStream(allMessages, systemPrompt, async (chunk) => {
+            await onEvent({ type: 'chunk', text: chunk });
+          });
+          break;
+        }
+      }
+    }
+  } catch (err: any) {
+    answer = `I encountered an unexpected issue while processing your request: ${err.message}. Please try again.`;
+    await onEvent({ type: 'chunk', text: answer });
+  }
+
+  // Persist conversation and messages to DB
+  const { conversationId, messageId } = await persistConversation(
+    userId,
+    input,
+    intent,
+    answer,
+    citations,
+    eventDraft,
+    taskDraft
+  );
+
+  const doneEvent: AiChatStreamEvent = {
+    type: 'done',
+    conversationId,
+    messageId,
+    answer,
+    intent,
+    citations,
+    eventDraft,
+    taskDraft,
+    createdAt: new Date().toISOString(),
+  };
+
+  await onEvent(doneEvent);
+
+  return {
+    conversationId,
+    messageId,
+    answer,
+    intent,
+    citations,
+    eventDraft,
+    taskDraft,
+  };
+}
+
 
 /**
  * Appends attached file contents to a user message for the LLM.
@@ -528,21 +760,18 @@ async function loadConversationMemory(
 }
 
 /**
- * Handles general freeform questions about the workspace.
- * Builds a light permission-scoped context, loads conversation history from DB,
- * then calls the LLM with the full multi-turn message array.
+ * Builds the complete system prompt, workspace context, and multi-turn message history
+ * for freeform conversational chat.
  */
-async function freeformWorkspaceChat(
+async function buildFreeformChatContext(
   userId: string,
   input: AiChatMessageInput
-): Promise<string> {
+): Promise<{ allMessages: LlmMessage[]; systemPrompt: string }> {
   const isProjectAware = input.projectAware !== false;
-  // 1. Gather live workspace context for the system prompt if projectAware is enabled
   const contextSections: string[] = [];
 
   if (isProjectAware) {
     try {
-      // A. Gather meetings / calendar
       if (input.workspaceId) {
         const { getWorkspaceMeetings } = await import('./meetingService');
         const meetings = await getWorkspaceMeetings(input.workspaceId, {
@@ -560,7 +789,6 @@ async function freeformWorkspaceChat(
         }
       }
 
-      // B. Gather active tasks if project or workspace is available
       if (input.projectId) {
         const { getProjectTasks } = await import('./taskService');
         const res = await getProjectTasks(input.projectId, { limit: 10 }).catch(() => null);
@@ -608,8 +836,6 @@ Guidelines:
     : `You are Mako, an intelligent coding and technical pair-programming assistant.
 Your name is Mako. Workspace and project context injection is currently turned off by the user. Answer questions directly, clearly, and concisely in Markdown as an expert software engineer and technical copilot.`) + memoryBlock;
 
-
-  // 2. Load prior messages from this conversation for multi-turn memory
   const historyMessages: LlmMessage[] = [];
   if (input.conversationId) {
     try {
@@ -619,7 +845,6 @@ Your name is Mako. Workspace and project context injection is currently turned o
         const { AiMessage } = await import('@klyro/db');
         const convOid = toOid(input.conversationId);
         if (convOid) {
-          // Load last 12 messages (6 turns) for context — keeps token usage reasonable
           const priorDesc = await AiMessage.find({ conversationId: convOid })
             .sort({ createdAt: -1 })
             .limit(12)
@@ -638,13 +863,24 @@ Your name is Mako. Workspace and project context injection is currently turned o
     }
   }
 
-  // 3. Append the current user message to form the complete history
   const allMessages: LlmMessage[] = [
     ...historyMessages,
     { role: 'user', content: withAttachments(input.message, input.attachments) },
   ];
 
-  // 4. Call the LLM with the full history
+  return { allMessages, systemPrompt };
+}
+
+/**
+ * Handles general freeform questions about the workspace.
+ * Builds a light permission-scoped context, loads conversation history from DB,
+ * then calls the LLM with the full multi-turn message array.
+ */
+async function freeformWorkspaceChat(
+  userId: string,
+  input: AiChatMessageInput
+): Promise<string> {
+  const { allMessages, systemPrompt } = await buildFreeformChatContext(userId, input);
   const answer = await callLlmWithHistory(allMessages, systemPrompt);
   return answer || "I'm Mako, here to help with your projects, tasks, and meetings. Could you clarify what you'd like to check?";
 }

@@ -3379,6 +3379,7 @@ export const AiChatMessageInputSchema = z.object({
   projectId: z.string().nullish(),      // allows undefined, null, or string
   projectAware: z.boolean().nullish(),  // allows toggling project/workspace context awareness
   attachments: z.array(AiAttachmentInputSchema).max(5).nullish(), // files attached to this message (pre-extracted text)
+  stream: z.boolean().nullish(),         // requests Server-Sent Events (SSE) streaming
 });
 export type AiChatMessageInput = z.infer<typeof AiChatMessageInputSchema>;
 
@@ -3424,6 +3425,22 @@ export interface AiChatResponse {
   eventDraft?: AiEventDraft | null;
   taskDraft?: AiTaskDraft | null;
 }
+
+export type AiChatStreamEvent =
+  | { type: 'start'; intent?: string }
+  | { type: 'chunk'; text: string }
+  | {
+      type: 'done';
+      conversationId: string;
+      messageId: string;
+      answer: string;
+      intent?: string;
+      citations?: AiCitationRef[];
+      eventDraft?: AiEventDraft | null;
+      taskDraft?: AiTaskDraft | null;
+      createdAt?: string;
+    }
+  | { type: 'error'; error: string };
 
 export const AiConversationListInputSchema = z.object({
   workspaceId: z.string().nullish(),

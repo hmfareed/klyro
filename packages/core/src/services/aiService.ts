@@ -339,6 +339,143 @@ export async function callLlmWithHistory(
   return null;
 }
 
+async function parseOpenAiSseStream(
+  body: any,
+  onChunk: (chunk: string) => void | Promise<void>
+): Promise<string> {
+  let accumulated = '';
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const dataStr = trimmed.slice(5).trim();
+      if (dataStr === '[DONE]') continue;
+      try {
+        const json = JSON.parse(dataStr);
+        const token = json.choices?.[0]?.delta?.content;
+        if (token) {
+          accumulated += token;
+          await onChunk(token);
+        }
+      } catch {}
+    }
+  }
+  return accumulated;
+}
+
+/**
+ * Simulates a realistic token streaming effect for instant / pre-generated responses,
+ * ensuring users get the same smooth typewriter visual feedback in dev/testing environments.
+ */
+export async function simulateStreaming(
+  fullText: string,
+  onChunk: (chunk: string) => void | Promise<void>,
+  delayMs?: number
+): Promise<string> {
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+  const effectiveDelay = delayMs !== undefined ? delayMs : (isTest ? 0 : 8);
+  const tokens = fullText.match(/\S+\s*|\s+/g) || [fullText];
+  for (const token of tokens) {
+    await onChunk(token);
+    if (effectiveDelay > 0) {
+      await new Promise((r) => setTimeout(r, effectiveDelay));
+    }
+  }
+  return fullText;
+}
+
+/**
+ * Multi-turn streaming LLM call. Streams tokens as they arrive from LLM providers
+ * (NVIDIA NIM, OpenAI) or falls back to simulated typewriter streaming.
+ */
+export async function callLlmWithHistoryStream(
+  messages: LlmMessage[],
+  systemPrompt: string | undefined,
+  onChunk: (chunk: string) => void | Promise<void>
+): Promise<string> {
+  const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+  const nvidiaKey = getEnvVar('NVIDIA_API_KEY');
+  const nvidiaModel = getEnvVar('NVIDIA_MODEL') || 'meta/llama-3.2-11b-vision-instruct';
+  const openaiKey = getEnvVar('OPENAI_API_KEY');
+
+  if (isTest && !nvidiaKey && !openaiKey) {
+    return simulateStreaming(
+      "I'm Mako, your developer platform assistant. I can help summarize projects, track blockers, break down work items, or inspect sprint progress. How can I assist you today?",
+      onChunk,
+      0
+    );
+  }
+
+  const sysContent = systemPrompt || 'You are Mako, Klyro\'s developer platform assistant.';
+  const fullMessages = [
+    { role: 'system' as const, content: sysContent },
+    ...messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+  ];
+
+  // 1. NVIDIA NIM (streaming)
+  if (nvidiaKey) {
+    try {
+      const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${nvidiaKey}` },
+        body: JSON.stringify({
+          model: nvidiaModel,
+          messages: fullMessages,
+          temperature: 0.4,
+          max_tokens: 2000,
+          stream: true,
+        }),
+      });
+      if (res.ok && res.body) {
+        const text = await parseOpenAiSseStream(res.body, onChunk);
+        if (text) return text;
+      }
+    } catch (err: any) {
+      console.error('[aiService] NVIDIA NIM streaming error:', err?.message);
+    }
+  }
+
+  // 2. OpenAI (streaming)
+  if (openaiKey) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: fullMessages,
+          temperature: 0.4,
+          stream: true,
+        }),
+      });
+      if (res.ok && res.body) {
+        const text = await parseOpenAiSseStream(res.body, onChunk);
+        if (text) return text;
+      }
+    } catch (err: any) {
+      console.error('[aiService] OpenAI streaming error:', err?.message);
+    }
+  }
+
+  // 3. Fallback: non-streaming call then simulated typewriter stream
+  const nonStream = await callLlmWithHistory(messages, systemPrompt);
+  const fallbackText =
+    nonStream ||
+    "I'm Mako, your developer platform assistant. I can help summarize projects, track blockers, break down work items, or inspect sprint progress. How can I assist you today?";
+
+  return simulateStreaming(fallbackText, onChunk);
+}
+
 // ─── Project Summary ──────────────────────────────────────────────────────────
 
 
