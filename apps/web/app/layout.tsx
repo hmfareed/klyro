@@ -4,6 +4,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
 import { BookmarksProvider } from '@/components/spaces/lib/BookmarksContext';
+import { BookmarksDrawerHost } from '@/components/bookmarks/BookmarksDrawerHost';
 import { getCurrentUser } from '@/lib/session';
 import { themeInitScript } from '@/lib/theme';
 
@@ -63,7 +64,10 @@ export default async function RootLayout({
           {/* Starred state is global: both the AppShell sidebar and the
               standalone /workspace sidebar read from it. */}
           <AuthProvider>
-            <BookmarksProvider>{children}</BookmarksProvider>
+            <BookmarksProvider>
+              {children}
+              <BookmarksDrawerHost />
+            </BookmarksProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

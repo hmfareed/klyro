@@ -24,9 +24,11 @@ import {
   WORK_ITEM_TYPES,
   WORK_PRIORITIES,
   WORK_STATUSES,
+  workItemHref,
   type Member,
   type WorkItem,
 } from '../lib/space';
+import { BookmarkToggle } from '@/components/bookmarks/BookmarkToggle';
 
 interface Comment {
   id: string;
@@ -211,6 +213,14 @@ export function WorkItemDrawer({
               <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
               <span className="font-medium">Ask Mako</span>
             </button>
+            <BookmarkToggle
+              workspaceId={draft.workspaceId}
+              resourceType="task"
+              resourceId={String(draft.id)}
+              title={draft.title}
+              subtitle={draft.key}
+              url={workItemHref(draft.projectId || spaceId, String(draft.id))}
+            />
             <button
               type="button"
               onClick={onClose}

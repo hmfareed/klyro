@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
-  Star,
   X,
   Search,
   CheckSquare,
@@ -75,11 +74,16 @@ export function BookmarksDrawer({
 
   // Fetch bookmarks
   const fetchBookmarks = useCallback(async () => {
-    if (!workspaceId) return;
     setLoading(true);
     try {
       const url = new URL('/api/v1/bookmarks', window.location.origin);
-      url.searchParams.set('workspaceId', workspaceId);
+      if (workspaceId) {
+        url.searchParams.set('workspaceId', workspaceId);
+      } else {
+        // No active workspace (e.g. /workspace, which has no TopBar to derive one
+        // from) — fall back to the cross-workspace list the sidebar uses.
+        url.searchParams.set('scope', 'all');
+      }
       if (selectedTab !== 'all') {
         url.searchParams.set('resourceType', selectedTab);
       }
@@ -169,7 +173,7 @@ export function BookmarksDrawer({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Saved Items"
+      aria-label="Bookmarks"
       className="fixed inset-0 z-[125] flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
@@ -181,11 +185,11 @@ export function BookmarksDrawer({
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-zinc-800">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 flex items-center justify-center text-amber-500">
-              <Star className="w-4 h-4 fill-amber-400" />
+              <BookmarkIcon className="w-4 h-4 fill-amber-400" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
-                Saved Items
+                Bookmarks
                 {totalCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                     {totalCount}
@@ -214,7 +218,7 @@ export function BookmarksDrawer({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter saved items..."
+              placeholder="Filter bookmarks..."
               className="w-full bg-white dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700/80 rounded-xl pl-9 pr-8 py-1.5 text-xs text-slate-800 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
             />
             {query && (
@@ -258,20 +262,20 @@ export function BookmarksDrawer({
           {loading && bookmarks.length === 0 ? (
             <div className="py-20 flex flex-col items-center justify-center text-slate-400">
               <Loader2 className="w-6 h-6 animate-spin mb-2 text-amber-500" />
-              <p className="text-xs">Loading saved items...</p>
+              <p className="text-xs">Loading bookmarks...</p>
             </div>
           ) : bookmarks.length === 0 ? (
             <div className="py-24 text-center px-4">
               <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 flex items-center justify-center mx-auto mb-3 text-amber-500">
-                <Star className="w-6 h-6 fill-amber-400/30 text-amber-500" />
+                <BookmarkIcon className="w-6 h-6 fill-amber-400/30 text-amber-500" />
               </div>
               <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">
-                {query ? 'No matching bookmarks' : 'No saved items yet'}
+                {query ? 'No matching bookmarks' : 'No bookmarks yet'}
               </h3>
               <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1 max-w-xs mx-auto">
                 {query
                   ? `No bookmarks match "${query}". Try a different filter.`
-                  : 'Click the star icon on any task, space, meeting, or file to save it here for fast access.'}
+                  : 'Click the bookmark icon on any task, space, meeting, or file to pin it here for fast access.'}
               </p>
             </div>
           ) : (
@@ -319,7 +323,7 @@ export function BookmarksDrawer({
                       title="Remove bookmark"
                       className="p-1 rounded-md text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/60 transition"
                     >
-                      <Star className="w-4 h-4 fill-amber-400" />
+                      <BookmarkIcon className="w-4 h-4 fill-amber-400" />
                     </button>
                     <ExternalLink className="w-3.5 h-3.5 text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 transition" />
                   </div>

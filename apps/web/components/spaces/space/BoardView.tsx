@@ -7,7 +7,8 @@ import { Avatar, UnassignedAvatar } from '../ui/Avatar';
 import { PriorityBadge, statusTone } from '../ui/Badge';
 import { EmptyState, ErrorState, PermissionDenied, Skeleton } from '../ui/States';
 import { apiFetch, apiFetchEnvelope, isOverdue } from '../lib/api';
-import { type Member, type WorkItem } from '../lib/space';
+import { type Member, workItemHref, type WorkItem } from '../lib/space';
+import { BookmarkToggle } from '@/components/bookmarks/BookmarkToggle';
 import { CreateWorkItemDialog } from '../dialogs/CreateWorkItemDialog';
 import { cn } from '@/lib/utils';
 
@@ -68,6 +69,16 @@ function Card({
             {item.title}
           </p>
         </div>
+        <BookmarkToggle
+          workspaceId={item.workspaceId}
+          resourceType="task"
+          resourceId={String(item.id)}
+          title={item.title}
+          subtitle={item.key}
+          url={workItemHref(item.projectId ?? '', String(item.id))}
+          size="sm"
+          className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+        />
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-5">
