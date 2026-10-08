@@ -3334,7 +3334,7 @@ AiConversationSchema.index({ workspaceId: 1, userId: 1, updatedAt: -1 });
 // citations: references to tasks/meetings/projects used in answer
 // -------------------------------------------------------------
 export interface IAiMessageCitation {
-  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project';
+  kind: 'task' | 'meeting' | 'roadmap' | 'comment' | 'file' | 'project' | 'deployment' | 'vcs';
   id: string;
   label: string;
   key?: string;
@@ -3347,7 +3347,9 @@ export interface IAiMessageDocument extends Document {
   intent?: string;
   citations?: IAiMessageCitation[];
   eventDraft?: any;
+  taskDraft?: any;
   scheduledMeeting?: any;
+  createdTask?: any;
   attachments?: { name: string; mimeType: string; size: number; text: string }[];
   createdAt: Date;
   updatedAt: Date;
@@ -3361,14 +3363,16 @@ const AiMessageSchema = new Schema<IAiMessageDocument>(
     intent: { type: String, default: null },
     citations: [
       {
-        kind: { type: String, enum: ['task', 'meeting', 'roadmap', 'comment', 'file', 'project'], required: true },
+        kind: { type: String, enum: ['task', 'meeting', 'roadmap', 'comment', 'file', 'project', 'deployment', 'vcs'], required: true },
         id: { type: String, required: true },
         label: { type: String, required: true },
         key: { type: String },
       },
     ],
     eventDraft: { type: Schema.Types.Mixed, default: null },
+    taskDraft: { type: Schema.Types.Mixed, default: null },
     scheduledMeeting: { type: Schema.Types.Mixed, default: null },
+    createdTask: { type: Schema.Types.Mixed, default: null },
     attachments: [
       {
         name: { type: String, required: true },

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { connectDB, Task, Project, Meeting, Channel } from '@klyro/db';
+import { connectDB, Task, Project, Meeting, Channel, Roadmap, Deployment } from '@klyro/db';
 import { isMongoAvailable, devStore } from '../devStore';
 import { canReadProject, canReadMeeting, canReadWorkspace } from '../security/authorization';
 import { callLlmPublic } from './aiService';
@@ -157,6 +157,54 @@ export async function universalAiSearch(
       });
       contextLines.push(`[CHANNEL #${c.name}]: Topic: ${c.topic || 'General discussion'}`);
     }
+
+    // 5. Search Roadmaps in workspace (§11.4)
+    const roadmapQuery: any = {
+      $or: [{ title: searchRegex }, { description: searchRegex }],
+    };
+    if (wsValid) roadmapQuery.workspaceId = oid(workspaceId);
+    if (projValid) roadmapQuery.projectId = oid(input.projectId!);
+
+    const roadmaps = await Roadmap.find(roadmapQuery).limit(5).lean();
+    for (const r of roadmaps as any[]) {
+      results.push({
+        kind: 'roadmap',
+        id: toId(r._id || r.id),
+        title: r.title,
+        snippet: r.description ? String(r.description).slice(0, 140) : undefined,
+        relevance: 0.85,
+      });
+      citations.push({
+        kind: 'roadmap',
+        id: toId(r._id || r.id),
+        label: r.title,
+      });
+      contextLines.push(`[ROADMAP: ${r.title}]: ${r.description || 'Project roadmap strategy'}`);
+    }
+
+    // 6. Search Deployments in workspace (§11.4)
+    const deploymentQuery: any = {
+      $or: [{ branch: searchRegex }, { environment: searchRegex }, { commitSha: searchRegex }],
+    };
+    if (wsValid) deploymentQuery.workspaceId = oid(workspaceId);
+    if (projValid) deploymentQuery.projectId = oid(input.projectId!);
+
+    const deployments = await Deployment.find(deploymentQuery).limit(5).lean();
+    for (const d of deployments as any[]) {
+      results.push({
+        kind: 'deployment',
+        id: toId(d._id || d.id),
+        title: `Deployment: ${d.environment} (${d.status})`,
+        snippet: `Branch: ${d.branch || 'main'}, URL: ${d.url || 'pending'}`,
+        relevance: 0.8,
+      });
+      citations.push({
+        kind: 'deployment',
+        id: toId(d._id || d.id),
+        label: `${d.environment} (${d.status})`,
+      });
+      contextLines.push(`[DEPLOYMENT: ${d.environment} (${d.status}) on ${d.branch || 'main'}]: ${d.url || 'N/A'}`);
+    }
   } else {
     // Dev store in-memory search
     const tasks = Array.from(devStore.tasks.values())
@@ -173,6 +221,21 @@ export async function universalAiSearch(
       });
       citations.push({ kind: 'task', id: toId(t._id || t.id), label: t.title, key: t.key });
       contextLines.push(`[TASK ${t.key || ''}]: ${t.title}`);
+    }
+
+    const roadmaps = Array.from(devStore.roadmaps.values())
+      .filter((r) => (!workspaceId || toId(r.workspaceId) === workspaceId) && (r.title?.includes(q) || r.description?.includes(q)))
+      .slice(0, 5);
+    for (const r of roadmaps) {
+      results.push({
+        kind: 'roadmap',
+        id: toId(r._id || r.id),
+        title: r.title,
+        snippet: r.description?.slice(0, 100),
+        relevance: 0.85,
+      });
+      citations.push({ kind: 'roadmap', id: toId(r._id || r.id), label: r.title });
+      contextLines.push(`[ROADMAP]: ${r.title}`);
     }
   }
 

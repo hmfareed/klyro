@@ -31,6 +31,7 @@ import type {
   AiConversationSummary,
   AiMessageRecord,
   AiEventDraft,
+  AiTaskDraft,
 } from '@klyro/types';
 import { SharkAvatar } from './SharkAvatar';
 
@@ -46,6 +47,10 @@ interface ChatMessage {
   scheduledMeeting?: any | null;
   isScheduling?: boolean;
   scheduleError?: string | null;
+  taskDraft?: AiTaskDraft | null;
+  createdTask?: any | null;
+  isCreatingTask?: boolean;
+  createTaskError?: string | null;
   createdAt: string;
   isLoading?: boolean;
 }
@@ -60,6 +65,8 @@ interface AiChatPanelProps {
   externalShowHistory?: boolean;
   /** Fired after a draft is confirmed so parents (e.g. calendar) can refresh */
   onMeetingScheduled?: (meeting: any) => void;
+  /** Fired after a task draft is confirmed so parent task boards can refresh */
+  onTaskCreated?: (task: any) => void;
 }
 
 
@@ -89,6 +96,7 @@ const INTENT_META: Record<string, { label: string; icon: React.ElementType; colo
   release_notes:   { label: 'Release Notes',     icon: Sparkles,    color: 'text-indigo-500' },
   task_search:     { label: 'Search',            icon: Search,      color: 'text-cyan-500' },
   schedule_event:  { label: 'Calendar Schedule', icon: Calendar,    color: 'text-purple-600' },
+  create_task:     { label: 'Task Proposal',     icon: ListTodo,    color: 'text-emerald-500' },
   freeform:        { label: 'AI',                icon: Bot,         color: 'text-slate-500' },
 };
 
@@ -240,6 +248,7 @@ export function AiChatPanel({
   projectAware = true,
   externalShowHistory,
   onMeetingScheduled,
+  onTaskCreated,
 }: AiChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -313,6 +322,8 @@ export function AiChatPanel({
           citations: m.citations as AiChatResponse['citations'],
           eventDraft: m.eventDraft,
           scheduledMeeting: m.scheduledMeeting || null,
+          taskDraft: m.taskDraft || null,
+          createdTask: m.createdTask || null,
           createdAt: m.createdAt,
         }))
       );
@@ -429,6 +440,95 @@ export function AiChatPanel({
     }
   };
 
+  const confirmCreateTask = async (messageId: string, draft: AiTaskDraft) => {
+    if (!workspaceId) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                isCreatingTask: false,
+                createTaskError: 'Missing workspace context — please reopen Mako from your workspace and try again.',
+              }
+            : m
+        )
+      );
+      return;
+    }
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, isCreatingTask: true, createTaskError: null } : m
+      )
+    );
+
+    try {
+      const targetProjId = draft.projectId || projectId;
+      const endpoint = targetProjId
+        ? `/api/v1/projects/${targetProjId}/tasks`
+        : `/api/v1/workspaces/${workspaceId}/tasks`;
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: draft.title,
+          description: draft.description || '',
+          priority: draft.priority || 'medium',
+          dueDate: draft.dueDate || undefined,
+          projectId: targetProjId || undefined,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error?.message || json.error || 'Failed to create task');
+      }
+
+      const taskData = json.data;
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                isCreatingTask: false,
+                createdTask: taskData,
+              }
+            : m
+        )
+      );
+
+      try {
+        onTaskCreated?.(taskData);
+      } catch {
+        // best-effort
+      }
+
+      try {
+        fetch(`/api/v1/ai/messages/${messageId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ createdTask: taskData }),
+        }).catch(() => {});
+      } catch {
+        // best-effort
+      }
+    } catch (err: any) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                isCreatingTask: false,
+                createTaskError: err.message || 'Failed to create task',
+              }
+            : m
+        )
+      );
+    }
+  };
+
   const sendMessage = async (messageText?: string) => {
     const text = (messageText ?? input).trim();
     if (!text || isLoading) return;
@@ -485,6 +585,7 @@ export function AiChatPanel({
                 intent: data.intent,
                 citations: data.citations,
                 eventDraft: data.eventDraft,
+                taskDraft: data.taskDraft || null,
                 createdAt: new Date().toISOString(),
                 isLoading: false,
               }
@@ -875,6 +976,115 @@ export function AiChatPanel({
                                 <span>Join Meeting Room</span>
                               </a>
                             )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Interactive Task Proposal Card */}
+                    {(msg.taskDraft || msg.createdTask) && (
+                      <div className="w-full mt-2 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-gradient-to-b from-emerald-50/70 via-white to-white dark:from-emerald-950/20 dark:via-surface dark:to-surface p-3.5 shadow-sm space-y-2.5">
+                        <div className="flex items-center justify-between border-b border-emerald-100 dark:border-emerald-900/40 pb-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-300">
+                            <ListTodo className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                            <span>{msg.createdTask ? 'Task Created' : 'Proposed Task'}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border ${
+                                (msg.createdTask?.priority || msg.taskDraft?.priority) === 'urgent'
+                                  ? 'bg-red-50 text-red-600 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800'
+                                  : (msg.createdTask?.priority || msg.taskDraft?.priority) === 'high'
+                                  ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                              }`}
+                            >
+                              {(msg.createdTask?.priority || msg.taskDraft?.priority || 'medium')}
+                            </span>
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                msg.createdTask
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-slate-100 dark:bg-surface-elevated text-slate-600 dark:text-slate-300 border-slate-200 dark:border-line-soft'
+                              }`}
+                            >
+                              {msg.createdTask ? 'Added' : 'Pending'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-semibold text-slate-800 dark:text-zinc-100">
+                            {msg.createdTask?.title || msg.taskDraft?.title}
+                          </p>
+
+                          {/* Project & Due date badges */}
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400 pt-0.5">
+                            {(msg.createdTask?.projectName || msg.taskDraft?.projectName) && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-surface border border-slate-200 dark:border-line-soft">
+                                <Folder className="w-3 h-3 text-slate-400" />
+                                <span>{msg.createdTask?.projectName || msg.taskDraft?.projectName}</span>
+                              </span>
+                            )}
+                            {(msg.createdTask?.dueDate || msg.taskDraft?.dueDate) && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-surface border border-slate-200 dark:border-line-soft">
+                                <Clock className="w-3 h-3 text-slate-400" />
+                                <span>
+                                  Due{' '}
+                                  {new Date(
+                                    msg.createdTask?.dueDate || msg.taskDraft?.dueDate!
+                                  ).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                  })}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Create Task Error */}
+                          {msg.createTaskError && (
+                            <div className="p-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg text-[11px] text-red-700 dark:text-red-300 flex items-center gap-1.5">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{msg.createTaskError}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Card Actions */}
+                        {!msg.createdTask ? (
+                          <div className="pt-1 flex items-center gap-2">
+                            <button
+                              onClick={() => confirmCreateTask(msg.id, msg.taskDraft!)}
+                              disabled={msg.isCreatingTask}
+                              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+                            >
+                              {msg.isCreatingTask ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>Creating task...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>Confirm & Create Task</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="pt-1 flex items-center gap-2">
+                            <div className="flex-1 flex items-center justify-between py-1.5 px-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg text-xs text-emerald-800 dark:text-emerald-300">
+                              <span className="flex items-center gap-1.5 font-medium">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                Task successfully created in Klyro
+                              </span>
+                              {msg.createdTask.key && (
+                                <span className="font-mono font-bold text-[11px] bg-emerald-200/60 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded">
+                                  {msg.createdTask.key}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>

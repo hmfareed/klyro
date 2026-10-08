@@ -9,13 +9,14 @@ import {
   Check, Menu, SquarePen, PenSquare, Mic, Square,
   Volume2, VolumeX, Radio,
 } from 'lucide-react';
-import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft, AiAttachmentMeta } from '@klyro/types';
+import type { AiChatResponse, AiConversationSummary, AiMessageRecord, AiEventDraft, AiTaskDraft, AiAttachmentMeta } from '@klyro/types';
 import { SharkAvatar } from './SharkAvatar';
 
 interface ChatMessage {
   id: string; role: 'user' | 'assistant'; content: string; intent?: string;
   citations?: AiChatResponse['citations']; eventDraft?: AiEventDraft | null;
   scheduledMeeting?: any | null; isScheduling?: boolean; scheduleError?: string | null;
+  taskDraft?: AiTaskDraft | null; createdTask?: any | null; isCreatingTask?: boolean; createTaskError?: string | null;
   attachments?: AiAttachmentMeta[];
   createdAt: string; isLoading?: boolean;
 }
@@ -57,6 +58,7 @@ function cleanTextForSpeech(text: string): string {
 interface MakoFullscreenPageProps {
   workspaceId: string; projectId?: string; onClose: () => void;
   onMeetingScheduled?: (meeting: any) => void;
+  onTaskCreated?: (task: any) => void;
 }
 function formatRelativeTime(iso: string): string {
   const d = new Date(iso), diff = Date.now() - d.getTime();
@@ -84,6 +86,7 @@ const INTENT_META: Record<string,{label:string;icon:React.ElementType;color:stri
   release_notes:{label:'Release Notes',icon:Sparkles,color:'text-indigo-500'},
   task_search:{label:'Search',icon:Search,color:'text-cyan-500'},
   schedule_event:{label:'Calendar Schedule',icon:Calendar,color:'text-purple-600'},
+  create_task:{label:'Task Proposal',icon:ListTodo,color:'text-emerald-500'},
   freeform:{label:'Mako',icon:Sparkles,color:'text-violet-500'},
 };
 const CARDS = [
@@ -138,7 +141,7 @@ function RenderMessage({content}:{content:string}) {
   const blocks=parseBlocks(content);
   return (<div className="space-y-2">{blocks.map((b,i)=>b.type==='code'?(<div key={i} className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">{b.lang&&b.lang!=='text'&&(<div className="px-4 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-500 border-b border-slate-200 dark:border-slate-700">{b.lang}</div>)}<pre className="p-4 bg-slate-50 dark:bg-slate-900 overflow-x-auto"><code className="text-[12px] font-mono text-slate-800 dark:text-zinc-200 whitespace-pre">{b.body}</code></pre></div>):(<RenderLines key={i} lines={b.lines}/>))}</div>);
 }
-export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingScheduled}:MakoFullscreenPageProps) {
+export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingScheduled,onTaskCreated}:MakoFullscreenPageProps) {
   const [messages,setMessages]=useState<ChatMessage[]>([]);
   const [input,setInput]=useState('');
   const [isLoading,setIsLoading]=useState(false);
@@ -218,7 +221,13 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
     try{const r=await fetch(`/api/v1/ai/conversations/${id}`);if(!r.ok)return;
     const j=await r.json();const data=j.data as{conversation:AiConversationSummary;messages:AiMessageRecord[]};
     setConversationId(id);
-    setMessages(data.messages.map(m=>({id:m.id,role:m.role,content:m.content,intent:m.intent,citations:m.citations as AiChatResponse['citations'],eventDraft:m.eventDraft,scheduledMeeting:m.scheduledMeeting,attachments:m.attachments,createdAt:m.createdAt})));}catch{}
+    setMessages(data.messages.map(m=>({
+      id:m.id,role:m.role,content:m.content,intent:m.intent,
+      citations:m.citations as AiChatResponse['citations'],
+      eventDraft:m.eventDraft,scheduledMeeting:m.scheduledMeeting,
+      taskDraft:m.taskDraft || null,createdTask:m.createdTask || null,
+      attachments:m.attachments,createdAt:m.createdAt
+    })));}catch{}
   };
   const delConv=async(id:string,e:React.MouseEvent)=>{
     e.stopPropagation();
@@ -246,6 +255,35 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
       setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:false,scheduledMeeting:j.data}:m));
       try{onMeetingScheduled?.(j.data);}catch{}
     }catch(e:any){setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isScheduling:false,scheduleError:e.message||'Failed'}:m));}
+  };
+  const confirmTask=async(msgId:string,draft:AiTaskDraft)=>{
+    if(!workspaceId)return;
+    setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isCreatingTask:true,createTaskError:null}:m));
+    try{
+      const targetProj=draft.projectId||selProjId||projectId;
+      const endpoint=targetProj?`/api/v1/projects/${targetProj}/tasks`:`/api/v1/workspaces/${workspaceId}/tasks`;
+      const r=await fetch(endpoint,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          title:draft.title,
+          description:draft.description||'',
+          priority:draft.priority||'medium',
+          dueDate:draft.dueDate||undefined,
+          projectId:targetProj||undefined,
+        })
+      });
+      const j=await r.json();if(!r.ok)throw new Error(j.error?.message||j.error||'Failed');
+      setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isCreatingTask:false,createdTask:j.data}:m));
+      try{onTaskCreated?.(j.data);}catch{}
+      try{
+        fetch(`/api/v1/ai/messages/${msgId}`,{
+          method:'PATCH',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({createdTask:j.data}),
+        }).catch(()=>{});
+      }catch{}
+    }catch(e:any){setMessages(prev=>prev.map(m=>m.id===msgId?{...m,isCreatingTask:false,createTaskError:e.message||'Failed'}:m));}
   };
   const attachFiles=async(fileList:FileList|File[])=>{
     const files=Array.from(fileList);
@@ -427,6 +465,7 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
         intent: data.intent,
         citations: data.citations,
         eventDraft: data.eventDraft,
+        taskDraft: data.taskDraft || null,
         createdAt: new Date().toISOString(),
         isLoading: false
       } : m));
@@ -1029,6 +1068,97 @@ export function MakoFullscreenPage({workspaceId,projectId,onClose,onMeetingSched
                               {msg.isScheduling?<><Loader2 className="w-3.5 h-3.5 animate-spin"/><span>Scheduling...</span></>:<><Calendar className="w-3.5 h-3.5"/><span>Confirm and Add to Calendar</span></>}
                             </button>
                           ):msg.scheduledMeeting.roomName?(<a href={`/rooms/${msg.scheduledMeeting.roomName}`} target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[13px] font-semibold transition"><Video className="w-3.5 h-3.5"/><span>Join Meeting Room</span></a>):null}
+                        </div>
+                      )}
+                      {(msg.taskDraft||msg.createdTask)&&(
+                        <div className="w-full mt-2 rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-gradient-to-b from-emerald-50/80 to-white dark:from-emerald-950/20 dark:to-zinc-900 p-4 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between border-b border-emerald-100 dark:border-emerald-900/40 pb-2.5">
+                            <div className="flex items-center gap-1.5 text-[13px] font-bold text-emerald-900 dark:text-emerald-300">
+                              <ListTodo className="w-4 h-4 text-emerald-600 dark:text-emerald-400"/>
+                              <span>{msg.createdTask ? 'Task Created' : 'Proposed Task'}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full border ${
+                                  (msg.createdTask?.priority || msg.taskDraft?.priority) === 'urgent'
+                                    ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                                    : (msg.createdTask?.priority || msg.taskDraft?.priority) === 'high'
+                                    ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                                    : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                }`}
+                              >
+                                {(msg.createdTask?.priority || msg.taskDraft?.priority || 'medium')}
+                              </span>
+                              <span
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                                  msg.createdTask
+                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                                }`}
+                              >
+                                {msg.createdTask ? 'Confirmed' : 'Pending'}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="font-bold text-slate-900 dark:text-zinc-100">
+                            {msg.createdTask?.title || msg.taskDraft?.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600 dark:text-zinc-300">
+                            {(msg.createdTask?.projectName || msg.taskDraft?.projectName) && (
+                              <div className="flex items-center gap-1.5">
+                                <Folder className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                <span>{msg.createdTask?.projectName || msg.taskDraft?.projectName}</span>
+                              </div>
+                            )}
+                            {(msg.createdTask?.dueDate || msg.taskDraft?.dueDate) && (
+                              <div className="flex items-center gap-1.5">
+                                <Clock className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                <span>
+                                  Due {new Date(msg.createdTask?.dueDate || msg.taskDraft?.dueDate!).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                  })}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          {msg.createTaskError && (
+                            <div className="flex items-center gap-1.5 p-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-[12px] text-red-700 dark:text-red-300">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>{msg.createTaskError}</span>
+                            </div>
+                          )}
+                          {!msg.createdTask ? (
+                            <button
+                              onClick={() => confirmTask(msg.id, msg.taskDraft!)}
+                              disabled={msg.isCreatingTask}
+                              className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-[13px] font-semibold transition shadow-sm"
+                            >
+                              {msg.isCreatingTask ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>Creating task...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ListTodo className="w-3.5 h-3.5" />
+                                  <span>Confirm & Create Task</span>
+                                </>
+                              )}
+                            </button>
+                          ) : (
+                            <div className="w-full flex items-center justify-between p-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-xl text-[13px] text-emerald-800 dark:text-emerald-300">
+                              <span className="flex items-center gap-2 font-medium">
+                                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                Task successfully added to Klyro
+                              </span>
+                              {msg.createdTask.key && (
+                                <span className="font-mono font-bold text-xs bg-emerald-200/60 dark:bg-emerald-900/60 px-2 py-0.5 rounded-lg">
+                                  {msg.createdTask.key}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
                       {msg.citations&&msg.citations.length>0&&(
