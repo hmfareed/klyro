@@ -475,25 +475,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Hand Raise & Reactions
-  socket.on('meeting:raise-hand', (data: { meetingId: string; raised: boolean }) => {
-    if (!data?.meetingId) return;
-    io.to(`meeting:${data.meetingId}`).emit('meeting:hand-raised', {
-      meetingId: data.meetingId,
-      userId,
-      raised: Boolean(data.raised),
-    });
-  });
 
-  // Screen Share Status
-  socket.on('meeting:screen-share', (data: { meetingId: string; sharing: boolean }) => {
-    if (!data?.meetingId) return;
-    io.to(`meeting:${data.meetingId}`).emit('meeting:screen-share-changed', {
-      meetingId: data.meetingId,
-      userId,
-      sharing: Boolean(data.sharing),
-    });
-  });
 
   // Live Notes Sync
   socket.on('meeting:notes', async (data: { meetingId: string; notes: string }) => {

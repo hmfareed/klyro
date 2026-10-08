@@ -21,7 +21,6 @@ import {
   MapPin,
   Loader2,
   Calendar,
-  Video,
   FileText,
   StickyNote,
   GitBranch,
@@ -65,7 +64,7 @@ const CATEGORY_TABS: { id: GlobalSearchCategory | 'all'; label: string; icon: an
   { id: 'project', label: 'Spaces', icon: FolderGit2 },
   { id: 'person', label: 'People', icon: User },
   { id: 'milestone', label: 'Milestones', icon: Target },
-  { id: 'meeting', label: 'Meetings', icon: Video },
+  { id: 'meeting', label: 'Meetings', icon: Calendar },
   { id: 'file', label: 'Files', icon: FileText },
   { id: 'note', label: 'Notes', icon: StickyNote },
   { id: 'channel', label: 'Channels', icon: Hash },
@@ -93,7 +92,7 @@ const CATEGORY_LABELS: Record<GlobalSearchCategory, string> = {
   task: 'Tasks & Work Items',
   project: 'Spaces & Projects',
   milestone: 'Milestones',
-  meeting: 'Meetings & Calls',
+  meeting: 'Meetings & Agendas',
   person: 'Members & People',
   file: 'Files & Attachments',
   note: 'Sticky Notes',
@@ -112,7 +111,7 @@ const CATEGORY_ICONS: Record<GlobalSearchCategory, any> = {
   person: User,
   roadmap: MapPin,
   milestone: Target,
-  meeting: Video,
+  meeting: Calendar,
   file: FileText,
   note: StickyNote,
   repository: GitBranch,
@@ -838,7 +837,7 @@ function ItemGlyph({ item, isSelected }: { item: GlobalSearchResultItem; isSelec
             : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60'
         }`}
       >
-        <Video className="w-4 h-4" />
+        <Calendar className="w-4 h-4" />
       </div>
     );
   }

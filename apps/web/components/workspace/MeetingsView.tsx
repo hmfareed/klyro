@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-  Video,
   Plus,
   Calendar,
   Clock,
@@ -20,10 +19,7 @@ import {
   Trash2,
   CheckSquare,
   Sparkles,
-  Zap,
 } from 'lucide-react';
-import { MeetingLobby } from '@/components/meetings/MeetingLobby';
-import { LiveMeetingRoom } from '@/components/meetings/LiveMeetingRoom';
 
 interface MeetingsViewProps {
   currentWorkspace?: any;
@@ -43,14 +39,6 @@ export function MeetingsView({
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterProject, setFilterProject] = useState<string>('all');
   const [selectedMeeting, setSelectedMeeting] = useState<any | null>(null);
-
-  // Live call & lobby states
-  const [inLobbyMeeting, setInLobbyMeeting] = useState<any | null>(null);
-  const [activeMeetingInCall, setActiveMeetingInCall] = useState<{
-    meeting: any;
-    settings: { isMuted: boolean; isVideoOff: boolean };
-  } | null>(null);
-  const [creatingInstant, setCreatingInstant] = useState(false);
 
   // New agenda and action item local inputs in drawer
   const [newAgendaText, setNewAgendaText] = useState('');
@@ -256,31 +244,6 @@ export function MeetingsView({
     }
   };
 
-  // Start Instant Huddle
-  const handleStartInstantMeeting = async () => {
-    if (!wsId) return;
-    try {
-      setCreatingInstant(true);
-      const res = await fetch('/api/v1/meetings/instant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workspaceId: wsId,
-          title: `Instant Huddle (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
-        }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        setMeetings((prev) => [json.data, ...prev]);
-        setInLobbyMeeting(json.data);
-      }
-    } catch (err) {
-      console.error('Failed to create instant meeting:', err);
-    } finally {
-      setCreatingInstant(false);
-    }
-  };
-
   // Filter meetings
   const filtered = meetings.filter((m) => {
     const matchStatus = filterStatus === 'all' || m.status === filterStatus;
@@ -288,68 +251,24 @@ export function MeetingsView({
     return matchStatus && matchProject;
   });
 
-  // 1. If currently in live meeting call, render the immersive LiveMeetingRoom
-  if (activeMeetingInCall) {
-    const mId = activeMeetingInCall.meeting.id || activeMeetingInCall.meeting._id;
-    return (
-      <div className="fixed inset-0 z-50 bg-slate-950">
-        <LiveMeetingRoom
-          meetingId={mId}
-          projectId={activeMeetingInCall.meeting.projectId}
-          initialSettings={activeMeetingInCall.settings}
-          onLeave={() => {
-            setActiveMeetingInCall(null);
-            fetchMeetings();
-            onRefreshMeetings?.();
-          }}
-        />
-      </div>
-    );
-  }
-
-  // 2. If in pre-join meeting lobby, render MeetingLobby
-  if (inLobbyMeeting) {
-    return (
-      <div className="bg-slate-950 rounded-3xl overflow-hidden shadow-2xl p-4 sm:p-6 min-h-[580px]">
-        <MeetingLobby
-          meeting={inLobbyMeeting}
-          onJoin={(settings) => {
-            setActiveMeetingInCall({ meeting: inLobbyMeeting, settings });
-            setInLobbyMeeting(null);
-          }}
-          onCancel={() => setInLobbyMeeting(null)}
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       {/* 1. Header & Quick Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Team Meetings & Syncs</h2>
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Team Meetings & Agendas</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Coordinate video standups, sprint planning, architectural reviews, and action items.
+            Coordinate sprint planning, architectural reviews, agendas, minutes, decisions, and action items.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
-            disabled={creatingInstant}
-            onClick={handleStartInstantMeeting}
-            className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm transition disabled:opacity-50"
-          >
-            <Zap className="w-3.5 h-3.5 fill-white" />
-            <span>{creatingInstant ? 'Starting...' : 'Instant Huddle'}</span>
-          </button>
-          <button
-            type="button"
             onClick={onScheduleMeeting}
-            className="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-semibold shadow-xs transition"
+            className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-semibold shadow-xs transition"
           >
-            <Plus className="w-4 h-4 text-slate-500" />
+            <Plus className="w-4 h-4 text-white" />
             <span>Schedule Meeting</span>
           </button>
         </div>
@@ -465,34 +384,21 @@ export function MeetingsView({
               {/* Bottom Actions */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
                 <span className="text-xs font-semibold text-primary group-hover:underline flex items-center gap-1">
-                  <span>View Details</span>
+                  <span>View Details & Agenda</span>
                   <ArrowRight className="w-3 h-3" />
                 </span>
 
-                {isLive ? (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setInLobbyMeeting(m);
-                    }}
-                    className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    <span>Join Call</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleUpdateStatus(m.id || m._id, 'live');
-                      setInLobbyMeeting(m);
-                    }}
-                    className="px-3 py-1 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1"
-                  >
-                    <Play className="w-3 h-3" />
-                    <span>Start</span>
-                  </button>
-                )}
+                <span
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                    isLive
+                      ? 'bg-amber-50 text-amber-700'
+                      : isEnded
+                      ? 'bg-slate-100 text-slate-600'
+                      : 'bg-blue-50 text-primary'
+                  }`}
+                >
+                  {isLive ? 'In Progress' : isEnded ? 'Concluded' : 'Scheduled'}
+                </span>
               </div>
             </div>
           );
@@ -500,7 +406,7 @@ export function MeetingsView({
 
         {filtered.length === 0 && (
           <div className="col-span-full py-16 text-center bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
-            <Video className="w-10 h-10 text-slate-300 mx-auto" />
+            <Calendar className="w-10 h-10 text-slate-300 mx-auto" />
             <h4 className="text-sm font-bold text-slate-700">No meetings found</h4>
             <p className="text-xs text-slate-400 max-w-sm mx-auto">
               Schedule planning syncs, standups, or backlog reviews with your team.
@@ -566,44 +472,35 @@ export function MeetingsView({
                 </div>
               </div>
 
-              {/* Live Meeting Controls */}
+              {/* Meeting Status & Lifecycle */}
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-slate-800">Video Call Session</span>
-                  <p className="text-[11px] text-slate-500">LiveKit audio/video bridge</p>
+                  <span className="font-bold text-slate-800">Meeting Status</span>
+                  <p className="text-[11px] text-slate-500">Track discussion and session progress</p>
                 </div>
                 <div className="flex items-center gap-2">
                   {selectedMeeting.status === 'live' ? (
-                    <>
-                      <button
-                        onClick={() => {
-                          setInLobbyMeeting(selectedMeeting);
-                          setSelectedMeeting(null);
-                        }}
-                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
-                      >
-                        <Video className="w-3.5 h-3.5" />
-                        <span>Enter Room</span>
-                      </button>
-                      <button
-                        onClick={() => handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'ended')}
-                        className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-semibold flex items-center gap-1"
-                      >
-                        <Square className="w-3 h-3" />
-                        <span>End</span>
-                      </button>
-                    </>
+                    <button
+                      onClick={() => handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'ended')}
+                      className="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
+                    >
+                      <Square className="w-3 h-3" />
+                      <span>Conclude Meeting</span>
+                    </button>
+                  ) : selectedMeeting.status === 'ended' ? (
+                    <button
+                      onClick={() => handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live')}
+                      className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg font-semibold flex items-center gap-1"
+                    >
+                      <span>Reopen Session</span>
+                    </button>
                   ) : (
                     <button
-                      onClick={() => {
-                        handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live');
-                        setInLobbyMeeting(selectedMeeting);
-                        setSelectedMeeting(null);
-                      }}
+                      onClick={() => handleUpdateStatus(selectedMeeting.id || selectedMeeting._id, 'live')}
                       className="px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-lg font-semibold flex items-center gap-1 shadow-sm"
                     >
                       <Play className="w-3 h-3" />
-                      <span>Start Meeting Now</span>
+                      <span>Start Meeting</span>
                     </button>
                   )}
                 </div>
