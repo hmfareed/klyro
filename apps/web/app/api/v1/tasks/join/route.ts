@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { JoinTaskInputSchema } from '@klyro/types';
 import { checkRateLimit, joinTaskByKey } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateOrganizationInputSchema } from '@klyro/types';
 import { checkRateLimit, createOrganization, listMyOrganizations } from '@klyro/core';

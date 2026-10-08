@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { switchAccountType, checkRateLimit } from '@klyro/core';
 import { getSession, issueSessionCookie } from '@/lib/session';

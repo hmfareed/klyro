@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateRoadmapItemFromTaskInputSchema } from '@klyro/types';
 import { checkRateLimit, createRoadmapItemFromTask } from '@klyro/core';

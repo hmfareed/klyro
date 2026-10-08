@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiStandupInputSchema } from '@klyro/types';
 import { checkRateLimit, generateDailyStandup } from '@klyro/core';

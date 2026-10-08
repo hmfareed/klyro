@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiTaskBreakdownInputSchema } from '@klyro/types';
 import { checkRateLimit, breakdownTaskWithAi } from '@klyro/core';

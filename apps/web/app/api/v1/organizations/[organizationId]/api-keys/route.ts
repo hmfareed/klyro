@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateApiKeyInputSchema } from '@klyro/types';
 import { checkRateLimit, createApiKey, listApiKeys } from '@klyro/core';

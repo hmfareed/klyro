@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateLabelInputSchema } from '@klyro/types';
 import { checkRateLimit, assertCan, createLabel, getProjectLabels, getProjectById, getProjectMembership, getWorkspaceMembership } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, updateNote, deleteNote, convertNoteToTask } from '@klyro/core';
 import { UpdateNoteInputSchema } from '@klyro/types';

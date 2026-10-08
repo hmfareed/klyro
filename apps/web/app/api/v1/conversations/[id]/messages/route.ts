@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { SendMessageInputSchema } from '@klyro/types';
 import { checkRateLimit, listMessages, sendMessage } from '@klyro/core';

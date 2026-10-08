@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { BulkDeleteProjectsInputSchema } from '@klyro/types';
 import { checkRateLimit, assertCan, ForbiddenError } from '@klyro/core';

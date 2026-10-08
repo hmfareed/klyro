@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, batchCheckBookmarks } from '@klyro/core';
 import type { BookmarkResourceType } from '@klyro/types';

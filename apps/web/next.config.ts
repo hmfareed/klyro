@@ -70,12 +70,12 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
       // Styles: self + Tailwind inline
       "style-src 'self' 'unsafe-inline'",
-      // Images: self + Google profile photos + GitHub avatars + data URIs
-      "img-src 'self' data: blob: https://lh3.googleusercontent.com https://avatars.githubusercontent.com",
+      // Images: self + Cloudinary + Google profile photos + GitHub avatars + data URIs
+      "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com",
       // Fonts: self only
       "font-src 'self'",
       // WebSockets: self + realtime server
-      `connect-src 'self' ${process.env.NEXT_PUBLIC_REALTIME_URL || 'http://localhost:4000'} https://accounts.google.com`,
+      `connect-src 'self' ${process.env.NEXT_PUBLIC_REALTIME_URL || 'http://localhost:4000'} https://accounts.google.com https://res.cloudinary.com https://api.cloudinary.com`,
       // Frames: deny all
       "frame-ancestors 'none'",
       // Form submissions: self only
@@ -102,11 +102,11 @@ const nextConfig: NextConfig = {
 
   images: {
     remotePatterns: [
-      // Klyro's own storage — update this to your actual storage bucket/CDN
-      // when the storage infrastructure is configured (§28).
-      // Example for Cloudflare R2 / S3:
-      // { protocol: 'https', hostname: '*.r2.cloudflarestorage.com' },
-
+      // Cloudinary image storage
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+      },
       // Google profile photos (OAuth)
       {
         protocol: 'https',

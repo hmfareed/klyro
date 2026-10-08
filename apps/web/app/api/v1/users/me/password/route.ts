@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { ChangePasswordInputSchema } from '@klyro/types';
 import { checkRateLimit, changePassword, hasPasswordSignIn, recordAuditEvent } from '@klyro/core';

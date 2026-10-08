@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { TeamSearchQuerySchema } from '@klyro/types';
 import { checkRateLimit, searchTeams } from '@klyro/core';

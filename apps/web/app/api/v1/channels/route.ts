@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateChannelInputSchema } from '@klyro/types';
 import { checkRateLimit, getChannels, createChannel } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateMeetingInputSchema } from '@klyro/types';
 import { checkRateLimit, getMeetingById, updateMeeting, deleteMeeting, canReadMeeting, canManageMeeting } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { attachScheduledMeetingToMessage, attachCreatedTaskToMessage } from '@klyro/core';
 import { getSession } from '@/lib/session';

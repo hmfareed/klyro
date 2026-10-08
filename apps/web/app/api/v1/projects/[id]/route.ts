@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateProjectInputSchema } from '@klyro/types';
 import { checkRateLimit, canReadProject, canUpdateProject, canDeleteProject, getProjectById, updateProject, deleteProject } from '@klyro/core';

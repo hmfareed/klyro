@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiConversationListInputSchema } from '@klyro/types';
 import { listAiConversations } from '@klyro/core';

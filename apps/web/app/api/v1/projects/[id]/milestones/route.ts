@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateMilestoneInputSchema } from '@klyro/types';
 import { checkRateLimit, assertCan, createMilestone, getProjectMilestones, getProjectById, getProjectMembership, getWorkspaceMembership } from '@klyro/core';

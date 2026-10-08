@@ -200,14 +200,105 @@ export function verifyDownloadSignature(storageKey: string, expiresStr: string, 
   return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
 }
 
-// ─── Local Storage Driver (Filesystem / S3 Abstraction) ──────────────────────
+// ─── Storage Driver (Cloudinary + Local Filesystem Fallback) ────────────────
+
+import { v2 as cloudinary } from 'cloudinary';
+
+export function isCloudinaryConfigured(): boolean {
+  return Boolean(
+    process.env.CLOUDINARY_URL ||
+    (process.env.CLOUDINARY_CLOUD_NAME &&
+     process.env.CLOUDINARY_API_KEY &&
+     process.env.CLOUDINARY_API_SECRET)
+  );
+}
+
+let cloudinaryInitialized = false;
+function initCloudinary(): void {
+  if (cloudinaryInitialized) return;
+  if (process.env.CLOUDINARY_URL) {
+    cloudinary.config({
+      cloudinary_url: process.env.CLOUDINARY_URL,
+      secure: true,
+    });
+    cloudinaryInitialized = true;
+  } else if (process.env.CLOUDINARY_CLOUD_NAME) {
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+      secure: true,
+    });
+    cloudinaryInitialized = true;
+  }
+}
+
+export function getCloudinaryPublicId(storageKey: string): string {
+  const clean = storageKey.replace(/^[/\\]+/, '').replace(/\.[^.]+$/, '');
+  return `klyro/${clean}`;
+}
+
+export function getCloudinaryUrl(storageKey: string): string | null {
+  if (!isCloudinaryConfigured()) return null;
+  initCloudinary();
+  const publicId = getCloudinaryPublicId(storageKey);
+  const isRaw = storageKey.endsWith('.pdf');
+  const ext = storageKey.split('.').pop() || '';
+  return cloudinary.url(publicId, {
+    resource_type: isRaw ? 'raw' : 'image',
+    format: ext || undefined,
+    secure: true,
+  });
+}
 
 const STORAGE_ROOT = path.join(process.cwd(), '.klyro-storage');
 
 export async function saveFileToStorage(storageKey: string, buffer: Buffer): Promise<string> {
-  const fullPath = path.join(STORAGE_ROOT, storageKey);
+  if (isCloudinaryConfigured()) {
+    initCloudinary();
+    const publicId = getCloudinaryPublicId(storageKey);
+    const isRaw = storageKey.endsWith('.pdf');
+    const ext = storageKey.split('.').pop() || '';
 
-  // Prevent directory traversal
+    const uploadedUrl = await new Promise<string>((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          public_id: publicId,
+          resource_type: isRaw ? 'raw' : 'image',
+          format: ext || undefined,
+          overwrite: true,
+          use_filename: false,
+          unique_filename: false,
+        },
+        (error, result) => {
+          if (error) {
+            console.error('[storageService] Cloudinary upload error:', error);
+            reject(error);
+          } else {
+            resolve(result?.secure_url || result?.url || '');
+          }
+        }
+      );
+      uploadStream.end(buffer);
+    });
+
+    // Best-effort write to local disk cache
+    try {
+      const fullPath = path.join(STORAGE_ROOT, storageKey);
+      const resolved = path.resolve(fullPath);
+      if (resolved.startsWith(path.resolve(STORAGE_ROOT))) {
+        await fs.mkdir(path.dirname(resolved), { recursive: true });
+        await fs.writeFile(resolved, buffer);
+      }
+    } catch {
+      // Non-fatal if local disk is read-only
+    }
+
+    return uploadedUrl || storageKey;
+  }
+
+  // Fallback to local disk
+  const fullPath = path.join(STORAGE_ROOT, storageKey);
   const resolved = path.resolve(fullPath);
   if (!resolved.startsWith(path.resolve(STORAGE_ROOT))) {
     throw new Error('Security error: Path traversal detected in storage key.');
@@ -219,15 +310,42 @@ export async function saveFileToStorage(storageKey: string, buffer: Buffer): Pro
 }
 
 export async function readFileFromStorage(storageKey: string): Promise<Buffer | null> {
+  // 1. Try local disk cache
   const fullPath = path.join(STORAGE_ROOT, storageKey);
   const resolved = path.resolve(fullPath);
-  if (!resolved.startsWith(path.resolve(STORAGE_ROOT))) {
-    return null;
+  if (resolved.startsWith(path.resolve(STORAGE_ROOT))) {
+    try {
+      const buf = await fs.readFile(resolved);
+      if (buf && buf.length > 0) return buf;
+    } catch {
+      // Continue to cloud storage
+    }
   }
 
-  try {
-    return await fs.readFile(resolved);
-  } catch {
-    return null;
+  // 2. Try Cloudinary if configured
+  if (isCloudinaryConfigured()) {
+    try {
+      const url = getCloudinaryUrl(storageKey);
+      if (url) {
+        const res = await fetch(url);
+        if (res.ok) {
+          const arrayBuffer = await res.arrayBuffer();
+          const buf = Buffer.from(arrayBuffer);
+          try {
+            if (resolved.startsWith(path.resolve(STORAGE_ROOT))) {
+              await fs.mkdir(path.dirname(resolved), { recursive: true });
+              await fs.writeFile(resolved, buf);
+            }
+          } catch {
+            // Non-fatal
+          }
+          return buf;
+        }
+      }
+    } catch (err: any) {
+      console.error('[storageService] Failed to read from Cloudinary:', err.message);
+    }
   }
+
+  return null;
 }

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateSsoConfigInputSchema } from '@klyro/types';
 import { checkRateLimit, getSsoConfig, updateSsoConfig } from '@klyro/core';

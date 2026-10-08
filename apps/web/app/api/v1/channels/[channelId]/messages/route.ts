@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { SendChannelMessageInputSchema } from '@klyro/types';
 import { checkRateLimit, getChannelMessages, sendChannelMessage } from '@klyro/core';

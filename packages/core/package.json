@@ -12,6 +12,7 @@
     "@klyro/db": "workspace:*",
     "@klyro/types": "workspace:*",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "jose": "^6.2.12",
     "mongoose": "^9.10.2",
     "nodemailer": "^10.0.12",

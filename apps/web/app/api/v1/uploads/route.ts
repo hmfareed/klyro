@@ -9,7 +9,11 @@ import {
   canReadWorkspace,
   canUpdateTask,
   getTaskById,
+  isCloudinaryConfigured,
+  getCloudinaryUrl,
 } from '@klyro/core';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/v1/uploads
@@ -82,16 +86,22 @@ export async function POST(req: NextRequest) {
     });
 
     // 4. Save to storage
-    await saveFileToStorage(storageKey, validated.buffer);
+    const storageResult = await saveFileToStorage(storageKey, validated.buffer);
 
-    // 5. Generate signed download URL
+    // 5. Generate download URL (Direct CDN for avatars if Cloudinary active, signed proxy for workspace files)
     const signedUrl = signDownloadUrl(storageKey, 7 * 24 * 3600); // 7 days valid
+    const finalUrl =
+      isCloudinaryConfigured() && category === 'avatar' && storageResult.startsWith('http')
+        ? storageResult
+        : isCloudinaryConfigured() && category === 'avatar'
+        ? getCloudinaryUrl(storageKey) || signedUrl
+        : signedUrl;
 
     return NextResponse.json({
       success: true,
       data: {
         key: storageKey,
-        url: signedUrl,
+        url: finalUrl,
         mime: validated.mime,
         size: validated.size,
         isImage: validated.isSafeImage,

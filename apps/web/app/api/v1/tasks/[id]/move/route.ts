@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { MoveTaskInputSchema } from '@klyro/types';
 import { checkRateLimit, assertCan } from '@klyro/core';

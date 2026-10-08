@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, globalSearch } from '@klyro/core';
 import type { GlobalSearchCategory } from '@klyro/types';

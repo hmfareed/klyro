@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiChatMessageInputSchema } from '@klyro/types';
 import { checkRateLimit, processAiChatMessage, streamAiChatMessage } from '@klyro/core';

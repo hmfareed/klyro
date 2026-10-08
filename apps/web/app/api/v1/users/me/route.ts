@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession, clearSessionCookie } from '@/lib/session';
 import { deleteUserAccount, checkRateLimit, getProfileByUsername, touchLastActive } from '@klyro/core';

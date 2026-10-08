@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiBlockersInputSchema } from '@klyro/types';
 import { checkRateLimit, identifyProjectBlockers } from '@klyro/core';

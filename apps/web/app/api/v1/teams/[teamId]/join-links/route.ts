@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateTeamJoinLinkSchema } from '@klyro/types';
 import { checkRateLimit, createTeamJoinLink, listTeamJoinLinks } from '@klyro/core';

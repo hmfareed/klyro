@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiWritingAssistantInputSchema } from '@klyro/types';
 import { checkRateLimit, assistWritingWithAi } from '@klyro/core';

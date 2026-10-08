@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { handleGoogleAuth } from '@klyro/core';
 import { issueSessionCookie } from '@/lib/session';

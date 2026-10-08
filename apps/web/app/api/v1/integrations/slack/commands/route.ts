@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { handleSlackSlashCommand } from '@klyro/core';
 import { SlackSlashCommandPayload } from '@klyro/types';

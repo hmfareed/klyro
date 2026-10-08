@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AssignTeamProjectInputSchema, UpdateProjectTeamInputSchema } from '@klyro/types';
 import { checkRateLimit, assignTeamToProject, updateProjectTeam } from '@klyro/core';

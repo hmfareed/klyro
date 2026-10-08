@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { InviteToTeamInputSchema } from '@klyro/types';
 import { checkRateLimit, inviteToTeam, listOutgoingTeamInvitations } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateRequestTypeInputSchema } from '@klyro/types';
 import { checkRateLimit, getProjectRequestTypes, createProjectRequestType } from '@klyro/core';

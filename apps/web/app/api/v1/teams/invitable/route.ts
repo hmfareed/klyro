@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { listInvitableTeams } from '@klyro/core';
 import { getSession } from '@/lib/session';

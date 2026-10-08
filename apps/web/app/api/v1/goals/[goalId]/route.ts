@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, updateGoal, deleteGoal } from '@klyro/core';
 import { UpdateGoalInputSchema } from '@klyro/types';

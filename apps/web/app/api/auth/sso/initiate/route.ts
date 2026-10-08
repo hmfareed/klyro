@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { InitiateSsoInputSchema, sanitizeRedirectUrl } from '@klyro/types';
 import { checkRateLimit, initiateSsoRedirect } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateCommentInputSchema } from '@klyro/types';
 import { checkRateLimit, createComment, getEntityComments, getTaskById, canReadTask } from '@klyro/core';

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateProfileInputSchema } from '@klyro/types';
 import { checkRateLimit, updateMyProfile, getProfileByUsername, touchLastActive } from '@klyro/core';

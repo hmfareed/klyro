@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { ChangeUsernameInputSchema } from '@klyro/types';
 import { checkRateLimit, changeUsername } from '@klyro/core';

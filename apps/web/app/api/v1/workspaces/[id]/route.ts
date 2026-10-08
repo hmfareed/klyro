@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateWorkspaceInputSchema } from '@klyro/types';
 import { checkRateLimit, canReadWorkspace, canUpdateWorkspace, canDeleteWorkspace } from '@klyro/core';

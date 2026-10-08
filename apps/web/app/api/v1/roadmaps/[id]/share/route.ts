@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateRoadmapShareToken, revokeRoadmapShareToken } from '@klyro/core';
 import { getSession } from '@/lib/session';

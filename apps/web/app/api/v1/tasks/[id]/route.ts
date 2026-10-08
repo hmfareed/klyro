@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateTaskInputSchema } from '@klyro/types';
 import { checkRateLimit, canReadTask, canUpdateTask, canDeleteTask, getTaskById, updateTask, deleteTask, getTaskDependencies, getEntityComments, getProjectTasks } from '@klyro/core';

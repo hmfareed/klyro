@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { AiProjectSummaryInputSchema } from '@klyro/types';
 import { checkRateLimit, generateProjectSummary } from '@klyro/core';

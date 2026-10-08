@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, transcribeAudio } from '@klyro/core';
 import { getSession } from '@/lib/session';

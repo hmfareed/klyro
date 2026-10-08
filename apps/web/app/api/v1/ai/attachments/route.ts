@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { ATTACHMENT_MAX_BYTES, checkRateLimit, extractAttachmentText } from '@klyro/core';
 import { getSession } from '@/lib/session';

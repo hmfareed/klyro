@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { UpdateSocialLinkInputSchema } from '@klyro/types';
 import { checkRateLimit, updateSocialLink, deleteSocialLink } from '@klyro/core';

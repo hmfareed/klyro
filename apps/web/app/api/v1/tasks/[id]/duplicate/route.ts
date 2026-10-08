@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { DuplicateTaskInputSchema } from '@klyro/types';
 import { resolveTaskAccess, taskRoleCan, duplicateTask, getTaskById } from '@klyro/core';

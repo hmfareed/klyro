@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateTaskShareLinkInputSchema } from '@klyro/types';
 import { checkRateLimit, resolveTaskAccess, taskRoleCan, createTaskShareLink, listTaskShareLinks, getTaskById } from '@klyro/core';

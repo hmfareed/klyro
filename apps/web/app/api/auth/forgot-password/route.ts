@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { PasswordResetRequestSchema } from '@klyro/types';
 import { requestPasswordReset, checkRateLimit } from '@klyro/core';

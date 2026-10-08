@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { CreateSkillInputSchema } from '@klyro/types';
 import { checkRateLimit, listSkills, createSkill } from '@klyro/core';

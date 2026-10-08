@@ -5,7 +5,11 @@ import {
   verifyDownloadSignature,
   detectMagicBytes,
   canReadWorkspace,
+  isCloudinaryConfigured,
+  getCloudinaryUrl,
 } from '@klyro/core';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/v1/files/[...key]
@@ -64,7 +68,15 @@ export async function GET(
       return NextResponse.json({ error: 'Access denied: Valid signature or authorization required.' }, { status: 403 });
     }
 
-    // 2. Read file from storage
+    // 2. Direct Cloudinary redirect for authorized requests
+    if (isCloudinaryConfigured()) {
+      const cloudinaryUrl = getCloudinaryUrl(storageKey);
+      if (cloudinaryUrl) {
+        return NextResponse.redirect(cloudinaryUrl, 307);
+      }
+    }
+
+    // 3. Fallback: Read file from storage buffer
     const fileBuffer = await readFileFromStorage(storageKey);
     if (!fileBuffer) {
       return NextResponse.json({ error: 'File not found.' }, { status: 404 });
